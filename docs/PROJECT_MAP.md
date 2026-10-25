@@ -353,6 +353,7 @@ SR text here; the announcer and captions are one string, two sinks.
 - `mountDomShell()` — Grab the shell elements and create the captions band; safe to re-call.
 - `zoneMap(l: TableLayout)` — Every named zone of a layout, as a plain map for var/probe iteration.
 - `applyZones(l: TableLayout)` — Apply the solved zones to CSS custom properties on the root element.
+- `caption(text: string)` — Print a caption only — an on-screen label that is not a game event (no speech).
 - `registerObject(id: string, role: string, sr: string)` — Register a game object's SR description; the kit calls this on creation.
 - `unregisterObject(id: string)` — Drop a game object from the registry.
 - `announce(text: string, opts: { speaker?: string } = {})` — Announce text to the SR layer and print it as a caption (one string, two sinks).
@@ -404,6 +405,7 @@ description and registers with the registry; undescribed objects cannot compile.
 - `text(…)` — Create a described text object: readouts, labels, zone tags.
 - `image(…)` — Create a described image (a card, a chip — anything textured).
 - `roundRect(…)` — Create a described rounded rectangle (the cut card, drawn chips).
+- `cutCard(…)` — The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite.
 - `graphics(…)` — Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail).
 - `canvasImage(…)` — Mount a pre-rendered canvas (a procedural texture) as a described image.
 - `destroy(…)` — Destroy a kit-created object and drop its registry entries.
@@ -454,11 +456,11 @@ engine, and every animation through the skippable runner.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
   - `shuffleWaves(deck: CenterDeck)` — One piece: the ceremony deck's sprites arc out in seeded waves and return, Z reshuffled every return.
   - `spawnCenterDeck()` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
-  - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (top edge on the pointer); click or Enter seats it.
-  - `spawnCutCard(deck: CenterDeck)` — The red card's floater: drawn at the origin, placed by the cut position.
+  - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
+  - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
   - `cutBoundaryY(deck: CenterDeck, at: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).
-  - `moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number)` — The floating cut card: snapped, its top edge rides the boundary.
-  - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: top edge on the boundary, sunk into the stack's depth order.
+  - `moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number)` — The floating cut card: snapped, its bottom edge rides the boundary.
+  - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order.
   - `playCut(deck: CenterDeck, at: number)` — The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.

@@ -11,8 +11,8 @@ import { AnimRunner, fade, flash, flip, place } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, type StackHandle } from "../cardstack.ts";
-import { roundRect, text } from "../kit.ts";
-import { registerObject } from "../domshell.ts";
+import { cutCard, roundRect, text } from "../kit.ts";
+import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
 /** Settlement tints: the flash the line's cards pulse through. */
@@ -61,7 +61,7 @@ export class TableRenderer implements RenderPort {
   /** the end-of-shoe flow owns the table while true */
   private cutActive = false;
   private cutSkipAll = false;
-  private cutFloat?: Phaser.GameObjects.Graphics;
+  private cutFloat?: Phaser.GameObjects.Image;
   private promptSeat?: () => void;
 
   constructor(
@@ -297,6 +297,7 @@ export class TableRenderer implements RenderPort {
     this.dealt = dealt;
     this.countText?.setText(`RC ${rc >= 0 ? "+" : ""}${rc} · TC ${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
+    if (this.cutOut) this.stack?.cut()?.setVisible(true); // the escaped card outranks erosion
     // the cut card moves the moment erosion exposes it as the deck's top visible sprite (spec E15)
     const hidden = hiddenSprites(dealt, CARD_STACK.group);
     if (!this.cutOut && this.stack && hidden >= this.stack.cutIdx()) {
@@ -313,8 +314,6 @@ export class TableRenderer implements RenderPort {
 
   /** The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
   async cutCardOut(): Promise<void> {
-    if (this.cutOut) return;
-    this.cutOut = true;
     const cut = this.stack?.cut();
     const box = this.stack?.cutBox();
     if (!cut || !box) return;
@@ -345,6 +344,7 @@ export class TableRenderer implements RenderPort {
         return this.finishCut(cards);
       }
       this.announce?.("Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.");
+      caption("Cut the cards.");
       const at = await this.cutPrompt(deck, cards);
       if (this.cutSkipAll) {
         this.teardownCenterDeck(deck);
@@ -426,7 +426,7 @@ export class TableRenderer implements RenderPort {
     return { sprites, x, y, w, h, step, n };
   }
 
-  /** The prompt: carry the red card (top edge on the pointer); click or Enter seats it. */
+  /** The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it. */
   private cutPrompt(deck: CenterDeck, cards: number): Promise<number> {
     const lo = Math.ceil(cards * 0.1);
     const hi = Math.floor(cards * 0.9);
@@ -461,7 +461,7 @@ export class TableRenderer implements RenderPort {
         if (this.cutSkipAll) return;
         const run = deck.h + (deck.n - 1) * deck.step;
         at = Math.min(hi, Math.max(lo, Math.round(((deck.y + run - p.y) / run) * cards)));
-        floater.setPosition(p.x, p.y); // the player carries the card — top edge on the pointer, both axes
+        floater.setPosition(p.x, p.y - deck.h / 2); // the player carries the card — bottom-center on the pointer
       };
       this.promptSeat = () => finish(at);
       window.addEventListener("keydown", onKey);
@@ -469,17 +469,15 @@ export class TableRenderer implements RenderPort {
     });
   }
 
-  /** The red card's floater: drawn at the origin, placed by the cut position. */
-  private spawnCutCard(deck: CenterDeck): Phaser.GameObjects.Graphics {
-    const g = roundRect(this.scene, { x: 0, y: 0, w: deck.w, h: deck.h }, {
+  /** The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer. */
+  private spawnCutCard(deck: CenterDeck): Phaser.GameObjects.Image {
+    const f = cutCard(this.scene, deck.x, deck.y, deck.w, deck.h, {
       id: "the player's cut card",
       sr: "The cut card — where the shoe stops.",
-      color: 0xc8102e,
-      radius: 12,
     });
-    g.setDepth(50);
-    this.cutFloat = g;
-    return g;
+    f.setDepth(50);
+    this.cutFloat = f;
+    return f;
   }
 
   /** The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15). */
@@ -488,18 +486,18 @@ export class TableRenderer implements RenderPort {
     return deck.y + run * (1 - at / this.cards);
   }
 
-  /** The floating cut card: snapped, its top edge rides the boundary. */
-  private moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number): void {
-    f.setPosition(deck.x, this.cutBoundaryY(deck, at) - deck.h * 0.62);
+  /** The floating cut card: snapped, its bottom edge rides the boundary. */
+  private moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number): void {
+    f.setPosition(deck.x, this.cutBoundaryY(deck, at) - deck.h / 2);
   }
 
-  /** Seat the floater: top edge on the boundary, sunk into the stack's depth order. */
+  /** Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order. */
   private async seatCut(deck: CenterDeck, at: number): Promise<void> {
     const f = this.cutFloat;
     if (!f) return;
     const boundary = this.cutBoundaryY(deck, at);
-    await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: boundary - deck.h * 0.62 }, ANIM.cutSeq.seat);
-    f.setDepth(-0.5);
+    await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: boundary }, ANIM.cutSeq.seat);
+    f.setDepth(-1 - (at - 0.5) * 0.25);
   }
 
   /** The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home. */

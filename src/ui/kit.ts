@@ -5,6 +5,7 @@
  */
 import Phaser from "phaser";
 import type { Rect } from "../layout/table.ts";
+import { CUT_CARD } from "../config.ts";
 import { registerObject, unregisterObject } from "./domshell.ts";
 
 /** Options for a kit-created rectangle. */
@@ -97,6 +98,34 @@ export function roundRect(
   registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
   return g;
 }
+/** The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite. */
+export function cutCard(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  opts: { id: string; sr: string; debug?: boolean },
+): Phaser.GameObjects.Image {
+  const key = "cut-card";
+  if (!scene.textures.exists(key)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 358;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = `#${CUT_CARD.red.toString(16).padStart(6, "0")}`;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 256, 358, 358 * CUT_CARD.radius);
+    ctx.fill();
+    scene.textures.addCanvas(key, canvas);
+  }
+  const img = scene.add.image(x, y, key);
+  img.setDisplaySize(w, h);
+  registerObject(opts.id, opts.debug ? "debug" : "image", opts.sr);
+  return img;
+}
+
+/** Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail). */
 
 /** Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail). */
 export function graphics(

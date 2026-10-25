@@ -5,9 +5,9 @@
  */
 import Phaser from "phaser";
 import type { Rect } from "../layout/table.ts";
-import { CARD_STACK, CUT_CARD } from "../config.ts";
+import { CARD_STACK } from "../config.ts";
 import { backSprite, fitIn } from "./cardart.ts";
-import { roundRect } from "./kit.ts";
+import { cutCard } from "./kit.ts";
 import type { Deck } from "./decks/deck.ts";
 import { registerObject } from "./domshell.ts";
 
@@ -149,7 +149,7 @@ export interface StackOpts {
 
 /** The built stack: its sprites and the footprint the build solved for. */
 export interface BuiltStack {
-  sprites: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[];
+  sprites: Phaser.GameObjects.Image[];
   /** the footprint the build fitted — the cut card's drawn box */
   fitted: Rect;
 }
@@ -186,27 +186,21 @@ function buildStack(
   const cutIdx = cutSpriteIdx(axis, plan.total, plan.cut);
   const cx = extent.x + extent.w / 2;
   const cy = extent.y + extent.h / 2;
-  const out: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] = [];
+  const out: Phaser.GameObjects.Image[] = [];
   for (let i = 0; i < plan.total; i++) {
     const fromDealtEnd = dealtOrder(axis, plan.total, i);
     const visible = fromDealtEnd >= hidden;
     const x = axis === "down" ? cx : axis === "left" ? planted - i * perCard : planted + i * perCard;
     const y = axis === "down" ? planted + i * perCard : cy;
     if (i === cutIdx) {
-      // the cut rect draws the footprint as-is: upright for the deck, lying for the row —
-      // drawn centered on its pivot like every card, so its slide-out tweens center to center
-      const g = roundRect(
-        scene,
-        { x: -fitted.w / 2, y: -fitted.h / 2, w: fitted.w, h: fitted.h },
-        {
-          id: `${opts.id} cut card`,
-          sr: "The cut card.",
-          color: CUT_CARD.red,
-          radius: Math.min(fitted.w, fitted.h) * CUT_CARD.radius,
-          debug: true,
-        },
-      );
-      g.setPosition(x, y);
+      // the cut card is a real Image (baked texture, center-origin) — it moves like every card;
+      // rows wear it rotated, exactly like the backs
+      const g = cutCard(scene, x, y, axis === "down" ? fitted.w : fitted.h, axis === "down" ? fitted.h : fitted.w, {
+        id: `${opts.id} cut card`,
+        sr: "The cut card.",
+        debug: true,
+      });
+      if (axis !== "down") g.setAngle(90);
       g.setDepth(axis === "down" ? 10 + (plan.total - 1 - i) : 10 + i).setVisible(visible);
       out.push(g);
     } else {
@@ -233,11 +227,11 @@ function buildStack(
 
 /** A built stack's handle: the sprites, live erosion, and the exposed cut card. */
 export interface StackHandle {
-  sprites: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[];
+  sprites: Phaser.GameObjects.Image[];
   /** apply the erosion law: hide sprites dealt from the dealt end */
   setDealt(dealt: number): void;
   /** the cut card's sprite, once it is on the table */
-  cut(): Phaser.GameObjects.Graphics | null;
+  cut(): Phaser.GameObjects.Image | null;
   /** the cut card's sprite index in the array — exposure is hidden >= cutIdx */
   cutIdx(): number;
   /** the cut card's drawn box — its sideways slide reads its long side from it */
@@ -260,9 +254,9 @@ export function deckStack(
       const hidden = hiddenSprites(dealt, CARD_STACK.group);
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder("down", plan.total, i) >= hidden);
     },
-    cut(): Phaser.GameObjects.Graphics | null {
+    cut(): Phaser.GameObjects.Image | null {
       const idx = cutSpriteIdx("down", plan.total, plan.cut);
-      return (sprites[idx] as Phaser.GameObjects.Graphics) ?? null;
+      return sprites[idx] ?? null;
     },
     cutIdx(): number {
       return cutSpriteIdx("down", plan.total, plan.cut);
@@ -280,6 +274,6 @@ export function shoeRow(
   extent: Rect,
   opts: StackOpts,
   axis: "right" | "left" = "left",
-): (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] {
+): Phaser.GameObjects.Image[] {
   return buildStack(scene, deck, extent, axis, opts.perCard, opts).sprites;
 }

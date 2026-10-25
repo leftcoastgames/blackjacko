@@ -91,6 +91,14 @@ export const CUT_CARD = {
   radius: 0.08,
 } as const;
 
+/** The cut ceremony's center deck (spec E15): blown up, one sprite per real card. */
+export const CEREMONY = {
+  /** the ceremony card size vs the table's card box */
+  scale: 2.2,
+  /** the stripe run's total height vs one ceremony card */
+  runFrac: 0.8,
+} as const;
+
 /** The action buttons (spec E12): card-shaped placeholders — paper and ink. */
 export const BUTTON = {
   paper: "#ffffff",

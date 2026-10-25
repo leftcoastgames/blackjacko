@@ -434,6 +434,7 @@ engine, and every animation through the skippable runner.
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
   - `rebuildStack()` — The count-true deck stack: rebuilt at any size change, eroded per deal.
+  - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's center, stacked by the alternating-corner law.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
@@ -444,19 +445,20 @@ engine, and every animation through the skippable runner.
   - `createLine()` — A split: the band re-solves, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `endRound()` — The round's cards sweep to the discard tray and go out.
-  - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion.
+  - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
-  - `cutCardOut()` — The cut card slides across the table to the dealer — last hand (idempotent).
+  - `cutCardOut()` — The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
-  - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence.
+  - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
+  - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
-  - `shuffleWaves()` — One piece: the deck's stripes arc out in seeded waves and return, Z reshuffled.
-  - `spawnCenterDeck()` — The center-screen deck: big card-back stripes for the cut prompt (spec E15).
+  - `shuffleWaves(deck: CenterDeck)` — One piece: the ceremony deck's sprites arc out in seeded waves and return, Z reshuffled every return.
+  - `spawnCenterDeck()` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (top edge on the pointer); click or Enter seats it.
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: drawn at the origin, placed by the cut position.
   - `moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number, cards: number)` — The floating cut card: its top edge rides the chosen boundary.
   - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: top edge on the boundary, sunk into the stack's depth order.
-  - `playCut(deck: CenterDeck, at: number)` — The felt cut: the front part lifts out and slides under; the dealer seats the card at the pen mark; home.
+  - `playCut(deck: CenterDeck, at: number)` — The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).

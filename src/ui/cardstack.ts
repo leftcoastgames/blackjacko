@@ -143,6 +143,15 @@ export interface StackOpts {
   pen: number;
   max: number;
   perCard: number;
+  /** the shoe's back index — one back per shoe, changed only by the shuffle (spec E15) */
+  back: number;
+}
+
+/** The built stack: its sprites and the footprint the build solved for. */
+export interface BuiltStack {
+  sprites: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[];
+  /** the footprint the build fitted — the cut card's drawn box */
+  fitted: Rect;
 }
 
 /** Build the stack: the full deck drawn once at fixed positions, dealt sprites hidden from the dealt end. */
@@ -153,7 +162,7 @@ function buildStack(
   axis: "down" | "right" | "left",
   perCard: number,
   opts: StackOpts,
-): (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] {
+): BuiltStack {
   const plan = stackPlan(opts.pen, opts.max, CARD_STACK.group);
   const hidden = hiddenSprites(dealtFrom(opts.pen, opts.max, opts.remaining), CARD_STACK.group);
   const run = (plan.total - 1) * perCard;
@@ -185,9 +194,10 @@ function buildStack(
     const y = axis === "down" ? planted + i * perCard : cy;
     if (i === cutIdx) {
       // the cut rect draws the footprint as-is: upright for the deck, lying for the row
+      // drawn at the origin, placed absolutely — the slide-out tween then flies true
       const g = roundRect(
         scene,
-        { x: x - fitted.w / 2, y: y - fitted.h / 2, w: fitted.w, h: fitted.h },
+        { x: 0, y: 0, w: fitted.w, h: fitted.h },
         {
           id: `${opts.id} cut card`,
           sr: "The cut card.",
@@ -196,14 +206,16 @@ function buildStack(
           debug: true,
         },
       );
+      g.setPosition(x - fitted.w / 2, y - fitted.h / 2);
       g.setDepth(axis === "down" ? 10 + (plan.total - 1 - i) : 10 + i).setVisible(visible);
       out.push(g);
     } else {
-      // the back scales from the upright card box; the rotation lays it down
+      // the back scales from the upright card box; the rotation lays it down —
+      // one back per shoe (spec E15): every stripe wears the same index
       const b = backSprite(
         scene,
         deck,
-        i % deck.backCount,
+        opts.back,
         { x: x - opts.want.w / 2, y: y - opts.want.h / 2, w: opts.want.w, h: opts.want.h },
         {
           id: `${opts.id} ${i + 1}`,
@@ -216,7 +228,7 @@ function buildStack(
     }
   }
   registerObject(opts.id, "stack", `${axis === "down" ? "Deck" : "Shoe"}: ${Math.max(0, opts.remaining)} cards before the cut card.`);
-  return out;
+  return { sprites: out, fitted };
 }
 
 /** A built stack's handle: the sprites, live erosion, and the exposed cut card. */
@@ -226,6 +238,10 @@ export interface StackHandle {
   setDealt(dealt: number): void;
   /** the cut card's sprite, once it is on the table */
   cut(): Phaser.GameObjects.Graphics | null;
+  /** the cut card's sprite index in the array — exposure is hidden >= cutIdx */
+  cutIdx(): number;
+  /** the cut card's drawn box — its sideways slide reads its long side from it */
+  cutBox(): Rect;
 }
 
 /** Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top. */
@@ -236,7 +252,8 @@ export function deckStack(
   opts: StackOpts,
 ): StackHandle {
   const plan = stackPlan(opts.pen, opts.max, CARD_STACK.group);
-  const sprites = buildStack(scene, deck, extent, "down", opts.perCard, opts);
+  const built = buildStack(scene, deck, extent, "down", opts.perCard, opts);
+  const sprites = built.sprites;
   return {
     sprites,
     setDealt(dealt: number): void {
@@ -246,6 +263,12 @@ export function deckStack(
     cut(): Phaser.GameObjects.Graphics | null {
       const idx = cutSpriteIdx("down", plan.total, plan.cut);
       return (sprites[idx] as Phaser.GameObjects.Graphics) ?? null;
+    },
+    cutIdx(): number {
+      return cutSpriteIdx("down", plan.total, plan.cut);
+    },
+    cutBox(): Rect {
+      return { ...built.fitted };
     },
   };
 }
@@ -258,5 +281,5 @@ export function shoeRow(
   opts: StackOpts,
   axis: "right" | "left" = "left",
 ): (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] {
-  return buildStack(scene, deck, extent, axis, opts.perCard, opts);
+  return buildStack(scene, deck, extent, axis, opts.perCard, opts).sprites;
 }

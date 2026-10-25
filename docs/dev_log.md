@@ -803,3 +803,9 @@ Skip tiers unchanged: one generic skip = one beat, D = the standard half cut.
 2. `zStep(n) = min(0.25, 8/(n+1))` (cardstack, pure, law-tested ×3): every stack band — home re-band, shuffle restore, ceremony spawn, the sink and pen interleaves — scales its step so the whole band stays inside (−9, −1] at any deck size (a 416-sprite shoe row would have crossed −26 at the fixed step; the disease was waiting for the era ladder). Beat (c)'s behind-band rides just under −9, above the felt.
 
 Shell-integration note: the first edit pass silently no-op'd (a stale anchor assert); every edit was re-verified by grep before the gate ran. The gate caught nothing because the code never changed — the verification layer did its job.
+
+### Addendum 13 — batch 2b.8: the split-cut, and the depth that moved twice
+
+**Nit 1 (felt behind wood):** 2b.7's depth edit hit the wrong object — `paintCutIn`'s shadow carried the old `setDepth(-9)`, so the *shadow* went to −100 while the wood canvas kept its call-site depth (−12) above the new felt (−50). Correct stack now: live cards 0–4 · stack bands (−9,−1] · shadow **−49** (back on the cloth's edge, where it had silently vanished from) · felt −50 · wood **−100**. Three depth lines, one per object, each commented at its site.
+
+**Nit 2 (the split-cut):** playCut's middle beats replaced — (b) pull apart: the packet hangs from the safe top, the back section from the safe bottom; (c) z behind, while separated; (d) the merge: both sections return together to the canonical post-cut rows. Also fixed the real "down-left": the back section's return target was bare `deck.x` — the box's *left edge*, half a card left of the sprite-center column — and the pen seat used `−h/2` where the row center is `+h/2`. Every return target now derives from `cx = deck.x + w/2` and center-of-row arithmetic; the deck forms dead center by construction.

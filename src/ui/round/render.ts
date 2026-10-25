@@ -509,47 +509,53 @@ export class TableRenderer implements RenderPort {
     const back = deck.sprites.slice(at);
     const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
     const sideX = deck.x + deck.w * 1.2;
+    const cx = deck.x + deck.w / 2; // every return target is the box's center column — the deck forms dead center (E15)
+    const safe = this.layout.safe;
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
     // (a) the cut card and the front section slide out to the side — the cut squares to the packet column
     let s0 = this.runner.skipCount;
     await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)));
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of group) s.setPosition(sideX, s.y);
-    // (b) the packet rises to its final top-region rows — the sections exchange bands, (n-at)*step each, all on screen
+    // (b) pull apart: the packet hangs from the safe top, the back section from the safe bottom
+    const pulledFrontY = (i: number): number => safe.y + 10 + (at - 1 - i) * deck.step;
+    const dyBack = safe.y + safe.h + 10 + deck.h / 2 - backY(back.length - 1);
     s0 = this.runner.skipCount;
     await Promise.all([
-      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: frontY(i) }, ANIM.cutSeq.part)),
-      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
+      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: pulledFrontY(i) }, ANIM.cutSeq.part)),
+      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: backY(j) + dyBack }, ANIM.cutSeq.part)),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: pulledFrontY(0) - deck.h * 0.62 }, ANIM.cutSeq.part)] : []),
     ]);
-    const risen = (): void => {
-      for (const [i, s] of front.entries()) s.setPosition(s.x, frontY(i));
-      f?.setPosition(f.x, deck.y - deck.h / 2);
+    const pulled = (): void => {
+      for (const [i, s] of front.entries()) s.setPosition(s.x, pulledFrontY(i));
+      for (const [j, s] of back.entries()) s.setPosition(s.x, backY(j) + dyBack);
+      f?.setPosition(f.x, pulledFrontY(0) - deck.h * 0.62);
     };
-    if (this.runner.skipCount > s0 || this.cutSkipAll) risen();
-    // (c) the packet's z drops behind the back section
+    if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
+    // (c) the packet's z drops behind the back section, while separated
     for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
-    // (c2) the packet slides in line horizontally — the back section settles down the same distance, making room
+    // (d) the merge: both sections return together, forming the complete deck dead center
     s0 = this.runner.skipCount;
     await Promise.all([
-      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: s.y }, ANIM.cutSeq.part)),
-      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: backY(j) }, ANIM.cutSeq.part)),
-      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
+      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: frontY(i) }, ANIM.cutSeq.part)),
+      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: backY(j) }, ANIM.cutSeq.part)),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
     ]);
-    const inLine = (): void => {
-      for (const s of front) s.setPosition(deck.x, s.y);
-      for (const [j, s] of back.entries()) s.setPosition(deck.x, backY(j));
-      f?.setPosition(deck.x, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
+    const merged = (): void => {
+      for (const [i, s] of front.entries()) s.setPosition(cx, frontY(i));
+      for (const [j, s] of back.entries()) s.setPosition(cx, backY(j));
+      f?.setPosition(cx, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
     };
-    if (this.runner.skipCount > s0 || this.cutSkipAll) inLine();
+    if (this.runner.skipCount > s0 || this.cutSkipAll) merged();
     if (f) {
       // (d) the cut card slides out to the side a bit — (e) aligns with the cut point — (f) slides in line
       const cutCardAt = Math.round(CARD_STACK.pen * this.cards);
-      const penY = deck.y + (deck.n - 1 - cutCardAt) * deck.step - deck.h / 2;
+      const penY = deck.y + (deck.n - 1 - cutCardAt) * deck.step + deck.h / 2; // the pen row's center
       s0 = this.runner.skipCount;
-      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
-      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
-      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: penY }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: penY }, ANIM.cutSeq.insert);
       f.setDepth(-1 - (cutCardAt - 0.5) * zStep(deck.sprites.length)); // interleaved at the pen mark, like the seat law
-      if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(deck.x, penY);
+      if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(cx, penY);
     }
     // the deck flies home
     s0 = this.runner.skipCount;

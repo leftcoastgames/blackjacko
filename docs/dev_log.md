@@ -724,3 +724,14 @@ announce). Two of my own test bugs died on the gate: the 6-deck default ruleset
 vs my 52-card fixture, and a cut below my own 10% clamp floor.
 
 **Docs:** spec E15; current_plan pt4 row.
+
+### Addendum 7 — batch 2b.1: the ritual, corrected (same session, pre-push)
+
+Five eyeball findings on the ritual, all fixed in one pass (`cardstack.ts`, `render.ts`, `config.ts`):
+1. **The shuffle was small and in the corner, then the cut deck was a different object** — one shared **ceremony deck** now: it spawns center-screen at `CEREMONY.scale` (2.2× card size), the shuffle waves arc *its* sprites, and the cut prompt continues on the same object. No jump, by construction.
+2. **The ceremony deck wasn't identifiably a deck** — cream rectangles replaced by **real back sprites at 1:1** (52 for Tony's), the run spread to `CEREMONY.runFrac` of a card height so the deck reads fat and countable.
+3. **The cut card only followed the pointer's y** — it now free-follows in both axes (top edge on the pointer, the player carries it); the cut index still derives from the clamped y, so keyboard cuts stay exact. Arrow steps tightened to **one card per press** (1:1 sprites).
+4. **The deck back changed every hand** — root: `buildStack` painted `i % deck.backCount`, so erosion rotating the top stripe rotated the visible back. The shoe-identity law: `StackOpts.back`, **one back per shoe**, advanced by the never-repeat rule only when the shuffle starts (casino two-deck practice), from the decoration stream.
+5. **The cut card sat in the stack until the shoe ended** — the trigger moved from *exhaustion* to **exposure** (`hidden >= cutIdx`, a full hand early, per ruling), the slide targets deck extra's floor **sideways** (`setAngle(90)` was missing), and `rebuildStack` guards the escaped card from teardown while it waits. `StackHandle` grew `cutIdx()`/`cutBox()` so the renderer reads, never recomputes.
+
+**The SIGABRT saga (owned):** the auto-chain's first test scenario (6 cards, cutIndex 3) was degenerate — after the ritual the queue was dry, `deal()` returned 0 forever, the dealer hit 0-value cards below 17 in an infinite loop, and the worker died of heap exhaustion (three SIGABRTs before the diagnosis). Fixes: the fake is now **physically honest** — `cut(at)` clamps to the real 10–90% law, sets `cutIndex = total − at` (the dead tail), and **throws on exhaustion** (a dry fake is a scenario bug, loudly); scenarios resized to twelve tens (20 v 20, four cards a round); the default fake shoe never auto-ends (a scenario ends only when its test rules a cut); and the chain carries an announced stopcock (`The shoe stalled — dealing stopped.`) so a rejected chain can never spin silently. Lesson recorded: **a test double that returns garbage instead of throwing turns a sizing bug into a worker crash** — doubles throw.

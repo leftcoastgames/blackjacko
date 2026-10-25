@@ -21,7 +21,7 @@ class FakeShoe implements DriverShoe {
   private dealtN = 0;
   needsShuffleFlag = false;
   readonly total: number;
-  readonly cutIndex: number;
+  cutIndex: number;
   cuts: number[] = [];
   count = {
     runningCount: () => 0,
@@ -35,20 +35,25 @@ class FakeShoe implements DriverShoe {
     reset: () => {},
   };
 
-  constructor(cards: number[], cutFrac = 0.75) {
+  constructor(cards: number[], cutFrac?: number) {
     this.queue = [...cards];
     this.total = cards.length;
-    this.cutIndex = Math.floor(cards.length * cutFrac);
+    // the default shoe never auto-ends — a scenario ends only when its test rules a cut (E15)
+    this.cutIndex = cutFrac === undefined ? cards.length + 1 : Math.floor(cards.length * cutFrac);
   }
 
   cut(at: number): void {
-    this.cuts.push(at);
-    for (let i = 0; i < at; i++) this.queue.push(this.queue.shift() as number);
+    // the real shoe's clamp law: 10-90% of the total, and the dead tail rides behind the insertion (E15)
+    const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
+    this.cuts.push(c);
+    for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number);
+    this.cutIndex = this.total - c;
   }
 
   deal(): number {
+    if (this.queue.length === 0) throw new Error("the fake shoe ran dry — size the scenario so its rounds finish");
     this.dealtN++;
-    return this.queue.shift() ?? 0;
+    return this.queue.shift() as number;
   }
 
   remaining(): number {
@@ -60,11 +65,12 @@ class FakeShoe implements DriverShoe {
   }
 
   needsShuffle(): boolean {
-    return this.needsShuffleFlag;
+    return this.needsShuffleFlag || this.dealtN >= this.cutIndex;
   }
 
   shuffle(): void {
     this.needsShuffleFlag = false;
+    this.dealtN = 0; // the real shoe resets pos to 0 — the chain terminates
   }
 
   discard(): void {}
@@ -182,22 +188,38 @@ async function until(pred: () => boolean): Promise<void> {
 const S = (rank: number): number => rank * 4; // a spade of the rank index
 
 describe("the end-of-shoe flow (spec E15)", () => {
+  /** Twelve tens: every hand is 20 v 20 — four cards a round, no dealer draws, no blackjack. */
+  const twelveTens = (): number[] => Array.from({ length: 12 }, () => S(10));
+
   it("the cut mode opens, the player's cut lands on the shoe, dealing resumes", async () => {
-    const t = build(["S"], [S(4), S(4), S(9), S(8), S(4)]);
-    t.port.setCut(13);
+    const t = build(["S"], twelveTens());
+    t.port.setCut(6);
     t.shoe.needsShuffleFlag = true;
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
-    expect(t.port.log).toContain("cutflow 5");
+    expect(t.port.log).toContain("cutflow 12");
     expect(t.controls.modes).toContain("cut");
-    expect(t.shoe.cuts).toEqual([13]);
+    expect(t.shoe.cuts).toEqual([6]); // 6 of 12 — the clamp keeps it, the dead tail rides behind it
+    expect(t.shoe.cutIndex).toBe(6);
     expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // the round played, once, after the flow
   });
 
+  it("the shoe's end flows straight into the ritual — no extra deal press", async () => {
+    // cutIndex 3: round one crosses it, settle chains into the flow, and round two deals itself
+    const t = build(["S"], twelveTens());
+    t.shoe.cutIndex = 3;
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.port.log.filter((l) => l === "begin").length === 2);
+    expect(t.port.log).toContain("cutflow 12");
+    expect(t.controls.modes).toContain("cut");
+    await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle"); // the chain terminated
+    expect(t.port.log.filter((l) => l === "begin").length).toBe(2); // exactly the two rounds — no runaway
+  });
+
   it("the cut card surfacing announces the last hand", async () => {
-    // 6-card shoe, cutIndex 3: the dealt count crosses it mid-round
-    const t = build(["S"], [S(4), S(4), S(9), S(8), S(4), S(5)]);
-    (t.shoe as unknown as { cutIndex: number }).cutIndex = 3;
+    // cutIndex 3: the dealt count crosses it mid-round
+    const t = build(["S"], twelveTens());
+    t.shoe.cutIndex = 3;
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
     expect(t.spoken).toContain("The cut card is out — last hand of the shoe.");

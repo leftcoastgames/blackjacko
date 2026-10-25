@@ -157,6 +157,12 @@ export class RoundDriver {
     this.bankroll += result.net;
     this.deps.port.setBankroll(this.bankroll);
     this.state = "idle";
+    // E15: the shoe's end flows straight into the ritual — no extra deal press;
+    // a rejected chain (an over-dry scenario) stops dealing and says so
+    if (this.shoe.needsShuffle()) {
+      void this.startRound().catch(() => this.deps.announce("The shoe stalled — dealing stopped."));
+      return;
+    }
     this.deps.controls.setMode("idle");
   }
 

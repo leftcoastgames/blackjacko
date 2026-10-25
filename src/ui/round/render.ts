@@ -6,12 +6,13 @@
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { TableLayout } from "../../layout/table.ts";
-import { ANIM, CARD_STACK, FELT, TONYS } from "../../config.ts";
+import { ANIM, CARD_STACK, CEREMONY, FELT, TONYS } from "../../config.ts";
 import { AnimRunner, fade, flash, flip, place } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
-import { deckStack, type StackHandle } from "../cardstack.ts";
+import { deckStack, hiddenSprites, type StackHandle } from "../cardstack.ts";
 import { roundRect, text } from "../kit.ts";
+import { registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
 /** Settlement tints: the flash the line's cards pulse through. */
@@ -27,9 +28,9 @@ const OUTCOME_TINT: Record<LineOutcome, number> = {
   rescue: 0xffffff,
 };
 
-/** The center-screen cut deck: the prompt's big stripes, box, and run metrics. */
+/** The center-screen ceremony deck: real card backs at 1:1, box, and run metrics. */
 interface CenterDeck {
-  sprites: Phaser.GameObjects.Graphics[];
+  sprites: Phaser.GameObjects.Image[];
   x: number;
   y: number;
   w: number;
@@ -55,6 +56,8 @@ export class TableRenderer implements RenderPort {
   private bankroll: number;
   private cutOut = false;
   private revealed = false;
+  /** the shoe's back index — one back per shoe, advanced only when the shuffle starts (spec E15) */
+  private backIdx = 0;
   /** the end-of-shoe flow owns the table while true */
   private cutActive = false;
   private cutSkipAll = false;
@@ -110,7 +113,9 @@ export class TableRenderer implements RenderPort {
 
   /** The count-true deck stack: rebuilt at any size change, eroded per deal. */
   private rebuildStack(): void {
-    if (this.stack) for (const s of this.stack.sprites) s.destroy();
+    // the escaped cut card survives rebuilds while it waits on the floor (spec E15)
+    const escaped = this.cutOut ? this.stack?.cut() : undefined;
+    if (this.stack) for (const s of this.stack.sprites) if (s !== escaped) s.destroy();
     const extent = { x: this.layout.shoe.x, y: this.layout.shoe.y, w: this.layout.shoe.w, h: this.layout.shoe.h + this.layout.deckExtra.h };
     this.stack = deckStack(this.scene, this.deck, extent, {
       id: "live deck stack",
@@ -121,9 +126,19 @@ export class TableRenderer implements RenderPort {
       pen: CARD_STACK.pen,
       max: this.cards,
       perCard: CARD_STACK.deckPx,
+      back: this.backIdx,
     });
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
     for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * 0.25);
+    // while the real cut card waits on the floor, its in-stack twin stays buried
+    if (escaped) this.stack.sprites[this.stack.cutIdx()]?.setVisible(false);
+  }
+
+  /** The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15). */
+  private nextBack(): number {
+    const n = this.deck.backCount;
+    if (n <= 1) return 0;
+    return (this.backIdx + 1 + Math.floor(this.visualRng() * (n - 1))) % n;
   }
 
   /** The shoe stack's position — every card flies from here. */
@@ -277,13 +292,14 @@ export class TableRenderer implements RenderPort {
     this.betLabel = undefined;
   }
 
-  /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion. */
+  /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure. */
   updateCounts(rc: number, tc: number, dealt: number): void {
     this.dealt = dealt;
     this.countText?.setText(`RC ${rc >= 0 ? "+" : ""}${rc} · TC ${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
-    const dealable = Math.round(CARD_STACK.pen * this.cards);
-    if (dealt >= dealable && !this.cutOut) {
+    // the cut card moves the moment erosion exposes it as the deck's top visible sprite (spec E15)
+    const hidden = hiddenSprites(dealt, CARD_STACK.group);
+    if (!this.cutOut && this.stack && hidden >= this.stack.cutIdx()) {
       this.cutOut = true;
       void this.cutCardOut();
     }
@@ -295,14 +311,20 @@ export class TableRenderer implements RenderPort {
     this.bankrollText?.setText(`Bankroll ${units}`);
   }
 
-  /** The cut card slides across the table to the dealer — last hand (idempotent). */
+  /** The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
   async cutCardOut(): Promise<void> {
     if (this.cutOut) return;
     this.cutOut = true;
     const cut = this.stack?.cut();
-    if (!cut) return;
+    const box = this.stack?.cutBox();
+    if (!cut || !box) return;
+    cut.setAngle(90);
+    // the Graphics draws at the top-left origin: after the 90° turn the visual
+    // center sits at (pos.x − box.h/2, pos.y + box.w/2) — solve for the floor spot
     const e = this.layout.deckExtra;
-    const to = { x: e.x + e.w / 2, y: e.y + e.h - this.layout.metrics.cardW * 0.55 };
+    const cx = e.x + e.w / 2;
+    const cy = e.y + e.h - box.w / 2 - 4;
+    const to = { x: cx + box.h / 2, y: cy - box.w / 2 };
     cut.setDepth(4);
     await place(this.runner, cut, { x: cut.x, y: cut.y }, to, ANIM.place);
   }
@@ -314,13 +336,18 @@ export class TableRenderer implements RenderPort {
     this.runner.skip();
   }
 
-  /** The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence. */
+  /** The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut. */
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;
     try {
-      await this.shuffleWaves();
-      if (this.cutSkipAll) return this.finishCut(cards);
+      this.retireStack();
+      this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       const deck = this.spawnCenterDeck();
+      await this.shuffleWaves(deck);
+      if (this.cutSkipAll) {
+        this.teardownCenterDeck(deck);
+        return this.finishCut(cards);
+      }
       this.announce?.("Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.");
       const at = await this.cutPrompt(deck, cards);
       if (this.cutSkipAll) {
@@ -336,9 +363,15 @@ export class TableRenderer implements RenderPort {
       this.cutSkipAll = false;
       this.cutFloat = undefined;
       this.promptSeat = undefined;
+      this.cutOut = false;
       this.dealt = 0;
       this.rebuildStack();
     }
+  }
+
+  /** The home stack stands down — the ceremony deck owns the table until the rebuild. */
+  private retireStack(): void {
+    for (const s of this.stack?.sprites ?? []) s.setVisible(false);
   }
 
   /** The standard half cut — the skip-all path. */
@@ -347,11 +380,10 @@ export class TableRenderer implements RenderPort {
     return Math.round(cards / 2);
   }
 
-  /** One piece: the deck's stripes arc out in seeded waves and return, Z reshuffled. */
-  private async shuffleWaves(): Promise<void> {
-    if (!this.stack) return;
+  /** One piece: the ceremony deck's sprites arc out in seeded waves and return, Z reshuffled every return. */
+  private async shuffleWaves(deck: CenterDeck): Promise<void> {
     this.announce?.("Shuffling the deck.");
-    const sprites = this.stack.sprites;
+    const sprites = deck.sprites;
     const home = sprites.map((s) => ({ x: s.x, y: s.y }));
     const start = this.runner.skipCount;
     for (let w = 0; w < ANIM.cutShuffle.waves; w++) {
@@ -359,9 +391,9 @@ export class TableRenderer implements RenderPort {
       await Promise.all(
         sprites.map((s, i) => {
           const side = i % 2 === 0 ? -1 : 1;
-          const out = { x: home[i].x + side * this.layout.metrics.cardW * (1.2 + this.visualRng()), y: home[i].y - this.layout.metrics.cardH * 0.35 };
+          const out = { x: home[i].x + side * deck.w * (1.2 + this.visualRng()), y: home[i].y - deck.h * 0.35 };
           return place(this.runner, s, home[i], out, ANIM.cutShuffle.hop).then(() => {
-            s.setDepth(-1 - (((i + 3 + w * 4) % sprites.length) * 0.25));
+            s.setDepth(-1 - Math.floor(this.visualRng() * sprites.length) * 0.25);
             return place(this.runner, s, out, home[i], ANIM.cutShuffle.hop);
           });
         }),
@@ -372,30 +404,27 @@ export class TableRenderer implements RenderPort {
     }
   }
 
-  /** The center-screen deck: big card-back stripes for the cut prompt (spec E15). */
+  /** The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15). */
   private spawnCenterDeck(): CenterDeck {
     const l = this.layout;
     const m = l.metrics;
-    const scale = 2.2;
-    const w = m.cardW * scale;
-    const h = m.cardH * scale;
-    const n = this.stack?.sprites.length ?? Math.ceil(this.cards / CARD_STACK.group);
-    const step = Math.max(3, h * 0.03);
+    const w = m.cardW * CEREMONY.scale;
+    const h = m.cardH * CEREMONY.scale;
+    const n = this.cards; // one sprite per real card — identifiably a deck
+    const step = Math.max(2, (h * CEREMONY.runFrac) / (n - 1));
     const x = l.safe.x + (l.safe.w - w) / 2;
     const y = l.safe.y + (l.safe.h - (h + (n - 1) * step)) / 2;
-    const sprites: Phaser.GameObjects.Graphics[] = [];
+    const sprites: Phaser.GameObjects.Image[] = [];
     for (let i = 0; i < n; i++) {
-      // drawn at the origin, placed absolutely — so every later move is a plain setPosition
-      const g = roundRect(this.scene, { x: 0, y: 0, w, h }, {
-        id: `cut deck stripe ${i + 1} of ${n}`,
-        sr: i === 0 ? "The shuffled deck, ready for the cut." : "",
-        color: 0xf3ede1,
-        radius: 10,
+      const b = backSprite(this.scene, this.deck, this.backIdx, { x: 0, y: 0, w, h }, {
+        id: `ceremony deck card ${i + 1} of ${n}`,
+        debug: false,
       });
-      g.setPosition(x, y + (n - 1 - i) * step); // stripe 0 — the next card — on top
-      g.setDepth(-1 - i * 0.25);
-      sprites.push(g);
+      b.setPosition(x + w / 2, y + (n - 1 - i) * step + h / 2); // card 0 — the next card — on top
+      b.setDepth(-1 - i * 0.25);
+      sprites.push(b);
     }
+    registerObject(`ceremony deck card 1 of ${n}`, "deck", "The shuffled deck, ready for the cut.");
     return { sprites, x, y, w, h, step, n };
   }
 
@@ -420,20 +449,21 @@ export class TableRenderer implements RenderPort {
         if (this.cutSkipAll) return finish(Math.round(cards / 2));
         if (e.key === "ArrowUp") {
           e.preventDefault();
-          at = Math.max(lo, at - CARD_STACK.group);
+          at = Math.max(lo, at - 1);
           this.moveCut(floater, deck, at, cards);
           this.announce?.(`Cut position ${at} of ${cards}.`);
         } else if (e.key === "ArrowDown") {
           e.preventDefault();
-          at = Math.min(hi, at + CARD_STACK.group);
+          at = Math.min(hi, at + 1);
           this.moveCut(floater, deck, at, cards);
           this.announce?.(`Cut position ${at} of ${cards}.`);
         } else if (e.key === "Enter") finish(at);
       };
       const onMove = (p: Phaser.Input.Pointer): void => {
         if (this.cutSkipAll) return;
-        at = Math.min(hi, Math.max(lo, Math.round(((p.y - deck.y) / (deck.h + (deck.n - 1) * deck.step)) * cards)));
-        this.moveCut(floater, deck, at, cards);
+        const run = deck.h + (deck.n - 1) * deck.step;
+        at = Math.min(hi, Math.max(lo, Math.round(((p.y - deck.y) / run) * cards)));
+        floater.setPosition(p.x, p.y); // the player carries the card — top edge on the pointer, both axes
       };
       this.promptSeat = () => finish(at);
       window.addEventListener("keydown", onKey);
@@ -468,17 +498,20 @@ export class TableRenderer implements RenderPort {
     f.setDepth(-0.5);
   }
 
-  /** The felt cut: the front part lifts out and slides under; the dealer seats the card at the pen mark; home. */
+  /** The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home. */
   private async playCut(deck: CenterDeck, at: number): Promise<void> {
-    const cutStripe = Math.max(1, Math.round((at / this.cards) * deck.n));
-    const front = deck.sprites.slice(0, cutStripe);
-    const under = deck.y + deck.h + (deck.n - 1) * deck.step + deck.h * 0.3;
+    const front = deck.sprites.slice(0, at); // 1:1 — exactly the cut's sprites
+    // the front part lands directly below the back part: same total footprint, so it always fits
     let s0 = this.runner.skipCount;
     await Promise.all(front.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x + deck.w * 1.5, y: s.y - deck.h * 0.2 }, ANIM.cutSeq.part)));
-    await Promise.all(front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: under + i * deck.step }, ANIM.cutSeq.part)));
+    await Promise.all(
+      front.map((s, i) =>
+        place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: deck.y + (i + (deck.n - at)) * deck.step + deck.h / 2 }, ANIM.cutSeq.part),
+      ),
+    );
     for (const [i, s] of front.entries()) s.setDepth(-30 - i * 0.25);
     if (this.runner.skipCount > s0 || this.cutSkipAll) {
-      for (const [i, s] of front.entries()) s.setPosition(deck.x, under + i * deck.step);
+      for (const [i, s] of front.entries()) s.setPosition(deck.x + deck.w / 2, deck.y + (i + (deck.n - at)) * deck.step + deck.h / 2);
     }
     const f = this.cutFloat;
     if (f) {
@@ -492,7 +525,7 @@ export class TableRenderer implements RenderPort {
     }
     s0 = this.runner.skipCount;
     const home = this.shoePoint();
-    const everything: (Phaser.GameObjects.Graphics)[] = [...deck.sprites, ...(f ? [f] : [])];
+    const everything: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] = [...deck.sprites, ...(f ? [f] : [])];
     await Promise.all(everything.map((s) => place(this.runner, s, { x: s.x, y: s.y }, home, ANIM.cutSeq.ret).then(() => s.destroy())));
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of everything) s.destroy();
   }

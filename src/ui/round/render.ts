@@ -318,13 +318,9 @@ export class TableRenderer implements RenderPort {
     const cut = this.stack?.cut();
     const box = this.stack?.cutBox();
     if (!cut || !box) return;
-    cut.setAngle(90);
-    // the Graphics draws at the top-left origin: after the 90° turn the visual
-    // center sits at (pos.x − box.h/2, pos.y + box.w/2) — solve for the floor spot
+    cut.setAngle(90); // the turn is about the card's own center — it flies sideways, like a cut card
     const e = this.layout.deckExtra;
-    const cx = e.x + e.w / 2;
-    const cy = e.y + e.h - box.w / 2 - 4;
-    const to = { x: cx + box.h / 2, y: cy - box.w / 2 };
+    const to = { x: e.x + e.w / 2, y: e.y + e.h - box.w / 2 - 4 }; // bottom center, resting on the floor
     cut.setDepth(4);
     await place(this.runner, cut, { x: cut.x, y: cut.y }, to, ANIM.place);
   }
@@ -399,6 +395,8 @@ export class TableRenderer implements RenderPort {
         }),
       );
     }
+    // the waves randomize Z mid-shuffle; the deck ends ordered — card 0 (next dealt) renders on top (spec E15)
+    for (const [i, s] of sprites.entries()) s.setDepth(-1 - i * 0.25);
     if (this.runner.skipCount > start || this.cutSkipAll) {
       for (const [i, s] of sprites.entries()) s.setPosition(home[i].x, home[i].y);
     }
@@ -420,7 +418,7 @@ export class TableRenderer implements RenderPort {
         id: `ceremony deck card ${i + 1} of ${n}`,
         debug: false,
       });
-      b.setPosition(x + w / 2, y + (n - 1 - i) * step + h / 2); // card 0 — the next card — on top
+      b.setPosition(x + w / 2, y + (n - 1 - i) * step + h / 2); // shoe orientation: card 0 — the next card — at the bottom, the pile stacked above it
       b.setDepth(-1 - i * 0.25);
       sprites.push(b);
     }
@@ -434,7 +432,7 @@ export class TableRenderer implements RenderPort {
     const hi = Math.floor(cards * 0.9);
     let at = Math.min(hi, Math.max(lo, Math.round(cards / 2)));
     const floater = this.spawnCutCard(deck);
-    this.moveCut(floater, deck, at, cards);
+    this.moveCut(floater, deck, at);
     return new Promise<number>((resolve) => {
       let done = false;
       const finish = (v: number): void => {
@@ -449,20 +447,20 @@ export class TableRenderer implements RenderPort {
         if (this.cutSkipAll) return finish(Math.round(cards / 2));
         if (e.key === "ArrowUp") {
           e.preventDefault();
-          at = Math.max(lo, at - 1);
-          this.moveCut(floater, deck, at, cards);
+          at = Math.min(hi, at + 1); // moving the cut up takes more cards — shoe orientation
+          this.moveCut(floater, deck, at);
           this.announce?.(`Cut position ${at} of ${cards}.`);
         } else if (e.key === "ArrowDown") {
           e.preventDefault();
-          at = Math.min(hi, at + 1);
-          this.moveCut(floater, deck, at, cards);
+          at = Math.max(lo, at - 1);
+          this.moveCut(floater, deck, at);
           this.announce?.(`Cut position ${at} of ${cards}.`);
         } else if (e.key === "Enter") finish(at);
       };
       const onMove = (p: Phaser.Input.Pointer): void => {
         if (this.cutSkipAll) return;
         const run = deck.h + (deck.n - 1) * deck.step;
-        at = Math.min(hi, Math.max(lo, Math.round(((p.y - deck.y) / run) * cards)));
+        at = Math.min(hi, Math.max(lo, Math.round(((deck.y + run - p.y) / run) * cards)));
         floater.setPosition(p.x, p.y); // the player carries the card — top edge on the pointer, both axes
       };
       this.promptSeat = () => finish(at);
@@ -484,38 +482,53 @@ export class TableRenderer implements RenderPort {
     return g;
   }
 
-  /** The floating cut card: its top edge rides the chosen boundary. */
-  private moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number, cards: number): void {
-    f.setPosition(deck.x, deck.y + (at / cards) * (deck.h + (deck.n - 1) * deck.step));
+  /** The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15). */
+  private cutBoundaryY(deck: CenterDeck, at: number): number {
+    const run = deck.h + (deck.n - 1) * deck.step;
+    return deck.y + run * (1 - at / this.cards);
+  }
+
+  /** The floating cut card: snapped, its top edge rides the boundary. */
+  private moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number): void {
+    f.setPosition(deck.x, this.cutBoundaryY(deck, at) - deck.h * 0.62);
   }
 
   /** Seat the floater: top edge on the boundary, sunk into the stack's depth order. */
   private async seatCut(deck: CenterDeck, at: number): Promise<void> {
     const f = this.cutFloat;
     if (!f) return;
-    const boundary = deck.y + (at / this.cards) * (deck.h + (deck.n - 1) * deck.step);
+    const boundary = this.cutBoundaryY(deck, at);
     await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: boundary - deck.h * 0.62 }, ANIM.cutSeq.seat);
     f.setDepth(-0.5);
   }
 
   /** The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home. */
   private async playCut(deck: CenterDeck, at: number): Promise<void> {
-    const front = deck.sprites.slice(0, at); // 1:1 — exactly the cut's sprites
-    // the front part lands directly below the back part: same total footprint, so it always fits
+    const front = deck.sprites.slice(0, at); // 1:1 — the cut's sprites, the shoe's bottom at cards
+    // shoe orientation: the front part is dealt last, so it lands in the TOP region — physically underneath
+    const frontY = (i: number): number => deck.y + (at - 1 - i) * deck.step + deck.h / 2;
     let s0 = this.runner.skipCount;
     await Promise.all(front.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x + deck.w * 1.5, y: s.y - deck.h * 0.2 }, ANIM.cutSeq.part)));
     await Promise.all(
-      front.map((s, i) =>
-        place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: deck.y + (i + (deck.n - at)) * deck.step + deck.h / 2 }, ANIM.cutSeq.part),
-      ),
+      front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: frontY(i) }, ANIM.cutSeq.part)),
     );
     for (const [i, s] of front.entries()) s.setDepth(-30 - i * 0.25);
     if (this.runner.skipCount > s0 || this.cutSkipAll) {
-      for (const [i, s] of front.entries()) s.setPosition(deck.x + deck.w / 2, deck.y + (i + (deck.n - at)) * deck.step + deck.h / 2);
+      for (const [i, s] of front.entries()) s.setPosition(deck.x + deck.w / 2, frontY(i));
+    }
+    // the back part drops by the front's worth: old sprite at lands at the bottom — the new next card
+    const back = deck.sprites.slice(at);
+    const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
+    s0 = this.runner.skipCount;
+    await Promise.all(back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: backY(j) }, ANIM.cutSeq.part)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) {
+      for (const [j, s] of back.entries()) s.setPosition(deck.x + deck.w / 2, backY(j));
     }
     const f = this.cutFloat;
     if (f) {
-      const penY = deck.y + (deck.h + (deck.n - 1) * deck.step) * CARD_STACK.pen - deck.h * 0.5;
+      // the dealer seats the pen mark at its dealing position: cutCardAt cards dealable below it (shoe orientation)
+      const cutCardAt = Math.round(CARD_STACK.pen * this.cards);
+      const penY = deck.y + (deck.n - 1 - cutCardAt) * deck.step - deck.h / 2;
       s0 = this.runner.skipCount;
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: f.y }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: penY }, ANIM.cutSeq.insert);

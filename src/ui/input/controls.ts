@@ -122,10 +122,12 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
   });
 }
 
-/** The mounted bar: mode switching, layout, and teardown. */
+/** The mounted bar: mode switching, layout, command-key lookup, and teardown. */
 export interface ControlsHandle {
   /** Enable exactly the legal actions for a table mode. */
   setMode(mode: ControlMode, legal?: ControlLegality): void;
+  /** True when this key would fire an enabled button right now — commands are not skips. */
+  handles(key: string): boolean;
   /** Position the bar from the solved layout. */
   layout(l: TableLayout): void;
   /** Remove the bar and its keyboard listener. */
@@ -220,6 +222,12 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       mode = m;
       legal = l;
       render();
+    },
+    handles(key: string): boolean {
+      const k = key.toLowerCase();
+      if (k === BOOK.key.toLowerCase()) return true; // the Book never sleeps
+      if (k === "enter" || k === " ") return true; // button activation is a command
+      return resolveButtons(mode, legal).some((b) => b.enabled && b.key.toLowerCase() === k);
     },
     layout(l: TableLayout) {
       const c = l.controls;

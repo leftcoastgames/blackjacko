@@ -88,12 +88,22 @@ export class FeltScene extends Phaser.Scene {
     this.controls.setMode("idle");
     // the live game: renderer, human strategy, driver — the felt comes alive
     if (this.deck && this.layout) {
-      this.render = new TableRenderer(this, this.deck, this.layout, TONYS.bankroll);
-      this.render.setLayout(this.layout);
       const ruleset = blackjackRuleset({ decks: 1 });
+      const seed = sessionSeed();
+      if (DEBUG.replay) console.log("[replay] session seed", seed);
+      this.render = new TableRenderer(
+        this,
+        this.deck,
+        this.layout,
+        TONYS.bankroll,
+        ruleset.decks * 52,
+        (key) => this.controls?.handles(key) ?? false,
+      );
+      this.render.setLayout(this.layout);
       let driver: RoundDriver | undefined;
       const gated: ControlsHandle = {
         setMode: (mode: ControlMode, legal?: ControlLegality) => driver?.promptGate(mode, legal),
+        handles: (key: string) => this.controls?.handles(key) ?? false,
         layout: (l: TableLayout) => this.controls?.layout(l),
         destroy: () => this.controls?.destroy(),
       };
@@ -107,7 +117,7 @@ export class FeltScene extends Phaser.Scene {
         },
         announce,
         ruleset,
-        makeShoe: () => new Shoe(ruleset, deriveStream(sessionSeed(), SHOE_SALT)),
+        makeShoe: () => new Shoe(ruleset, deriveStream(seed, SHOE_SALT)),
         bankroll: TONYS.bankroll,
         betUnits: TONYS.betUnits,
       });

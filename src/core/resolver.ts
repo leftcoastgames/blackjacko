@@ -130,14 +130,17 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const up = shoe.deal();
   const p2 = shoe.deal();
   const hole = shoe.deal();
-  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p1 });
-  emit({ kind: 'card', to: 'dealer', line: 0, role: 'up', card: up });
-  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p2 });
-  emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole' });
   const roundCards: number[] = [p1, up, p2, hole];
   const dealerCards: number[] = [up, hole];
 
-  shoe.count.expose(p1, up, p2);
+  // exposure rides each emit: every card is counted as it becomes visible
+  shoe.count.expose(p1);
+  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p1 });
+  shoe.count.expose(up);
+  emit({ kind: 'card', to: 'dealer', line: 0, role: 'up', card: up });
+  shoe.count.expose(p2);
+  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p2 });
+  emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole' }); // the hole: uncounted until reveal
 
   const upVal = cardFaceValue(up);
   const upIsAce = isAce(up);

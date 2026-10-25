@@ -240,7 +240,7 @@ export function deckStack(
   return {
     sprites,
     setDealt(dealt: number): void {
-      const hidden = hiddenSprites(dealtFrom(opts.pen, opts.max, dealt), CARD_STACK.group);
+      const hidden = hiddenSprites(dealt, CARD_STACK.group);
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder("down", plan.total, i) >= hidden);
     },
     cut(): Phaser.GameObjects.Graphics | null {

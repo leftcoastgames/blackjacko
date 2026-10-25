@@ -652,3 +652,22 @@ The felt comes alive. Three new modules and one core seam amendment:
   buildStack's inverted order (the deck read upside down again); replaced
   with an order-preserving depth band (−1 − i×0.25: top card highest, whole
   stack above the felt, below the live cards).
+- **Addendum 3 (eyeball round, same session):** six nits, all fixed.
+  **Command keys are not skips** — `ControlsHandle.handles(key)` gates the
+  skip listener: D/H/S/P/R/Y/N/B and Enter/Space fire their commands without
+  snapping their own animations; any other input skips. **STACK_DY doubles to
+  0.14** — stacked corner numbers stay clear. **The dealer reveal supersedes
+  the original slide-right ruling:** the up card slides LEFT (toward the
+  discard) and the hole flips where it sits; draws grow right of the hole
+  (toward the shoe). **The counts were reading the future** — rc/tc now
+  snapshot at enqueue (the resolver runs ahead of the pump); the initial
+  deal exposes each card at its emit (coherent per-card counting); and the
+  renderer's home-grown `rc/decks` TC division is replaced by the engine's
+  own `trueCount()` — the UI never recounts (gate law). **The deck's
+  backwards fill** was `setDealt` feeding *dealt* into *dealtFrom* (a
+  remaining-based function) — the direct law is `floor(dealt/group)` — and
+  the stack now builds at the table's true card count (52×decks, not the
+  104 constant), so the cut rides at 75% of a real single deck and the
+  exhaustion slide can actually fire. **The session seed defaults to a
+  fresh random draw per boot** (`?seed=N` still replays); the seed echoes
+  to the replay log. Gate: **175/175 tests**, build clean, purity clean.

@@ -496,47 +496,60 @@ export class TableRenderer implements RenderPort {
     const f = this.cutFloat;
     if (!f) return;
     const boundary = this.cutBoundaryY(deck, at);
-    await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: boundary }, ANIM.cutSeq.seat);
+    await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down
     f.setDepth(-1 - (at - 0.5) * 0.25);
   }
 
-  /** The felt cut: the front part lifts out, drops, and slides under; the dealer seats the card at the pen mark; home. */
+  /** The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. */
   private async playCut(deck: CenterDeck, at: number): Promise<void> {
     const front = deck.sprites.slice(0, at); // 1:1 — the cut's sprites, the shoe's bottom at cards
+    const f = this.cutFloat;
     // shoe orientation: the front part is dealt last, so it lands in the TOP region — physically underneath
     const frontY = (i: number): number => deck.y + (at - 1 - i) * deck.step + deck.h / 2;
-    let s0 = this.runner.skipCount;
-    await Promise.all(front.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x + deck.w * 1.5, y: s.y - deck.h * 0.2 }, ANIM.cutSeq.part)));
-    await Promise.all(
-      front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: frontY(i) }, ANIM.cutSeq.part)),
-    );
-    for (const [i, s] of front.entries()) s.setDepth(-30 - i * 0.25);
-    if (this.runner.skipCount > s0 || this.cutSkipAll) {
-      for (const [i, s] of front.entries()) s.setPosition(deck.x + deck.w / 2, frontY(i));
-    }
-    // the back part drops by the front's worth: old sprite at lands at the bottom — the new next card
     const back = deck.sprites.slice(at);
     const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
+    const sideX = deck.x + deck.w * 1.2;
+    const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
+    // (a) the cut card and the front section slide out to the side — the cut squares to the packet column
+    let s0 = this.runner.skipCount;
+    await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of group) s.setPosition(sideX, s.y);
+    // (b) the packet rises until its bottom clears the stack's top
+    const lift = front[0].y + deck.h / 2 - (deck.y - deck.h * 0.35);
+    const bY = group.map((s) => s.y);
     s0 = this.runner.skipCount;
-    await Promise.all(back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x + deck.w / 2, y: backY(j) }, ANIM.cutSeq.part)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) {
-      for (const [j, s] of back.entries()) s.setPosition(deck.x + deck.w / 2, backY(j));
-    }
-    const f = this.cutFloat;
+    await Promise.all(group.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: bY[i] - lift }, ANIM.cutSeq.part)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const [i, s] of group.entries()) s.setPosition(s.x, bY[i] - lift);
+    // (c) the packet's z drops behind the back section
+    for (const [i, s] of group.entries()) s.setDepth(-20 - i * 0.25);
+    // (c2) the packet slides in line — the back section settles down in the same motion, making room
+    s0 = this.runner.skipCount;
+    await Promise.all([
+      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: frontY(i) }, ANIM.cutSeq.part)),
+      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: backY(j) }, ANIM.cutSeq.part)),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
+    ]);
+    const inLine = (): void => {
+      for (const [i, s] of front.entries()) s.setPosition(deck.x, frontY(i));
+      for (const [j, s] of back.entries()) s.setPosition(deck.x, backY(j));
+      f?.setPosition(deck.x, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) inLine();
     if (f) {
-      // the dealer seats the pen mark at its dealing position: cutCardAt cards dealable below it (shoe orientation)
+      // (d) the cut card slides out to the side a bit — (e) aligns with the cut point — (f) slides in line
       const cutCardAt = Math.round(CARD_STACK.pen * this.cards);
       const penY = deck.y + (deck.n - 1 - cutCardAt) * deck.step - deck.h / 2;
       s0 = this.runner.skipCount;
-      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: f.y }, ANIM.cutSeq.insert);
-      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: penY }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: penY }, ANIM.cutSeq.insert);
-      f.setDepth(0);
+      f.setDepth(-1 - (cutCardAt - 0.5) * 0.25); // interleaved at the pen mark, like the seat law
       if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(deck.x, penY);
     }
+    // the deck flies home
     s0 = this.runner.skipCount;
     const home = this.shoePoint();
-    const everything: (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] = [...deck.sprites, ...(f ? [f] : [])];
+    const everything: Phaser.GameObjects.Image[] = [...deck.sprites, ...(f ? [f] : [])];
     await Promise.all(everything.map((s) => place(this.runner, s, { x: s.x, y: s.y }, home, ANIM.cutSeq.ret).then(() => s.destroy())));
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of everything) s.destroy();
   }

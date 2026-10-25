@@ -766,3 +766,16 @@ interleaved into the deck's order), the pointer carry is bottom-center
 (`y − h/2`), arrows snap the bottom edge to the boundary, and the caption prints.
 Lesson, recorded for the third and last time: **anything that moves is an Image.
 Graphics is for things that stand still.**
+
+### Addendum 10 — batch 2b.5: the cut, dealt like a dealer
+
+The seat sinks **straight down** (x frozen at the cursor's column — the packet's
+sideways move absorbs any drift, per ruling). `playCut` re-choreographed to the
+ruled seven beats: (a) cut card + front section slide out to the side, the cut
+squaring to the packet column; (b) the packet rises till its bottom clears the
+stack; (c) z drops behind the back section; (c2) the packet slides in line while
+the back section settles down in the same motion (card `at` becomes the new
+bottom — the new next card); (d) the cut card alone slides out a bit, riding from
+atop the fresh column (half a card proud); (e) it aligns along the deck to the
+pen mark's dealing position; (f) it seats in line, depth interleaved at the pen.
+Skip tiers unchanged: one generic skip = one beat, D = the standard half cut.

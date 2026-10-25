@@ -482,8 +482,7 @@ export class TableRenderer implements RenderPort {
 
   /** The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15). */
   private cutBoundaryY(deck: CenterDeck, at: number): number {
-    const run = deck.h + (deck.n - 1) * deck.step;
-    return deck.y + run * (1 - at / this.cards);
+    return deck.y + deck.h / 2 + (deck.n - at - 0.5) * deck.step; // the gap between rows at-1 and at, one step per card
   }
 
   /** The floating cut card: snapped, its bottom edge rides the boundary. */
@@ -497,6 +496,8 @@ export class TableRenderer implements RenderPort {
     if (!f) return;
     const boundary = this.cutBoundaryY(deck, at);
     f.setDepth(-1 - (at - 0.5) * zStep(deck.sprites.length)); // inside the deck's order from the first pixel — behind the back section, over the front
+    const cx = deck.x + deck.w / 2;
+    if (Math.abs(f.x - cx) > 0.5) await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: f.y }, ANIM.cutSeq.seat); // square over the gap
     await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down
   }
 
@@ -532,9 +533,16 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
+    // (b2) the packet returns over the deck column at its pulled height — horizontal only
+    s0 = this.runner.skipCount;
+    await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: s.y }, ANIM.cutSeq.part)));
+    const returned = (): void => {
+      for (const s of group) s.setPosition(cx, s.y);
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) returned();
     // (c) the packet's z drops behind the back section, while separated
     for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
-    // (d) the merge: both sections return together, forming the complete deck dead center
+    // (d) the exchange: the front descends and the back rises — vertical only, the deck fusing from both ends
     s0 = this.runner.skipCount;
     await Promise.all([
       ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: frontY(i) }, ANIM.cutSeq.part)),

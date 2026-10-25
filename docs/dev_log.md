@@ -817,3 +817,9 @@ Shell-integration note: the first edit pass silently no-op'd (a stale anchor ass
 **Nit 2:** the pull-apart measured from the wrong edges (packet centers pinned 10px past the top, the back section anchored entirely below the bottom). Now: the packet's **top edge** touches the window top (`safe.y + h/2 + rows`), the back section's **bottom edge** touches the window bottom (anchored on its bottom row), the cut rides half-proud clamped inside. Fully on screen at every resolution, by construction.
 
 **Nit 4:** `ANIM.cutShuffle.hop 110→260`, `cutSeq` doubled (seat 200→420, part 340→680, insert 380→760, ret 360→720). Skip tiers untouched — the impatient road stays fast.
+
+### Addendum 15 — batch 2b.10: the gap and the orthogonal exchange
+
+**Nit 1 (the seat missed the gap):** `cutBoundaryY` descended by `run/n` per card while the actual rows step by `step` — a ~2.2x slope mismatch, so every seated cut drifted from the pointed gap (half a card by mid-deck). The boundary is now the row gap in row units: `deck.y + h/2 + (n − at − 0.5)·step` — one step per card, exact between rows at−1 and at. The arrow snap shares the function, so keyboard cuts were fixed identically. The seat also squares over the column (x → cx) before sinking — orthogonal, landing in the deck, not beside it.
+
+**Nit 2:** the front half's merge was the diagonal — returning from the side and descending in one tween. Split: (b2) the packet returns **over the column** at pulled height (horizontal only), then (d) the exchange — the front **descends**, the back **rises**, vertical only, the deck fusing from both ends. Every movement in the ceremony is now single-axis.

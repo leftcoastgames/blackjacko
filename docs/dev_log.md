@@ -823,3 +823,13 @@ Shell-integration note: the first edit pass silently no-op'd (a stale anchor ass
 **Nit 1 (the seat missed the gap):** `cutBoundaryY` descended by `run/n` per card while the actual rows step by `step` — a ~2.2x slope mismatch, so every seated cut drifted from the pointed gap (half a card by mid-deck). The boundary is now the row gap in row units: `deck.y + h/2 + (n − at − 0.5)·step` — one step per card, exact between rows at−1 and at. The arrow snap shares the function, so keyboard cuts were fixed identically. The seat also squares over the column (x → cx) before sinking — orthogonal, landing in the deck, not beside it.
 
 **Nit 2:** the front half's merge was the diagonal — returning from the side and descending in one tween. Split: (b2) the packet returns **over the column** at pulled height (horizontal only), then (d) the exchange — the front **descends**, the back **rises**, vertical only, the deck fusing from both ends. Every movement in the ceremony is now single-axis.
+
+### Addendum 16 — batch 2b.11: one ruler, real separation, the passing flip, the shrink
+
+**Nit 1:** the carry and the seat used different rulers — the pointer mapped cards linearly across the full 1.8h run while the boundary stepped between row centers (~2.2x finer). onMove now derives `at` by inverting the boundary formula itself: carry, snap, seat, and z all share one ruler, and the cut card's z is the clicked card's depth and the card-on-top's depth, exactly between.
+
+**Nit 2:** the aside was 0.7 card-widths from the deck's centers — 0.3w of horizontal overlap during every vertical move. Now two full card-widths, clamped inside the safe area.
+
+**Nit 3:** the z-drop moved from its old spot (before the exchange) into the passing: (d1) the front sweeps down over the rising back still in front, then (c) at the halfway plane the packet flips behind, then (d2) it settles into its rows. The dealer's tuck.
+
+**Nit 4:** `anim.resize` joins the kit (law-tested: progress + skip); the homecoming flies and shrinks concurrently from 2.2x to the true card footprint, destroying on landing as the real stack takes over.

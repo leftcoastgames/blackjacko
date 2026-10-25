@@ -287,6 +287,7 @@ Builders compose: place, flip, flash, slide — mixed and matched anywhere.
   - `finish(it: Item)` — Complete one item early: apply(1), resolve its promise, drop it.
 - `place(…)` — Fly a drawable from one point to another.
 - `flip(…)` — The ruled flip: the back squashes to a line, the face lerps out — relative to the sprite's own rest scale, one input skips both.
+- `resize(…)` — Tween a drawable's display size from one box to another.
 - `flash(…)` — Pulse a tint over a drawable and settle back to clear.
 - `fade(runner: AnimRunner, d: { setAlpha(n: number)` — Fade a drawable out in place.
 

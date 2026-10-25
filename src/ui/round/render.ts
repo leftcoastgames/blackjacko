@@ -27,6 +27,17 @@ const OUTCOME_TINT: Record<LineOutcome, number> = {
   rescue: 0xffffff,
 };
 
+/** The center-screen cut deck: the prompt's big stripes, box, and run metrics. */
+interface CenterDeck {
+  sprites: Phaser.GameObjects.Graphics[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  step: number;
+  n: number;
+}
+
 /** The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker. */
 export class TableRenderer implements RenderPort {
   private runner: AnimRunner;
@@ -44,6 +55,11 @@ export class TableRenderer implements RenderPort {
   private bankroll: number;
   private cutOut = false;
   private revealed = false;
+  /** the end-of-shoe flow owns the table while true */
+  private cutActive = false;
+  private cutSkipAll = false;
+  private cutFloat?: Phaser.GameObjects.Graphics;
+  private promptSeat?: () => void;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -54,12 +70,19 @@ export class TableRenderer implements RenderPort {
     private readonly cards: number,
     /** when a key IS a command, it is not a skip (spec E14's skip law, refined) */
     private readonly isCommand?: (key: string) => boolean,
+    /** the a11y bridge for the cut flow's own announcements (spec E8) */
+    private readonly announce?: (text: string) => void,
+    /** the decoration stream — the cut choreography's arcs, never the shoe's randomness */
+    private readonly visualRng: () => number = Math.random,
   ) {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
     this.bankroll = bankroll;
     scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
-    scene.input.on("pointerdown", () => this.runner.skip());
+    scene.input.on("pointerdown", () => {
+      if (this.promptSeat) this.promptSeat();
+      else this.runner.skip();
+    });
     window.addEventListener("keydown", (e) => {
       if (!this.isCommand?.(e.key)) this.runner.skip();
     });
@@ -278,16 +301,206 @@ export class TableRenderer implements RenderPort {
     this.cutOut = true;
     const cut = this.stack?.cut();
     if (!cut) return;
-    const d = this.layout.dealer;
-    const to = { x: d.x - this.layout.metrics.cardW * 0.6, y: d.y + d.h / 2 };
+    const e = this.layout.deckExtra;
+    const to = { x: e.x + e.w / 2, y: e.y + e.h - this.layout.metrics.cardW * 0.55 };
     cut.setDepth(4);
     await place(this.runner, cut, { x: cut.x, y: cut.y }, to, ANIM.place);
   }
 
-  /** The shuffle beat: the stack rebuilds fresh, the HUD resets. */
-  async shuffleBeat(): Promise<void> {
-    this.dealt = 0;
-    this.rebuildStack();
+  /** D during the flow: skip everything remaining — the standard half cut applies. */
+  requestCutSkip(): void {
+    if (!this.cutActive) return;
+    this.cutSkipAll = true;
+    this.runner.skip();
+  }
+
+  /** The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence. */
+  async cutFlow(cards: number): Promise<number> {
+    this.cutActive = true;
+    try {
+      await this.shuffleWaves();
+      if (this.cutSkipAll) return this.finishCut(cards);
+      const deck = this.spawnCenterDeck();
+      this.announce?.("Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.");
+      const at = await this.cutPrompt(deck, cards);
+      if (this.cutSkipAll) {
+        this.teardownCenterDeck(deck);
+        return this.finishCut(cards);
+      }
+      await this.seatCut(deck, at);
+      await this.playCut(deck, at);
+      this.announce?.(`Cut set. ${cards - at} cards before the shuffle.`);
+      return at;
+    } finally {
+      this.cutActive = false;
+      this.cutSkipAll = false;
+      this.cutFloat = undefined;
+      this.promptSeat = undefined;
+      this.dealt = 0;
+      this.rebuildStack();
+    }
+  }
+
+  /** The standard half cut — the skip-all path. */
+  private finishCut(cards: number): number {
+    this.announce?.("Standard cut. Dealing resumes.");
+    return Math.round(cards / 2);
+  }
+
+  /** One piece: the deck's stripes arc out in seeded waves and return, Z reshuffled. */
+  private async shuffleWaves(): Promise<void> {
+    if (!this.stack) return;
+    this.announce?.("Shuffling the deck.");
+    const sprites = this.stack.sprites;
+    const home = sprites.map((s) => ({ x: s.x, y: s.y }));
+    const start = this.runner.skipCount;
+    for (let w = 0; w < ANIM.cutShuffle.waves; w++) {
+      if (this.cutSkipAll || this.runner.skipCount > start) break;
+      await Promise.all(
+        sprites.map((s, i) => {
+          const side = i % 2 === 0 ? -1 : 1;
+          const out = { x: home[i].x + side * this.layout.metrics.cardW * (1.2 + this.visualRng()), y: home[i].y - this.layout.metrics.cardH * 0.35 };
+          return place(this.runner, s, home[i], out, ANIM.cutShuffle.hop).then(() => {
+            s.setDepth(-1 - (((i + 3 + w * 4) % sprites.length) * 0.25));
+            return place(this.runner, s, out, home[i], ANIM.cutShuffle.hop);
+          });
+        }),
+      );
+    }
+    if (this.runner.skipCount > start || this.cutSkipAll) {
+      for (const [i, s] of sprites.entries()) s.setPosition(home[i].x, home[i].y);
+    }
+  }
+
+  /** The center-screen deck: big card-back stripes for the cut prompt (spec E15). */
+  private spawnCenterDeck(): CenterDeck {
+    const l = this.layout;
+    const m = l.metrics;
+    const scale = 2.2;
+    const w = m.cardW * scale;
+    const h = m.cardH * scale;
+    const n = this.stack?.sprites.length ?? Math.ceil(this.cards / CARD_STACK.group);
+    const step = Math.max(3, h * 0.03);
+    const x = l.safe.x + (l.safe.w - w) / 2;
+    const y = l.safe.y + (l.safe.h - (h + (n - 1) * step)) / 2;
+    const sprites: Phaser.GameObjects.Graphics[] = [];
+    for (let i = 0; i < n; i++) {
+      // drawn at the origin, placed absolutely — so every later move is a plain setPosition
+      const g = roundRect(this.scene, { x: 0, y: 0, w, h }, {
+        id: `cut deck stripe ${i + 1} of ${n}`,
+        sr: i === 0 ? "The shuffled deck, ready for the cut." : "",
+        color: 0xf3ede1,
+        radius: 10,
+      });
+      g.setPosition(x, y + (n - 1 - i) * step); // stripe 0 — the next card — on top
+      g.setDepth(-1 - i * 0.25);
+      sprites.push(g);
+    }
+    return { sprites, x, y, w, h, step, n };
+  }
+
+  /** The prompt: carry the red card (top edge on the pointer); click or Enter seats it. */
+  private cutPrompt(deck: CenterDeck, cards: number): Promise<number> {
+    const lo = Math.ceil(cards * 0.1);
+    const hi = Math.floor(cards * 0.9);
+    let at = Math.min(hi, Math.max(lo, Math.round(cards / 2)));
+    const floater = this.spawnCutCard(deck);
+    this.moveCut(floater, deck, at, cards);
+    return new Promise<number>((resolve) => {
+      let done = false;
+      const finish = (v: number): void => {
+        if (done) return;
+        done = true;
+        this.promptSeat = undefined;
+        window.removeEventListener("keydown", onKey);
+        this.scene.input.off("pointermove", onMove);
+        resolve(v);
+      };
+      const onKey = (e: KeyboardEvent): void => {
+        if (this.cutSkipAll) return finish(Math.round(cards / 2));
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          at = Math.max(lo, at - CARD_STACK.group);
+          this.moveCut(floater, deck, at, cards);
+          this.announce?.(`Cut position ${at} of ${cards}.`);
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          at = Math.min(hi, at + CARD_STACK.group);
+          this.moveCut(floater, deck, at, cards);
+          this.announce?.(`Cut position ${at} of ${cards}.`);
+        } else if (e.key === "Enter") finish(at);
+      };
+      const onMove = (p: Phaser.Input.Pointer): void => {
+        if (this.cutSkipAll) return;
+        at = Math.min(hi, Math.max(lo, Math.round(((p.y - deck.y) / (deck.h + (deck.n - 1) * deck.step)) * cards)));
+        this.moveCut(floater, deck, at, cards);
+      };
+      this.promptSeat = () => finish(at);
+      window.addEventListener("keydown", onKey);
+      this.scene.input.on("pointermove", onMove);
+    });
+  }
+
+  /** The red card's floater: drawn at the origin, placed by the cut position. */
+  private spawnCutCard(deck: CenterDeck): Phaser.GameObjects.Graphics {
+    const g = roundRect(this.scene, { x: 0, y: 0, w: deck.w, h: deck.h }, {
+      id: "the player's cut card",
+      sr: "The cut card — where the shoe stops.",
+      color: 0xc8102e,
+      radius: 12,
+    });
+    g.setDepth(50);
+    this.cutFloat = g;
+    return g;
+  }
+
+  /** The floating cut card: its top edge rides the chosen boundary. */
+  private moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number, cards: number): void {
+    f.setPosition(deck.x, deck.y + (at / cards) * (deck.h + (deck.n - 1) * deck.step));
+  }
+
+  /** Seat the floater: top edge on the boundary, sunk into the stack's depth order. */
+  private async seatCut(deck: CenterDeck, at: number): Promise<void> {
+    const f = this.cutFloat;
+    if (!f) return;
+    const boundary = deck.y + (at / this.cards) * (deck.h + (deck.n - 1) * deck.step);
+    await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: boundary - deck.h * 0.62 }, ANIM.cutSeq.seat);
+    f.setDepth(-0.5);
+  }
+
+  /** The felt cut: the front part lifts out and slides under; the dealer seats the card at the pen mark; home. */
+  private async playCut(deck: CenterDeck, at: number): Promise<void> {
+    const cutStripe = Math.max(1, Math.round((at / this.cards) * deck.n));
+    const front = deck.sprites.slice(0, cutStripe);
+    const under = deck.y + deck.h + (deck.n - 1) * deck.step + deck.h * 0.3;
+    let s0 = this.runner.skipCount;
+    await Promise.all(front.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x + deck.w * 1.5, y: s.y - deck.h * 0.2 }, ANIM.cutSeq.part)));
+    await Promise.all(front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: under + i * deck.step }, ANIM.cutSeq.part)));
+    for (const [i, s] of front.entries()) s.setDepth(-30 - i * 0.25);
+    if (this.runner.skipCount > s0 || this.cutSkipAll) {
+      for (const [i, s] of front.entries()) s.setPosition(deck.x, under + i * deck.step);
+    }
+    const f = this.cutFloat;
+    if (f) {
+      const penY = deck.y + (deck.h + (deck.n - 1) * deck.step) * CARD_STACK.pen - deck.h * 0.5;
+      s0 = this.runner.skipCount;
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: f.y }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.7, y: penY }, ANIM.cutSeq.insert);
+      await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: penY }, ANIM.cutSeq.insert);
+      f.setDepth(0);
+      if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(deck.x, penY);
+    }
+    s0 = this.runner.skipCount;
+    const home = this.shoePoint();
+    const everything: (Phaser.GameObjects.Graphics)[] = [...deck.sprites, ...(f ? [f] : [])];
+    await Promise.all(everything.map((s) => place(this.runner, s, { x: s.x, y: s.y }, home, ANIM.cutSeq.ret).then(() => s.destroy())));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of everything) s.destroy();
+  }
+
+  /** Drop the prompt's deck without ceremony (the skip-all path). */
+  private teardownCenterDeck(deck: CenterDeck): void {
+    for (const s of deck.sprites) s.destroy();
+    this.cutFloat?.destroy();
   }
 
   /** Place one dealer sprite at its choreographed spot for its role index. */

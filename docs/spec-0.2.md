@@ -583,3 +583,28 @@ and made unconditional.
   top DOM layer** (z 90). **Table rules ("S17 · Blackjacks Pay 3:2")
   center on deck extra's floor** — the third floor readout, config-driven
   until batch 2 derives them from the live ruleset.
+
+**E15 — The cut, the shuffle, and the player's hand (ruled with FELT pt4
+batch 2b):**
+
+1. **The cut card is the pen made physical.** The cut card sits at
+   `cutIndex = round(pen × total)` — the house's insertion, never the player's
+   to choose. The shoe ends when the cut card surfaces; a round in flight
+   completes first.
+2. **The player's cut is rotation only.** `Shoe.cut(at)` moves the `at` cards
+   in front of the cut to the back, in order; the card directly after the cut
+   card deals first. The cut chooses *which* cards play, never *how many*.
+   Clamped to 10–90% of the shoe; a fresh-shoe act; player input, not
+   randomness — the seeded replay law holds (a replay includes the cut).
+3. **The flow on the felt:** the cut surfaces → "last hand" announced, the red
+   card slides sideways to the bottom of deck extra → after the final settle:
+   the shuffle animation (seeded arcs, Z reshuffled, ~1s) → the deck draws to
+   center-screen enlarged → the player carries the red cut card (top edge on
+   the pointer; arrows step it, each step announced) → click/Enter seats it
+   into the stack → the front part lifts out, drops, and slides underneath —
+   the rotation applied to the sim as it settles → the dealer slides the cut
+   card out, tracks it to the pen mark, seats it → the deck returns to its
+   zone at true size → dealing resumes.
+4. **Skip tiers:** the generic skip ends one piece; D (Standard Cut) skips the
+   entire sequence and applies the halfway cut.
+5. **The standard cut is exactly 50%.** Deterministic.

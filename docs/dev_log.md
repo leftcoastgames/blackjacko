@@ -671,3 +671,9 @@ The felt comes alive. Three new modules and one core seam amendment:
   exhaustion slide can actually fire. **The session seed defaults to a
   fresh random draw per boot** (`?seed=N` still replays); the seed echoes
   to the replay log. Gate: **175/175 tests**, build clean, purity clean.
+- **Addendum 4 (eyeball round, same session):** the dealer reveal is now the
+  ruled three-beat: **the up card shifts left one position, then the hole
+  flips in place, then hits land right of the hole.** Addendum 3 *claimed*
+  this slide-left but the code never changed — dealerPoint still grew right;
+  owned here. The reveal is also now **sequential** (slide completes before
+  the flip begins), not concurrent.

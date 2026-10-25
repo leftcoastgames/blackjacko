@@ -435,11 +435,11 @@ engine, and every animation through the skippable runner.
   - `rebuildStack()` — The count-true deck stack: rebuilt at any size change, eroded per deal.
   - `shoePoint()` — The shoe stack's position — every card flies from here.
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's center, stacked by the alternating-corner law.
-  - `dealerPoint(index: number)` — A dealer card's position: slot 0 holds the hole, later cards grow right.
+  - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
   - `beginRound()` — A round begins: the bet marker shows the fixed unit on the first spot.
   - `dealCard(…)` — Deal one card into its choreographed spot.
-  - `revealHole(card: number)` — The hole flips face-up and the up card slides aside — the ruled reveal.
+  - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
   - `createLine()` — A split: the band re-solves, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `endRound()` — The round's cards sweep to the discard tray and go out.

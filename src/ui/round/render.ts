@@ -117,13 +117,17 @@ export class TableRenderer implements RenderPort {
     return { x, y };
   }
 
-  /** A dealer card's position: slot 0 holds the hole, later cards grow right. */
+  /** A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right. */
   private dealerPoint(index: number): { x: number; y: number } {
     const d = this.layout.dealer;
     const m = this.layout.metrics;
-    const n = Math.max(this.dealerCards.length + 1, index + 1);
-    const pitch = n > 1 ? Math.min(m.cardW + m.dealerGap, (d.w + this.layout.countHud.w - m.cardW) / (n - 1)) : 0;
-    return { x: d.x + m.cardW / 2 + index * pitch, y: d.y + (d.h - m.cardH) / 2 };
+    const y = d.y + (d.h - m.cardH) / 2;
+    const base = d.x + m.cardW / 2; // the hole's seat — it never moves
+    if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, to the left
+    const hits = Math.max(1, this.dealerCards.length - 1);
+    const span = d.w + this.layout.countHud.w - m.cardW * 1.5;
+    const pitch = Math.min(m.cardW + m.dealerGap, Math.max(0, span) / hits);
+    return { x: base + (index - 1) * pitch, y };
   }
 
   /** Hand the renderer a fresh solve; every later placement uses it. */
@@ -198,20 +202,19 @@ export class TableRenderer implements RenderPort {
     await place(this.runner, face, from, to, ANIM.place);
   }
 
-  /** The hole flips face-up and the up card slides aside — the ruled reveal. */
+  /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place. */
   async revealHole(card: number): Promise<void> {
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
     const up = this.dealerCards[1];
-    const slide = up
-      ? place(this.runner, up, { x: up.x, y: up.y }, this.dealerPoint(1), ANIM.place)
-      : Promise.resolve();
+    if (up) {
+      await place(this.runner, up, { x: up.x, y: up.y }, this.dealerPoint(1), ANIM.place);
+    }
     await flip(this.runner, hole, () => {
       hole.setTexture(frame.key);
       hole.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
     }, ANIM.flip);
-    await slide;
   }
 
   /** A split: the band re-solves, the cards resize and re-place. */

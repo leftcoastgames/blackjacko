@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD_STACK, CEREMONY, FELT, TONYS } from "../../config.ts";
-import { AnimRunner, fade, flash, flip, place } from "../anim.ts";
+import { AnimRunner, fade, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
@@ -459,8 +459,8 @@ export class TableRenderer implements RenderPort {
       };
       const onMove = (p: Phaser.Input.Pointer): void => {
         if (this.cutSkipAll) return;
-        const run = deck.h + (deck.n - 1) * deck.step;
-        at = Math.min(hi, Math.max(lo, Math.round(((deck.y + run - p.y) / run) * cards)));
+        // the same ruler the seat uses: invert the boundary formula — the gap the pointer is over
+        at = Math.min(hi, Math.max(lo, Math.round(deck.n - 0.5 - (p.y - deck.y - deck.h / 2) / deck.step)));
         floater.setPosition(p.x, p.y - deck.h / 2); // the player carries the card — bottom-center on the pointer
       };
       this.promptSeat = () => finish(at);
@@ -509,9 +509,9 @@ export class TableRenderer implements RenderPort {
     const frontY = (i: number): number => deck.y + (at - 1 - i) * deck.step + deck.h / 2;
     const back = deck.sprites.slice(at);
     const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
-    const sideX = deck.x + deck.w * 1.2;
     const cx = deck.x + deck.w / 2; // every return target is the box's center column — the deck forms dead center (E15)
     const safe = this.layout.safe;
+    const sideX = Math.min(cx + deck.w * 2, safe.x + safe.w - deck.w / 2 - 8); // two card-widths of air, clamped inside the window
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
     // (a) the cut card and the front section slide out to the side — the cut squares to the packet column
     let s0 = this.runner.skipCount;
@@ -540,9 +540,25 @@ export class TableRenderer implements RenderPort {
       for (const s of group) s.setPosition(cx, s.y);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) returned();
-    // (c) the packet's z drops behind the back section, while separated
-    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
     // (d) the exchange: the front descends and the back rises — vertical only, the deck fusing from both ends
+    s0 = this.runner.skipCount;
+    const half = ANIM.cutSeq.part / 2;
+    // (d1) the front descends halfway — sweeping down OVER the rising back, still in front
+    await Promise.all([
+      ...front.map((s, i) =>
+        place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: (pulledFrontY(i) + frontY(i)) / 2 }, half)),
+      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: backY(j) }, ANIM.cutSeq.part)),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: (pulledFrontY(0) - deck.h * 0.62 + (deck.y - deck.h / 2)) / 2 }, half)] : []),
+    ]);
+    const halfway = (): void => {
+      for (const [i, s] of front.entries()) s.setPosition(cx, (pulledFrontY(i) + frontY(i)) / 2);
+      for (const [j, s] of back.entries()) s.setPosition(cx, backY(j));
+      f?.setPosition(cx, (pulledFrontY(0) - deck.h * 0.62 + (deck.y - deck.h / 2)) / 2);
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) halfway();
+    // (c) at the pass: the packet's z drops behind the back section
+    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
+    // (d2) the front settles into its top rows, now behind
     s0 = this.runner.skipCount;
     await Promise.all([
       ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: frontY(i) }, ANIM.cutSeq.part)),
@@ -572,8 +588,16 @@ export class TableRenderer implements RenderPort {
     // the deck flies home
     s0 = this.runner.skipCount;
     const home = this.shoePoint();
+    const foot = { w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     const everything: Phaser.GameObjects.Image[] = [...deck.sprites, ...(f ? [f] : [])];
-    await Promise.all(everything.map((s) => place(this.runner, s, { x: s.x, y: s.y }, home, ANIM.cutSeq.ret).then(() => s.destroy())));
+    await Promise.all(
+      everything.map((s) =>
+        Promise.all([
+          place(this.runner, s, { x: s.x, y: s.y }, home, ANIM.cutSeq.ret),
+          resize(this.runner, s, { w: s.displayWidth, h: s.displayHeight }, foot, ANIM.cutSeq.ret),
+        ]).then(() => s.destroy()),
+      ),
+    );
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of everything) s.destroy();
   }
 

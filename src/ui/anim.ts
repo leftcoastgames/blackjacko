@@ -118,6 +118,27 @@ export function flip(
   }, easeInOutSine);
 }
 
+/** A resizable: anything with a display size. */
+export interface Resizable {
+  setDisplaySize(w: number, h: number): void;
+  displayWidth: number;
+  displayHeight: number;
+}
+
+/** Tween a drawable's display size from one box to another. */
+export function resize(
+  runner: AnimRunner,
+  d: Resizable,
+  from: { w: number; h: number },
+  to: { w: number; h: number },
+  ms: number,
+): Promise<void> {
+  d.setDisplaySize(from.w, from.h);
+  return runner.add(ms, (k) => {
+    d.setDisplaySize(from.w + (to.w - from.w) * k, from.h + (to.h - from.h) * k);
+  }, easeInOutSine);
+}
+
 /** Pulse a tint over a drawable and settle back to clear. */
 export function flash(
   runner: AnimRunner,

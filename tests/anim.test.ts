@@ -4,7 +4,7 @@
  * end state — one input, everything landed.
  */
 import { describe, it, expect } from "vitest";
-import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade } from "../src/ui/anim.ts";
+import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize } from "../src/ui/anim.ts";
 
 /** A runner on a manual clock. */
 function makeRunner(t: { now: number }): { runner: AnimRunner; advance: (ms: number) => void } {
@@ -109,5 +109,31 @@ describe("the builders", () => {
     advance(100);
     await done;
     expect(alpha).toBe(0);
+  });
+});
+describe("resize — the homecoming shrink", () => {
+  it("tweens the display size from one box to the other, skipping to the end", async () => {
+    const t = { now: 0 };
+    const { runner, advance } = makeRunner(t);
+    const d = { w: 0, h: 0, setDisplaySize(w: number, h: number): void { this.w = w; this.h = h; }, displayWidth: 200, displayHeight: 280 };
+    const done = resize(runner, d, { w: 200, h: 280 }, { w: 100, h: 140 }, 400);
+    advance(200);
+    expect(d.w).toBeCloseTo(150, 5);
+    expect(d.h).toBeCloseTo(210, 5);
+    advance(200);
+    await done;
+    expect(d.w).toBe(100);
+    expect(d.h).toBe(140);
+  });
+
+  it("a generic skip snaps the size to its end", () => {
+    const t = { now: 0 };
+    const { runner, advance } = makeRunner(t);
+    const d = { w: 0, h: 0, setDisplaySize(w: number, h: number): void { this.w = w; this.h = h; }, displayWidth: 200, displayHeight: 280 };
+    void resize(runner, d, { w: 200, h: 280 }, { w: 100, h: 140 }, 400);
+    advance(50);
+    runner.skip();
+    expect(d.w).toBe(100);
+    expect(d.h).toBe(140);
   });
 });

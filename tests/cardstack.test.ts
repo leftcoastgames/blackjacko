@@ -12,6 +12,7 @@ import {
   dealtOrder,
   stackPlan,
   hiddenSprites,
+  zStep,
   dealtFrom,
   fitFootprint,
 } from "../src/ui/cardstack.ts";
@@ -193,5 +194,22 @@ describe("fitFootprint — the card-size-first footprint law", () => {
     expect(f.clamped).toBe(true);
     expect(f.box.h).toBeLessThanOrEqual(120);
     expect(f.start + f.box.h / 2 + 140).toBeLessThanOrEqual(120 + 0.01);
+  });
+});
+
+describe("zStep — the stack z-band scales to fit above the felt", () => {
+  it("caps at the familiar quarter-step for small stacks", () => {
+    expect(zStep(13)).toBe(0.25);
+    expect(zStep(1)).toBe(0.25);
+  });
+  it("shrinks with deck size so any count stays inside the band", () => {
+    expect(zStep(52)).toBeCloseTo(8 / 53, 6);
+    expect(zStep(104)).toBeCloseTo(8 / 105, 6);
+  });
+  it("keeps the whole band above the felt for every deck size we will ever draw", () => {
+    for (const n of [13, 26, 52, 104, 208, 416]) {
+      const lowest = -1 - (n - 1) * zStep(n);
+      expect(lowest).toBeGreaterThan(-9);
+    }
   });
 });

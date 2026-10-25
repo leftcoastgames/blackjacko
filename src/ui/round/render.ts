@@ -10,7 +10,7 @@ import { ANIM, CARD_STACK, CEREMONY, FELT, TONYS } from "../../config.ts";
 import { AnimRunner, fade, flash, flip, place } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
-import { deckStack, hiddenSprites, type StackHandle } from "../cardstack.ts";
+import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
 import { cutCard, roundRect, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
@@ -129,7 +129,7 @@ export class TableRenderer implements RenderPort {
       back: this.backIdx,
     });
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
-    for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * 0.25);
+    for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * zStep(this.stack.sprites.length));
     // while the real cut card waits on the floor, its in-stack twin stays buried
     if (escaped) this.stack.sprites[this.stack.cutIdx()]?.setVisible(false);
   }
@@ -389,14 +389,14 @@ export class TableRenderer implements RenderPort {
           const side = i % 2 === 0 ? -1 : 1;
           const out = { x: home[i].x + side * deck.w * (1.2 + this.visualRng()), y: home[i].y - deck.h * 0.35 };
           return place(this.runner, s, home[i], out, ANIM.cutShuffle.hop).then(() => {
-            s.setDepth(-1 - Math.floor(this.visualRng() * sprites.length) * 0.25);
+            s.setDepth(-1 - Math.floor(this.visualRng() * sprites.length) * zStep(sprites.length));
             return place(this.runner, s, out, home[i], ANIM.cutShuffle.hop);
           });
         }),
       );
     }
     // the waves randomize Z mid-shuffle; the deck ends ordered — card 0 (next dealt) renders on top (spec E15)
-    for (const [i, s] of sprites.entries()) s.setDepth(-1 - i * 0.25);
+    for (const [i, s] of sprites.entries()) s.setDepth(-1 - i * zStep(sprites.length));
     if (this.runner.skipCount > start || this.cutSkipAll) {
       for (const [i, s] of sprites.entries()) s.setPosition(home[i].x, home[i].y);
     }
@@ -419,7 +419,7 @@ export class TableRenderer implements RenderPort {
         debug: false,
       });
       b.setPosition(x + w / 2, y + (n - 1 - i) * step + h / 2); // shoe orientation: card 0 — the next card — at the bottom, the pile stacked above it
-      b.setDepth(-1 - i * 0.25);
+      b.setDepth(-1 - i * zStep(n));
       sprites.push(b);
     }
     registerObject(`ceremony deck card 1 of ${n}`, "deck", "The shuffled deck, ready for the cut.");
@@ -496,7 +496,7 @@ export class TableRenderer implements RenderPort {
     const f = this.cutFloat;
     if (!f) return;
     const boundary = this.cutBoundaryY(deck, at);
-    f.setDepth(-1 - (at - 0.5) * 0.25); // inside the deck's order from the first pixel — behind the back section, over the front
+    f.setDepth(-1 - (at - 0.5) * zStep(deck.sprites.length)); // inside the deck's order from the first pixel — behind the back section, over the front
     await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down
   }
 
@@ -526,7 +526,7 @@ export class TableRenderer implements RenderPort {
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) risen();
     // (c) the packet's z drops behind the back section
-    for (const [i, s] of group.entries()) s.setDepth(-20 - i * 0.25);
+    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
     // (c2) the packet slides in line horizontally — the back section settles down the same distance, making room
     s0 = this.runner.skipCount;
     await Promise.all([
@@ -548,7 +548,7 @@ export class TableRenderer implements RenderPort {
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: penY }, ANIM.cutSeq.insert);
-      f.setDepth(-1 - (cutCardAt - 0.5) * 0.25); // interleaved at the pen mark, like the seat law
+      f.setDepth(-1 - (cutCardAt - 0.5) * zStep(deck.sprites.length)); // interleaved at the pen mark, like the seat law
       if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(deck.x, penY);
     }
     // the deck flies home

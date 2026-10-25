@@ -809,3 +809,11 @@ Shell-integration note: the first edit pass silently no-op'd (a stale anchor ass
 **Nit 1 (felt behind wood):** 2b.7's depth edit hit the wrong object — `paintCutIn`'s shadow carried the old `setDepth(-9)`, so the *shadow* went to −100 while the wood canvas kept its call-site depth (−12) above the new felt (−50). Correct stack now: live cards 0–4 · stack bands (−9,−1] · shadow **−49** (back on the cloth's edge, where it had silently vanished from) · felt −50 · wood **−100**. Three depth lines, one per object, each commented at its site.
 
 **Nit 2 (the split-cut):** playCut's middle beats replaced — (b) pull apart: the packet hangs from the safe top, the back section from the safe bottom; (c) z behind, while separated; (d) the merge: both sections return together to the canonical post-cut rows. Also fixed the real "down-left": the back section's return target was bare `deck.x` — the box's *left edge*, half a card left of the sprite-center column — and the pen seat used `−h/2` where the row center is `+h/2`. Every return target now derives from `cx = deck.x + w/2` and center-of-row arithmetic; the deck forms dead center by construction.
+
+### Addendum 14 — batch 2b.9: pacing, staying on screen, and the re-band law
+
+**Nits 1+3 (one disease):** after the merge, the rotated deck's z-band was never re-set — the back section still carried original-index depths and the packet sat in its flat behind-band, so the pen interleave landed "correct" among the wrong rows and blipped. **Law: the deck re-bands by dealing order at the merge** (`front i → row n−at+i`, `back j → row j`, all at `zStep(n)`), and the pen interleave is set **before** any movement of beat (f) — the card rides at its final depth. Same apply-state-at-the-start principle as the sink fix.
+
+**Nit 2:** the pull-apart measured from the wrong edges (packet centers pinned 10px past the top, the back section anchored entirely below the bottom). Now: the packet's **top edge** touches the window top (`safe.y + h/2 + rows`), the back section's **bottom edge** touches the window bottom (anchored on its bottom row), the cut rides half-proud clamped inside. Fully on screen at every resolution, by construction.
+
+**Nit 4:** `ANIM.cutShuffle.hop 110→260`, `cutSeq` doubled (seat 200→420, part 340→680, insert 380→760, ret 360→720). Skip tiers untouched — the impatient road stays fast.

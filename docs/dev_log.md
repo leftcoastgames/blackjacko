@@ -742,3 +742,27 @@ Three ceremony corrections (`cardstack.ts`, `render.ts`):
 1. **The cut card moves like every other card** — root: the stack's cut Graphics drew at local (0,0), giving it a top-left pivot while every back sprite pivots at its center; the slide-out compensated with pivot-offset math that was technically right and mechanically wrong. The card now draws **centered on its pivot** (local −w/2,−h/2), positions by center like every sprite, and the slide is a plain center-to-center `place` — bottom center of deck extra, `setAngle(90)` about its own center. The whole pivot-compensation class is dead.
 2. **The Z order stayed scrambled after the shuffle** — the waves randomized depth on every return and nothing restored it. The deck now ends ordered the instant the waves finish (card 0's depth highest), random only mid-shuffle.
 3. **The ceremony deck reads in shoe orientation** — card 0 (next dealt) sits at the BOTTOM of the visual, the pile stacked above it; the spawn math already did this (the comment claimed the opposite — fixed). The boundary math did not: the pointer mapping, the arrow directions (ArrowUp now takes more cards), the seat, the under-slide (the front part lands in the TOP region — dealt last, physically underneath), the back part's drop (old sprite at lands at the bottom — the new next card), and the dealer's pen seat (at the pen mark's dealing position, dealable mass below it) all now follow the orientation. One home: `cutBoundaryY`.
+
+### Addendum 9 — batch 2b.3/2b.4: the cut card becomes a real card
+
+**Owned, in order of shame:** (1) the 2b.3 fix — guard removal, hover geometry, the
+"Cut the cards." caption — was planned and then **never landed**; the interrupted turn
+left every claim unexecuted, and the eyeball caught all three symptoms still alive.
+(2) The disappearing card: the self-canceling guard (`updateCounts` sets `cutOut`,
+`cutCardOut`'s first line read it and quit) meant the flight never ran, and erosion
+quietly hid the in-place sprite four cards later. (3) The pivot disease, third bite:
+the ritual floater was a **second** Graphics drawn at local (0,0) — top-left pivot —
+so "bottom-center on the cursor" and "sink down into the deck" were geometrically
+impossible in its frame.
+
+**The terminal fix:** the cut card is no longer a Graphics anywhere. `kit.cutCard`
+bakes the red rounded rect into a canvas texture **once** and returns an ordinary
+Image — origin 0.5, position = center, `setDisplaySize`, `place()`, `setAngle` —
+the exact movement law of every card on the felt (the explanation the eyeball
+demanded, now enforced by construction). The stack's in-stack cut, the ritual
+floater, and every future cut visual share the texture; rows wear it rotated like
+the backs. The seat now sinks center-to-boundary (`setDepth(−1−(at−0.5)·0.25)` —
+interleaved into the deck's order), the pointer carry is bottom-center
+(`y − h/2`), arrows snap the bottom edge to the boundary, and the caption prints.
+Lesson, recorded for the third and last time: **anything that moves is an Image.
+Graphics is for things that stand still.**

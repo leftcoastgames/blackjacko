@@ -600,11 +600,18 @@ batch 2b):**
    card slides sideways to the bottom of deck extra → after the final settle:
    the shuffle animation (seeded arcs, Z reshuffled, ~1s) → the deck draws to
    center-screen enlarged → the player carries the red cut card (top edge on
-   the pointer; arrows step it, each step announced) → click/Enter seats it
-   into the stack → the front part lifts out, drops, and slides underneath —
+   the pointer, bottom-center on the cursor; arrows step it, each step
+   announced) → click/Enter sinks it down into the stack → the front part
+   lifts out, drops, and slides underneath —
    the rotation applied to the sim as it settles → the dealer slides the cut
    card out, tracks it to the pen mark, seats it → the deck returns to its
    zone at true size → dealing resumes.
 4. **Skip tiers:** the generic skip ends one piece; D (Standard Cut) skips the
    entire sequence and applies the halfway cut.
 5. **The standard cut is exactly 50%.** Deterministic.
+
+   *Amended (batch 2b.4, 2026-10-24): the carried card rides **bottom-center**
+   on the pointer and **sinks** into the deck at the seat; the seat interleaves
+   into the deck's depth order; the cut card is a baked texture in an Image —
+   center-origin, moved by the same law as every card. Nothing that moves is a
+   Graphics.*

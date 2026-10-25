@@ -92,6 +92,17 @@ export function applyZones(l: TableLayout): void {
   }
 }
 
+/** Print a caption only — an on-screen label that is not a game event (no speech). */
+export function caption(text: string): void {
+  if (!state.captions) return;
+  state.captions.textContent = text;
+  state.captions.style.display = "block";
+  if (state.captionTimer) clearTimeout(state.captionTimer);
+  state.captionTimer = setTimeout(() => {
+    if (state.captions) state.captions.style.display = "none";
+  }, CAPTIONS.displayMs);
+}
+
 /** Register a game object's SR description; the kit calls this on creation. */
 export function registerObject(id: string, role: string, sr: string): void {
   state.objects.set(id, { role, sr });

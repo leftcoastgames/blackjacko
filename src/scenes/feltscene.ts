@@ -142,7 +142,7 @@ export class FeltScene extends Phaser.Scene {
     this.layout = solveTable(w, h);
     if (this.wood) destroy(this, this.wood, "wood rail");
     this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, sessionSeed());
-    this.wood.setDepth(-12);
+    this.wood.setDepth(-100); // the rail is the deepest background there is (E14)
     if (this.felt) destroy(this, this.felt, "felt");
     this.felt = rect(this, this.layout.safe, { id: "felt", sr: "The felt table surface.", color: FELT.fill });
     this.felt.setDepth(-50); // deep background — no stack band may ever fall behind the table

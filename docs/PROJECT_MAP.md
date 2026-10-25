@@ -447,6 +447,7 @@ engine, and every animation through the skippable runner.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card slides across the table to the dealer — last hand (idempotent).
   - `shuffleBeat()` — The shuffle beat: the stack rebuilds fresh, the HUD resets.
+  - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).
 
 ## src/ui/session.ts

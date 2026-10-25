@@ -677,3 +677,15 @@ The felt comes alive. Three new modules and one core seam amendment:
   this slide-left but the code never changed — dealerPoint still grew right;
   owned here. The reveal is also now **sequential** (slide completes before
   the flip begins), not concurrent.
+- **Addendum 5 (eyeball round, same session): the dealer row, by role.** Two roots, one law.
+  (1) `dealerPoint`'s hits branch had no index-0 guard — the hole itself dealt one position
+  LEFT of its seat, the up card landed on it there, and the reveal's slide was a no-op (the up
+  card was already at its target). Guard added; the squash pitch now derives from the index
+  itself, so deal-time and re-place-time positions agree exactly. (2) The deeper root: the
+  resolver deals up-then-hole (true casino order) but the renderer indexed its row as
+  [hole, up] — so `dealerCards[1]` was the hole: the hole slid left and flipped while the up
+  card never moved. The row is now three named slots (`hole` / `up` / `dealerHits`) — identity
+  by role, never by index; relayout keeps the up card ON the seat until the reveal. Also owned:
+  one edit slipped into the tree during plan mode (the diff was presented and ratified before
+  landing) and this batch's first script left one stray `dealerCards` line — caught by the
+  typecheck gate, removed, gate green (175/175, build clean) before commit.

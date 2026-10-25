@@ -49,6 +49,17 @@ export class Shoe {
     this.count.reset();
   }
 
+  /** The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%. */
+  cut(at: number): void {
+    if (this.pos !== 0) throw new Error('cut is a fresh-shoe act');
+    const lo = Math.floor(this.total * 0.1);
+    const hi = Math.ceil(this.total * 0.9);
+    const a = Math.min(hi, Math.max(lo, Math.round(at)));
+    const front = this.cards.slice(0, a);
+    this.cards.copyWithin(0, a);
+    this.cards.set(front, this.total - a);
+  }
+
   /** Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round). */
   deal(): number {
     if (this.pos >= this.total - this.deadCards) {

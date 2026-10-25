@@ -20,6 +20,7 @@ export const DEBUG = {
 
 /** The shoe's child-stream salt: the shuffle derives from ?seed=, touching nothing else. */
 export const SHOE_SALT = 0x5bcd0e5;
+export const CUTSEQ_SALT = 0x0defa11;
 
 /** The card palette: face, ink, and the red suit — the contrast law's subjects (spec E8). */
 export const CARD = {
@@ -102,6 +103,8 @@ export const ANIM = {
   stagger: 90,
   flip: 280,
   flash: 450,
+  cutShuffle: { waves: 2, hop: 110 },
+  cutSeq: { seat: 200, part: 340, insert: 380, ret: 360 },
 } as const;
 
 /** Tony's Backroom (spec S9 era 1): the pt4 table's stakes (max is a pt4 placeholder). */

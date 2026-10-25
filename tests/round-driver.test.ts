@@ -20,6 +20,9 @@ class FakeShoe implements DriverShoe {
   private queue: number[];
   private dealtN = 0;
   needsShuffleFlag = false;
+  readonly total: number;
+  readonly cutIndex: number;
+  cuts: number[] = [];
   count = {
     runningCount: () => 0,
     decksRemaining: () => 1,
@@ -32,8 +35,15 @@ class FakeShoe implements DriverShoe {
     reset: () => {},
   };
 
-  constructor(cards: number[]) {
+  constructor(cards: number[], cutFrac = 0.75) {
     this.queue = [...cards];
+    this.total = cards.length;
+    this.cutIndex = Math.floor(cards.length * cutFrac);
+  }
+
+  cut(at: number): void {
+    this.cuts.push(at);
+    for (let i = 0; i < at; i++) this.queue.push(this.queue.shift() as number);
   }
 
   deal(): number {
@@ -86,6 +96,7 @@ class ScriptStrategy {
 /** A recording port: every call logged, every promise instant. */
 function fakePort() {
   const log: string[] = [];
+  let cutAt: number | undefined;
   const settled: { line: number; outcome: string }[] = [];
   const bankroll: number[] = [];
   const port: RenderPort = {
@@ -116,13 +127,13 @@ function fakePort() {
       log.push(`bankroll ${units}`);
       bankroll.push(units);
     },
-    shuffleBeat: () => {
-      log.push("shuffle");
-      return Promise.resolve();
+    cutFlow: (cards: number) => {
+      log.push(`cutflow ${cards}`);
+      return Promise.resolve(cutAt ?? Math.floor(cards / 2));
     },
     relayout: () => log.push("relayout"),
   };
-  return { port, log, settled, bankroll };
+  return { port, log, settled, bankroll, setCut: (n: number) => (cutAt = n) };
 }
 
 /** A recording control bar. */
@@ -144,6 +155,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false) {
   const spoken: string[] = [];
   const strategy = new ScriptStrategy(script);
   strategy.insuranceResponse = insuranceResponse;
+  const shoe = new FakeShoe(cards);
   const driver = new RoundDriver({
     bus,
     strategy,
@@ -151,13 +163,13 @@ function build(script: Action[], cards: number[], insuranceResponse = false) {
     controls,
     announce: (text) => spoken.push(text),
     ruleset,
-    makeShoe: () => new FakeShoe(cards),
+    makeShoe: () => shoe,
     bankroll: 200,
     betUnits: 1,
   });
   strategy.onPrompt = (mode, view) =>
     driver.promptGate(mode, view ? { double: view.canDouble, split: view.canSplit, surrender: view.canSurrender, rescue: view.canRescue } : undefined);
-  return { bus, driver, port, controls, spoken, strategy };
+  return { bus, driver, port, controls, spoken, strategy, shoe };
 }
 
 /** Wait until the predicate holds (the pump and the resolver settle async). */
@@ -168,6 +180,29 @@ async function until(pred: () => boolean): Promise<void> {
 }
 
 const S = (rank: number): number => rank * 4; // a spade of the rank index
+
+describe("the end-of-shoe flow (spec E15)", () => {
+  it("the cut mode opens, the player's cut lands on the shoe, dealing resumes", async () => {
+    const t = build(["S"], [S(4), S(4), S(9), S(8), S(4)]);
+    t.port.setCut(13);
+    t.shoe.needsShuffleFlag = true;
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
+    expect(t.port.log).toContain("cutflow 5");
+    expect(t.controls.modes).toContain("cut");
+    expect(t.shoe.cuts).toEqual([13]);
+    expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // the round played, once, after the flow
+  });
+
+  it("the cut card surfacing announces the last hand", async () => {
+    // 6-card shoe, cutIndex 3: the dealt count crosses it mid-round
+    const t = build(["S"], [S(4), S(4), S(9), S(8), S(4), S(5)]);
+    (t.shoe as unknown as { cutIndex: number }).cutIndex = 3;
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
+    expect(t.spoken).toContain("The cut card is out — last hand of the shoe.");
+  });
+});
 
 describe("the round driver (spec E14)", () => {
   it("a stood hand runs the full loop and the bankroll takes the loss", async () => {

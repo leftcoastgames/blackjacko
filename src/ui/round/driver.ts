@@ -19,6 +19,9 @@ export interface DriverShoe {
   dealtCount(): number;
   needsShuffle(): boolean;
   shuffle(): void;
+  cut(at: number): void;
+  readonly total: number;
+  readonly cutIndex: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
 }
 
@@ -40,8 +43,8 @@ export interface RenderPort {
   updateCounts(rc: number, decksRemaining: number, dealt: number): void;
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void;
-  /** The shuffle beat: the stack rebuilds, the HUD resets. */
-  shuffleBeat(): Promise<void>;
+  /** The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence. Resolves with the cut position. */
+  cutFlow(cards: number): Promise<number>;
   /** Re-place every live sprite from a fresh solve (resize, split). */
   relayout(): void;
 }
@@ -67,6 +70,7 @@ export class RoundDriver {
   private queue: { e: RoundEvent; dealt: number; rc: number; tc: number }[] = [];
   private draining = false;
   private idleResolvers: (() => void)[] = [];
+  private cutAnnounced = false;
 
   constructor(
     private readonly deps: {
@@ -114,9 +118,13 @@ export class RoundDriver {
     this.deps.controls.setMode("busy");
     this.hands = 1;
     if (this.shoe.needsShuffle()) {
-      await this.deps.port.shuffleBeat();
+      this.deps.controls.setMode("cut");
+      const at = await this.deps.port.cutFlow(this.shoe.total);
       this.shoe.shuffle();
-      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.decksRemaining(), 0);
+      this.shoe.cut(at);
+      this.cutAnnounced = false;
+      this.deps.controls.setMode("busy");
+      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), 0);
     }
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
@@ -128,6 +136,10 @@ export class RoundDriver {
       betUnits: this.deps.betUnits,
       unitDollars: 1,
       events: (e) => {
+        if (!this.cutAnnounced && this.shoe.dealtCount() >= this.shoe.cutIndex) {
+          this.cutAnnounced = true;
+          this.deps.announce("The cut card is out — last hand of the shoe.");
+        }
         // snapshot at enqueue: the resolver runs ahead; the HUD must not
         this.queue.push({
           e,

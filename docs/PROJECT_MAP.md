@@ -134,6 +134,7 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
 
 - **class Shoe** — The dealt shoe: Fisher-Yates queue, cut card, count engine, CSM recycle; testing helpers included.
   - `shuffle()` — Fisher-Yates over the full shoe; resets count to fresh-shoe state.
+  - `cut(at: number)` — The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%.
   - `deal()` — Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round).
   - `dealSpecific(card: number)` — Deal a specific card (testing): swaps the wanted card to the front.
   - `dealRank(rankIdx: number)` — Deal the next card of a given rank (testing only).
@@ -446,7 +447,17 @@ engine, and every animation through the skippable runner.
   - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card slides across the table to the dealer — last hand (idempotent).
-  - `shuffleBeat()` — The shuffle beat: the stack rebuilds fresh, the HUD resets.
+  - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
+  - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence.
+  - `finishCut(cards: number)` — The standard half cut — the skip-all path.
+  - `shuffleWaves()` — One piece: the deck's stripes arc out in seeded waves and return, Z reshuffled.
+  - `spawnCenterDeck()` — The center-screen deck: big card-back stripes for the cut prompt (spec E15).
+  - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (top edge on the pointer); click or Enter seats it.
+  - `spawnCutCard(deck: CenterDeck)` — The red card's floater: drawn at the origin, placed by the cut position.
+  - `moveCut(f: Phaser.GameObjects.Graphics, deck: CenterDeck, at: number, cards: number)` — The floating cut card: its top edge rides the chosen boundary.
+  - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: top edge on the boundary, sunk into the stack's depth order.
+  - `playCut(deck: CenterDeck, at: number)` — The felt cut: the front part lifts out and slides under; the dealer seats the card at the pen mark; home.
+  - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).
 

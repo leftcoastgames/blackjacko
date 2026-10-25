@@ -7,7 +7,7 @@ import { buildDeck, cardRankIdx, RANK_IDX } from '../src/core/card.ts';
 
 describe('Shoe', () => {
   it('is deterministic for a given seed', () => {
-    const r = blackjackRuleset();
+    const r = blackjackRuleset({ decks: 1 });
     const a = new Shoe(r, mulberry32(7));
     const b = new Shoe(r, mulberry32(7));
     for (let i = 0; i < 52; i++) expect(a.deal()).toBe(b.deal());
@@ -159,5 +159,53 @@ describe('CountEngine', () => {
     const ace = 0 * 4 + 0;
     shoe.count.expose(jack, ace); // -1 + -2 = -3
     expect(shoe.count.runningCount()).toBe(-3);
+  });
+});
+
+describe("the player's cut (spec E15)", () => {
+  const r = blackjackRuleset({ decks: 1 });
+  const known = (): { shoe: Shoe; order: number[] } => {
+    const shoe = new Shoe(r, mulberry32(7));
+    const order = Array.from({ length: 52 }, (_, i) => i * 4);
+    shoe.cards.set(order);
+    return { shoe, order };
+  };
+
+  it('rotates: the card at `at` deals first, the front moves to the back in order', () => {
+    const { shoe, order } = known();
+    shoe.cut(7);
+    expect(Array.from(shoe.cards)).toEqual([...order.slice(7), ...order.slice(0, 7)]);
+    expect(shoe.deal()).toBe(order[7]);
+  });
+
+  it('clamps to 10-90% of the shoe', () => {
+    const { shoe: a, order: o1 } = known();
+    a.cut(0);
+    expect(Array.from(a.cards)).toEqual([...o1.slice(5), ...o1.slice(0, 5)]);
+    const { shoe: b, order: o2 } = known();
+    b.cut(52);
+    expect(Array.from(b.cards)).toEqual([...o2.slice(47), ...o2.slice(0, 47)]);
+  });
+
+  it("pen is the house's: cutIndex never moves, the threshold law untouched", () => {
+    const { shoe } = known();
+    const before = shoe.cutIndex;
+    shoe.cut(26);
+    expect(shoe.cutIndex).toBe(before);
+    expect(shoe.needsShuffle()).toBe(false);
+  });
+
+  it('is a fresh-shoe act: mid-shoe cuts refuse', () => {
+    const { shoe } = known();
+    shoe.deal();
+    expect(() => shoe.cut(10)).toThrow();
+  });
+
+  it('seeded decks cut deterministically', () => {
+    const a = new Shoe(r, mulberry32(11));
+    a.cut(13);
+    const b = new Shoe(r, mulberry32(11));
+    b.cut(13);
+    for (let i = 0; i < 52; i++) expect(a.deal()).toBe(b.deal());
   });
 });

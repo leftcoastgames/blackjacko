@@ -11,6 +11,7 @@ import { announce, registerObject, showLowerThird } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
+import { CUTSEQ_SALT } from "../config.ts";
 import { CommandBus } from "../ui/input/bus.ts";
 import { mountControls } from "../ui/input/controls.ts";
 import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/controls.ts";
@@ -98,6 +99,8 @@ export class FeltScene extends Phaser.Scene {
         TONYS.bankroll,
         ruleset.decks * 52,
         (key) => this.controls?.handles(key) ?? false,
+        announce,
+        deriveStream(seed, CUTSEQ_SALT),
       );
       this.render.setLayout(this.layout);
       let driver: RoundDriver | undefined;
@@ -125,6 +128,7 @@ export class FeltScene extends Phaser.Scene {
     }
     this.bus.on((c) => {
       if (c.kind === "book") announce("The strategy card opens here in pt6 — the basic strategy and index tables.");
+      if (c.kind === "deal") this.render?.requestCutSkip();
     });
     announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2. Press deal when ready.");
     if (this.deck && this.layout) {

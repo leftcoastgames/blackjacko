@@ -36,8 +36,12 @@ export class AnimRunner {
 
   /** Any player input: every active animation snaps to its end state. */
   skip(): void {
+    this.skipCount++;
     for (const it of [...this.items]) this.finish(it);
   }
+
+  /** How many generic skips have fired — flows poll it to end whole pieces. */
+  skipCount = 0;
 
   /** Drive from the scene's update loop; completes and resolves finished items. */
   update(): void {

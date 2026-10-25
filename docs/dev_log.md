@@ -689,3 +689,38 @@ The felt comes alive. Three new modules and one core seam amendment:
   one edit slipped into the tree during plan mode (the diff was presented and ratified before
   landing) and this batch's first script left one stray `dealerCards` line — caught by the
   typecheck gate, removed, gate green (175/175, build clean) before commit.
+
+## Entry #23 — FELT pt4 batch 2b: the cut, the shuffle, and the player's hand
+
+The cut card became a sim citizen and the player got the deck in their hands
+(spec E15).
+
+**Core:** `Shoe.cut(at)` — the ruled rotation (front `at` to the back, in
+order; the card at `at` deals first), clamped 10–90%, fresh-shoe-only (throws
+otherwise), and pen untouched: `cutIndex` stays the house's insertion — the
+player chooses the order, never the stopping point. Sims untouched: they never
+cut, and the threshold law is byte-identical.
+
+**Driver:** the end-of-shoe state machine — `needsShuffle()` at round end opens
+cut mode, runs the port's `cutFlow(cards)`, applies `shuffle()` + `cut(at)` on
+resolve, resets the HUD, resumes. The "last hand" announce fires through the
+one a11y bridge the moment the dealt count crosses `cutIndex` mid-round (and
+the shuffle-beat's counts line now passes `trueCount()`, not `decksRemaining()`
+— a pre-existing label bug fixed in passing).
+
+**Renderer (`cutFlow`):** shuffle waves (stripes arc out seeded, Z reshuffled,
+one piece) → center-screen enlarged deck → the player carries the red card (top
+edge on the pointer, arrows step + announce) → click/Enter seats it → the front
+part lifts out, drops, slides under (the sim cut lands as it settles) → the
+dealer tracks the card to the pen mark and seats it → the deck flies home and
+the true stack takes over. Skip tiers per ruling: generic skip = one piece (the
+runner gained `skipCount`; the flow polls it); D = skip-all, standard 50%. The
+exhaustion slide re-aimed: sideways, bottom of deck extra, waiting out the last
+hand.
+
+**Tests:** +7 (shoe: rotation, clamp, pen-immutable, fresh-shoe throw,
+determinism; driver: the flow lands the cut + dealing resumes, the last-hand
+announce). Two of my own test bugs died on the gate: the 6-deck default ruleset
+vs my 52-card fixture, and a cut below my own 10% clamp floor.
+
+**Docs:** spec E15; current_plan pt4 row.

@@ -8,8 +8,8 @@ import type { Command, CommandKind } from "./bus.ts";
 import type { CommandBus } from "./bus.ts";
 import { registerObject } from "../domshell.ts";
 
-/** The bar's context: idle (Deal only), play, insurance, or busy (a round in flight). */
-export type ControlMode = "idle" | "play" | "insurance" | "busy";
+/** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), or cut (the end-of-shoe flow). */
+export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut";
 
 /** Legality flags the round driver passes alongside the play mode. */
 export interface ControlLegality {
@@ -44,6 +44,7 @@ export const CONTROL_SPECS: Spec[] = [
     bindings: {
       idle: { label: "Deal", key: "D", kind: "deal" },
       play: { label: "Double", key: "D", kind: "double" },
+      cut: { label: "Standard Cut", key: "D", kind: "deal" },
     },
   },
   {

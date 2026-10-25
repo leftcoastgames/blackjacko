@@ -496,8 +496,8 @@ export class TableRenderer implements RenderPort {
     const f = this.cutFloat;
     if (!f) return;
     const boundary = this.cutBoundaryY(deck, at);
+    f.setDepth(-1 - (at - 0.5) * 0.25); // inside the deck's order from the first pixel — behind the back section, over the front
     await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down
-    f.setDepth(-1 - (at - 0.5) * 0.25);
   }
 
   /** The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. */
@@ -514,23 +514,28 @@ export class TableRenderer implements RenderPort {
     let s0 = this.runner.skipCount;
     await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)));
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of group) s.setPosition(sideX, s.y);
-    // (b) the packet rises until its bottom clears the stack's top
-    const lift = front[0].y + deck.h / 2 - (deck.y - deck.h * 0.35);
-    const bY = group.map((s) => s.y);
-    s0 = this.runner.skipCount;
-    await Promise.all(group.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: bY[i] - lift }, ANIM.cutSeq.part)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const [i, s] of group.entries()) s.setPosition(s.x, bY[i] - lift);
-    // (c) the packet's z drops behind the back section
-    for (const [i, s] of group.entries()) s.setDepth(-20 - i * 0.25);
-    // (c2) the packet slides in line — the back section settles down in the same motion, making room
+    // (b) the packet rises to its final top-region rows — the sections exchange bands, (n-at)*step each, all on screen
     s0 = this.runner.skipCount;
     await Promise.all([
-      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: frontY(i) }, ANIM.cutSeq.part)),
+      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: frontY(i) }, ANIM.cutSeq.part)),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
+    ]);
+    const risen = (): void => {
+      for (const [i, s] of front.entries()) s.setPosition(s.x, frontY(i));
+      f?.setPosition(f.x, deck.y - deck.h / 2);
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) risen();
+    // (c) the packet's z drops behind the back section
+    for (const [i, s] of group.entries()) s.setDepth(-20 - i * 0.25);
+    // (c2) the packet slides in line horizontally — the back section settles down the same distance, making room
+    s0 = this.runner.skipCount;
+    await Promise.all([
+      ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: s.y }, ANIM.cutSeq.part)),
       ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: deck.x, y: backY(j) }, ANIM.cutSeq.part)),
       ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: deck.x, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
     ]);
     const inLine = (): void => {
-      for (const [i, s] of front.entries()) s.setPosition(deck.x, frontY(i));
+      for (const s of front) s.setPosition(deck.x, s.y);
       for (const [j, s] of back.entries()) s.setPosition(deck.x, backY(j));
       f?.setPosition(deck.x, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
     };

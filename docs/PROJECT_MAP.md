@@ -421,7 +421,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
-  - `apply(e: RoundEvent, dealt: number)` — Apply one event: phrase it, animate it, keep the counts honest.
+  - `apply(e: RoundEvent, dealt: number, rc: number, tc: number)` — Apply one event: phrase it, animate it, keep the counts honest.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts
@@ -443,7 +443,7 @@ engine, and every animation through the skippable runner.
   - `createLine()` — A split: the band re-solves, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `endRound()` — The round's cards sweep to the discard tray and go out.
-  - `updateCounts(rc: number, decksRemaining: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion.
+  - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card slides across the table to the dealer — last hand (idempotent).
   - `shuffleBeat()` — The shuffle beat: the stack rebuilds fresh, the HUD resets.
@@ -452,10 +452,10 @@ engine, and every animation through the skippable runner.
 ## src/ui/session.ts
 
 The session seed — the one number every deterministic stream derives from.
-`?seed=` names it; the wood rail and (batch 2) the shoe shuffle branch from
-separate child streams, so decoration can never perturb the cards.
+`?seed=` names it; an absent seed draws a fresh random one per session.
+Child streams keep decoration from ever perturbing the cards.
 
-- `sessionSeed(search: string = window.location.search)` — The session seed: `?seed=` as an int (or hashed string); default 1.
+- `sessionSeed(search: string = window.location.search)` — The session seed: `?seed=` as an int (or hashed string); absent, a fresh random draw.
 - `deriveStream(seed: number, salt: number)` — Branch a child stream off the session seed — deterministic, shuffle-safe.
 
 ## src/ui/wood.ts

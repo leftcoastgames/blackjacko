@@ -1,17 +1,26 @@
 /**
- * The session seed law: `?seed=` parses ints, hashes strings, defaults to 1;
- * child streams are deterministic, salt-separated, and never collide.
+ * The session seed law: `?seed=` parses ints and hashes strings; an absent
+ * seed draws a fresh random one per session. Child streams are deterministic,
+ * salt-separated, and never collide.
  */
 import { describe, it, expect } from "vitest";
 import { deriveStream, sessionSeed } from "../src/ui/session.ts";
 
 describe("sessionSeed — the seed parser", () => {
-  it("parses an integer seed, defaults to 1, hashes strings", () => {
-    expect(sessionSeed("")).toBe(1);
+  it("parses integer and string seeds, and query noise never leaks", () => {
     expect(sessionSeed("?seed=42")).toBe(42);
     expect(sessionSeed("?seed=table7")).toBeGreaterThan(0);
     expect(sessionSeed("?seed=table7")).toBe(sessionSeed("?seed=table7"));
     expect(sessionSeed("?seed=42&x=1")).toBe(42);
+  });
+
+  it("an absent seed draws a fresh random value per session", () => {
+    const a = sessionSeed("");
+    const b = sessionSeed("");
+    expect(Number.isInteger(a)).toBe(true);
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(a).toBeLessThan(0x100000000);
+    expect(b).not.toBe(a); // 1-in-4-billion collision odds; fine to assert
   });
 });
 

@@ -48,13 +48,19 @@ export class TableRenderer implements RenderPort {
     private readonly deck: Deck,
     layout: TableLayout,
     bankroll: number,
+    /** the table's true card count — the stack, cut, and exhaustion all derive from it */
+    private readonly cards: number,
+    /** when a key IS a command, it is not a skip (spec E14's skip law, refined) */
+    private readonly isCommand?: (key: string) => boolean,
   ) {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
     this.bankroll = bankroll;
     scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
     scene.input.on("pointerdown", () => this.runner.skip());
-    window.addEventListener("keydown", () => this.runner.skip());
+    window.addEventListener("keydown", (e) => {
+      if (!this.isCommand?.(e.key)) this.runner.skip();
+    });
     this.mount();
   }
 
@@ -86,9 +92,9 @@ export class TableRenderer implements RenderPort {
       debug: false,
       cell: this.layout.shoe,
       want: { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
-      remaining: Math.round(CARD_STACK.pen * CARD_STACK.maxDeck) - this.dealt,
+      remaining: Math.round(CARD_STACK.pen * this.cards) - this.dealt,
       pen: CARD_STACK.pen,
-      max: CARD_STACK.maxDeck,
+      max: this.cards,
       perCard: CARD_STACK.deckPx,
     });
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
@@ -241,12 +247,11 @@ export class TableRenderer implements RenderPort {
   }
 
   /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exhaustion. */
-  updateCounts(rc: number, decksRemaining: number, dealt: number): void {
+  updateCounts(rc: number, tc: number, dealt: number): void {
     this.dealt = dealt;
-    const tc = Math.trunc(rc / Math.max(decksRemaining, 0.25));
     this.countText?.setText(`RC ${rc >= 0 ? "+" : ""}${rc} · TC ${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
-    const dealable = Math.round(CARD_STACK.pen * CARD_STACK.maxDeck);
+    const dealable = Math.round(CARD_STACK.pen * this.cards);
     if (dealt >= dealable && !this.cutOut) {
       this.cutOut = true;
       void this.cutCardOut();

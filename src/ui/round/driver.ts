@@ -8,6 +8,7 @@ import { playRound } from "../../core/resolver.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy } from "../../core/strategy/view.ts";
+import { DEBUG } from "../../config.ts";
 import { phraseFor } from "../announcements.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
@@ -18,7 +19,7 @@ export interface DriverShoe {
   dealtCount(): number;
   needsShuffle(): boolean;
   shuffle(): void;
-  readonly count: { runningCount(): number; decksRemaining(): number };
+  readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
 }
 
 /** The renderer's side of the driver: every call may await its animations. */
@@ -49,7 +50,6 @@ export interface RenderPort {
 export interface DriverControls {
   setMode(mode: ControlMode, legal?: ControlLegality): void;
 }
-
 /** Injected speech + captions (domshell's announcer). */
 export type Announce = (text: string) => void;
 
@@ -64,7 +64,7 @@ export class RoundDriver {
   private bankroll: number;
   private state: "idle" | "busy" = "idle";
   private hands = 1;
-  private queue: { e: RoundEvent; dealt: number }[] = [];
+  private queue: { e: RoundEvent; dealt: number; rc: number; tc: number }[] = [];
   private draining = false;
   private idleResolvers: (() => void)[] = [];
 
@@ -128,7 +128,16 @@ export class RoundDriver {
       betUnits: this.deps.betUnits,
       unitDollars: 1,
       events: (e) => {
-        this.queue.push({ e, dealt: this.shoe.dealtCount() });
+        // snapshot at enqueue: the resolver runs ahead; the HUD must not
+        this.queue.push({
+          e,
+          dealt: this.shoe.dealtCount(),
+          rc: this.shoe.count.runningCount(),
+          tc: this.shoe.count.trueCount(),
+        });
+        if (DEBUG.replay && e.kind === "card") {
+          console.log("[replay] card", e.role, e.card ?? "(hidden)");
+        }
         void this.drain();
       },
     });
@@ -147,7 +156,7 @@ export class RoundDriver {
       while (this.queue.length > 0) {
         const item = this.queue.shift();
         if (!item) break;
-        await this.apply(item.e, item.dealt);
+        await this.apply(item.e, item.dealt, item.rc, item.tc);
       }
     } finally {
       this.draining = false;
@@ -164,18 +173,19 @@ export class RoundDriver {
   }
 
   /** Apply one event: phrase it, animate it, keep the counts honest. */
-  private async apply(e: RoundEvent, dealt: number): Promise<void> {
+  /** Apply one event: phrase it, animate it, keep the counts honest. */
+  private async apply(e: RoundEvent, dealt: number, rc: number, tc: number): Promise<void> {
     this.announceEvent(e);
     switch (e.kind) {
       case "round-start":
         break;
       case "card":
         await this.deps.port.dealCard(e.to, e.line, e.role, e.card);
-        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.decksRemaining(), dealt);
+        this.deps.port.updateCounts(rc, tc, dealt);
         break;
       case "hole-revealed":
         await this.deps.port.revealHole(e.card);
-        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.decksRemaining(), dealt);
+        this.deps.port.updateCounts(rc, tc, dealt);
         break;
       case "decision":
         break;

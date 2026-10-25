@@ -193,11 +193,11 @@ function buildStack(
     const x = axis === "down" ? cx : axis === "left" ? planted - i * perCard : planted + i * perCard;
     const y = axis === "down" ? planted + i * perCard : cy;
     if (i === cutIdx) {
-      // the cut rect draws the footprint as-is: upright for the deck, lying for the row
-      // drawn at the origin, placed absolutely — the slide-out tween then flies true
+      // the cut rect draws the footprint as-is: upright for the deck, lying for the row —
+      // drawn centered on its pivot like every card, so its slide-out tweens center to center
       const g = roundRect(
         scene,
-        { x: 0, y: 0, w: fitted.w, h: fitted.h },
+        { x: -fitted.w / 2, y: -fitted.h / 2, w: fitted.w, h: fitted.h },
         {
           id: `${opts.id} cut card`,
           sr: "The cut card.",
@@ -206,7 +206,7 @@ function buildStack(
           debug: true,
         },
       );
-      g.setPosition(x - fitted.w / 2, y - fitted.h / 2);
+      g.setPosition(x, y);
       g.setDepth(axis === "down" ? 10 + (plan.total - 1 - i) : 10 + i).setVisible(visible);
       out.push(g);
     } else {

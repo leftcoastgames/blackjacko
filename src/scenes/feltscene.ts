@@ -145,7 +145,7 @@ export class FeltScene extends Phaser.Scene {
     this.wood.setDepth(-12);
     if (this.felt) destroy(this, this.felt, "felt");
     this.felt = rect(this, this.layout.safe, { id: "felt", sr: "The felt table surface.", color: FELT.fill });
-    this.felt.setDepth(-10);
+    this.felt.setDepth(-50); // deep background — no stack band may ever fall behind the table
     if (this.shadow) destroy(this, this.shadow, "felt cut-in shadow");
     this.shadow = paintCutIn(this, this.layout.safe, Math.min(w, h) * MARGIN_FRAC);
     for (const o of this.overlay) destroy(this, o.obj, o.id);

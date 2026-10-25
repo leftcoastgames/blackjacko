@@ -225,6 +225,11 @@ function buildStack(
   return { sprites: out, fitted };
 }
 
+/** The stack z-band's per-sprite step: any deck size fits the band above the felt (spec E14). */
+export function zStep(n: number): number {
+  return Math.min(0.25, 8 / (n + 1));
+}
+
 /** A built stack's handle: the sprites, live erosion, and the exposed cut card. */
 export interface StackHandle {
   sprites: Phaser.GameObjects.Image[];

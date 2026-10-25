@@ -270,6 +270,6 @@ export function paintCutIn(scene: Phaser.Scene, safe: Rect, margin: number): Pha
     g.lineStyle(step, 0x000000, a);
     g.strokeRect(safe.x + inset, safe.y + inset, safe.w - inset * 2, safe.h - inset * 2);
   }
-  g.setDepth(-9);
+  g.setDepth(-100); // the rail is the deepest background there is
   return g;
 }

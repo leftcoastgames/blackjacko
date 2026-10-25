@@ -325,6 +325,7 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `dealtFrom(pen: number, max: number, remaining: number)` — Cards already dealt, derived from the dealable remaining count.
 - `fitFootprint(…)` — The footprint law (spec E13/E14): the deck's first card centers in its cell at card size; the deck's back yields to the run; the clamp is the last resort. A row's back is the card box rotated — card-sized 1:1 at every window, planted at the window-side edge.
 - `buildStack(…)` — Build the stack: the full deck drawn once at fixed positions, dealt sprites hidden from the dealt end.
+- `zStep(n: number)` — The stack z-band's per-sprite step: any deck size fits the band above the felt (spec E14).
 - `deckStack(…)` — Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top.
 - `shoeRow(…)` — Create the horizontal shoe row: planted at the window-side edge, running toward the pit, the tail planted.
 

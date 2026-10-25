@@ -793,3 +793,13 @@ Skip tiers unchanged: one generic skip = one beat, D = the standard half cut.
    final top-region rows while out at the side, then (c2) slides horizontally in
    line as the back section settles the same distance down. The path is a clean
    rectangle; the packet lands just above the bottom portion, as designed.
+
+### Addendum 12 — batch 2b.7: the vanishing packet
+
+**Root:** beat (c) set the packet's z *behind the back section* — a 52-card ceremony deck spans depths −1…−13.75 at the old quarter-step, so "behind" landed the packet at −14…−20, **underneath the felt rect at −10**. The geometry carried on perfectly; the packet was simply rendered behind the table it was sliding across.
+
+**Fix, two laws:**
+1. The backgrounds stand down: the felt → depth −50, the wood canvas → −100. Nothing else ever lived down there.
+2. `zStep(n) = min(0.25, 8/(n+1))` (cardstack, pure, law-tested ×3): every stack band — home re-band, shuffle restore, ceremony spawn, the sink and pen interleaves — scales its step so the whole band stays inside (−9, −1] at any deck size (a 416-sprite shoe row would have crossed −26 at the fixed step; the disease was waiting for the era ladder). Beat (c)'s behind-band rides just under −9, above the felt.
+
+Shell-integration note: the first edit pass silently no-op'd (a stale anchor assert); every edit was re-verified by grep before the gate ran. The gate caught nothing because the code never changed — the verification layer did its job.

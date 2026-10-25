@@ -516,19 +516,20 @@ export class TableRenderer implements RenderPort {
     let s0 = this.runner.skipCount;
     await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)));
     if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of group) s.setPosition(sideX, s.y);
-    // (b) pull apart: the packet hangs from the safe top, the back section from the safe bottom
-    const pulledFrontY = (i: number): number => safe.y + 10 + (at - 1 - i) * deck.step;
-    const dyBack = safe.y + safe.h + 10 + deck.h / 2 - backY(back.length - 1);
+    // (b) pull apart: the packet's top touches the window top, the back section's bottom touches the window bottom — fully on screen
+    const pulledFrontY = (i: number): number => safe.y + deck.h / 2 + (at - 1 - i) * deck.step;
+    const dyBack = safe.y + safe.h - deck.h / 2 - backY(0);
+    const pulledCutY = Math.max(safe.y + deck.h / 2, pulledFrontY(at - 1) - deck.h * 0.62);
     s0 = this.runner.skipCount;
     await Promise.all([
       ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: pulledFrontY(i) }, ANIM.cutSeq.part)),
       ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: s.x, y: backY(j) + dyBack }, ANIM.cutSeq.part)),
-      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: pulledFrontY(0) - deck.h * 0.62 }, ANIM.cutSeq.part)] : []),
+      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: pulledCutY }, ANIM.cutSeq.part)] : []),
     ]);
     const pulled = (): void => {
       for (const [i, s] of front.entries()) s.setPosition(s.x, pulledFrontY(i));
       for (const [j, s] of back.entries()) s.setPosition(s.x, backY(j) + dyBack);
-      f?.setPosition(f.x, pulledFrontY(0) - deck.h * 0.62);
+      f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
     // (c) the packet's z drops behind the back section, while separated
@@ -546,15 +547,18 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(cx, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) merged();
+    // the rotated deck re-bands by its new dealing order — the z IS the canonical band from here on
+    for (const [i, s] of front.entries()) s.setDepth(-1 - (deck.n - at + i) * zStep(deck.n));
+    for (const [j, s] of back.entries()) s.setDepth(-1 - j * zStep(deck.n));
     if (f) {
       // (d) the cut card slides out to the side a bit — (e) aligns with the cut point — (f) slides in line
       const cutCardAt = Math.round(CARD_STACK.pen * this.cards);
       const penY = deck.y + (deck.n - 1 - cutCardAt) * deck.step + deck.h / 2; // the pen row's center
+      f.setDepth(-1 - (cutCardAt - 0.5) * zStep(deck.sprites.length)); // set before any movement — it rides at its final depth, no blip
       s0 = this.runner.skipCount;
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: penY }, ANIM.cutSeq.insert);
-      f.setDepth(-1 - (cutCardAt - 0.5) * zStep(deck.sprites.length)); // interleaved at the pen mark, like the seat law
       if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(cx, penY);
     }
     // the deck flies home

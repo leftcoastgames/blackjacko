@@ -32,7 +32,8 @@ export class TableRenderer implements RenderPort {
   private runner: AnimRunner;
   private layout: TableLayout;
   private lines = new Map<number, Phaser.GameObjects.Image[]>();
-  private dealerCards: Phaser.GameObjects.Image[] = [];
+  private up?: Phaser.GameObjects.Image;
+  private dealerHits: Phaser.GameObjects.Image[] = [];
   private stack?: StackHandle;
   private dealt = 0;
   private countText?: Phaser.GameObjects.Text;
@@ -42,6 +43,7 @@ export class TableRenderer implements RenderPort {
   private hole?: Phaser.GameObjects.Image;
   private bankroll: number;
   private cutOut = false;
+  private revealed = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -123,10 +125,10 @@ export class TableRenderer implements RenderPort {
     const m = this.layout.metrics;
     const y = d.y + (d.h - m.cardH) / 2;
     const base = d.x + m.cardW / 2; // the hole's seat — it never moves
-    if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, to the left
-    const hits = Math.max(1, this.dealerCards.length - 1);
+    if (index === 0) return { x: base, y }; // the hole holds its seat
+    if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, one position left
     const span = d.w + this.layout.countHud.w - m.cardW * 1.5;
-    const pitch = Math.min(m.cardW + m.dealerGap, Math.max(0, span) / hits);
+    const pitch = Math.min(m.cardW + m.dealerGap, Math.max(0, span) / (index - 1));
     return { x: base + (index - 1) * pitch, y };
   }
 
@@ -181,24 +183,24 @@ export class TableRenderer implements RenderPort {
       const to = this.dealerPoint(0);
       const back = backSprite(this.scene, this.deck, 0, box, { id: "dealer hole", debug: false });
       this.hole = back;
-      this.dealerCards.push(back);
       await place(this.runner, back, from, to, ANIM.place);
       return;
     }
     if (role === "up") {
-      // the up card lands ON the hole, then slides right when the hole flips
+      // the up card lands ON the hole, then slides left at the reveal
       const face = cardSprite(this.scene, this.deck, card ?? 0, box, { id: "dealer up", debug: false });
       face.setDepth(2);
-      this.dealerCards.push(face);
+      this.up = face;
       await place(this.runner, face, from, this.dealerPoint(0), ANIM.place);
       return;
     }
-    const to = this.dealerPoint(this.dealerCards.length);
+    const index = 2 + this.dealerHits.length;
+    const to = this.dealerPoint(index);
     const face = cardSprite(this.scene, this.deck, card ?? 0, box, {
-      id: `dealer card ${this.dealerCards.length + 1}`,
+      id: `dealer card ${index + 1}`,
       debug: false,
     });
-    this.dealerCards.push(face);
+    this.dealerHits.push(face);
     await place(this.runner, face, from, to, ANIM.place);
   }
 
@@ -207,9 +209,9 @@ export class TableRenderer implements RenderPort {
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
-    const up = this.dealerCards[1];
-    if (up) {
-      await place(this.runner, up, { x: up.x, y: up.y }, this.dealerPoint(1), ANIM.place);
+    this.revealed = true;
+    if (this.up) {
+      await place(this.runner, this.up, { x: this.up.x, y: this.up.y }, this.dealerPoint(1), ANIM.place);
     }
     await flip(this.runner, hole, () => {
       hole.setTexture(frame.key);
@@ -233,16 +235,19 @@ export class TableRenderer implements RenderPort {
   async endRound(): Promise<void> {
     const d = this.layout.discard;
     const to = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
-    const all = [...this.dealerCards, ...[...this.lines.values()].flat()];
+    const dealerAll = [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
+    const all = [...dealerAll, ...[...this.lines.values()].flat()];
     await Promise.all([
       ...all.map((img) => place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.place)),
       ...all.map((img) => fade(this.runner, img, ANIM.place)),
     ]);
     for (const img of all) img.destroy();
-    this.dealerCards = [];
     this.lines.clear();
     this.hole = undefined;
+    this.up = undefined;
+    this.dealerHits = [];
     this.cutOut = false;
+    this.revealed = false;
     this.betMarker?.destroy();
     this.betLabel?.destroy();
     this.betMarker = undefined;
@@ -285,6 +290,13 @@ export class TableRenderer implements RenderPort {
     this.rebuildStack();
   }
 
+  /** Place one dealer sprite at its choreographed spot for its role index. */
+  private setDealer(img: Phaser.GameObjects.Image, index: number): void {
+    const p = this.dealerPoint(index);
+    img.setPosition(p.x, p.y);
+    img.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
+  }
+
   /** Re-place every live sprite from a fresh solve (resize, split). */
   relayout(): void {
     this.rebuildStack();
@@ -297,10 +309,8 @@ export class TableRenderer implements RenderPort {
         img.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
       }
     }
-    for (const [i, img] of this.dealerCards.entries()) {
-      const p = this.dealerPoint(i);
-      img.setPosition(p.x, p.y);
-      img.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
-    }
+    if (this.hole) this.setDealer(this.hole, 0);
+    if (this.up) this.setDealer(this.up, this.revealed ? 1 : 0);
+    for (const [k, img] of this.dealerHits.entries()) this.setDealer(img, 2 + k);
   }
 }

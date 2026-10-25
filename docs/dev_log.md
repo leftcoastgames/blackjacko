@@ -779,3 +779,17 @@ bottom — the new next card); (d) the cut card alone slides out a bit, riding f
 atop the fresh column (half a card proud); (e) it aligns along the deck to the
 pen mark's dealing position; (f) it seats in line, depth interleaved at the pen.
 Skip tiers unchanged: one generic skip = one beat, D = the standard half cut.
+
+### Addendum 11 — batch 2b.6: the packet stays on screen, the sink has no teleport
+
+1. **The z teleport at the sink** — `seatCut` applied the interleaved depth *after*
+   the descent, so the card played at spawn depth 50 (in front of everything) and
+   snapped inside at the end. The depth is now set **before** the tween: the card
+   descends continuously inside the deck's order — behind the back section, over
+   the front — the slice look, no pop.
+2. **The off-screen launch** — beat (b) lifted the packet until its bottom cleared
+   the whole stack top (~620px at 720p: off screen). But the two sections only
+   need to **exchange bands**: the packet rises `(n−at)·step` (~120px) to its
+   final top-region rows while out at the side, then (c2) slides horizontally in
+   line as the back section settles the same distance down. The path is a clean
+   rectangle; the packet lands just above the bottom portion, as designed.

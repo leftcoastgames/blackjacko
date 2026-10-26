@@ -1,0 +1,274 @@
+/**
+ * The effects debug menu — a DOM cockpit over both directors: every effect
+ * and sound listed by family, each with an arm/disarm toggle and an immediate
+ * isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
+ */
+import type { EffectDirector } from "../fx/director.ts";
+import type { SfxDirector } from "../sfx/director.ts";
+import type { FxCategory, SfxCategory } from "../fx/types.ts";
+
+/** The menu's dependencies: the two directors it drives. */
+export interface DebugMenuDeps {
+  fx: EffectDirector;
+  sfx: SfxDirector;
+}
+
+/** The VFX families in presentation order, with their menu headings. */
+const FX_SECTIONS: { cat: FxCategory; title: string }[] = [
+  { cat: "cards", title: "VFX — Cards" },
+  { cat: "settle", title: "VFX — Settlement" },
+  { cat: "chips", title: "VFX — Chips & Payouts" },
+  { cat: "tension", title: "VFX — Tension Overlays" },
+  { cat: "promo", title: "VFX — Promo Chips" },
+  { cat: "sidebets", title: "VFX — Side Bets" },
+];
+
+/** The SFX families in presentation order, with their menu headings. */
+const SFX_SECTIONS: { cat: SfxCategory; title: string }[] = [
+  { cat: "cards", title: "SFX — Cards" },
+  { cat: "chips", title: "SFX — Chips" },
+  { cat: "actions", title: "SFX — Actions" },
+  { cat: "dealer", title: "SFX — Dealer" },
+  { cat: "resolution", title: "SFX — Resolution" },
+  { cat: "tension", title: "SFX — Tension" },
+  { cat: "spanish21", title: "SFX — Spanish 21" },
+  { cat: "sidebets", title: "SFX — Side Bets" },
+  { cat: "promo", title: "SFX — Promo Chips" },
+  { cat: "ui", title: "SFX — UI" },
+];
+
+/** The one menu stylesheet, injected once — monospace ink on dark paper. */
+const MENU_CSS = `
+#bjfx-btn { position: fixed; top: 8px; right: 8px; z-index: 80; font: 700 12px monospace;
+  background: #1a1a1a; color: #e8f5ee; border: 1px solid #e8f5ee; border-radius: 6px;
+  padding: 6px 10px; cursor: pointer; }
+#bjfx-panel { position: fixed; top: 44px; right: 8px; bottom: 8px; width: 400px; max-width: 92vw;
+  z-index: 80; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
+  border-radius: 8px; font: 12px/1.45 monospace; display: flex; flex-direction: column; }
+#bjfx-panel[data-open="false"] { display: none; }
+#bjfx-head { padding: 10px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#bjfx-head h2 { font: 700 13px monospace; margin: 0 auto 0 0; }
+#bjfx-controls { padding: 8px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#bjfx-search { flex: 1 1 120px; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a;
+  border-radius: 4px; padding: 4px 8px; font: 12px monospace; }
+#bjfx-list { overflow-y: auto; padding: 4px 0 12px; flex: 1; }
+.bjfx-section { padding: 8px 12px 2px; display: flex; align-items: center; gap: 8px; }
+.bjfx-section h3 { font: 700 11px monospace; color: #8fd8b0; margin: 0 auto 0 0; letter-spacing: 0.06em; }
+.bjfx-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px; }
+.bjfx-row[data-hit="false"] { display: none; }
+.bjfx-row label { flex: 1 1 auto; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bjfx-row .fire { flex: 0 0 auto; font: 700 11px monospace; background: #0b5d3b; color: #e8f5ee;
+  border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.bjfx-row .fire:hover { background: #12855a; }
+.bjfx-mini { font: 700 10px monospace; background: transparent; color: #8fd8b0; border: 1px solid #3a5a4a;
+  border-radius: 4px; padding: 2px 6px; cursor: pointer; }
+.bjfx-mini:hover { background: #14381f; }
+#bjfx-panel button:focus-visible, #bjfx-panel input:focus-visible, #bjfx-btn:focus-visible { outline: 2px solid #ffd700; }
+`;
+
+/** Mount the menu: the toggle button, the panel, the keyboard hook. */
+export function mountDebugMenu(deps: DebugMenuDeps): void {
+  if (document.getElementById("bjfx-panel")) return;
+  const style = document.createElement("style");
+  style.id = "bjfx-style";
+  style.textContent = MENU_CSS;
+  document.head.appendChild(style);
+  const btn = document.createElement("button");
+  btn.id = "bjfx-btn";
+  btn.type = "button";
+  btn.textContent = "FX";
+  btn.setAttribute("aria-label", "Toggle the effects debug menu (backquote)");
+  const panel = document.createElement("div");
+  panel.id = "bjfx-panel";
+  panel.dataset.open = "false";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Effects debug menu");
+  document.body.appendChild(btn);
+  document.body.appendChild(panel);
+  const setOpen = (open: boolean): void => {
+    panel.dataset.open = open ? "true" : "false";
+    if (open) deps.sfx.resume();
+  };
+  btn.addEventListener("click", () => setOpen(panel.dataset.open !== "true"));
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "`" || ev.key === "~") {
+      ev.preventDefault();
+      setOpen(panel.dataset.open !== "true");
+    }
+    if (ev.key === "Escape") setOpen(false);
+  });
+  buildPanel(panel, deps);
+}
+
+/** Build the panel's whole body: masters, search, and every family's rows. */
+function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
+  const head = document.createElement("div");
+  head.id = "bjfx-head";
+  const title = document.createElement("h2");
+  title.textContent = "EFFECTS TEST HARNESS";
+  head.appendChild(title);
+  const panic = document.createElement("button");
+  panic.type = "button";
+  panic.className = "bjfx-mini";
+  panic.textContent = "PANIC";
+  panic.title = "Destroy every live effect and stop ambient loops";
+  panic.setAttribute("aria-label", "Panic: clear all live effects");
+  panic.addEventListener("click", () => deps.fx.panic());
+  head.appendChild(panic);
+  panel.appendChild(head);
+
+  const controls = document.createElement("div");
+  controls.id = "bjfx-controls";
+  const mute = document.createElement("input");
+  mute.type = "checkbox";
+  mute.id = "bjfx-mute";
+  mute.checked = deps.sfx.isMuted();
+  const muteLabel = document.createElement("label");
+  muteLabel.htmlFor = "bjfx-mute";
+  muteLabel.textContent = "mute";
+  mute.addEventListener("change", () => {
+    deps.sfx.setMuted(mute.checked);
+    deps.sfx.save();
+  });
+  const vol = document.createElement("input");
+  vol.type = "range";
+  vol.min = "0";
+  vol.max = "100";
+  vol.value = String(Math.round(deps.sfx.getVolume() * 100));
+  vol.setAttribute("aria-label", "Master volume");
+  vol.addEventListener("input", () => deps.sfx.setVolume(Number(vol.value) / 100));
+  const search = document.createElement("input");
+  search.type = "search";
+  search.id = "bjfx-search";
+  search.placeholder = "filter…";
+  search.setAttribute("aria-label", "Filter effects and sounds");
+  controls.append(mute, muteLabel, vol, search);
+  panel.appendChild(controls);
+
+  const list = document.createElement("div");
+  list.id = "bjfx-list";
+  panel.appendChild(list);
+
+  const rows: { el: HTMLDivElement; label: string }[] = [];
+  for (const section of FX_SECTIONS) {
+    list.appendChild(sectionHead(section.title, () => setAllFx(deps, section.cat, true), () => setAllFx(deps, section.cat, false)));
+    for (const def of deps.fx.list()) {
+      if (def.category !== section.cat) continue;
+      rows.push(fxRow(deps, def.id, def.label, def.desc));
+    }
+  }
+  for (const section of SFX_SECTIONS) {
+    list.appendChild(sectionHead(section.title, () => setAllSfx(deps, section.cat, true), () => setAllSfx(deps, section.cat, false)));
+    for (const def of deps.sfx.list()) {
+      if (def.category !== section.cat) continue;
+      rows.push(sfxRow(deps, def.id, def.label, def.desc));
+    }
+  }
+  for (const row of rows) list.appendChild(row.el);
+  search.addEventListener("input", () => {
+    const q = search.value.trim().toLowerCase();
+    for (const row of rows) row.el.dataset.hit = row.label.toLowerCase().includes(q) ? "true" : "false";
+  });
+}
+
+/** One section header with its all-on / all-off pair. */
+function sectionHead(title: string, onAll: () => void, offAll: () => void): HTMLDivElement {
+  const head = document.createElement("div");
+  head.className = "bjfx-section";
+  const h = document.createElement("h3");
+  h.textContent = title;
+  const on = document.createElement("button");
+  on.type = "button";
+  on.className = "bjfx-mini";
+  on.textContent = "all on";
+  on.setAttribute("aria-label", `${title}: arm all`);
+  on.addEventListener("click", onAll);
+  const off = document.createElement("button");
+  off.type = "button";
+  off.className = "bjfx-mini";
+  off.textContent = "all off";
+  off.setAttribute("aria-label", `${title}: disarm all`);
+  off.addEventListener("click", offAll);
+  head.append(h, on, off);
+  return head;
+}
+
+/** One VFX row: arm toggle plus the isolated trigger button. */
+function fxRow(deps: DebugMenuDeps, id: string, label: string, desc: string): { el: HTMLDivElement; label: string } {
+  const el = document.createElement("div");
+  el.className = "bjfx-row";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = deps.fx.isEnabled(id);
+  box.id = `bjfx-v-${id}`;
+  box.setAttribute("aria-label", `Arm ${label} during play`);
+  const name = document.createElement("label");
+  name.htmlFor = box.id;
+  name.textContent = label;
+  name.title = `${id} — ${desc}`;
+  box.addEventListener("change", () => deps.fx.setEnabled(id, box.checked));
+  const fire = document.createElement("button");
+  fire.type = "button";
+  fire.className = "fire";
+  fire.textContent = "▶";
+  fire.title = `${label}: ${desc}`;
+  fire.setAttribute("aria-label", `Trigger ${label} now`);
+  fire.addEventListener("click", () => {
+    deps.sfx.resume();
+    deps.fx.play(id);
+  });
+  el.append(box, name, fire);
+  return { el, label: `${label} ${id}` };
+}
+
+/** One SFX row: arm toggle plus the isolated play button. */
+function sfxRow(deps: DebugMenuDeps, id: string, label: string, desc: string): { el: HTMLDivElement; label: string } {
+  const el = document.createElement("div");
+  el.className = "bjfx-row";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = deps.sfx.isEnabled(id);
+  box.id = `bjfx-s-${id}`;
+  box.setAttribute("aria-label", `Arm ${label} during play`);
+  const name = document.createElement("label");
+  name.htmlFor = box.id;
+  name.textContent = label;
+  name.title = `${id} — ${desc}`;
+  box.addEventListener("change", () => deps.sfx.setEnabled(id, box.checked));
+  const fire = document.createElement("button");
+  fire.type = "button";
+  fire.className = "fire";
+  fire.textContent = "♪";
+  fire.title = `${label}: ${desc}`;
+  fire.setAttribute("aria-label", `Play ${label} now`);
+  fire.addEventListener("click", () => {
+    deps.sfx.resume();
+    deps.sfx.play(id);
+  });
+  el.append(box, name, fire);
+  return { el, label: `${label} ${id}` };
+}
+
+/** Arm or disarm one whole VFX family. */
+function setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean): void {
+  for (const def of deps.fx.list()) {
+    if (def.category === cat) deps.fx.setEnabled(def.id, on);
+  }
+  syncBoxes(deps);
+}
+
+/** Arm or disarm one whole SFX family. */
+function setAllSfx(deps: DebugMenuDeps, cat: SfxCategory, on: boolean): void {
+  for (const def of deps.sfx.list()) {
+    if (def.category === cat) deps.sfx.setEnabled(def.id, on);
+  }
+  syncBoxes(deps);
+}
+
+/** Re-sync every checkbox with the directors after a bulk change. */
+function syncBoxes(deps: DebugMenuDeps): void {
+  for (const box of document.querySelectorAll<HTMLInputElement>("#bjfx-panel input[type=checkbox]")) {
+    if (box.id.startsWith("bjfx-v-")) box.checked = deps.fx.isEnabled(box.id.slice(7));
+    if (box.id.startsWith("bjfx-s-")) box.checked = deps.sfx.isEnabled(box.id.slice(7));
+  }
+}

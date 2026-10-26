@@ -538,11 +538,19 @@ export class TableRenderer implements RenderPort {
     const side = roomR >= roomL ? 1 : -1;
     const square = deck.y - safe.y; // the front's vertical travel — the square limit on the horizontal excursion
     const sideX = cx + side * Math.min(side > 0 ? roomR : roomL, Math.max(deck.w, square));
+    const backX = cx - side * Math.min(side > 0 ? roomL : roomR, Math.max(deck.w, square)); // the back parts ways on the opposite edge
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
-    // (a) the cut card and the front section slide out to the side — the cut squares to the packet column
+    // (a) symmetric separation: the front packet and the back section part to opposite window edges
     let s0 = this.runner.skipCount;
-    await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const s of group) s.setPosition(sideX, s.y);
+    await Promise.all([
+      ...group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: sideX, y: s.y }, ANIM.cutSeq.part)),
+      ...back.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: backX, y: s.y }, ANIM.cutSeq.part)),
+    ]);
+    const apart = (): void => {
+      for (const s of group) s.setPosition(sideX, s.y);
+      for (const s of back) s.setPosition(backX, s.y);
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) apart();
     // (b) pull apart: the packet's top touches the window top, the back section's bottom touches the window bottom — fully on screen
     const pulledFrontY = (i: number): number => safe.y + deck.h / 2 + (at - 1 - i) * deck.step;
     const dyBack = safe.y + safe.h - deck.h / 2 - backY(0);
@@ -561,11 +569,14 @@ export class TableRenderer implements RenderPort {
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
     // (c) the z swap at maximum separation — the packet drops behind while opposite sides, never touching (spec E15)
     for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length));
-    // (b2) the packet returns over the deck column at its pulled height — horizontal only, final z already set
+    // (b2) both halves return over the deck column at their pulled heights — horizontal only, final z already set
     s0 = this.runner.skipCount;
-    await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: s.y }, ANIM.cutSeq.part)));
+    await Promise.all([
+      ...group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: s.y }, ANIM.cutSeq.part)),
+      ...back.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: s.y }, ANIM.cutSeq.part)),
+    ]);
     const returned = (): void => {
-      for (const s of group) s.setPosition(cx, s.y);
+      for (const s of [...group, ...back]) s.setPosition(cx, s.y);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) returned();
     // (d) the exchange: the front descends behind the rising back — vertical only, the deck fusing from both ends

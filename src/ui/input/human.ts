@@ -4,6 +4,8 @@
  * each promise is awaited. Sync sims never touch this class.
  */
 import type { Action, InsuranceView, PlayerView, Strategy } from "../../core/strategy/view.ts";
+import { isNatural } from "../../core/hand.ts";
+import { caption } from "../domshell.ts";
 import type { CommandBus } from "./bus.ts";
 import type { ControlsHandle } from "./controls.ts";
 
@@ -30,9 +32,11 @@ export class HumanStrategy implements Strategy {
     this.off = bus.on((c) => this.onCommand(c));
   }
 
-  /** Await the player's insurance decision (only Y/N are enabled). */
-  insurance(_view: InsuranceView): Promise<boolean> {
-    this.controls.setMode("insurance");
+  /** Await the player's insurance decision — a natural speaks even money (ruled 2c.6). */
+  insurance(view: InsuranceView): Promise<boolean> {
+    const evenMoney = isNatural(view.playerCards);
+    this.controls.setMode("insurance", { evenMoney });
+    caption(evenMoney ? "Would you like even money?" : "Would you like to buy insurance?");
     return new Promise((resolve) => {
       this.resolveInsurance = resolve;
     });

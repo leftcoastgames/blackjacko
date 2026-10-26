@@ -3,7 +3,7 @@ import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
 import { playRound } from '../src/core/resolver.ts';
 import { makeCard, cardValue, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, J, Q, K, SPADES, HEARTS, DIAMONDS, CLUBS } from '../src/core/card.ts';
 import { frontLoad, makeShoe } from './helpers.ts';
-import type { Action, PlayerView, Strategy } from '../src/core/strategy/view.ts';
+import type { Action, InsuranceView, PlayerView, Strategy } from '../src/core/strategy/view.ts';
 
 const c = (r: number, s: number): number => makeCard(r, s);
 
@@ -108,6 +108,13 @@ describe('naturals & payouts', () => {
 });
 
 describe('insurance', () => {
+  it('the insurance view carries the player’s dealt cards (the even-money fact, E15)', async () => {
+    let seen: InsuranceView | undefined;
+    const s: Strategy = { insurance: (v) => { seen = v; return false; }, play: () => 'S' };
+    await run(BJ(), [c(K, SPADES), c(A, HEARTS), c(SEVEN, CLUBS), c(FIVE, DIAMONDS)], s);
+    expect(seen?.playerCards).toEqual([c(K, SPADES), c(SEVEN, CLUBS)]);
+  });
+
   it('pays 2:1 when dealer has BJ; main bet loses', async () => {
     const s = strat(() => 'S', true);
     const { result, shoe } = await run(BJ(), [c(Q, DIAMONDS), c(A, SPADES), c(NINE, CLUBS), c(K, HEARTS)], s);

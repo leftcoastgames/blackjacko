@@ -162,6 +162,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       betUnits,
       tc: shoe.count.trueCount(),
       rawTc: shoe.count.rawTrueCount(),
+      playerCards: [p1, p2],
     };
     if (await strategy.insurance(insView)) {
       insuranceBet = betUnits / 2;

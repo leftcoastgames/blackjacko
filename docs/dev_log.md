@@ -915,3 +915,13 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 ### Addendum 33 — batch 2c.5: the hand count resets with the round
 
 **The bug:** after a split round, the next hand rendered in the split's first slot (line 0, first-base-right) — and a resize between rounds kept the whole table at the split's geometry. **The root:** `endRound`'s cleanup reset every piece of split state except `handCount` — it stayed 2+ forever, so every subsequent solve (`render.activeHands`) ran at the stale count.\n**The fix:** the cleanup now also sets `handCount = 1` and calls `resolve(1)` — the felt re-unifies onto one slot the moment the sweep completes, and every later solve (inter-round resizes, the cut ceremony, the next deal) lands on the unified geometry.\nLesson of the piece: when a feature adds mutable state, its reset belongs in the same cleanup list as everything else it shipped with — the list was written by 2a, the state by 2c.1, and only the audit of the list caught it.
+
+### Addendum 34 — batch 2c.6: the dealer asks "even money?"
+
+**The ruling:** when the player holds a natural and the dealer shows an ace, the prompt speaks even money — buttons **Yes (Y)** / **No (N)**, caption **\"Would you like even money?\"** (otherwise **\"Would you like to buy insurance?\"**). The semantics are identical — even money *is* insurance on a natural — so the resolver's math never knew the phrasing differed.
+
+**The seam:** `InsuranceView` carried no player hand — the UI couldn't know the case. It now carries `playerCards` (the dealt pair — fully visible to the player, no secrecy); `human.ts` derives the flag via `isNatural` (the check's one home) and drives the bar's relabel + the caption. `ControlLegality` gained `evenMoney`; `ResolvedButton` gained `sr` — visible labels stay **Yes**/**No**, the screen-reader aria-label carries the context (\"Yes — take even money\").
+
+**Also closed:** the insurance prompt never announced anything — it now captions the question (the flagged E8 gap, half-closed; a full announcer pass remains pt6 polish).
+
+**Gate tales:** the type court caught four stale `InsuranceView` literals in the Walker tests (and a missing CLUBS import) before they shipped; my first view-fact fixture put the ace in the hole — no prompt, `seen` undefined — the deal order is player/up/player/hole, so the ace is the *second* card. Fixed; the suite pins the fact at 197 tests.

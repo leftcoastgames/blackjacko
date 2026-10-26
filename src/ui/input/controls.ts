@@ -17,6 +17,8 @@ export interface ControlLegality {
   split?: boolean;
   surrender?: boolean;
   rescue?: boolean;
+  /** the player holds a natural — the insurance pair speaks even money (ruled 2c.6) */
+  evenMoney?: boolean;
 }
 
 /** One context's binding: the key chip, the label, and the command. */
@@ -52,7 +54,7 @@ export const CONTROL_SPECS: Spec[] = [
     base: { label: "Hit", key: "H" },
     bindings: {
       play: { label: "Hit", key: "H", kind: "hit" },
-      insurance: { label: "Take Insurance", key: "Y", kind: "insurance", take: true },
+      insurance: { label: "Yes", key: "Y", kind: "insurance", take: true },
     },
   },
   {
@@ -60,7 +62,7 @@ export const CONTROL_SPECS: Spec[] = [
     base: { label: "Stand", key: "S" },
     bindings: {
       play: { label: "Stand", key: "S", kind: "stand" },
-      insurance: { label: "Pass Insurance", key: "N", kind: "insurance", take: false },
+      insurance: { label: "No", key: "N", kind: "insurance", take: false },
     },
   },
   {
@@ -89,6 +91,8 @@ export interface ResolvedButton {
   kind: CommandKind;
   /** payload for the insurance pair */
   take?: boolean;
+  /** the screen-reader phrase when it carries more than the label (the insurance pair's context) */
+  sr?: string;
   enabled: boolean;
 }
 
@@ -112,12 +116,21 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
         enabled = true;
       }
     }
+    const sr =
+      binding?.kind === "insurance"
+        ? binding.take
+          ? legal.evenMoney
+            ? "Yes — take even money"
+            : "Yes — take insurance"
+          : "No"
+        : undefined;
     return {
       id: spec.id,
       label: binding?.label ?? spec.base.label,
       key: binding?.key ?? spec.base.key,
       kind: binding?.kind ?? "hit",
       take: binding?.take,
+      sr,
       enabled,
     };
   });
@@ -161,7 +174,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       const b = buttons.get(r.id);
       if (!b) continue;
       b.disabled = !r.enabled;
-      b.setAttribute("aria-label", `${r.label} (key ${r.key})`);
+      b.setAttribute("aria-label", `${r.sr ?? r.label} (key ${r.key})`);
       const kbd = b.querySelector("kbd");
       const span = b.querySelector("span");
       if (kbd) kbd.textContent = r.key;

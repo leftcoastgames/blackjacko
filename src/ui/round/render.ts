@@ -93,6 +93,7 @@ export class TableRenderer implements RenderPort {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
     this.bankroll = bankroll;
+    this.cutAt = Math.round(CARD_STACK.pen * cards); // the mount default — the driver's first tick brings the shoe's truth
     scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
     scene.input.on("pointerdown", () => {
       if (this.promptSeat) this.promptSeat();
@@ -441,6 +442,8 @@ export class TableRenderer implements RenderPort {
     try {
       await this.mergeDiscards(); // the discards land behind the undealt pile — one deck again (E15)
       this.retireStack();
+      // the floor card goes with the shoe it belonged to — off the table before the ceremony (ruled 2c.10)
+      if (this.cutOut) this.stack?.cut()?.destroy();
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       const deck = this.spawnCenterDeck(true);
       await this.growToCenter(deck);

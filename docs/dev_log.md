@@ -951,3 +951,11 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **The prompt stacks (ruled 2c.9):** "Would you like" / "to buy insurance?" and "Would you like" / "even money?" — two lines in a tight black box (`pre-line`, centered, hairline padding), via `insurancePromptLines()`; the caption keeps the one-line join. One home, two shapes.
 
 **The fake got honest (test-side):** the driver-test `FakeShoe.cut` had been setting `cutIndex = total − c` — the dead-tail law the REAL shoe never had (its `cut` is rotation only, the pen is the house's). Three flow tests were built on that fiction; they now run the real law (the `build` harness gained a `cutFrac` passthrough), and a new test pins the `cutAt` passthrough to the shoe's own `cutIndex`.
+
+### Addendum 38 — batch 2c.10: the red card returns; the truth arrives on time
+
+**The missing cut card and the snapping deck — one dropped line:** 2c.9 declared `cutAt = 0` and never wrote the constructor's default (`Math.round(CARD_STACK.pen × cards)` — a field initializer cannot read a constructor param). The mount-time stack built with pen 0 / remaining 0: no visible cut card, a degenerate stack; the first ritual's rebuild then corrected the value — the deck snapping to full and back. The default now lands in the constructor, and the guard the bug demanded: **the driver sends `updateCounts` with the shoe's truth before the first card of every round** (previously only after a ritual) — the mount default can never go stale on any future table. Two exact-sequence tests gained the leading truth tick (the burn test also re-indexed).
+
+**The floor card's exit, re-timed (ruled 2c.10):** the escaped cut card had been surviving on deck extra's floor through the entire ceremony — the finally's rebuild was its only destroyer, landing after the deck flew home. It now leaves at the **gather beat**: when `retireStack` stands the home stack down, the floor card goes with the shoe it belonged to — off the table before the ceremony begins and long before the player is asked to cut.
+
+**The discipline note, second consecutive batch:** a promised line that never landed (the `cutAt` default) — the same failure family as the dropped `translateX`. The gate cannot catch absent lines; only the diff-vs-plan audit can, and it now has two strikes recorded against it.

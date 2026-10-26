@@ -126,8 +126,9 @@ export class RoundDriver {
       this.shoe.cut(at);
       this.cutAnnounced = false;
       this.deps.controls.setMode("busy");
-      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), 0, this.shoe.cutIndex);
     }
+    // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
+    this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
     const result = await playRound({

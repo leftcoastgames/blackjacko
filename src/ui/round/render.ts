@@ -10,7 +10,7 @@ import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
-import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
+import { deckStack, zStep, type StackHandle } from "../cardstack.ts";
 import { circle, cutCard, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
@@ -385,9 +385,8 @@ export class TableRenderer implements RenderPort {
     this.countText?.setText(`RC ${rc >= 0 ? "+" : ""}${rc} · TC ${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
     if (this.cutOut) this.stack?.cut()?.setVisible(true); // the escaped card outranks erosion
-    // the cut card moves the moment erosion exposes it as the deck's top visible sprite (spec E15)
-    const hidden = hiddenSprites(dealt, CARD_STACK.group);
-    if (!this.cutOut && this.stack && hidden >= this.stack.cutIdx()) {
+    // the cut card exits when the dealer draws it — the exact surfacing, the sim's own threshold (spec E15)
+    if (!this.cutOut && this.stack && dealt >= Math.round(CARD_STACK.pen * this.cards)) {
       this.cutOut = true;
       void this.cutCardOut();
     }

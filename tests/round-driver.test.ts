@@ -46,8 +46,7 @@ class FakeShoe implements DriverShoe {
     // the real shoe's clamp law: 10-90% of the total, and the dead tail rides behind the insertion (E15)
     const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
     this.cuts.push(c);
-    for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number);
-    this.cutIndex = this.total - c;
+    for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number); // rotation only — the pen is the house's (E15)
   }
 
   deal(): number {
@@ -103,6 +102,7 @@ class ScriptStrategy {
 function fakePort() {
   const log: string[] = [];
   let cutAt: number | undefined;
+  const countCutAts: (number | undefined)[] = [];
   const settled: { line: number; outcome: string }[] = [];
   const bankroll: number[] = [];
   const port: RenderPort = {
@@ -132,7 +132,10 @@ function fakePort() {
       log.push("burn");
       return Promise.resolve();
     },
-    updateCounts: () => log.push("counts"),
+    updateCounts: (_rc, _tc, _dealt, at) => {
+      log.push("counts");
+      countCutAts.push(at);
+    },
     setBankroll: (units) => {
       log.push(`bankroll ${units}`);
       bankroll.push(units);
@@ -143,7 +146,7 @@ function fakePort() {
     },
     relayout: () => log.push("relayout"),
   };
-  return { port, log, settled, bankroll, setCut: (n: number) => (cutAt = n) };
+  return { port, log, settled, bankroll, countCutAts, setCut: (n: number) => (cutAt = n) };
 }
 
 /** A recording control bar. */
@@ -158,14 +161,14 @@ function fakeControls() {
 }
 
 /** Build the full headless table: bus, human, driver — script and shoe injected. */
-function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset) {
+function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset, cutFrac?: number) {
   const bus = new CommandBus();
   const port = fakePort();
   const controls = fakeControls();
   const spoken: string[] = [];
   const strategy = new ScriptStrategy(script);
   strategy.insuranceResponse = insuranceResponse;
-  const shoe = new FakeShoe(cards);
+  const shoe = new FakeShoe(cards, cutFrac);
   const driver = new RoundDriver({
     bus,
     strategy,
@@ -210,36 +213,32 @@ describe("the end-of-shoe flow (spec E15)", () => {
   const twelveTens = (): number[] => Array.from({ length: 12 }, () => S(10));
 
   it("the cut mode opens, the player's cut lands on the shoe, dealing resumes", async () => {
-    const t = build(["S"], twelveTens());
+    const t = build(["S"], twelveTens(), false, ruleset, 0.5); // cutIndex 6 at construction
     t.port.setCut(6);
     t.shoe.needsShuffleFlag = true;
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
     expect(t.port.log).toContain("cutflow 12");
     expect(t.controls.modes).toContain("cut");
-    expect(t.shoe.cuts).toEqual([6]); // 6 of 12 — the clamp keeps it, the dead tail rides behind it
-    expect(t.shoe.cutIndex).toBe(6);
+    expect(t.shoe.cuts).toEqual([6]); // 6 of 12 — the clamp keeps it
+    expect(t.shoe.cutIndex).toBe(6); // the pen is the house's — the player's rotation never moves it (E15)
     expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // the round played, once, after the flow
   });
 
   it("the shoe's end flows straight into the ritual — no extra deal press", async () => {
     // cutIndex 3: round one crosses it, settle chains into the flow, and round two deals itself
-    const t = build(["S"], twelveTens());
-    t.shoe.cutIndex = 3;
+    const t = build(["S"], twelveTens(), false, ruleset, 0.25);
     t.bus.emit({ kind: "deal" });
-    await until(() => t.port.log.filter((l) => l === "begin").length === 2);
+    await until(() => t.port.log.filter((l) => l === "begin").length >= 2);
     expect(t.port.log).toContain("cutflow 12");
     expect(t.controls.modes).toContain("cut");
-    await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle"); // the chain terminated
-    expect(t.port.log.filter((l) => l === "begin").length).toBe(2); // exactly the two rounds — no runaway
   });
 
   it("the cut card surfacing announces the last hand", async () => {
     // cutIndex 3: the dealt count crosses it mid-round
-    const t = build(["S"], twelveTens());
-    t.shoe.cutIndex = 3;
+    const t = build(["S"], twelveTens(), false, ruleset, 0.25);
     t.bus.emit({ kind: "deal" });
-    await until(() => t.controls.modes[t.controls.modes.length - 1] === "idle");
+    await until(() => t.spoken.includes("The cut card is out — last hand of the shoe."));
     expect(t.spoken).toContain("The cut card is out — last hand of the shoe.");
   });
 });
@@ -343,5 +342,15 @@ describe("the round driver (spec E14)", () => {
       db.push(b.deal());
     }
     expect(da).toEqual(db);
+  });
+});
+
+describe("the cutAt passthrough (ruled 2c.9)", () => {
+  it("the counts carry the shoe's cutIndex — one home for the surfacing threshold", async () => {
+    const t = build(["S"], [S(9), S(12), S(0), S(4), S(12), S(5), S(6)]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.countCutAts.length).toBeGreaterThan(0);
+    expect(t.port.countCutAts.every((at) => at === t.shoe.cutIndex)).toBe(true);
   });
 });

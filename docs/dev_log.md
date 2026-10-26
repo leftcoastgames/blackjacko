@@ -939,3 +939,15 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **The prompt:** the standing question now truly centers between Yes and No — the `translateX(-50%)` line dropped from 2c.7's implementation is restored (the math computed the pair's center but `left` anchored the element's left edge, so the text ran rightward off No).
 
 **The dealer row:** the 2c.7 re-seat solved each elder's pitch from its **own index** — every elder a different, wider pitch than the row's, so only the arrival compressed. The law refined: the pitch solves from the row's **live hit count** (`dealerHits.length`), read at call time by every card, and the arrival **pushes before its target solves** — one count, one pitch, and the whole row slides left together when a hit lands past the limit. Same lesson, third coat: state read at the wrong moment is state applied at the wrong moment.
+
+### Addendum 37 — batch 2c.9: the cut card's exit, made honest; the question stacks
+
+**The lifecycle bug (confirmed):** `endRound` reset `cutOut` — the flag's lifecycle belonged to the shoe, not the round. After the last hand's sweep the flag dropped: the visibility re-assert stopped, the guard re-armed, and the slide could re-fire on a card already on the floor while the escape guard in `rebuildStack` provably failed (`cutOut` false at the finally). The reset now lives in exactly one place — `cutFlow`'s finally, at the shoe boundary where `dealt = 0` and the rebuild happen.
+
+**The one home (seam fix):** the renderer triggered on a config re-derivation (`round(CARD_STACK.pen × cards)`) of what the shoe already knows. `updateCounts` now carries **`cutAt`** — the shoe's own `cutIndex` — from the driver at both call sites; the trigger and `rebuildStack`'s drawn cut position both read it. `CARD_STACK.pen` demotes to the pre-first-tick default. The era ladder's pens (0.5–1.0) can never drift the threshold again.
+
+**The timing desync:** the announce fired at enqueue (the resolver runs ahead of the pump); the slide fired at apply. The announce moved into the drain, gated on the same snapshot — caption and motion are one instant, as addendum 30 promised.
+
+**The prompt stacks (ruled 2c.9):** "Would you like" / "to buy insurance?" and "Would you like" / "even money?" — two lines in a tight black box (`pre-line`, centered, hairline padding), via `insurancePromptLines()`; the caption keeps the one-line join. One home, two shapes.
+
+**The fake got honest (test-side):** the driver-test `FakeShoe.cut` had been setting `cutIndex = total − c` — the dead-tail law the REAL shoe never had (its `cut` is rotation only, the pen is the house's). Three flow tests were built on that fiction; they now run the real law (the `build` harness gained a `cutFrac` passthrough), and a new test pins the `cutAt` passthrough to the shoe's own `cutIndex`.

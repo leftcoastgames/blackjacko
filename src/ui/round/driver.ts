@@ -42,7 +42,7 @@ export interface RenderPort {
   /** A burned card flies to the discard, face down — unseen, uncounted (E15). */
   burnCard(): Promise<void>;
   /** Counts and shoe state after the latest event — the HUD never recounts. */
-  updateCounts(rc: number, decksRemaining: number, dealt: number): void;
+  updateCounts(rc: number, decksRemaining: number, dealt: number, cutAt: number): void;
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void;
   /** The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence. Resolves with the cut position. */
@@ -69,7 +69,7 @@ export class RoundDriver {
   private bankroll: number;
   private state: "idle" | "busy" = "idle";
   private hands = 1;
-  private queue: { e: RoundEvent; dealt: number; rc: number; tc: number }[] = [];
+  private queue: { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number }[] = [];
   private draining = false;
   private idleResolvers: (() => void)[] = [];
   private cutAnnounced = false;
@@ -126,7 +126,7 @@ export class RoundDriver {
       this.shoe.cut(at);
       this.cutAnnounced = false;
       this.deps.controls.setMode("busy");
-      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), 0);
+      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), 0, this.shoe.cutIndex);
     }
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
@@ -138,16 +138,13 @@ export class RoundDriver {
       betUnits: this.deps.betUnits,
       unitDollars: 1,
       events: (e) => {
-        if (!this.cutAnnounced && this.shoe.dealtCount() >= this.shoe.cutIndex) {
-          this.cutAnnounced = true;
-          this.deps.announce("The cut card is out — last hand of the shoe.");
-        }
         // snapshot at enqueue: the resolver runs ahead; the HUD must not
         this.queue.push({
           e,
           dealt: this.shoe.dealtCount(),
           rc: this.shoe.count.runningCount(),
           tc: this.shoe.count.trueCount(),
+          cutAt: this.shoe.cutIndex,
         });
         if (DEBUG.replay && e.kind === "card") {
           console.log("[replay] card", e.role, e.card ?? "(hidden)");
@@ -176,7 +173,7 @@ export class RoundDriver {
       while (this.queue.length > 0) {
         const item = this.queue.shift();
         if (!item) break;
-        await this.apply(item.e, item.dealt, item.rc, item.tc);
+        await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
       }
     } finally {
       this.draining = false;
@@ -192,23 +189,27 @@ export class RoundDriver {
     return new Promise((resolve) => this.idleResolvers.push(resolve));
   }
 
-  /** Apply one event: phrase it, animate it, keep the counts honest. */
-  private async apply(e: RoundEvent, dealt: number, rc: number, tc: number): Promise<void> {
+  /** Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant. */
+  private async apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number): Promise<void> {
+    if (!this.cutAnnounced && dealt >= cutAt) {
+      this.cutAnnounced = true;
+      this.deps.announce("The cut card is out — last hand of the shoe.");
+    }
     this.announceEvent(e);
     switch (e.kind) {
       case "round-start":
         break;
       case "burn":
         await this.deps.port.burnCard();
-        this.deps.port.updateCounts(rc, tc, dealt);
+        this.deps.port.updateCounts(rc, tc, dealt, cutAt);
         break;
       case "card":
         await this.deps.port.dealCard(e.to, e.line, e.role, e.card);
-        this.deps.port.updateCounts(rc, tc, dealt);
+        this.deps.port.updateCounts(rc, tc, dealt, cutAt);
         break;
       case "hole-revealed":
         await this.deps.port.revealHole(e.card);
-        this.deps.port.updateCounts(rc, tc, dealt);
+        this.deps.port.updateCounts(rc, tc, dealt, cutAt);
         break;
       case "decision":
         break;

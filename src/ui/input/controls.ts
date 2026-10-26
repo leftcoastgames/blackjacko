@@ -98,7 +98,12 @@ export interface ResolvedButton {
 
 /** The insurance question's phrasing — the standing prompt's and the caption's one home (ruled 2c.6/2c.7). */
 export function insurancePrompt(evenMoney: boolean): string {
-  return evenMoney ? "Would you like even money?" : "Would you like to buy insurance?";
+  return insurancePromptLines(evenMoney).join(" ");
+}
+
+/** The standing prompt's two lines — stacked for legibility over the table (ruled 2c.9). */
+export function insurancePromptLines(evenMoney: boolean): [string, string] {
+  return evenMoney ? ["Would you like", "even money?"] : ["Would you like", "to buy insurance?"];
 }
 
 /** Resolve the six buttons for a mode — pure, unit-tested, no DOM. */
@@ -261,7 +266,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       mode = m;
       legal = l;
       render();
-      if (m === "insurance") showPrompt(insurancePrompt(l.evenMoney === true));
+      if (m === "insurance") showPrompt(insurancePromptLines(l.evenMoney === true).join("\n"));
       else hidePrompt();
     },
     handles(key: string): boolean {
@@ -281,7 +286,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       });
       // the prompt rides the table text law (ruled 2c.4) and re-centers with its buttons
       prompt.style.fontSize = `${l.metrics.textSize}px`;
-      if (mode === "insurance") showPrompt(insurancePrompt(legal?.evenMoney === true));
+      if (mode === "insurance") showPrompt(insurancePromptLines(legal?.evenMoney === true).join("\n"));
       // the one-size law (spec E14): the buttons ARE the cards — one solver value
       bar.style.setProperty("--bjz-btn-w", `${l.metrics.cardW}px`);
       bar.style.setProperty("--bjz-btn-h", `${l.metrics.cardH}px`);

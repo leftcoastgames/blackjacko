@@ -53,6 +53,8 @@ export class TableRenderer implements RenderPort {
   private hole?: Phaser.GameObjects.Image;
   private bankroll: number;
   private cutOut = false;
+  /** the shoe's cut index — the driver's truth, one home for the surfacing threshold and the drawn mark */
+  private cutAt = 0;
   private revealed = false;
   /** the shoe's back index — one back per shoe, advanced only when the shuffle starts (spec E15) */
   private backIdx = 0;
@@ -159,8 +161,8 @@ export class TableRenderer implements RenderPort {
       debug: false,
       cell: this.layout.shoe,
       want: { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
-      remaining: Math.round(CARD_STACK.pen * this.cards) - this.dealt,
-      pen: CARD_STACK.pen,
+      remaining: this.cutAt - this.dealt,
+      pen: this.cutAt / this.cards,
       max: this.cards,
       perCard: CARD_STACK.deckPx,
       back: this.backIdx,
@@ -378,7 +380,6 @@ export class TableRenderer implements RenderPort {
     this.hole = undefined;
     this.up = undefined;
     this.dealerHits = [];
-    this.cutOut = false;
     this.revealed = false;
     this.handCount = 1; // the lanes died with the sweep — the band re-unifies for the next round
     this.resolve?.(1);
@@ -403,7 +404,7 @@ export class TableRenderer implements RenderPort {
     this.stack?.setDealt(dealt);
     if (this.cutOut) this.stack?.cut()?.setVisible(true); // the escaped card outranks erosion
     // the cut card exits when the dealer draws it — the exact surfacing, the sim's own threshold (spec E15)
-    if (!this.cutOut && this.stack && dealt >= Math.round(CARD_STACK.pen * this.cards)) {
+    if (!this.cutOut && this.stack && dealt >= this.cutAt) {
       this.cutOut = true;
       void this.cutCardOut();
     }

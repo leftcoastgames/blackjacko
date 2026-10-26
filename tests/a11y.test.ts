@@ -16,7 +16,7 @@ const EVENTS: RoundEvent[] = [
   { kind: "card", to: "dealer", line: 0, role: "hole" },
   { kind: "hole-revealed", card: 3 },
   { kind: "decision", line: 0, action: "S" },
-  { kind: "line-created", line: 1 },
+  { kind: "line-created", line: 1, from: 0 },
   { kind: "line-settled", line: 0, net: 1.5, outcome: "blackjack" },
   { kind: "line-settled", line: 1, net: -2, outcome: "bust" },
   {

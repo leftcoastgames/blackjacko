@@ -166,10 +166,15 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   // band 4: the control panel — full width, home of the six buttons and the one-size law
   const controls: Rect = { x: safe.x, y: b4Y, w: safe.w, h: bandH };
 
-  // hand slots: one per active line, side by side across the player band
+  // hand slots: one per active line, dealt first-base-first — line 0 on the player's right (spec E15)
   const slots: Rect[] = [];
   for (let i = 0; i < hands; i++) {
-    slots.push({ x: player.x + (i * player.w) / hands, y: player.y, w: player.w / hands, h: player.h });
+    slots.push({
+      x: player.x + player.w - ((i + 1) * player.w) / hands,
+      y: player.y,
+      w: player.w / hands,
+      h: player.h,
+    });
   }
 
   // the one-size law (spec E14): the control panel's six-button allocation IS the

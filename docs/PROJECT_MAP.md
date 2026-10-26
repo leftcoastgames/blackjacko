@@ -409,6 +409,7 @@ description and registers with the registry; undescribed objects cannot compile.
 - `text(…)` — Create a described text object: readouts, labels, zone tags.
 - `image(…)` — Create a described image (a card, a chip — anything textured).
 - `roundRect(…)` — Create a described rounded rectangle (the cut card, drawn chips).
+- `circle(…)` — The bet circle as a real card: a baked stroked-circle texture in an Image — center-origin (the cut-card law).
 - `cutCard(…)` — The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite.
 - `graphics(…)` — Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail).
 - `canvasImage(…)` — Mount a pre-rendered canvas (a procedural texture) as a described image.
@@ -450,7 +451,7 @@ engine, and every animation through the skippable runner.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
   - `dealCard(…)` — Deal one card into its choreographed spot.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
-  - `createLine(hands: number)` — A split: the band re-solves at the live hand count, the cards resize and re-place.
+  - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor.
   - `discardY(i: number)` — The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15).

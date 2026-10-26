@@ -89,7 +89,7 @@ export type RoundEvent =
   | { kind: 'card'; to: 'player' | 'dealer'; line: number; role: 'initial' | 'hit' | 'double' | 'up' | 'hole'; card?: number }
   | { kind: 'hole-revealed'; card: number }
   | { kind: 'decision'; line: number; action: Action }
-  | { kind: 'line-created'; line: number }
+  | { kind: 'line-created'; line: number; from: number }
   | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome }
   | { kind: 'round-end'; result: RoundResult };
 
@@ -303,7 +303,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         const v = buildView(line, lines, up, upVal, rules, shoe);
         if ((await strategy.play(v)) === 'P') {
           splitLine(line, lines, betUnits);
-          emit({ kind: 'line-created', line: lines.length - 1 });
+          emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
           atRisk += betUnits;
           if (tally) tally.splits++;
           continue;
@@ -379,7 +379,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       }
       case 'P':
         splitLine(line, lines, betUnits);
-        emit({ kind: 'line-created', line: lines.length - 1 });
+        emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
         atRisk += betUnits;
         if (tally) tally.splits++;
         break;

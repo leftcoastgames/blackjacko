@@ -847,3 +847,7 @@ Also owned: the instrumentation promised in the 2b.11 plan ("boundary line under
 ### Addendum 19 — batch 2b.13: the symmetric split, at speed
 
 The aside was asymmetric by construction: only the front packet had an aside target — the back sat at the column while the front swung away. Now both halves part to **opposite window edges** (each edge-touch, each square-capped by its own side's room), the return-over-column brings both home, and the exchange is untouched. The 2b.9 doubling reverts: hop 260→110, seat 420→200, part 680→340, insert 760→380, ret 720→360 — original pace restored.
+
+### Addendum 20 — the ritual halves again
+
+The cut choreography's durations halve once more (hop 55 · seat 100 · part 170 · insert 190 · ret 180) — the original-pace restore lasted one eyeball; the ruling is the player's feel, and faster wins.

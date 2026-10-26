@@ -370,6 +370,86 @@ SR text here; the announcer and captions are one string, two sinks.
 - `hide()` — The fade-out half: after the hold, the credit leaves the screen.
 - `renderState()` — Re-render the SR state panel from the registry (debug entries stay silent).
 
+## src/ui/fx/director.ts
+
+The effect director — one registry, one context, one router. Live events and
+the debug menu both funnel through here; persistence, the panic sweep, the
+shake budget, and the demo factories all live behind it.
+
+- **class EffectDirector** — One director: the registry, the live context, and the routing law.
+  - `register(def: FxDef)` — Register one effect definition; ids must be unique across the library.
+  - `list()` — The full registry, in registration order — the menu and catalog read it.
+  - `byId(id: string)` — One definition by id, or undefined.
+  - `isEnabled(id: string)` — Whether one effect is live-wired on right now.
+  - `setEnabled(id: string, on: boolean)` — Toggle one effect's live wiring; ambient effects stop when switched off.
+  - `load()` — Load persisted overrides over the defaults; safe where storage is absent.
+  - `save()` — Persist the enabled map; safe where storage is absent.
+  - `play(id: string, e?: FxEvent)` — Play one effect by id regardless of wiring — the debug menu's door.
+  - `handle(e: FxEvent)` — Route one live event to every enabled, wired definition.
+  - `panic()` — Destroy every transient and stop every ambient effect — the panic sweep.
+  - `trackStreak(outcome: string)` — Track the win/loss streak from settle outcomes — the flame gauge's truth.
+  - `shake(intensity: number, ms: number)` — Camera shake through the coalescing budget: near-simultaneous shakes merge.
+  - `webgl()` — True when the renderer is WebGL — the camera filters' gate.
+  - `demoCard(card?: number)` — Spawn one demo card at the pit's center, registered and transient.
+  - `demoChips(n = 3)` — Spawn a demo chip stack at the bet spot: n chips, bottom-up, jittered.
+  - `transient(obj: FxObject, id?: string)` — Register a transient under its kit id (or a fresh one); returns the key.
+  - `reap(obj: { destroy()` — Destroy a kit object after ms, unregistering it; 0 destroys immediately.
+  - `reapNow(obj: { destroy()` — The reap's landing: one destroy, one unregister, one map delete.
+
+## src/ui/fx/helpers.ts
+
+The FX composition kit — the shared moves every effect is built from:
+stamps, bursts, washes, floats, vignette pulses, desaturation, and focus
+points. Creation flows through the render kit; lifetimes through reap.
+
+- `fxId(prefix: string)` — One unique kit id for a transient FX object.
+- `outcomeWord(o: LineOutcome)` — The outcome's display word and ink — the stamp and float vocabulary.
+- `spotOf(ctx: FxContext, e?: FxEvent)` — The effect's focal point: the live line's home, or the bet spot in demo mode.
+- `settleTargets(ctx: FxContext, e?: FxEvent)` — The live line's card sprites, or three demo cards at the pit when absent.
+- `dealerTargets(ctx: FxContext)` — The dealer's live card sprites, or two demo cards when the row is empty.
+- `dealerSpot(ctx: FxContext)` — A center point of the dealer zone — menace halos and demolition anchors.
+- `shoeSpot(ctx: FxContext)` — The shoe's mouth — trails and glints launch from here.
+- `betSpot(ctx: FxContext)` — The bet circle's center — chips, stomps, and shockwaves call it home.
+- `stampText(ctx: FxContext, x: number, y: number, word: string, color: string, ms = 1100)` — Slam a rubber-stamp word at a point: big ink, back-ease scale, shake, fade.
+- `floatText(ctx: FxContext, x: number, y: number, word: string, color: string, dy = -60, ms = 1300)` — Float a short line of text up or down from a point, then vanish.
+- `burst(…)` — One particle explosion at a point; the emitter destroys itself after.
+- `wash(ctx: FxContext, color: number, peak: number, ms: number, blend: Phaser.BlendModes = Phaser.BlendModes.ADD)` — A full-screen color wash: fade in, hold, fade out (alpha peaks at peak).
+- `ripple(ctx: FxContext, x: number, y: number, size: number, ms = 500, color?: number)` — An expanding ring at a point — the felt ripple and shockwave.
+- `vignettePulse(ctx: FxContext, pulses = 3, strength = 0.45, ms = 1400)` — Pulse the camera's vignette: add, breathe, remove — WebGL only.
+- `desaturate(ctx: FxContext, ms = 900, strength = 1)` — Desaturate the whole camera and back — the loss and silence treatment.
+- `glowSpot(ctx: FxContext, x: number, y: number, size: number, color: number, ms = 900)` — A soft glow spot that pulses and fades — halos, glints, hearts of scenes.
+
+## src/ui/fx/tap.ts
+
+The render-port tap — a transparent wrapper that forwards every call
+untouched and, once each animation lands, emits the matching FX event.
+One heuristic: a player win over a four-plus-card dealer row = dealer bust.
+
+- `tapPort(inner: RenderPort, emit: FxEmit, dealerCount: ()` — Wrap one renderer: forward all, emit FX events as each animation lands.
+- `detectDealerBust(outcome: LineOutcome, dealerCards: number, alreadyFired: boolean)` — The dealer-bust heuristic: a player win over a fat dealer row, once a round.
+
+## src/ui/fx/textures.ts
+
+The FX texture bakery — every particle, glow, chip, and shard the juice
+library needs, drawn onto canvases and registered as textures on first use.
+Zero asset files: the whole visual vocabulary is generated on the felt.
+
+- `ensure(scene: Phaser.Scene, key: string, size: number, paint: (s: Sheet, size: number)` — Paint a texture once per scene by key; returns true when it already existed.
+- `glowTexture(scene: Phaser.Scene)` — A soft radial glow: white-hot center fading to nothing at the rim.
+- `ringTexture(scene: Phaser.Scene)` — A thin white ring, stroked and soft — the ripple and shockwave sprite.
+- `sparkTexture(scene: Phaser.Scene)` — A four-point spark — the cheap twinkle that scales everywhere.
+- `chipTexture(scene: Phaser.Scene, color: number)` — A casino chip: colored disc, dashed edge stripes, contrasting rim ticks.
+- `coinTexture(scene: Phaser.Scene)` — A gold coin: warm disc, darker rim, a bright inner ring — payout rain.
+- `shardTexture(scene: Phaser.Scene)` — A glass shard: elongated diamond, the shatter and demolition debris.
+- `starTexture(scene: Phaser.Scene)` — A five-point star — the wishing-well and jackpot twinkle.
+- `flameTexture(scene: Phaser.Scene)` — A teardrop flame — the streak fire and burning stake.
+- `smokeTexture(scene: Phaser.Scene)` — A soft smoke puff — the expiry poof and the quicksand haze.
+- `heartTexture(scene: Phaser.Scene)` — A heart — the Lucky Ladies flutter.
+- `sigilTexture(scene: Phaser.Scene)` — A rune ring — the promo sigil hologram's rotating base.
+- `whiteTexture(scene: Phaser.Scene)` — A solid 4px white square — full-screen washes and tint overlays.
+- `barTexture(scene: Phaser.Scene)` — A hard-edged letterbox bar texture — the pressure frame's two rails.
+- `darkHoleTexture(scene: Phaser.Scene)` — A darkness with a hole — the spotlight overlay: black field, clear center.
+
 ## src/ui/fx/types.ts
 
 The FX vocabulary — the event types the game emits, the categories the debug
@@ -423,6 +503,7 @@ description and registers with the registry; undescribed objects cannot compile.
 - `cutCard(…)` — The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite.
 - `graphics(…)` — Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail).
 - `canvasImage(…)` — Mount a pre-rendered canvas (a procedural texture) as a described image.
+- `particles(…)` — Create a described particle emitter — the kit's one door to the particle system (effects branch).
 - `destroy(…)` — Destroy a kit-created object and drop its registry entries.
 
 ## src/ui/round/driver.ts
@@ -455,6 +536,8 @@ engine, and every animation through the skippable runner.
   - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
   - `activeHands()` — The live hand count — the felt's re-solve input for splits and resizes.
+  - `lineSprites(line: number)` — The live sprites of one player line, oldest first — the effects window in.
+  - `dealerSprites()` — The dealer's live sprites: hole, up, then hits — the effects window in.
   - `betCircle()` — The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1).
   - `circleTop()` — The circle's top — the first card's bottom edge rests here (ruled 2c.1).
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's column, the stack rising from the circle's top.

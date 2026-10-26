@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { TableLayout } from "../../layout/table.ts";
-import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT, TONYS } from "../../config.ts";
+import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
@@ -50,8 +50,6 @@ export class TableRenderer implements RenderPort {
   private dealt = 0;
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
-  private betMarker?: Phaser.GameObjects.Graphics;
-  private betLabel?: Phaser.GameObjects.Text;
   private hole?: Phaser.GameObjects.Image;
   private bankroll: number;
   private cutOut = false;
@@ -68,6 +66,11 @@ export class TableRenderer implements RenderPort {
   private discards: Phaser.GameObjects.Image[] = [];
   /** the ceremony deck's post-shuffle order: slot → sprite; row truth after the waterfall (spec E15) */
   private ceremonyOrder?: number[];
+  /** the live hand count — the split's re-solve input (spec E15) */
+  private handCount = 1;
+  /** the standing bet spot: an outlined circle on the player/controls border (spec E15) */
+  private betSpot?: Phaser.GameObjects.Graphics;
+  private betSpotText?: Phaser.GameObjects.Text;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -82,6 +85,8 @@ export class TableRenderer implements RenderPort {
     private readonly announce?: (text: string) => void,
     /** the decoration stream — the cut choreography's arcs, never the shoe's randomness */
     private readonly visualRng: () => number = Math.random,
+    /** the hands-aware re-solve: a split runs the felt's full reflow path (spec E15) */
+    private readonly resolve?: (hands: number) => void,
   ) {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
@@ -113,6 +118,25 @@ export class TableRenderer implements RenderPort {
       size: 15,
     });
     this.bankrollText.setOrigin(0.5, 1);
+    // the standing bet spot: an outlined circle straddling the player/controls border (ruled 2c.1)
+    const bc = this.betCircle();
+    this.betSpot = roundRect(this.scene, { x: bc.x - bc.r, y: bc.y - bc.r, w: bc.r * 2, h: bc.r * 2 }, {
+      id: "bet spot",
+      sr: "The betting spot — one unit, dealt on deal.",
+      fill: false,
+      stroke: 0xffffff,
+      strokeWidth: 2,
+      radius: bc.r,
+    });
+    this.betSpot.setDepth(-20);
+    this.betSpotText = text(this.scene, bc.x, bc.y, "bet", {
+      id: "bet label",
+      sr: "Bet.",
+      color: "#ffffff",
+      size: Math.max(11, bc.r * 0.5),
+    });
+    this.betSpotText.setOrigin(0.5, 0.5);
+    this.betSpotText.setDepth(-19);
     this.rebuildStack();
   }
 
@@ -152,13 +176,29 @@ export class TableRenderer implements RenderPort {
     return { x: s.x + s.w / 2, y: s.y + s.h / 2 };
   }
 
-  /** A player card's position: the slot's center, stacked by the alternating-corner law. */
+  /** The live hand count — the felt's re-solve input for splits and resizes. */
+  get activeHands(): number {
+    return this.handCount;
+  }
+
+  /** The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1). */
+  private betCircle(): { x: number; y: number; r: number } {
+    const p = this.layout.player;
+    return { x: p.x + p.w / 2, y: p.y + p.h, r: this.layout.metrics.cardW * 0.45 };
+  }
+
+  /** The circle's top — the first card's bottom edge rests here (ruled 2c.1). */
+  private circleTop(): number {
+    return this.betCircle().y - this.betCircle().r;
+  }
+
+  /** A player card's position: the slot's column, the stack rising from the circle's top. */
   private playerPoint(line: number, index: number): { x: number; y: number } {
     const slot = this.layout.lineSlots[Math.min(line, this.layout.lineSlots.length - 1)];
     const dx = this.layout.metrics.stackDX;
     const dy = this.layout.metrics.stackDY;
     const x = slot.x + slot.w / 2 - this.layout.metrics.cardW / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx);
-    const y = slot.y + slot.h / 2 - this.layout.metrics.cardH / 2 - index * dy;
+    const y = this.circleTop() - this.layout.metrics.cardH / 2 - index * dy;
     return { x, y };
   }
 
@@ -180,26 +220,8 @@ export class TableRenderer implements RenderPort {
     this.layout = l;
   }
 
-  /** A round begins: the bet marker shows the fixed unit on the first spot. */
-  beginRound(): void {
-    const spot = this.layout.betSpots[0];
-    this.betMarker?.destroy();
-    this.betMarker = roundRect(this.scene, { x: spot.x, y: spot.y, w: spot.w, h: spot.h }, {
-      id: "bet marker",
-      sr: "One unit bet.",
-      color: 0xc8102e,
-      radius: spot.w / 2,
-    });
-    this.betMarker.setDepth(3);
-    const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h / 2, String(TONYS.betUnits), {
-      id: "bet marker label",
-      sr: `${TONYS.betUnits} unit.`,
-      color: "#ffffff",
-      size: Math.max(10, spot.h * 0.4),
-    });
-    label.setOrigin(0.5, 0.5);
-    this.betLabel = label;
-  }
+  /** A round begins: the bet is on the standing spot — nothing to draw (spec E15). */
+  beginRound(): void {}
 
   /** Deal one card into its choreographed spot. */
   async dealCard(
@@ -262,8 +284,10 @@ export class TableRenderer implements RenderPort {
     }, ANIM.flip);
   }
 
-  /** A split: the band re-solves, the cards resize and re-place. */
-  async createLine(): Promise<void> {
+  /** A split: the band re-solves at the live hand count, the cards resize and re-place. */
+  async createLine(hands: number): Promise<void> {
+    this.handCount = Math.max(this.handCount, hands);
+    this.resolve?.(this.handCount);
     this.relayout();
   }
 
@@ -336,10 +360,6 @@ export class TableRenderer implements RenderPort {
     this.dealerHits = [];
     this.cutOut = false;
     this.revealed = false;
-    this.betMarker?.destroy();
-    this.betLabel?.destroy();
-    this.betMarker = undefined;
-    this.betLabel = undefined;
   }
 
   /** The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15). */
@@ -868,6 +888,9 @@ export class TableRenderer implements RenderPort {
     this.rebuildStack();
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
+    const bc = this.betCircle();
+    this.betSpot?.setPosition(bc.x - bc.r, bc.y - bc.r);
+    this.betSpotText?.setPosition(bc.x, bc.y);
     for (const [line, list] of this.lines) {
       for (const [i, img] of list.entries()) {
         const p = this.playerPoint(line, i);

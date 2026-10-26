@@ -211,7 +211,7 @@ everything; the driver owns the game, the scene owns the table.
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
   - `preload()` — Load the deck's art files before the scene boots.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
-  - `reflow(w: number, h: number)` — Re-solve the table, repaint the wood rail and every debug zone for the viewport.
+  - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
   - `paintZones()` — Draw the debug zone overlay: one outlined, labeled rect per zone.
@@ -442,13 +442,15 @@ engine, and every animation through the skippable runner.
   - `rebuildStack()` — The count-true deck stack: rebuilt at any size change, eroded per deal.
   - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
-  - `playerPoint(line: number, index: number)` — A player card's position: the slot's center, stacked by the alternating-corner law.
+  - `activeHands()` — The live hand count — the felt's re-solve input for splits and resizes.
+  - `betCircle()` — The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1).
+  - `circleTop()` — The circle's top — the first card's bottom edge rests here (ruled 2c.1).
+  - `playerPoint(line: number, index: number)` — A player card's position: the slot's column, the stack rising from the circle's top.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
-  - `beginRound()` — A round begins: the bet marker shows the fixed unit on the first spot.
   - `dealCard(…)` — Deal one card into its choreographed spot.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
-  - `createLine()` — A split: the band re-solves, the cards resize and re-place.
+  - `createLine(hands: number)` — A split: the band re-solves at the live hand count, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor.
   - `discardY(i: number)` — The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15).

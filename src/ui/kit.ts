@@ -79,8 +79,15 @@ export function image(
 export interface KitRoundRectOptions {
   id: string;
   sr: string;
-  color: number;
+  /** fill color — omitted when fill is false */
+  color?: number;
   alpha?: number;
+  /** outline-only when false (default true) */
+  fill?: boolean;
+  /** outline color — drawn when present */
+  stroke?: number;
+  /** outline width in px (default 2) */
+  strokeWidth?: number;
   /** corner radius in px */
   radius: number;
   debug?: boolean;
@@ -93,8 +100,14 @@ export function roundRect(
   opts: KitRoundRectOptions,
 ): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
-  g.fillStyle(opts.color, opts.alpha ?? 1);
-  g.fillRoundedRect(r.x, r.y, r.w, r.h, opts.radius);
+  if (opts.fill !== false && opts.color !== undefined) {
+    g.fillStyle(opts.color, opts.alpha ?? 1);
+    g.fillRoundedRect(r.x, r.y, r.w, r.h, opts.radius);
+  }
+  if (opts.stroke !== undefined) {
+    g.lineStyle(opts.strokeWidth ?? 2, opts.stroke, opts.alpha ?? 1);
+    g.strokeRoundedRect(r.x, r.y, r.w, r.h, opts.radius);
+  }
   registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
   return g;
 }

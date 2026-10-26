@@ -115,7 +115,7 @@ function fakePort() {
       log.push(`reveal ${card}`);
       return Promise.resolve();
     },
-    createLine: () => {
+    createLine: (_hands) => {
       log.push("line");
       return Promise.resolve();
     },

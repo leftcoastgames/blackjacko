@@ -759,6 +759,10 @@ export class TableRenderer implements RenderPort {
     const sideX = cx + side * Math.min(side > 0 ? roomR : roomL, Math.max(deck.w, square));
     const backX = cx - side * Math.min(side > 0 ? roomL : roomR, Math.max(deck.w, square)); // the back parts ways on the opposite edge
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
+    // (z-before-a) the z swap precedes the aside — the packet separates FROM BEHIND the deck, never
+    // across its face. State before movement: the sink and pen laws, third instance (spec E15).
+    for (const [i, s] of front.entries()) s.setDepth(-9 - (i + 1) * zStep(at));
+    f?.setDepth(-9 - 0.5 * zStep(at));
     // (a) symmetric separation: the front packet and the back section part to opposite window edges
     let s0 = this.runner.skipCount;
     await Promise.all([
@@ -786,10 +790,6 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
-    // (c) the z swap at maximum separation — the column law: lower on screen renders in front, so the
-    // packet's lowest card is the band's shallowest; the cut rides above the packet, half a step shallower still
-    for (const [i, s] of front.entries()) s.setDepth(-9 - (i + 1) * zStep(at));
-    f?.setDepth(-9 - 0.5 * zStep(at));
     // (b2) both halves return over the deck column at their pulled heights — horizontal only, final z already set
     s0 = this.runner.skipCount;
     await Promise.all([

@@ -873,3 +873,7 @@ The cut choreography's durations halve once more (hop 55 · seat 100 · part 170
 **Owned:** the scrambling's true root was never a band. The waterfall (2b.14) **permanently permutes the ceremony deck's rows** — that is what a shuffle is — but `playCut` still selected its halves **by sprite index** (`sprites.slice(0, at)`): after the shuffle, that grabs a scatter of cards from all over the column. The prompt looked right (canonicalize re-bands z by row); the separation then flew the wrong membership. The 2b.15/2b.16 band work was ghost-chasing — though its findings stand (the cut card's depth fix, the column-law comment).
 
 **The fix:** `shuffleRitual` publishes its final `ceremonyOrder` (slot → sprite); `playCut` slices **the order**, then maps to sprites — selection by row, one source of truth. The pointer's `k`, the boundary, the seat's interleave, and `cutDebug` were already row-based: the whole cut path speaks one space for the first time since the waterfall landed.
+
+### Addendum 25 — batch 2b.18: the swap precedes the first pixel
+
+The third instance of **state after movement** owned: during the aside and pull, the cut card still carried its seat depth — shallower than every back card — and crossed the back section's rows **in front of them**, going behind only at the maximum-separation swap. The z swap now precedes the first pixel of the aside: the packet separates **from behind** the deck, never across its face. One block move; the band's content unchanged from 2b.16.

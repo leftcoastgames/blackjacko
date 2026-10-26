@@ -375,6 +375,8 @@ export class TableRenderer implements RenderPort {
     this.dealerHits = [];
     this.cutOut = false;
     this.revealed = false;
+    this.handCount = 1; // the lanes died with the sweep — the band re-unifies for the next round
+    this.resolve?.(1);
   }
 
   /** The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15). */

@@ -867,3 +867,9 @@ The cut choreography's durations halve once more (hop 55 · seat 100 · part 170
 ### Addendum 23 — batch 2b.16: the band obeys the column law, two cycles
 
 **Owned:** the 2b.15 diagnosis had the law backwards. The column's z law (spawn-approved since 2b.7): **lower on screen renders in front** — the packet's lowest card is the behind-band's shallowest, not its deepest; the 2b.15 "mirror" inverted the packet's internal stacking and created the very scramble it claimed to fix. The original root was the cut card's depth all along (deepest of the band, rendering behind the packet it visually rode atop) — that half of 2b.15 was correct and stays. Also per ruling: the shuffle runs **two cycles**, not three.
+
+### Addendum 24 — batch 2b.17: the cut selects by row
+
+**Owned:** the scrambling's true root was never a band. The waterfall (2b.14) **permanently permutes the ceremony deck's rows** — that is what a shuffle is — but `playCut` still selected its halves **by sprite index** (`sprites.slice(0, at)`): after the shuffle, that grabs a scatter of cards from all over the column. The prompt looked right (canonicalize re-bands z by row); the separation then flew the wrong membership. The 2b.15/2b.16 band work was ghost-chasing — though its findings stand (the cut card's depth fix, the column-law comment).
+
+**The fix:** `shuffleRitual` publishes its final `ceremonyOrder` (slot → sprite); `playCut` slices **the order**, then maps to sprites — selection by row, one source of truth. The pointer's `k`, the boundary, the seat's interleave, and `cutDebug` were already row-based: the whole cut path speaks one space for the first time since the waterfall landed.

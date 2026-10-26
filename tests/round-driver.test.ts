@@ -200,10 +200,11 @@ describe("the burn (spec E15)", () => {
     const t = build(["S"], [S(9), S(12), S(0), S(4), S(12)], false, blackjackRuleset({ decks: 1, burn: true }));
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
-    expect(t.port.log[0]).toBe("begin");
-    expect(t.port.log[1]).toBe("burn");
-    expect(t.port.log[2]).toBe("counts"); // the burn's counts update
-    expect(t.port.log[3]).toBe("card player initial L0"); // the burn consumed the shoe's first card
+    expect(t.port.log[0]).toBe("counts"); // the shoe's truth lands before the first card of every round (ruled 2c.9)
+    expect(t.port.log[1]).toBe("begin");
+    expect(t.port.log[2]).toBe("burn");
+    expect(t.port.log[3]).toBe("counts"); // the burn's counts update
+    expect(t.port.log[4]).toBe("card player initial L0"); // the burn consumed the shoe's first card
     expect(t.port.log.filter((x) => x === "burn")).toHaveLength(1);
   });
 });
@@ -250,6 +251,7 @@ describe("the round driver (spec E14)", () => {
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log).toEqual([
+      "counts",
       "begin",
       "card player initial L0",
       "counts",

@@ -202,6 +202,16 @@ export class TableRenderer implements RenderPort {
     return this.handCount;
   }
 
+  /** The live sprites of one player line, oldest first — the effects window in. */
+  lineSprites(line: number): Phaser.GameObjects.Image[] {
+    return [...(this.lines.get(line) ?? [])];
+  }
+
+  /** The dealer's live sprites: hole, up, then hits — the effects window in. */
+  dealerSprites(): Phaser.GameObjects.Image[] {
+    return [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
+  }
+
   /** The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1). */
   private betCircle(): { x: number; y: number; r: number } {
     const p = this.layout.player;

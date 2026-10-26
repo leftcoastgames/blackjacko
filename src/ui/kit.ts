@@ -205,6 +205,20 @@ export function canvasImage(
   return img;
 }
 
+/** Create a described particle emitter — the kit's one door to the particle system (effects branch). */
+export function particles(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  key: string,
+  config: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig,
+  opts: { id: string; sr: string; debug?: boolean },
+): Phaser.GameObjects.Particles.ParticleEmitter {
+  const em = scene.add.particles(x, y, key, config);
+  registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
+  return em;
+}
+
 /** Destroy a kit-created object and drop its registry entries. */
 export function destroy(
   scene: Phaser.Scene,
@@ -213,7 +227,8 @@ export function destroy(
     | Phaser.GameObjects.Text
     | Phaser.GameObjects.Image
     | Phaser.GameObjects.Graphics
-    | Phaser.GameObjects.TileSprite,
+    | Phaser.GameObjects.TileSprite
+    | Phaser.GameObjects.Particles.ParticleEmitter,
   id: string,
 ): void {
   unregisterObject(id);

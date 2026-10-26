@@ -881,3 +881,7 @@ The third instance of **state after movement** owned: during the aside and pull,
 ### Addendum 26 — batch 2b.19: the cut rides IN the stack — the 2b.15 fix reverted
 
 **Owned in full:** the cut card's flight depth was **right from the start** (`−9−(at+1)·zStep` — the lifted stack's top card, the column law's deepest slot, matching its seat depth). The 2b.15 diagnosis misread the column law — "riding atop" physically means **inside** the band, deepest — and its "fix" pulled the cut out of the stack; 2b.18's earlier swap (a correct principle) then made the error constant through the whole flight. The real scramble of that era was the row-selection bug (2b.17, fixed). This batch: the packet-band deepest depth restored for the cut; the seat-depth match verified (no pop at the aside); the swap-before-movement principle stands.
+
+### Addendum 27 — batch 2b.20: the waterfall's fan squares up
+
+The fan phase was the one move without the square law — the halves pinned to the exact window corners, flying full-width on wide screens while rising only a fraction of the height. Now: each half's outer edge touches its window edge, capped at the halves' vertical rise (the same square as the cut's aside), with the fan's spread paid for inside the room so the outermost fanned card stays inside the window. Sides stay fixed (A left, B right) per the waterfall spec.

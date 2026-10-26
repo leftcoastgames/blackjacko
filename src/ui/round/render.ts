@@ -11,7 +11,7 @@ import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, roundRect, text } from "../kit.ts";
+import { circle, cutCard, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -69,7 +69,7 @@ export class TableRenderer implements RenderPort {
   /** the live hand count — the split's re-solve input (spec E15) */
   private handCount = 1;
   /** the standing bet spot: an outlined circle on the player/controls border (spec E15) */
-  private betSpot?: Phaser.GameObjects.Graphics;
+  private betSpot?: Phaser.GameObjects.Image;
   private betSpotText?: Phaser.GameObjects.Text;
 
   constructor(
@@ -120,16 +120,14 @@ export class TableRenderer implements RenderPort {
     this.bankrollText.setOrigin(0.5, 1);
     // the standing bet spot: an outlined circle straddling the player/controls border (ruled 2c.1)
     const bc = this.betCircle();
-    this.betSpot = roundRect(this.scene, { x: bc.x - bc.r, y: bc.y - bc.r, w: bc.r * 2, h: bc.r * 2 }, {
+    this.betSpot = circle(this.scene, bc.x, bc.y, bc.r, {
       id: "bet spot",
       sr: "The betting spot — one unit, dealt on deal.",
-      fill: false,
       stroke: 0xffffff,
       strokeWidth: 2,
-      radius: bc.r,
     });
     this.betSpot.setDepth(-20);
-    this.betSpotText = text(this.scene, bc.x, bc.y, "bet", {
+    this.betSpotText = text(this.scene, bc.x, bc.y, "BET", {
       id: "bet label",
       sr: "Bet.",
       color: "#ffffff",
@@ -197,7 +195,7 @@ export class TableRenderer implements RenderPort {
     const slot = this.layout.lineSlots[Math.min(line, this.layout.lineSlots.length - 1)];
     const dx = this.layout.metrics.stackDX;
     const dy = this.layout.metrics.stackDY;
-    const x = slot.x + slot.w / 2 - this.layout.metrics.cardW / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx);
+    const x = slot.x + slot.w / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx); // the card's center on the slot's center
     const y = this.circleTop() - this.layout.metrics.cardH / 2 - index * dy;
     return { x, y };
   }
@@ -284,9 +282,16 @@ export class TableRenderer implements RenderPort {
     }, ANIM.flip);
   }
 
-  /** A split: the band re-solves at the live hand count, the cards resize and re-place. */
-  async createLine(hands: number): Promise<void> {
+  /** A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place. */
+  async createLine(hands: number, line: number, from: number): Promise<void> {
     this.handCount = Math.max(this.handCount, hands);
+    const src = this.lines.get(from);
+    const moved = src?.pop();
+    if (moved && src) {
+      const lane = this.lines.get(line) ?? [];
+      lane.push(moved);
+      this.lines.set(line, lane);
+    }
     this.resolve?.(this.handCount);
     this.relayout();
   }
@@ -889,7 +894,7 @@ export class TableRenderer implements RenderPort {
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
     const bc = this.betCircle();
-    this.betSpot?.setPosition(bc.x - bc.r, bc.y - bc.r);
+    this.betSpot?.setPosition(bc.x, bc.y);
     this.betSpotText?.setPosition(bc.x, bc.y);
     for (const [line, list] of this.lines) {
       for (const [i, img] of list.entries()) {

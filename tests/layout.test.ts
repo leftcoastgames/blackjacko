@@ -146,14 +146,14 @@ describe("layout: the ratio sweep", () => {
     expect(solveTable(360, 800, { hands: 2 }).lineSlots).toHaveLength(2);
     const four = solveTable(360, 800, { hands: 4 });
     expect(four.lineSlots).toHaveLength(4);
-    let x = four.player.x;
+    let right = four.player.x + four.player.w;
     for (const s of four.lineSlots) {
-      expect(s.x).toBeCloseTo(x);
+      expect(s.x + s.w).toBeCloseTo(right); // dealt first-base-first: line 0 on the player's right
       expect(s.y).toBe(four.player.y);
       expect(s.h).toBeCloseTo(four.player.h);
-      x += s.w;
+      right -= s.w;
     }
-    expect(x).toBeCloseTo(four.player.x + four.player.w);
+    expect(right).toBeCloseTo(four.player.x);
   });
 
   it("cards resize when hands split", () => {

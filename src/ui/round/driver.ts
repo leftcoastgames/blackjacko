@@ -34,7 +34,7 @@ export interface RenderPort {
   /** The hole flips: identity arrives only now. */
   revealHole(card: number): Promise<void>;
   /** A split: the band re-solves, cards resize and re-place. */
-  createLine(hands: number): Promise<void>;
+  createLine(hands: number, line: number, from: number): Promise<void>;
   /** A line settles: the flash. */
   settleLine(line: number, outcome: LineOutcome): Promise<void>;
   /** The round's cards sweep to the discard tray. */
@@ -214,7 +214,7 @@ export class RoundDriver {
         break;
       case "line-created":
         this.hands = Math.max(this.hands, e.line + 1);
-        await this.deps.port.createLine(this.hands);
+        await this.deps.port.createLine(this.hands, e.line, e.from);
         break;
       case "line-settled":
         await this.deps.port.settleLine(e.line, e.outcome);

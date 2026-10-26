@@ -111,6 +111,33 @@ export function roundRect(
   registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
   return g;
 }
+/** The bet circle as a real card: a baked stroked-circle texture in an Image — center-origin (the cut-card law). */
+export function circle(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  r: number,
+  opts: { id: string; sr: string; stroke: number; strokeWidth?: number; debug?: boolean },
+): Phaser.GameObjects.Image {
+  const key = `bet-circle-${r}`;
+  if (!scene.textures.exists(key)) {
+    const width = opts.strokeWidth ?? 2;
+    const d = Math.ceil(r * 2 + width * 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = d;
+    canvas.height = d;
+    const ctx = canvas.getContext("2d")!;
+    ctx.strokeStyle = `#${opts.stroke.toString(16).padStart(6, "0")}`;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(d / 2, d / 2, r, 0, Math.PI * 2);
+    ctx.stroke();
+    scene.textures.addCanvas(key, canvas);
+  }
+  const img = scene.add.image(x, y, key);
+  registerObject(opts.id, opts.debug ? "debug" : "image", opts.sr);
+  return img;
+}
 /** The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite. */
 export function cutCard(
   scene: Phaser.Scene,

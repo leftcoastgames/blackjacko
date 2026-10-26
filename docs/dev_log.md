@@ -901,3 +901,7 @@ Three fixes: **(1) the moved card moves** — `line-created` gains `from` (the s
 ### Addendum 30 — batch 2b.21: the cut card exits when it is drawn
 
 **Superseded:** 2b.1's early-exposure slide ("a full hand early") was a preview heuristic that made the felt disagree with the sim — the player watched the cut card out, then the true last hand played. Per the ruling, the cut card is a card in the stack; **it exits when the dealer draws it** — the exact surfacing threshold (`dealt ≥ round(pen × total)`), the sim's own trigger, the same formula playCut's pen seat uses. The announce and the slide are the same event now. Trace verdict: the sim never played an extra hand — the desync was the renderer's.
+
+### Addendum 31 — batch 2c.3: the dealer takes the ceiling
+
+The dealer's cards floated mid-band, unanchored — unbalanced against the player's new floor law. Now they **hang from the top of the dealer zone** (`y = dealer.y + cardH/2`): the dealer's cards high in front of the shoe, the pit breathing in the middle, the player's stack rising from the betting line — the table's composition, ruled 2c.2.

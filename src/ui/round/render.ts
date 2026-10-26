@@ -204,7 +204,7 @@ export class TableRenderer implements RenderPort {
   private dealerPoint(index: number): { x: number; y: number } {
     const d = this.layout.dealer;
     const m = this.layout.metrics;
-    const y = d.y + (d.h - m.cardH) / 2;
+    const y = d.y + m.cardH / 2; // the cards hang from the top of the dealer zone — the ceiling law (ruled 2c.2)
     const base = d.x + m.cardW / 2; // the hole's seat — it never moves
     if (index === 0) return { x: base, y }; // the hole holds its seat
     if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, one position left

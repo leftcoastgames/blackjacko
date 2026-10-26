@@ -10,7 +10,7 @@ import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
-import { deckStack, zStep, type StackHandle } from "../cardstack.ts";
+import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
 import { circle, cutCard, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
@@ -53,6 +53,8 @@ export class TableRenderer implements RenderPort {
   private hole?: Phaser.GameObjects.Image;
   private bankroll: number;
   private cutOut = false;
+  /** the escaped cut card itself — tracked apart from the stack so no rebuild can orphan it (spec E15) */
+  private cutFloor?: Phaser.GameObjects.Image;
   /** the shoe's cut index — the driver's truth, one home for the surfacing threshold and the drawn mark */
   private cutAt = 0;
   private revealed = false;
@@ -154,8 +156,7 @@ export class TableRenderer implements RenderPort {
   /** The count-true deck stack: rebuilt at any size change, eroded per deal. */
   private rebuildStack(): void {
     // the escaped cut card survives rebuilds while it waits on the floor (spec E15)
-    const escaped = this.cutOut ? this.stack?.cut() : undefined;
-    if (this.stack) for (const s of this.stack.sprites) if (s !== escaped) s.destroy();
+    if (this.stack) for (const s of this.stack.sprites) if (s !== this.cutFloor) s.destroy();
     const extent = { x: this.layout.shoe.x, y: this.layout.shoe.y, w: this.layout.shoe.w, h: this.layout.shoe.h + this.layout.deckExtra.h };
     this.stack = deckStack(this.scene, this.deck, extent, {
       id: "live deck stack",
@@ -170,8 +171,17 @@ export class TableRenderer implements RenderPort {
     });
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
     for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * zStep(this.stack.sprites.length));
-    // while the real cut card waits on the floor, its in-stack twin stays buried
-    if (escaped) this.stack.sprites[this.stack.cutIdx()]?.setVisible(false);
+    this.applyCutGate(this.dealt); // the gate rides the live dealt count — a rebuild matches the live stack (spec E15)
+  }
+
+  /** The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15). */
+  private applyCutGate(dealt: number): void {
+    const stack = this.stack;
+    if (!stack) return;
+    const cut = stack.cut();
+    if (!cut) return;
+    const buried = hiddenSprites(dealt, CARD_STACK.group) < stack.cutIdx();
+    cut.setVisible(buried || (this.cutOut && cut === this.cutFloor));
   }
 
   /** The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15). */
@@ -398,12 +408,13 @@ export class TableRenderer implements RenderPort {
     this.discards = [];
   }
 
-  /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure. */
-  updateCounts(rc: number, tc: number, dealt: number): void {
+  /** Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts. */
+  updateCounts(rc: number, tc: number, dealt: number, cutAt: number): void {
+    this.cutAt = cutAt;
     this.dealt = dealt;
     this.countText?.setText(`RC\n${rc >= 0 ? "+" : ""}${rc}\nTC\n${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
-    if (this.cutOut) this.stack?.cut()?.setVisible(true); // the escaped card outranks erosion
+    this.applyCutGate(dealt); // the red card reads as the top card only at its own deal beat (spec E15)
     // the cut card exits when the dealer draws it — the exact surfacing, the sim's own threshold (spec E15)
     if (!this.cutOut && this.stack && dealt >= this.cutAt) {
       this.cutOut = true;
@@ -417,11 +428,13 @@ export class TableRenderer implements RenderPort {
     this.bankrollText?.setText(`Bankroll ${units}`);
   }
 
-  /** The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
+  /** The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
   async cutCardOut(): Promise<void> {
     const cut = this.stack?.cut();
     const box = this.stack?.cutBox();
     if (!cut || !box) return;
+    this.cutFloor = cut; // one home for the floor card — rebuilds preserve it, the gather beat destroys it (spec E15)
+    cut.setVisible(true); // the gate kept it buried until the beat — show and slide are one motion (spec E15)
     cut.setAngle(90); // the turn is about the card's own center — it flies sideways, like a cut card
     const e = this.layout.deckExtra;
     const to = { x: e.x + e.w / 2, y: e.y + e.h - box.w / 2 - 4 }; // bottom center, resting on the floor
@@ -443,7 +456,8 @@ export class TableRenderer implements RenderPort {
       await this.mergeDiscards(); // the discards land behind the undealt pile — one deck again (E15)
       this.retireStack();
       // the floor card goes with the shoe it belonged to — off the table before the ceremony (ruled 2c.10)
-      if (this.cutOut) this.stack?.cut()?.destroy();
+      this.cutFloor?.destroy();
+      this.cutFloor = undefined;
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       const deck = this.spawnCenterDeck(true);
       await this.growToCenter(deck);
@@ -473,6 +487,8 @@ export class TableRenderer implements RenderPort {
       this.promptSeat = undefined;
       this.cutOut = false;
       this.dealt = 0;
+      this.cutFloor?.destroy(); // the safety net: no exit path leaves the floor card behind (spec E15)
+      this.cutFloor = undefined;
       this.rebuildStack();
     }
   }

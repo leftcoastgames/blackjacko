@@ -444,6 +444,7 @@ engine, and every animation through the skippable runner.
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
   - `rebuildStack()` — The count-true deck stack: rebuilt at any size change, eroded per deal.
+  - `applyCutGate(dealt: number)` — The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15).
   - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
   - `activeHands()` — The live hand count — the felt's re-solve input for splits and resizes.
@@ -462,9 +463,9 @@ engine, and every animation through the skippable runner.
   - `burnCard()` — A burned card: a back flies from the shoe to the pile, face down, never seen (E15).
   - `endRound()` — The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15).
   - `mergeDiscards()` — The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15).
-  - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure.
+  - `updateCounts(rc: number, tc: number, dealt: number, cutAt: number)` — Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
-  - `cutCardOut()` — The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
+  - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.

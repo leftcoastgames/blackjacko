@@ -463,11 +463,12 @@ engine, and every animation through the skippable runner.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
-  - `growToCenter(deck: CenterDeck)` — The entrance: the merged deck grows from the shoe to the enlarged center (spec E15).
+  - `growToCenter(deck: CenterDeck)` — The entrance: the merged deck glides from the shoe to the center — true card size throughout (spec E15).
   - `shuffleRitual(deck: CenterDeck)` — The shuffle (spec E15): three cycles — waterfall, then strip-out chunks. Orthogonal everywhere but the fall.
   - `canonicalize(deck: CenterDeck, order: number[])` — Every sprite at its slot's row and depth — the canonical column, card 0 at the bottom (spec E15).
   - `waterfall(deck: CenterDeck, order: number[])` — One cycle's cascade: the halves rise, fan to the top corners, then fall on curves — randomly interleaving (spec E15).
-  - `pullChunk(deck: CenterDeck, order: number[])` — One strip-out: a random chunk rises out, tucks behind the deck, and lands on the underneath end (spec E15).
+  - `selectChunk(order: number[])` — Select a random chunk and commit its new slots to the order — the mutation is sequential, order-safe (spec E15).
+  - `flyChunkCard(…)` — Fly one card of a strip-out: chunk cards make the orthogonal round trip behind the deck; displaced cards drop once.
   - `spawnCenterDeck(atHome = false)` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.

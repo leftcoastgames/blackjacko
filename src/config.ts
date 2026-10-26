@@ -93,10 +93,10 @@ export const CUT_CARD = {
   radius: 0.08,
 } as const;
 
-/** The cut ceremony's center deck (spec E15): blown up, one sprite per real card. */
+/** The cut ceremony's center deck (spec E15): one sprite per real card, true size — the ruled drop of the enlargement. */
 export const CEREMONY = {
-  /** the ceremony card size vs the table's card box */
-  scale: 2.2,
+  /** the ceremony card size vs the table's card box — 1.0 plays the ritual at real card size */
+  scale: 1.0,
   /** the stripe run's total height vs one ceremony card */
   runFrac: 0.8,
 } as const;
@@ -114,7 +114,7 @@ export const ANIM = {
   flip: 280,
   flash: 450,
   /** the waterfall shuffle (E15): cycles of cascade + strip-out chunks — orthogonal everywhere but the fall */
-  shuffle: { cycles: 3, pulls: 5, chunkMin: 5, chunkMax: 20, fall: 260, stagger: 14, pull: 100, fan: 120 },
+  shuffle: { cycles: 3, pulls: 5, chunkMin: 5, chunkMax: 20, fall: 260, stagger: 14, pull: 50, fan: 120 },
   cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 

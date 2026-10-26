@@ -615,3 +615,47 @@ batch 2b):**
    into the deck's depth order; the cut card is a baked texture in an Image —
    center-origin, moved by the same law as every card. Nothing that moves is a
    Graphics.*
+
+## Erratum E16 — the campaign ladder's parameters (ruled 2026-10-25, sim-informed)
+
+The final game's level mechanics, settled by simulation. Constants:
+
+- Promo chip drop rate: **1/20** on main bets, **1/10** on side bets.
+- Playing multiple spots: **+1 minimum bet for each spot past the first.**
+
+Levels (shoe, penetration, rules):
+
+| Level | Shoe | Pen | Rules |
+|---|---|---|---|
+| Tutorial | 1 deck, dealt to completion | 100% | S17, 3:2 blackjack |
+| 1 | 2 decks | 50% | S17, 3:2 blackjack |
+| 2 | 6 decks | 75% | H17, 3:2 blackjack |
+| 3 | Continuous Shuffling Machine | — | H17, 6:5 blackjack |
+| Bonus | 8-deck Spanish 21 | 75% | H17, redoubling |
+
+Side bets (trademarked names replaced with generic equivalents — game
+mechanics cannot be copyrighted):
+
+- Tutorial: Over 13, Under 13
+- Level 1: Perfect Pairs 25/10, Royal Match v3
+- Level 2: Lucky Ladies (payout table A), Buster Blackjack
+- Level 3: Lucky Lucky, 21+3 (payout flat 9)
+- Bonus: Match the Dealer, Buster Spanish
+
+Buy-ins and win conditions (win = winnings **above** the buy-in — total
+bankroll at a win is buy-in + winnings, minimum; a minimum of **one full
+deck/shoe** must be played before a level can end):
+
+| Level | Buy-in | Winnings to win |
+|---|---|---|
+| Tutorial | $75 | $40 |
+| 1 | $500 | $200 |
+| 2 | $2,000 | $1,500 |
+| 3 | $5,000 | $6,000 |
+| Bonus | $8,000 | $12,500 |
+
+*Flags: the CSM belongs to the machine era (roadmap 0.12.0); **redoubling is a
+core gap** — the resolver doubles once, and the bonus level's 8D-redouble
+Walker indexes require it before 0.10.0; multi-spot play confirms the
+multi-hand engine feature on the roadmap.*
+

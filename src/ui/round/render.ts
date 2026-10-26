@@ -440,28 +440,20 @@ export class TableRenderer implements RenderPort {
     return Math.round(cards / 2);
   }
 
-  /** The entrance: the merged deck grows from the shoe to the enlarged center (spec E15). */
+  /** The entrance: the merged deck glides from the shoe to the center — true card size throughout (spec E15). */
   private async growToCenter(deck: CenterDeck): Promise<void> {
     const home = this.shoePoint();
-    const m = this.layout.metrics;
-    const targets = deck.sprites.map((s) => ({ x: s.x, y: s.y, w: s.displayWidth, h: s.displayHeight }));
+    const targets = deck.sprites.map((s) => ({ x: s.x, y: s.y }));
     const s0 = this.runner.skipCount;
     await Promise.all(
       deck.sprites.map((s, i) => {
         const from = { x: home.x, y: home.y + (deck.n - 1 - i) * CARD_STACK.deckPx };
         s.setPosition(from.x, from.y);
-        s.setDisplaySize(m.cardW, m.cardH);
-        return Promise.all([
-          place(this.runner, s, from, { x: targets[i].x, y: targets[i].y }, ANIM.cutSeq.part),
-          resize(this.runner, s, { w: m.cardW, h: m.cardH }, { w: targets[i].w, h: targets[i].h }, ANIM.cutSeq.part),
-        ]);
+        return place(this.runner, s, from, targets[i], ANIM.cutSeq.part);
       }),
     );
     if (this.runner.skipCount > s0 || this.cutSkipAll)
-      for (const [i, s] of deck.sprites.entries()) {
-        s.setPosition(targets[i].x, targets[i].y);
-        s.setDisplaySize(targets[i].w, targets[i].h);
-      }
+      for (const [i, s] of deck.sprites.entries()) s.setPosition(targets[i].x, targets[i].y);
   }
 
   /** The shuffle (spec E15): three cycles — waterfall, then strip-out chunks. Orthogonal everywhere but the fall. */
@@ -470,7 +462,26 @@ export class TableRenderer implements RenderPort {
     const order = deck.sprites.map((_, i) => i); // slot s = the s-th dealt; sprite 0 deals first, the bottom row
     for (let c = 0; c < ANIM.shuffle.cycles && !this.cutSkipAll; c++) {
       await this.waterfall(deck, order);
-      for (let p = 0; p < ANIM.shuffle.pulls && !this.cutSkipAll; p++) await this.pullChunk(deck, order);
+      for (let p = 0; p < ANIM.shuffle.pulls && !this.cutSkipAll; p += 2) {
+        // two chunks in flight — one right, one left; selections stay sequential, order-safe (spec E15)
+        const before = new Map(order.map((sprite, s) => [sprite, s]));
+        const first = this.selectChunk(order);
+        const second = p + 1 < ANIM.shuffle.pulls ? this.selectChunk(order) : undefined;
+        const finalSlot = new Map(order.map((sprite, s) => [sprite, s]));
+        const sideOf = new Map<number, number>();
+        first.chunk.forEach((sprite) => sideOf.set(sprite, -1));
+        second?.chunk.forEach((sprite) => sideOf.set(sprite, 1));
+        const behindZ = new Map<number, number>();
+        first.chunk.forEach((sprite, k) => behindZ.set(sprite, -9.5 - k * 0.02));
+        second?.chunk.forEach((sprite, k) => behindZ.set(sprite, -9.5 - (first.chunk.length + k) * 0.02));
+        const flyers = order.filter((sprite) => finalSlot.get(sprite) !== before.get(sprite));
+        const s0 = this.runner.skipCount;
+        await Promise.all(
+          flyers.map((sprite) =>
+            this.flyChunkCard(deck, sprite, finalSlot.get(sprite) as number, sideOf.get(sprite), behindZ.get(sprite))),
+        );
+        if (this.runner.skipCount > s0 || this.cutSkipAll) this.canonicalize(deck, order);
+      }
     }
     this.canonicalize(deck, order);
   }
@@ -546,8 +557,8 @@ export class TableRenderer implements RenderPort {
     if (this.runner.skipCount > fall0 || this.cutSkipAll) this.canonicalize(deck, order);
   }
 
-  /** One strip-out: a random chunk rises out, tucks behind the deck, and lands on the underneath end (spec E15). */
-  private async pullChunk(deck: CenterDeck, order: number[]): Promise<void> {
+  /** Select a random chunk and commit its new slots to the order — the mutation is sequential, order-safe (spec E15). */
+  private selectChunk(order: number[]): { chunk: number[]; moved: number[]; newSlot: Map<number, number> } {
     const n = order.length;
     const size = ANIM.shuffle.chunkMin + Math.floor(this.visualRng() * (ANIM.shuffle.chunkMax - ANIM.shuffle.chunkMin + 1));
     const start = Math.floor(this.visualRng() * (n - size + 1));
@@ -558,43 +569,47 @@ export class TableRenderer implements RenderPort {
     const newSlot = new Map<number, number>();
     moved.forEach((sprite, s) => newSlot.set(sprite, s));
     chunk.forEach((sprite, k) => newSlot.set(sprite, n - size + k)); // the underneath end, dealt last
+    order.splice(0, order.length, ...moved, ...chunk);
+    return { chunk, moved, newSlot };
+  }
+
+  /** Fly one card of a strip-out: chunk cards make the orthogonal round trip behind the deck; displaced cards drop once. */
+  private async flyChunkCard(
+    deck: CenterDeck,
+    sprite: number,
+    toSlot: number,
+    side: number | undefined,
+    behindZ: number | undefined,
+  ): Promise<void> {
     const cx = deck.x + deck.w / 2;
     const safe = this.layout.safe;
-    const side = this.visualRng() < 0.5 ? -1 : 1;
+    const img = deck.sprites[sprite];
+    const to = { x: cx, y: deck.y + deck.h / 2 + (deck.n - 1 - toSlot) * deck.step };
+    if (side === undefined) {
+      // displaced, never in flight sideways: it just settles into its new row
+      await place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.shuffle.pull);
+      return;
+    }
     const outX = cx + side * deck.w * 1.5;
     const upY = safe.y + deck.h / 2;
-    const slotY = (s: number): number => deck.y + deck.h / 2 + (n - 1 - s) * deck.step;
     // out (H)
     let s0 = this.runner.skipCount;
-    await Promise.all(chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: outX, y: deck.sprites[sprite].y }, ANIM.shuffle.pull)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const sprite of chunk) deck.sprites[sprite].setPosition(outX, deck.sprites[sprite].y);
-    // up (V) — the displaced cards yield the top rows, dropping as the chunk climbs
+    await place(this.runner, img, { x: img.x, y: img.y }, { x: outX, y: img.y }, ANIM.shuffle.pull);
+    if (this.runner.skipCount > s0 || this.cutSkipAll) img.setPosition(outX, img.y);
+    // up (V)
     s0 = this.runner.skipCount;
-    await Promise.all([
-      ...chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: outX, y: upY }, ANIM.shuffle.pull)),
-      ...moved.filter((sprite) => newSlot.get(sprite) !== order.indexOf(sprite)).map((sprite) =>
-        place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: deck.sprites[sprite].x, y: slotY(newSlot.get(sprite) as number) }, ANIM.shuffle.pull)),
-    ]);
-    const up = (): void => {
-      for (const sprite of chunk) deck.sprites[sprite].setPosition(outX, upY);
-      for (const sprite of moved) deck.sprites[sprite].setPosition(deck.sprites[sprite].x, slotY(newSlot.get(sprite) as number));
-    };
-    if (this.runner.skipCount > s0 || this.cutSkipAll) up();
+    await place(this.runner, img, { x: img.x, y: img.y }, { x: outX, y: upY }, ANIM.shuffle.pull);
+    if (this.runner.skipCount > s0 || this.cutSkipAll) img.setPosition(outX, upY);
     // z behind — the same tuck as the cut's front half (spec E15)
-    for (const [k, sprite] of chunk.entries()) deck.sprites[sprite].setDepth(-9 - (k + 1) * zStep(chunk.length));
+    img.setDepth(behindZ as number);
     // in (H), over the column at its raised height
     s0 = this.runner.skipCount;
-    await Promise.all(chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: cx, y: deck.sprites[sprite].y }, ANIM.shuffle.pull)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const sprite of chunk) deck.sprites[sprite].setPosition(cx, deck.sprites[sprite].y);
-    // down (V) into the top rows — then the whole deck re-bands by its new order
+    await place(this.runner, img, { x: img.x, y: img.y }, { x: cx, y: upY }, ANIM.shuffle.pull);
+    if (this.runner.skipCount > s0 || this.cutSkipAll) img.setPosition(cx, upY);
+    // down (V) into its final row
     s0 = this.runner.skipCount;
-    await Promise.all(chunk.map((sprite, k) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: cx, y: slotY(n - size + k) }, ANIM.shuffle.pull)));
-    if (this.runner.skipCount > s0 || this.cutSkipAll) {
-      chunk.forEach((sprite, k) => deck.sprites[sprite].setPosition(cx, slotY(n - size + k)));
-      for (const sprite of moved) deck.sprites[sprite].setPosition(cx, slotY(newSlot.get(sprite) as number));
-    }
-    order.splice(0, order.length, ...moved, ...chunk);
-    for (const [s, sprite] of order.entries()) deck.sprites[sprite].setDepth(-1 - s * zStep(n));
+    await place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.shuffle.pull);
+    if (this.runner.skipCount > s0 || this.cutSkipAll) img.setPosition(to.x, to.y);
   }
 
   /** The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15). */
@@ -765,8 +780,9 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
-    // (c) the z swap at maximum separation — the packet drops behind while opposite sides, never touching (spec E15)
-    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length));
+    // (c) the z swap at maximum separation — the band MIRRORS the packet's rows (bottom deepest), the cut rides atop it (spec E15)
+    for (const [i, s] of front.entries()) s.setDepth(-9 - (at - i) * zStep(at));
+    f?.setDepth(-9 - 0.5 * zStep(at));
     // (b2) both halves return over the deck column at their pulled heights — horizontal only, final z already set
     s0 = this.runner.skipCount;
     await Promise.all([

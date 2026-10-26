@@ -103,6 +103,13 @@ const SPOT_W = 0.45; // spot diameter vs slot width
 const SPOT_INSET = 0.02; // spot inset vs slot height
 const SPOT_CARD = 0.6; // spot diameter vs card width (the tall band must not balloon it)
 const TEXT_SCALE = 0.13; // table text size vs card height — one size for every readout (ruled 2c.4)
+const DEALER_SQUASH_FLOOR = 0.22; // the dealer row's pitch floor vs card width — a corner number stays visible (ruled 2c.7)
+
+/** The dealer row's pitch: full to the natural limit, then inverse-linear compression, floored for corner visibility (ruled 2c.7). */
+export function dealerPitch(hits: number, spanW: number, cardW: number, gap: number): number {
+  const solved = (spanW - cardW) / Math.max(1, hits);
+  return Math.max(DEALER_SQUASH_FLOOR * cardW, Math.min(cardW + gap, solved));
+}
 
 /** Clamp a value into [lo, hi]. */
 function clamp(v: number, lo: number, hi: number): number {

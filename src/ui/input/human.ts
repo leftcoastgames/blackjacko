@@ -7,7 +7,7 @@ import type { Action, InsuranceView, PlayerView, Strategy } from "../../core/str
 import { isNatural } from "../../core/hand.ts";
 import { caption } from "../domshell.ts";
 import type { CommandBus } from "./bus.ts";
-import type { ControlsHandle } from "./controls.ts";
+import { insurancePrompt, type ControlsHandle } from "./controls.ts";
 
 const PLAY_ACTIONS: Partial<Record<string, Action>> = {
   hit: "H",
@@ -36,7 +36,7 @@ export class HumanStrategy implements Strategy {
   insurance(view: InsuranceView): Promise<boolean> {
     const evenMoney = isNatural(view.playerCards);
     this.controls.setMode("insurance", { evenMoney });
-    caption(evenMoney ? "Would you like even money?" : "Would you like to buy insurance?");
+    caption(insurancePrompt(evenMoney));
     return new Promise((resolve) => {
       this.resolveInsurance = resolve;
     });

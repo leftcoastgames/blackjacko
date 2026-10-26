@@ -5,7 +5,7 @@
  * the buttons share the control panel's single calculated value.
  */
 import { describe, it, expect } from "vitest";
-import { solveTable, type Rect, type TableLayout } from "../src/layout/table.ts";
+import { dealerPitch, solveTable, type Rect, type TableLayout } from "../src/layout/table.ts";
 
 /** True when inner sits fully inside outer (with a float tolerance). */
 function contains(outer: Rect, inner: Rect): boolean {
@@ -204,5 +204,23 @@ describe("layout: the ratio sweep", () => {
     const l = solveTable(1280, 720);
     const rowW = l.metrics.dealerFits * l.metrics.cardW * 1.08;
     expect(rowW).toBeLessThanOrEqual(l.dealer.w + l.countHud.w + 0.01);
+  });
+});
+
+
+describe("dealerPitch — the row's compression law (ruled 2c.7)", () => {
+  const W = 100;
+  const G = 8;
+  it("full pitch at and below the natural limit", () => {
+    expect(dealerPitch(1, 10000, W, G)).toBe(108);
+    expect(dealerPitch(5, 10000, W, G)).toBe(108);
+  });
+  it("inverse-linear over the limit — a little per card", () => {
+    expect(dealerPitch(6, 640, W, G)).toBeCloseTo(90);
+    expect(dealerPitch(7, 640, W, G)).toBeCloseTo(540 / 7);
+    expect(dealerPitch(7, 640, W, G)).toBeLessThan(dealerPitch(6, 640, W, G));
+  });
+  it("floored so a corner number stays visible", () => {
+    expect(dealerPitch(50, 640, W, G)).toBeCloseTo(22);
   });
 });

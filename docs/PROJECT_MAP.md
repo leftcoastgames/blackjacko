@@ -333,6 +333,21 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `deckStack(…)` — Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top.
 - `shoeRow(…)` — Create the horizontal shoe row: planted at the window-side edge, running toward the pit, the tail planted.
 
+## src/ui/debug/menu.ts
+
+The effects debug menu — a DOM cockpit over both directors: every effect
+and sound listed by family, each with an arm/disarm toggle and an immediate
+isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
+
+- `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the panel, the keyboard hook.
+- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: masters, search, and every family's rows.
+- `sectionHead(title: string, onAll: ()` — One section header with its all-on / all-off pair.
+- `fxRow(deps: DebugMenuDeps, id: string, label: string, desc: string)` — One VFX row: arm toggle plus the isolated trigger button.
+- `sfxRow(deps: DebugMenuDeps, id: string, label: string, desc: string)` — One SFX row: arm toggle plus the isolated play button.
+- `setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean)` — Arm or disarm one whole VFX family.
+- `setAllSfx(deps: DebugMenuDeps, cat: SfxCategory, on: boolean)` — Arm or disarm one whole SFX family.
+- `syncBoxes(deps: DebugMenuDeps)` — Re-sync every checkbox with the directors after a bulk change.
+
 ## src/ui/decks/deck.ts
 
 The Deck contract — swappable card art (spec E8/E9). A deck is pure data:

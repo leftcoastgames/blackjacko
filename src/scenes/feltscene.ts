@@ -18,6 +18,11 @@ import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/c
 import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import { TableRenderer } from "../ui/round/render.ts";
+import { EffectDirector } from "../ui/fx/director.ts";
+import { registerAllEffects } from "../ui/fx/effects/index.ts";
+import { tapPort } from "../ui/fx/tap.ts";
+import { SfxDirector } from "../ui/sfx/director.ts";
+import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { Shoe } from "../core/shoe.ts";
 import { blackjackRuleset } from "../core/rules.ts";
 import type { Deck } from "../ui/decks/deck.ts";
@@ -116,10 +121,33 @@ export class FeltScene extends Phaser.Scene {
         destroy: () => this.controls?.destroy(),
       };
       this.human = new HumanStrategy(this.bus, gated);
+      // the juice harness: sound director, effect director, the port tap —
+      // one emit per landed render call, routed to every armed effect
+      const sfx = new SfxDirector();
+      const fx = new EffectDirector({
+        scene: this,
+        layout: () => this.layout as TableLayout,
+        deck: () => this.deck as Deck,
+        lineSprites: (line: number) => this.render?.lineSprites(line) ?? [],
+        dealerSprites: () => this.render?.dealerSprites() ?? [],
+        sfx,
+      });
+      registerAllEffects(fx);
+      fx.load();
+      sfx.load();
+      const fxPort = tapPort(this.render, (e) => fx.handle(e), () => this.render?.dealerSprites().length ?? 0);
+      const wake = (): void => {
+        sfx.resume();
+        window.removeEventListener("pointerdown", wake);
+        window.removeEventListener("keydown", wake);
+      };
+      window.addEventListener("pointerdown", wake);
+      window.addEventListener("keydown", wake);
+      mountDebugMenu({ fx, sfx });
       driver = new RoundDriver({
         bus: this.bus,
         strategy: this.human,
-        port: this.render,
+        port: fxPort,
         controls: {
           setMode: (mode: ControlMode, legal?: ControlLegality) => this.controls?.setMode(mode, legal),
         },

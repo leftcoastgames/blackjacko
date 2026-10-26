@@ -780,8 +780,9 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
-    // (c) the z swap at maximum separation — the band MIRRORS the packet's rows (bottom deepest), the cut rides atop it (spec E15)
-    for (const [i, s] of front.entries()) s.setDepth(-9 - (at - i) * zStep(at));
+    // (c) the z swap at maximum separation — the column law: lower on screen renders in front, so the
+    // packet's lowest card is the band's shallowest; the cut rides above the packet, half a step shallower still
+    for (const [i, s] of front.entries()) s.setDepth(-9 - (i + 1) * zStep(at));
     f?.setDepth(-9 - 0.5 * zStep(at));
     // (b2) both halves return over the deck column at their pulled heights — horizontal only, final z already set
     s0 = this.runner.skipCount;

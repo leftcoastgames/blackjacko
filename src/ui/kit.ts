@@ -26,6 +26,10 @@ export interface KitTextOptions {
   size?: number;
   /** multi-line alignment (Phaser defaults to left) */
   align?: "left" | "center" | "right";
+  /** outline color — the universal table-text style is white fill with a black stroke (ruled 2c.4) */
+  stroke?: string;
+  /** outline thickness in px (default 0 — no stroke) */
+  strokeWidth?: number;
   debug?: boolean;
 }
 
@@ -50,6 +54,8 @@ export function text(
     fontSize: `${opts.size ?? 14}px`,
     color: opts.color ?? "#e8f5ee",
     align: opts.align ?? "left",
+    stroke: opts.stroke,
+    strokeThickness: opts.strokeWidth ?? 0,
   });
   registerObject(opts.id, opts.debug ? "debug" : "text", opts.sr);
   return t;

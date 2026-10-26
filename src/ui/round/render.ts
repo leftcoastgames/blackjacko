@@ -518,9 +518,14 @@ export class TableRenderer implements RenderPort {
       for (const [s, sprite] of order.entries()) deck.sprites[sprite].setPosition(cx, s < h ? riseA : riseB);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) risen();
-    // fan (H): the bottom half to the top-left, the top half to the top-right — thin diagonal fans
-    const fanL = safe.x + m.cardW / 2 + 8;
-    const fanR = safe.x + safe.w - m.cardW / 2 - 8;
+    // fan (H): the bottom half to the top-left, the top half to the top-right — the square law,
+    // as the cut's aside: edge-touch, capped at the vertical rise, the spread paid for (spec E15)
+    const square = deck.y + deck.h / 2 - Math.min(riseA, riseB); // the halves' vertical travel — the cap
+    const roomL = cx - deck.w / 2 - (safe.x + 8) - (h - 1) * 1.5; // the fan's spread rides inside the room
+    const roomR = safe.x + safe.w - 8 - cx - deck.w / 2 - (deck.n - h - 1) * 1.5;
+    const cap = Math.max(deck.w, square);
+    const fanL = cx - Math.min(roomL, cap);
+    const fanR = cx + Math.min(roomR, cap);
     s0 = this.runner.skipCount;
     await Promise.all(
       order.map((sprite, s) => {

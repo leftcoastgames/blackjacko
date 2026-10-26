@@ -105,19 +105,25 @@ export class TableRenderer implements RenderPort {
   /** Build the standing furniture: the count HUD, the bankroll, the live stack. */
   private mount(): void {
     const l = this.layout;
-    this.countText = text(this.scene, l.countHud.x + 8, l.countHud.y + 6, "", {
+    // the universal table-text style: white fill, black stroke — meta-UI rides at depth 100 (ruled 2c.4)
+    const meta = { stroke: "#000000", strokeWidth: 3 } as const;
+    this.countText = text(this.scene, l.countHud.x + 8, l.countHud.y + 6, "RC\n+0\nTC\n+0", {
       id: "count hud",
       sr: "The running and true count, live from the engine.",
       color: FELT.readout,
-      size: 16,
+      size: l.metrics.textSize,
+      ...meta,
     });
+    this.countText.setDepth(100);
     this.bankrollText = text(this.scene, l.bankrollPoint.x, l.bankrollPoint.y, `Bankroll ${this.bankroll}`, {
       id: "bankroll",
       sr: `Bankroll ${this.bankroll} units.`,
       color: FELT.readout,
-      size: 15,
+      size: l.metrics.textSize,
+      ...meta,
     });
     this.bankrollText.setOrigin(0.5, 1);
+    this.bankrollText.setDepth(100);
     // the standing bet spot: an outlined circle straddling the player/controls border (ruled 2c.1)
     const bc = this.betCircle();
     this.betSpot = circle(this.scene, bc.x, bc.y, bc.r, {
@@ -131,8 +137,12 @@ export class TableRenderer implements RenderPort {
       id: "bet label",
       sr: "Bet.",
       color: "#ffffff",
-      size: Math.max(11, bc.r * 0.5),
+      size: l.metrics.textSize,
+      align: "center",
+      ...meta,
     });
+    this.betSpotText.setOrigin(0.5);
+    this.betSpotText.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     this.betSpotText.setOrigin(0.5, 0.5);
     this.betSpotText.setDepth(-19);
     this.rebuildStack();
@@ -382,7 +392,7 @@ export class TableRenderer implements RenderPort {
   /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure. */
   updateCounts(rc: number, tc: number, dealt: number): void {
     this.dealt = dealt;
-    this.countText?.setText(`RC ${rc >= 0 ? "+" : ""}${rc} · TC ${tc >= 0 ? "+" : ""}${tc}`);
+    this.countText?.setText(`RC\n${rc >= 0 ? "+" : ""}${rc}\nTC\n${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
     if (this.cutOut) this.stack?.cut()?.setVisible(true); // the escaped card outranks erosion
     // the cut card exits when the dealer draws it — the exact surfacing, the sim's own threshold (spec E15)
@@ -890,11 +900,15 @@ export class TableRenderer implements RenderPort {
   /** Re-place every live sprite from a fresh solve (resize, split). */
   relayout(): void {
     this.rebuildStack();
+    const ts = this.layout.metrics.textSize;
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);
+    this.countText?.setFontSize(ts);
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
+    this.bankrollText?.setFontSize(ts);
     const bc = this.betCircle();
     this.betSpot?.setPosition(bc.x, bc.y);
     this.betSpotText?.setPosition(bc.x, bc.y);
+    this.betSpotText?.setFontSize(ts);
     for (const [line, list] of this.lines) {
       for (const [i, img] of list.entries()) {
         const p = this.playerPoint(line, i);

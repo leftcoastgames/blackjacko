@@ -181,18 +181,24 @@ export class FeltScene extends Phaser.Scene {
       id: "table stakes",
       sr: `Table minimum ${TONYS.min}, maximum ${TONYS.max}.`,
       color: FELT.readout,
-      size: 15,
+      size: l.metrics.textSize,
+      stroke: "#000000",
+      strokeWidth: 3,
     });
     stakes.setOrigin(0.5, 1);
+    stakes.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     this.readouts.push({ obj: stakes, id: "table stakes" });
     const rules = text(this, l.rulesPoint.x, l.rulesPoint.y, TONYS.ruleTags.join("\n"), {
       id: "table rules",
       sr: `Table rules: ${TONYS.ruleTags.join("; ")}.`,
       color: FELT.readout,
-      size: 15,
+      size: l.metrics.textSize,
       align: "center",
+      stroke: "#000000",
+      strokeWidth: 3,
     });
     rules.setOrigin(0.5, 1);
+    rules.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     // pulled toward the screen's center whenever the letters would bleed past the safe edge
     rules.setX(
       Math.min(

@@ -49,6 +49,8 @@ export interface TableMetrics {
   dealerFits: number;
   /** the self-consistent button gap (6% of the shared card width) */
   buttonGap: number;
+  /** the one table-text size — every readout shares it (ruled 2c.4) */
+  textSize: number;
 }
 
 /** The solved table: every named zone, plus the shared metrics. */
@@ -100,6 +102,7 @@ const SPOT_H = 0.12; // spot diameter vs slot height
 const SPOT_W = 0.45; // spot diameter vs slot width
 const SPOT_INSET = 0.02; // spot inset vs slot height
 const SPOT_CARD = 0.6; // spot diameter vs card width (the tall band must not balloon it)
+const TEXT_SCALE = 0.13; // table text size vs card height — one size for every readout (ruled 2c.4)
 
 /** Clamp a value into [lo, hi]. */
 function clamp(v: number, lo: number, hi: number): number {
@@ -198,6 +201,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
       Math.floor((dealer.w + countHud.w + DEALER_GAP * cardW) / (cardW * (1 + DEALER_GAP))),
     ),
     buttonGap,
+    textSize: Math.max(12, Math.round(cardH * TEXT_SCALE)),
   };
 
   // the stakes: bet bottom-center of its slot, insurance top-center (spec E11)

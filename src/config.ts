@@ -16,6 +16,8 @@ export const DEBUG = {
   layout: false,
   /** the dealt-card sequence logs to console — the seeded replay evidence */
   replay: true,
+  /** the cut prompt's live readout: the clicked card, the cut index, the boundary y */
+  cut: false,
 } as const;
 
 /** The shoe's child-stream salt: the shuffle derives from ?seed=, touching nothing else. */

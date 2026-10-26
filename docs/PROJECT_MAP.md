@@ -461,7 +461,8 @@ engine, and every animation through the skippable runner.
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
   - `cutBoundaryY(deck: CenterDeck, at: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).
-  - `moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number)` — The floating cut card: snapped, its bottom edge rides the boundary.
+  - `moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number)` — The floating cut card: snapped to the boundary on the deck's center column — the exact spot the seat targets.
+  - `cutDebug(deck: CenterDeck, at: number)` — The cut's debug readout — the clicked card, the cut index, the boundary y — behind DEBUG.cut (spec E15).
   - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order.
   - `playCut(deck: CenterDeck, at: number)` — The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).

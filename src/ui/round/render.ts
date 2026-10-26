@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { TableLayout } from "../../layout/table.ts";
-import { ANIM, CARD_STACK, CEREMONY, FELT, TONYS } from "../../config.ts";
+import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT, TONYS } from "../../config.ts";
 import { AnimRunner, fade, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
@@ -62,6 +62,7 @@ export class TableRenderer implements RenderPort {
   private cutActive = false;
   private cutSkipAll = false;
   private cutFloat?: Phaser.GameObjects.Image;
+  private cutDebugText?: Phaser.GameObjects.Text;
   private promptSeat?: () => void;
 
   constructor(
@@ -358,6 +359,8 @@ export class TableRenderer implements RenderPort {
       this.cutActive = false;
       this.cutSkipAll = false;
       this.cutFloat = undefined;
+      this.cutDebugText?.destroy();
+      this.cutDebugText = undefined;
       this.promptSeat = undefined;
       this.cutOut = false;
       this.dealt = 0;
@@ -459,9 +462,11 @@ export class TableRenderer implements RenderPort {
       };
       const onMove = (p: Phaser.Input.Pointer): void => {
         if (this.cutSkipAll) return;
-        // the same ruler the seat uses: invert the boundary formula — the gap the pointer is over
-        at = Math.min(hi, Math.max(lo, Math.round(deck.n - 0.5 - (p.y - deck.y - deck.h / 2) / deck.step)));
+        // the pointer lives in stripe space: the clicked card is the one whose top edge is under it (spec E15)
+        const k = Math.min(deck.n - 1, Math.max(0, Math.round(deck.n - 1 - (p.y - deck.y) / deck.step)));
+        at = Math.min(hi, Math.max(lo, k + 1)); // the cut sinks into card k's top edge — in front of everything below it
         floater.setPosition(p.x, p.y - deck.h / 2); // the player carries the card — bottom-center on the pointer
+        this.cutDebug(deck, at);
       };
       this.promptSeat = () => finish(at);
       window.addEventListener("keydown", onKey);
@@ -485,9 +490,25 @@ export class TableRenderer implements RenderPort {
     return deck.y + deck.h / 2 + (deck.n - at - 0.5) * deck.step; // the gap between rows at-1 and at, one step per card
   }
 
-  /** The floating cut card: snapped, its bottom edge rides the boundary. */
+  /** The floating cut card: snapped to the boundary on the deck's center column — the exact spot the seat targets. */
   private moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number): void {
-    f.setPosition(deck.x, this.cutBoundaryY(deck, at) - deck.h / 2);
+    f.setPosition(deck.x + deck.w / 2, this.cutBoundaryY(deck, at));
+    this.cutDebug(deck, at);
+  }
+
+  /** The cut's debug readout — the clicked card, the cut index, the boundary y — behind DEBUG.cut (spec E15). */
+  private cutDebug(deck: CenterDeck, at: number): void {
+    if (!DEBUG.cut) return;
+    if (!this.cutDebugText)
+      this.cutDebugText = text(this.scene, deck.x + deck.w / 2 + 12, deck.y, "", {
+        id: "cut debug",
+        sr: "Debug cut position readout.",
+        debug: true,
+        size: 13,
+        color: "#ffe066",
+      });
+    this.cutDebugText.setPosition(deck.x + deck.w / 2 + 12, deck.y);
+    this.cutDebugText.setText(`k=${at - 1} at=${at} y=${Math.round(this.cutBoundaryY(deck, at))}`);
   }
 
   /** Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order. */
@@ -511,7 +532,12 @@ export class TableRenderer implements RenderPort {
     const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
     const cx = deck.x + deck.w / 2; // every return target is the box's center column — the deck forms dead center (E15)
     const safe = this.layout.safe;
-    const sideX = Math.min(cx + deck.w * 2, safe.x + safe.w - deck.w / 2 - 8); // two card-widths of air, clamped inside the window
+    // the roomier side, the packet's outer edge touching the window edge — capped square to the vertical pull (spec E15)
+    const roomR = safe.x + safe.w - 8 - cx - deck.w / 2;
+    const roomL = cx - deck.w / 2 - (safe.x + 8);
+    const side = roomR >= roomL ? 1 : -1;
+    const square = deck.y - safe.y; // the front's vertical travel — the square limit on the horizontal excursion
+    const sideX = cx + side * Math.min(side > 0 ? roomR : roomL, Math.max(deck.w, square));
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
     // (a) the cut card and the front section slide out to the side — the cut squares to the packet column
     let s0 = this.runner.skipCount;
@@ -533,44 +559,28 @@ export class TableRenderer implements RenderPort {
       f?.setPosition(f.x, pulledCutY);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) pulled();
-    // (b2) the packet returns over the deck column at its pulled height — horizontal only
+    // (c) the z swap at maximum separation — the packet drops behind while opposite sides, never touching (spec E15)
+    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length));
+    // (b2) the packet returns over the deck column at its pulled height — horizontal only, final z already set
     s0 = this.runner.skipCount;
     await Promise.all(group.map((s) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: s.y }, ANIM.cutSeq.part)));
     const returned = (): void => {
       for (const s of group) s.setPosition(cx, s.y);
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) returned();
-    // (d) the exchange: the front descends and the back rises — vertical only, the deck fusing from both ends
-    s0 = this.runner.skipCount;
-    const half = ANIM.cutSeq.part / 2;
-    // (d1) the front descends halfway — sweeping down OVER the rising back, still in front
-    await Promise.all([
-      ...front.map((s, i) =>
-        place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: (pulledFrontY(i) + frontY(i)) / 2 }, half)),
-      ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: backY(j) }, ANIM.cutSeq.part)),
-      ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: (pulledFrontY(0) - deck.h * 0.62 + (deck.y - deck.h / 2)) / 2 }, half)] : []),
-    ]);
-    const halfway = (): void => {
-      for (const [i, s] of front.entries()) s.setPosition(cx, (pulledFrontY(i) + frontY(i)) / 2);
-      for (const [j, s] of back.entries()) s.setPosition(cx, backY(j));
-      f?.setPosition(cx, (pulledFrontY(0) - deck.h * 0.62 + (deck.y - deck.h / 2)) / 2);
-    };
-    if (this.runner.skipCount > s0 || this.cutSkipAll) halfway();
-    // (c) at the pass: the packet's z drops behind the back section
-    for (const [i, s] of group.entries()) s.setDepth(-9 - (i + 1) * zStep(group.length)); // behind the back section, above the felt
-    // (d2) the front settles into its top rows, now behind
+    // (d) the exchange: the front descends behind the rising back — vertical only, the deck fusing from both ends
     s0 = this.runner.skipCount;
     await Promise.all([
       ...front.map((s, i) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: frontY(i) }, ANIM.cutSeq.part)),
       ...back.map((s, j) => place(this.runner, s, { x: s.x, y: s.y }, { x: cx, y: backY(j) }, ANIM.cutSeq.part)),
       ...(f ? [place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: deck.y - deck.h / 2 }, ANIM.cutSeq.part)] : []),
     ]);
-    const merged = (): void => {
+    const exchanged = (): void => {
       for (const [i, s] of front.entries()) s.setPosition(cx, frontY(i));
       for (const [j, s] of back.entries()) s.setPosition(cx, backY(j));
-      f?.setPosition(cx, deck.y - deck.h / 2); // the cut rides atop the fresh column, half a card proud
+      f?.setPosition(cx, deck.y - deck.h / 2);
     };
-    if (this.runner.skipCount > s0 || this.cutSkipAll) merged();
+    if (this.runner.skipCount > s0 || this.cutSkipAll) exchanged();
     // the rotated deck re-bands by its new dealing order — the z IS the canonical band from here on
     for (const [i, s] of front.entries()) s.setDepth(-1 - (deck.n - at + i) * zStep(deck.n));
     for (const [j, s] of back.entries()) s.setDepth(-1 - j * zStep(deck.n));

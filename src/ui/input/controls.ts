@@ -96,7 +96,12 @@ export interface ResolvedButton {
   enabled: boolean;
 }
 
-/** Resolve the five buttons for a mode — pure, unit-tested, no DOM. */
+/** The insurance question's phrasing — the standing prompt's and the caption's one home (ruled 2c.6/2c.7). */
+export function insurancePrompt(evenMoney: boolean): string {
+  return evenMoney ? "Would you like even money?" : "Would you like to buy insurance?";
+}
+
+/** Resolve the six buttons for a mode — pure, unit-tested, no DOM. */
 export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): ResolvedButton[] {
   return CONTROL_SPECS.map((spec) => {
     const ctx: ControlMode | "rescue" =
@@ -155,6 +160,26 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   const group = document.createElement("div");
   group.id = "bj-actions";
   bar.append(group);
+  // the insurance/even-money question: standing furniture above its Yes/No pair (ruled 2c.7)
+  const prompt = document.createElement("div");
+  prompt.className = "bj-prompt";
+  prompt.setAttribute("aria-hidden", "true");
+  prompt.style.visibility = "hidden";
+  bar.appendChild(prompt);
+  const showPrompt = (text: string): void => {
+    const yes = buttons.get("hit-take");
+    const no = buttons.get("stand-pass");
+    if (!yes || !no) return;
+    prompt.textContent = text;
+    const left = Math.min(yes.offsetLeft, no.offsetLeft);
+    const right = Math.max(yes.offsetLeft + yes.offsetWidth, no.offsetLeft + no.offsetWidth);
+    prompt.style.left = `${left + (right - left) / 2}px`;
+    prompt.style.top = `${Math.min(yes.offsetTop, no.offsetTop) - prompt.offsetHeight - 6}px`;
+    prompt.style.visibility = "visible";
+  };
+  const hidePrompt = (): void => {
+    prompt.style.visibility = "hidden";
+  };
   document.body.appendChild(bar);
 
   const buttons = new Map<string, HTMLButtonElement>();
@@ -236,6 +261,8 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       mode = m;
       legal = l;
       render();
+      if (m === "insurance") showPrompt(insurancePrompt(l.evenMoney === true));
+      else hidePrompt();
     },
     handles(key: string): boolean {
       const k = key.toLowerCase();
@@ -252,6 +279,9 @@ export function mountControls(bus: CommandBus): ControlsHandle {
         width: `${c.w}px`,
         height: `${c.h}px`,
       });
+      // the prompt rides the table text law (ruled 2c.4) and re-centers with its buttons
+      prompt.style.fontSize = `${l.metrics.textSize}px`;
+      if (mode === "insurance") showPrompt(insurancePrompt(legal?.evenMoney === true));
       // the one-size law (spec E14): the buttons ARE the cards — one solver value
       bar.style.setProperty("--bjz-btn-w", `${l.metrics.cardW}px`);
       bar.style.setProperty("--bjz-btn-h", `${l.metrics.cardH}px`);

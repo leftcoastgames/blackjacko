@@ -191,6 +191,7 @@ The table layout solver — the single home for every coordinate on screen.
 One quartered grid serves every aspect (spec E14): dealer top, player
 bottom, and one calculated card size shared by buttons and every card.
 
+- `dealerPitch(hits: number, spanW: number, cardW: number, gap: number)` — The dealer row's pitch: full to the natural limit, then inverse-linear compression, floored for corner visibility (ruled 2c.7).
 - `clamp(v: number, lo: number, hi: number)` — Clamp a value into [lo, hi].
 - `unionRects(a: Rect, b: Rect)` — The bounding rectangle of two rects — the stack bleed extents live here too.
 - `solveTable(width: number, height: number, opts: TableOptions = {})` — Solve the table for a viewport — pure: identical inputs, identical layout.
@@ -384,7 +385,8 @@ The control bar — six always-visible buttons (spec E14): the Book alone on
 the left, the five actions on the right, every one exactly card-sized by
 the solver's one-size law; context changes labels and state, never presence.
 
-- `resolveButtons(mode: ControlMode, legal: ControlLegality = {})` — Resolve the five buttons for a mode — pure, unit-tested, no DOM.
+- `insurancePrompt(evenMoney: boolean)` — The insurance question's phrasing — the standing prompt's and the caption's one home (ruled 2c.6/2c.7).
+- `resolveButtons(mode: ControlMode, legal: ControlLegality = {})` — Resolve the six buttons for a mode — pure, unit-tested, no DOM.
 - `mountControls(bus: CommandBus)` — Mount the control bar: the Book alone left, the five actions right, keyboard map, SR registration.
 
 ## src/ui/input/human.ts

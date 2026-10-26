@@ -60,6 +60,16 @@
         opacity: 0.35;
         cursor: default;
       }
+      .bj-prompt {
+        position: absolute;
+        pointer-events: none;
+        font: 600 var(--bjz-text-size, 16px) monospace;
+        color: #ffffff;
+        -webkit-text-stroke: 2px #000000;
+        paint-order: stroke fill;
+        white-space: nowrap;
+        z-index: 5;
+      }
       #bj-controls {
         position: fixed;
         display: flex;

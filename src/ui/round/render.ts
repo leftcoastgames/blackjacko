@@ -5,7 +5,7 @@
  */
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
-import type { TableLayout } from "../../layout/table.ts";
+import { dealerPitch, type TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
@@ -219,7 +219,7 @@ export class TableRenderer implements RenderPort {
     if (index === 0) return { x: base, y }; // the hole holds its seat
     if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, one position left
     const span = d.w + this.layout.countHud.w - m.cardW * 1.5;
-    const pitch = Math.min(m.cardW + m.dealerGap, Math.max(0, span) / (index - 1));
+    const pitch = dealerPitch(index - 1, span, m.cardW, m.dealerGap); // one pitch for the whole row (ruled 2c.7)
     return { x: base + (index - 1) * pitch, y };
   }
 
@@ -274,7 +274,11 @@ export class TableRenderer implements RenderPort {
       debug: false,
     });
     this.dealerHits.push(face);
-    await place(this.runner, face, from, to, ANIM.place);
+    // the hand squares up: earlier cards slide to their compressed slots as the new card lands (ruled 2c.7)
+    const reseat = this.dealerHits.slice(0, -1).map((img, i) =>
+      place(this.runner, img, { x: img.x, y: img.y }, this.dealerPoint(2 + i), ANIM.shuffle.pull),
+    );
+    await Promise.all([...reseat, place(this.runner, face, from, to, ANIM.place)]);
   }
 
   /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place. */

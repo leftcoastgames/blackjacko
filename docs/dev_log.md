@@ -833,3 +833,13 @@ Shell-integration note: the first edit pass silently no-op'd (a stale anchor ass
 **Nit 3:** the z-drop moved from its old spot (before the exchange) into the passing: (d1) the front sweeps down over the rising back still in front, then (c) at the halfway plane the packet flips behind, then (d2) it settles into its rows. The dealer's tuck.
 
 **Nit 4:** `anim.resize` joins the kit (law-tested: progress + skip); the homecoming flies and shrinks concurrently from 2.2x to the true card footprint, destroying on landing as the real stack takes over.
+
+### Addendum 18 — batch 2b.12: stripe space, the square, the opposite-side swap
+
+Three "STILLs" in a row forced a real diagnosis, and the root of nit 1 was embarrassing: **2b.11 unified the ruler but never checked the ruler's zero.** The deck's visible stripes are card **top edges**, living in `[deck.y, deck.y+(n−1)·step]`; the boundary formula (and my pointer inversion) worked in **center space**, offset by h/2 ≈ 145px ≈ **32 cards** at ceremony scale. Pointer space and formula space never met. The fix works in stripe space end to end: the clicked card is `k = n−1 − (p.y − deck.y)/step` (the card whose top edge is under the cursor), the cut is `at = k+1` — it sinks into the clicked card's top edge, per the ruling — and the z formula `-1−(at−0.5)·z` was already *literally* the clicked card's z and the card-above's z, between them. The arrow snap and the seat share the mapping.
+
+- **Square movement**: the aside now picks the roomier side and travels until the packet's outer edge touches the window edge, capped at the front's vertical travel (`deck.y − safe.y`) — the square limit. The old 2w `min()` clamp re-overlapped on every window narrower than ~1070px.
+- **The z swap moved to maximum separation**: packet parked side+top, back at center+bottom, opposite in both axes and provably not touching — the flip happens there, and the return-over-column plus the vertical exchange run with final z. The (d1) halfway pass and the at-the-pass flip are deleted; the exchange is one motion, the packet sliding behind the rising back the whole way.
+- **DEBUG.cut** joined the config: a live `k/at/boundary` readout beside the ceremony deck — if anything still drifts, the next report comes with numbers.
+
+Also owned: the instrumentation promised in the 2b.11 plan ("boundary line under the cursor") never shipped with that batch — it ships now as the readout.

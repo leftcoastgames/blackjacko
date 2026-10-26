@@ -113,8 +113,8 @@ export const ANIM = {
   stagger: 90,
   flip: 280,
   flash: 450,
-  cutShuffle: { waves: 2, hop: 110 },
-  cutSeq: { seat: 200, part: 340, insert: 380, ret: 360 },
+  cutShuffle: { waves: 2, hop: 55 },
+  cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 
 /** Tony's Backroom (spec S9 era 1): the pt4 table's stakes (max is a pt4 placeholder). */

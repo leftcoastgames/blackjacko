@@ -66,6 +66,8 @@ export class TableRenderer implements RenderPort {
   private promptSeat?: () => void;
   /** the discard pile: settled cards, face down, count-true (spec E15) */
   private discards: Phaser.GameObjects.Image[] = [];
+  /** the ceremony deck's post-shuffle order: slot → sprite; row truth after the waterfall (spec E15) */
+  private ceremonyOrder?: number[];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -422,6 +424,7 @@ export class TableRenderer implements RenderPort {
       this.cutFloat = undefined;
       this.cutDebugText?.destroy();
       this.cutDebugText = undefined;
+      this.ceremonyOrder = undefined;
       this.promptSeat = undefined;
       this.cutOut = false;
       this.dealt = 0;
@@ -493,6 +496,7 @@ export class TableRenderer implements RenderPort {
       deck.sprites[sprite].setPosition(cx, deck.y + deck.h / 2 + (deck.n - 1 - s) * deck.step);
       deck.sprites[sprite].setDepth(-1 - s * zStep(deck.n));
     }
+    this.ceremonyOrder = order; // the row truth the cut must select by — sprite indices died in the waterfall
   }
 
   /** One cycle's cascade: the halves rise, fan to the top corners, then fall on curves — randomly interleaving (spec E15). */
@@ -737,11 +741,13 @@ export class TableRenderer implements RenderPort {
 
   /** The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. */
   private async playCut(deck: CenterDeck, at: number): Promise<void> {
-    const front = deck.sprites.slice(0, at); // 1:1 — the cut's sprites, the shoe's bottom at cards
+    // selection by ROW: the waterfall permuted the deck — sprite indices are no longer rows (spec E15)
+    const order = this.ceremonyOrder ?? deck.sprites.map((_, i) => i);
+    const front = order.slice(0, at).map((s) => deck.sprites[s]); // the dealing end: the bottom `at` rows
     const f = this.cutFloat;
     // shoe orientation: the front part is dealt last, so it lands in the TOP region — physically underneath
     const frontY = (i: number): number => deck.y + (at - 1 - i) * deck.step + deck.h / 2;
-    const back = deck.sprites.slice(at);
+    const back = order.slice(at).map((s) => deck.sprites[s]);
     const backY = (j: number): number => deck.y + (deck.n - 1 - j) * deck.step + deck.h / 2;
     const cx = deck.x + deck.w / 2; // every return target is the box's center column — the deck forms dead center (E15)
     const safe = this.layout.safe;

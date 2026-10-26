@@ -761,8 +761,10 @@ export class TableRenderer implements RenderPort {
     const group: Phaser.GameObjects.Image[] = [...front, ...(f ? [f] : [])];
     // (z-before-a) the z swap precedes the aside — the packet separates FROM BEHIND the deck, never
     // across its face. State before movement: the sink and pen laws, third instance (spec E15).
+    // The cut is IN the lifted stack — its top card, the column law's deepest slot; deeper than
+    // every packet card, matching its seat depth: no pop at the aside.
     for (const [i, s] of front.entries()) s.setDepth(-9 - (i + 1) * zStep(at));
-    f?.setDepth(-9 - 0.5 * zStep(at));
+    f?.setDepth(-9 - (at + 1) * zStep(at));
     // (a) symmetric separation: the front packet and the back section part to opposite window edges
     let s0 = this.runner.skipCount;
     await Promise.all([

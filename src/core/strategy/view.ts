@@ -41,6 +41,8 @@ export interface InsuranceView {
   betUnits: number;
   tc: number | null;
   rawTc: number | null;
+  /** the player's first two cards — visible to them; the even-money phrasing derives from it */
+  playerCards: number[];
 }
 
 /** A value or a promise of it — the resolver awaits either, so sync sims and async humans share one interface. */

@@ -394,7 +394,7 @@ bus, and the control bar is told exactly which actions are legal before
 each promise is awaited. Sync sims never touch this class.
 
 - **class HumanStrategy** — The human at the felt: bus commands in, core decisions out.
-  - `insurance(_view: InsuranceView)` — Await the player's insurance decision (only Y/N are enabled).
+  - `insurance(view: InsuranceView)` — Await the player's insurance decision — a natural speaks even money (ruled 2c.6).
   - `play(view: PlayerView)` — Await the player's action for the active line (legality drives the bar).
   - `dispose()` — Stop listening (teardown).
   - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise.

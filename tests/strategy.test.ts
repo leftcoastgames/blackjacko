@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SimPlayer } from '../src/core/player.ts';
 import { makeView } from './helpers.ts';
-import { makeCard, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, Q, K, SPADES, HEARTS } from '../src/core/card.ts';
+import { makeCard, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, Q, K, SPADES, HEARTS, CLUBS } from '../src/core/card.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
 import type { Ruleset } from '../src/core/rules.ts';
 
@@ -125,10 +125,10 @@ describe('illustrious 18', () => {
   });
 
   it('insurance by index: take at +3, never below; Sp21 never', () => {
-    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 3, rawTc: 3 })).toBe(true);
-    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 2, rawTc: 2 })).toBe(false);
-    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 7, rawTc: 7 })).toBe(true);
-    expect(I18.insurance({ ruleset: spanish21Ruleset(), upcard: c(A, SPADES), betUnits: 1, tc: 9, rawTc: 9 })).toBe(false);
+    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 3, rawTc: 3, playerCards: [c(TEN, HEARTS), c(SIX, CLUBS)] })).toBe(true);
+    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 2, rawTc: 2, playerCards: [c(TEN, HEARTS), c(SIX, CLUBS)] })).toBe(false);
+    expect(I18.insurance({ ruleset: blackjackRuleset(), upcard: c(A, SPADES), betUnits: 1, tc: 7, rawTc: 7, playerCards: [c(TEN, HEARTS), c(SIX, CLUBS)] })).toBe(true);
+    expect(I18.insurance({ ruleset: spanish21Ruleset(), upcard: c(A, SPADES), betUnits: 1, tc: 9, rawTc: 9, playerCards: [c(TEN, HEARTS), c(SIX, CLUBS)] })).toBe(false);
   });
 });
 

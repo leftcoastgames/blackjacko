@@ -55,11 +55,19 @@ describe("the five-button law table (always visible)", () => {
     expect(all.find((b) => b.kind === "double")).toMatchObject({ key: "D", label: "Double" });
   });
 
-  it("insurance: the Y/N pair rebinds onto buttons 2 and 3; the rest disabled at base labels", () => {
+  it("insurance: Yes/No rebind onto buttons 2 and 3; the rest disabled at base labels", () => {
     const r = resolveButtons("insurance");
-    expect(r.map((b) => b.label)).toEqual(["Deal", "Take Insurance", "Pass Insurance", "Split", "Surrender"]);
+    expect(r.map((b) => b.label)).toEqual(["Deal", "Yes", "No", "Split", "Surrender"]);
     expect(r.map((b) => b.key)).toEqual(["D", "Y", "N", "P", "R"]);
-    expect(r.filter((b) => b.enabled).map((b) => b.label)).toEqual(["Take Insurance", "Pass Insurance"]);
+    expect(r.filter((b) => b.enabled).map((b) => b.label)).toEqual(["Yes", "No"]);
+    expect(r[1].sr).toBe("Yes — take insurance");
+    expect(r[2].sr).toBe("No");
+  });
+
+  it("insurance with a natural: the Y button speaks even money (ruled 2c.6)", () => {
+    const r = resolveButtons("insurance", { evenMoney: true });
+    expect(r[1].label).toBe("Yes");
+    expect(r[1].sr).toBe("Yes — take even money");
   });
 
   it("a rescue-legal doubled hand rebinds R to F Forfeit", () => {

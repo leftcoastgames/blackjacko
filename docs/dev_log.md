@@ -877,3 +877,7 @@ The cut choreography's durations halve once more (hop 55 · seat 100 · part 170
 ### Addendum 25 — batch 2b.18: the swap precedes the first pixel
 
 The third instance of **state after movement** owned: during the aside and pull, the cut card still carried its seat depth — shallower than every back card — and crossed the back section's rows **in front of them**, going behind only at the maximum-separation swap. The z swap now precedes the first pixel of the aside: the packet separates **from behind** the deck, never across its face. One block move; the band's content unchanged from 2b.16.
+
+### Addendum 26 — batch 2b.19: the cut rides IN the stack — the 2b.15 fix reverted
+
+**Owned in full:** the cut card's flight depth was **right from the start** (`−9−(at+1)·zStep` — the lifted stack's top card, the column law's deepest slot, matching its seat depth). The 2b.15 diagnosis misread the column law — "riding atop" physically means **inside** the band, deepest — and its "fix" pulled the cut out of the stack; 2b.18's earlier swap (a correct principle) then made the error constant through the whole flight. The real scramble of that era was the row-selection bug (2b.17, fixed). This batch: the packet-band deepest depth restored for the cut; the seat-depth match verified (no pop at the aside); the swap-before-movement principle stands.

@@ -127,3 +127,15 @@ export const TONYS = {
   ruleTags: ["S17", "Blackjacks Pay 3:2"],
 } as const;
 
+/** The juice harness (effects-testing branch): depths, budgets, and default levels. */
+export const FX = {
+  /** the FX band rides above the meta UI (100) — stamps at +40, washes at +60 */
+  layer: 200,
+  /** full-screen washes peak at this alpha — grade-tint strength */
+  washAlpha: 0.14,
+  /** camera shakes scale by this — the one global juice dial */
+  shakeScale: 1,
+  /** the sound engine's default master level */
+  volume: 0.8,
+} as const;
+

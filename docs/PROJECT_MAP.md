@@ -370,6 +370,13 @@ SR text here; the announcer and captions are one string, two sinks.
 - `hide()` — The fade-out half: after the hold, the credit leaves the screen.
 - `renderState()` — Re-render the SR state panel from the registry (debug entries stay silent).
 
+## src/ui/fx/types.ts
+
+The FX vocabulary — the event types the game emits, the categories the debug
+menu groups by, and the one shape every effect definition takes. Pure types
+and constants: no engine code, no DOM, so tests can build registries headless.
+
+
 ## src/ui/input/bus.ts
 
 The command bus — one vocabulary for the whole table: every input surface
@@ -496,6 +503,48 @@ Child streams keep decoration from ever perturbing the cards.
 
 - `sessionSeed(search: string = window.location.search)` — The session seed: `?seed=` as an int (or hashed string); absent, a fresh random draw.
 - `deriveStream(seed: number, salt: number)` — Branch a child stream off the session seed — deterministic, shuffle-safe.
+
+## src/ui/sfx/director.ts
+
+The sound director — one registry of recipes, one engine, one master bus.
+Effects and the debug menu play by id; the engine wakes on the first user
+gesture. The injected-engine seam keeps the whole library testable headless.
+
+- **class SfxDirector** — One director: registry, enabled map, master levels, and the engine's door.
+  - `list()` — The full registry in book order — the menu and catalog read it.
+  - `byId(id: string)` — One recipe by id, or undefined.
+  - `isEnabled(id: string)` — Whether one sound is armed right now.
+  - `setEnabled(id: string, on: boolean)` — Arm or disarm one sound; persists immediately.
+  - `play(id: string)` — Play one recipe by id — muted, unknown, or disarmed ids are silence.
+  - `engineRef()` — The lazy engine — opened once, shared by every recipe.
+  - `useEngine(engine: SfxEngine | undefined)` — The test seam: hand in a fake engine, take the real one out of play.
+  - `setMuted(m: boolean)` — The master mute — one switch for the whole library.
+  - `isMuted()` — Whether the library is muted outright.
+  - `setVolume(v: number)` — The master level, 0..1.
+  - `getVolume()` — The master level as set.
+  - `resume()` — Wake the AudioContext — wire to the first pointer or key gesture.
+  - `duck(db: number, ms: number)` — Pass-through duck: effects call it for slow-mo and hush moments.
+  - `unduck(ms: number)` — Pass-through unduck.
+  - `sweepFilter(freq: number, ms: number)` — Pass-through filter sweep — the master lowpass bends for time dilation.
+  - `load()` — Load persisted overrides; safe where storage is absent.
+  - `save()` — Persist the enabled map and mute state; safe where storage is absent.
+
+## src/ui/sfx/engine.ts
+
+The synth engine — raw Web Audio, no samples: oscillators, filtered noise,
+FM chimes, Karplus-Strong plucks, and envelopes over one master bus (gain,
+lowpass, compressor). Every arcade sound in the game composes from these.
+
+- `noteFreq(semi: number)` — A4 = 440; semitones up (or down) from it, 12 per octave.
+- `pentatonic(i: number, base = 0)` — Major-pentatonic degree i from A4 — the game's shared scale ladder.
+- `createEngine()` — The real engine: lazily opens its AudioContext on the first gesture-safe call.
+
+## src/ui/sfx/recipes.ts
+
+The recipe book — every arcade sound in the game, composed from the synth
+engine's eight primitives. One shared pentatonic ladder keeps escalation
+cohesive; each side bet speaks a motif pun only synthesis can pull off.
+
 
 ## src/ui/wood.ts
 

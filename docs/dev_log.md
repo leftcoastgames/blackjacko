@@ -933,3 +933,9 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **The standing question:** the insurance/even-money prompt is no longer a transient caption — it is furniture above its Yes/No pair: table font by the one-text law (white fill, black stroke, `metrics.textSize`), centered over the two buttons' measured rects, `pointer-events: none`, removed on any other mode, re-stamped and re-centered on every reflow. The phrasing gained one home — `insurancePrompt(evenMoney)` in controls.ts — read by both the standing label and the caption. The label itself is `aria-hidden`: the caption (live region) and the button aria-labels already carry the question for screen readers.
 
 **Gate tales:** the auditor caught my insertion splitting `resolveButtons` from its docstring (the map refused to write — the gate held); `ANIM.cutShuffle` never existed (the pacing dials are `shuffle.pull`); and the CLUBS/DIAMONDS import chase in the previous batch's Walker fixtures — three small reminder bills from editing by anchor.
+
+### Addendum 36 — batch 2c.8: the row slides together; the question centers
+
+**The prompt:** the standing question now truly centers between Yes and No — the `translateX(-50%)` line dropped from 2c.7's implementation is restored (the math computed the pair's center but `left` anchored the element's left edge, so the text ran rightward off No).
+
+**The dealer row:** the 2c.7 re-seat solved each elder's pitch from its **own index** — every elder a different, wider pitch than the row's, so only the arrival compressed. The law refined: the pitch solves from the row's **live hit count** (`dealerHits.length`), read at call time by every card, and the arrival **pushes before its target solves** — one count, one pitch, and the whole row slides left together when a hit lands past the limit. Same lesson, third coat: state read at the wrong moment is state applied at the wrong moment.

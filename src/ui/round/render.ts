@@ -219,7 +219,8 @@ export class TableRenderer implements RenderPort {
     if (index === 0) return { x: base, y }; // the hole holds its seat
     if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, one position left
     const span = d.w + this.layout.countHud.w - m.cardW * 1.5;
-    const pitch = dealerPitch(index - 1, span, m.cardW, m.dealerGap); // one pitch for the whole row (ruled 2c.7)
+    // one pitch for the whole row, solved from the live count — never the card's own index (ruled 2c.7, refined)
+    const pitch = dealerPitch(this.dealerHits.length, span, m.cardW, m.dealerGap);
     return { x: base + (index - 1) * pitch, y };
   }
 
@@ -268,12 +269,12 @@ export class TableRenderer implements RenderPort {
       return;
     }
     const index = 2 + this.dealerHits.length;
-    const to = this.dealerPoint(index);
     const face = cardSprite(this.scene, this.deck, card ?? 0, box, {
       id: `dealer card ${index + 1}`,
       debug: false,
     });
-    this.dealerHits.push(face);
+    this.dealerHits.push(face); // the arrival counts before its target solves — one count, one pitch
+    const to = this.dealerPoint(index);
     // the hand squares up: earlier cards slide to their compressed slots as the new card lands (ruled 2c.7)
     const reseat = this.dealerHits.slice(0, -1).map((img, i) =>
       place(this.runner, img, { x: img.x, y: img.y }, this.dealerPoint(2 + i), ANIM.shuffle.pull),

@@ -885,3 +885,11 @@ The third instance of **state after movement** owned: during the aside and pull,
 ### Addendum 27 — batch 2b.20: the waterfall's fan squares up
 
 The fan phase was the one move without the square law — the halves pinned to the exact window corners, flying full-width on wide screens while rising only a fraction of the height. Now: each half's outer edge touches its window edge, capped at the halves' vertical rise (the same square as the cut's aside), with the fan's spread paid for inside the room so the outermost fanned card stays inside the window. Sides stay fixed (A left, B right) per the waterfall spec.
+
+### Addendum 28 — batch 2c.1: the player field earns its name
+
+**The split mechanism built:** `solveTable` had taken `hands` since E14, but `reflow` never passed it — every solve ran at hands:1, so all split hands clamped into slot 0. Now `reflow` is hands-aware (defaulting to the renderer's live count, so mid-shoe resizes keep the split), the renderer carries `activeHands` and an injected `resolve(hands)` that runs the felt's full reflow path (solve, setLayout, controls, CSS vars — the one-size law breathes with the split), and `createLine(hands)` commits the count, re-solves, and re-places. Wood repaint guarded to actual size changes; the wood's seed memoized (a seedless boot re-rolled the rail on every resize — same bug family).
+
+**The bet spot is furniture:** a white outlined circle, no fill, "bet" inside — centered on the player/controls border, lower half under the DOM buttons, never multiplied by splits, z below the cards. The per-round red marker and unit label are gone (pt5 chips replace this spot). **The floor law:** the first card of every hand rests its bottom edge on the circle's top — the stack rises from the betting line.
+
+**Deploy ruled (E-gate):** everything ships as the 0.1.0 target — home-lab hosting at **bj21.dunaway.io**, phone-first testing. The build+deploy pipeline lands with the gate close.

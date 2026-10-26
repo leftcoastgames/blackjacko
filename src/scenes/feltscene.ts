@@ -47,6 +47,9 @@ export class FeltScene extends Phaser.Scene {
   private shadow?: Phaser.GameObjects.Graphics;
   private felt?: Phaser.GameObjects.Rectangle;
   private layout?: TableLayout;
+  /** the session's seed — memoized so the wood never re-rolls on a seedless boot (E14) */
+  private seed?: number;
+  private lastSize?: { w: number; h: number };
   private deck?: Deck;
   private bus = new CommandBus();
   private controls?: ReturnType<typeof mountControls>;
@@ -91,6 +94,7 @@ export class FeltScene extends Phaser.Scene {
     if (this.deck && this.layout) {
       const ruleset = blackjackRuleset({ decks: 1 });
       const seed = sessionSeed();
+      this.seed = seed;
       if (DEBUG.replay) console.log("[replay] session seed", seed);
       this.render = new TableRenderer(
         this,
@@ -101,6 +105,7 @@ export class FeltScene extends Phaser.Scene {
         (key) => this.controls?.handles(key) ?? false,
         announce,
         deriveStream(seed, CUTSEQ_SALT),
+        (hands: number) => this.reflow(this.scale.gameSize.width, this.scale.gameSize.height, hands),
       );
       this.render.setLayout(this.layout);
       let driver: RoundDriver | undefined;
@@ -137,17 +142,22 @@ export class FeltScene extends Phaser.Scene {
     }
   }
 
-  /** Re-solve the table, repaint the wood rail and every debug zone for the viewport. */
-  private reflow(w: number, h: number): void {
-    this.layout = solveTable(w, h);
-    if (this.wood) destroy(this, this.wood, "wood rail");
-    this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, sessionSeed());
-    this.wood.setDepth(-100); // the rail is the deepest background there is (E14)
-    if (this.felt) destroy(this, this.felt, "felt");
-    this.felt = rect(this, this.layout.safe, { id: "felt", sr: "The felt table surface.", color: FELT.fill });
-    this.felt.setDepth(-50); // deep background — no stack band may ever fall behind the table
-    if (this.shadow) destroy(this, this.shadow, "felt cut-in shadow");
-    this.shadow = paintCutIn(this, this.layout.safe, Math.min(w, h) * MARGIN_FRAC);
+  /** Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport. */
+  private reflow(w: number, h: number, hands?: number): void {
+    const n = hands ?? this.render?.activeHands ?? 1;
+    const sizeChanged = this.lastSize?.w !== w || this.lastSize?.h !== h;
+    this.lastSize = { w, h };
+    this.layout = solveTable(w, h, { hands: n });
+    if (sizeChanged) {
+      if (this.wood) destroy(this, this.wood, "wood rail");
+      this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, this.seed ?? sessionSeed());
+      this.wood.setDepth(-100); // the rail is the deepest background there is (E14)
+      if (this.felt) destroy(this, this.felt, "felt");
+      this.felt = rect(this, this.layout.safe, { id: "felt", sr: "The felt table surface.", color: FELT.fill });
+      this.felt.setDepth(-50); // deep background — no stack band may ever fall behind the table
+      if (this.shadow) destroy(this, this.shadow, "felt cut-in shadow");
+      this.shadow = paintCutIn(this, this.layout.safe, Math.min(w, h) * MARGIN_FRAC);
+    }
     for (const o of this.overlay) destroy(this, o.obj, o.id);
     this.overlay = [];
     for (const r of this.readouts) destroy(this, r.obj, r.id);

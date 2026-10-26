@@ -386,6 +386,7 @@ the left, the five actions on the right, every one exactly card-sized by
 the solver's one-size law; context changes labels and state, never presence.
 
 - `insurancePrompt(evenMoney: boolean)` — The insurance question's phrasing — the standing prompt's and the caption's one home (ruled 2c.6/2c.7).
+- `insurancePromptLines(evenMoney: boolean)` — The standing prompt's two lines — stacked for legibility over the table (ruled 2c.9).
 - `resolveButtons(mode: ControlMode, legal: ControlLegality = {})` — Resolve the six buttons for a mode — pure, unit-tested, no DOM.
 - `mountControls(bus: CommandBus)` — Mount the control bar: the Book alone left, the five actions right, keyboard map, SR registration.
 
@@ -431,7 +432,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
-  - `apply(e: RoundEvent, dealt: number, rc: number, tc: number)` — Apply one event: phrase it, animate it, keep the counts honest.
+  - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts

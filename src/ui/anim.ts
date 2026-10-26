@@ -152,6 +152,38 @@ export function flash(
   }, easeInOutSine);
 }
 
+/** A point on the felt. */
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+/** Tween along a quadratic Bézier — from, bent through the control, to the end: the waterfall's arc (skip snaps to the end). */
+export function curveTo(
+  runner: AnimRunner,
+  d: Movable,
+  from: Pt,
+  ctrl: Pt,
+  to: Pt,
+  ms: number,
+): Promise<void> {
+  d.x = from.x;
+  d.y = from.y;
+  return runner.add(ms, (k) => {
+    const ax = from.x + (ctrl.x - from.x) * k;
+    const ay = from.y + (ctrl.y - from.y) * k;
+    const bx = ctrl.x + (to.x - ctrl.x) * k;
+    const by = ctrl.y + (to.y - ctrl.y) * k;
+    d.x = ax + (bx - ax) * k;
+    d.y = ay + (by - ay) * k;
+  }, easeInOutSine);
+}
+
+/** Stand still for ms — the stagger between a cascade's cards (skips fast, like every builder). */
+export function delay(runner: AnimRunner, ms: number): Promise<void> {
+  return runner.add(ms, () => {});
+}
+
 /** Fade a drawable out in place. */
 export function fade(runner: AnimRunner, d: { setAlpha(n: number): void }, ms: number): Promise<void> {
   return runner.add(ms, (k) => d.setAlpha(1 - k), (t) => t);

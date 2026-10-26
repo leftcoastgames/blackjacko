@@ -39,6 +39,8 @@ export interface RenderPort {
   settleLine(line: number, outcome: LineOutcome): Promise<void>;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
+  /** A burned card flies to the discard, face down — unseen, uncounted (E15). */
+  burnCard(): Promise<void>;
   /** Counts and shoe state after the latest event — the HUD never recounts. */
   updateCounts(rc: number, decksRemaining: number, dealt: number): void;
   /** The bankroll readout, live at the chip column's floor. */
@@ -191,11 +193,14 @@ export class RoundDriver {
   }
 
   /** Apply one event: phrase it, animate it, keep the counts honest. */
-  /** Apply one event: phrase it, animate it, keep the counts honest. */
   private async apply(e: RoundEvent, dealt: number, rc: number, tc: number): Promise<void> {
     this.announceEvent(e);
     switch (e.kind) {
       case "round-start":
+        break;
+      case "burn":
+        await this.deps.port.burnCard();
+        this.deps.port.updateCounts(rc, tc, dealt);
         break;
       case "card":
         await this.deps.port.dealCard(e.to, e.line, e.role, e.card);

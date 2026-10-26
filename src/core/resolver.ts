@@ -85,6 +85,7 @@ export type LineOutcome =
 /** The render feed for one round: the sim ignores these, the felt animates from them. Hole identities stay hidden until 'hole-revealed'. */
 export type RoundEvent =
   | { kind: 'round-start' }
+  | { kind: 'burn' }
   | { kind: 'card'; to: 'player' | 'dealer'; line: number; role: 'initial' | 'hit' | 'double' | 'up' | 'hole'; card?: number }
   | { kind: 'hole-revealed'; card: number }
   | { kind: 'decision'; line: number; action: Action }
@@ -124,6 +125,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   let naturals = 0;
 
   // PROMO: dispatch(PRE_DEAL) — Hot Hand removals / Deep Pen live here in stage 3
+
+  // --- the burn: one face-down card before the deal when the house burns (uncounted — never exposed) ---
+  if (rules.burn) {
+    shoe.deal();
+    emit({ kind: 'burn' });
+  }
 
   // --- deal: player, up, player, hole ---
   const p1 = shoe.deal();

@@ -289,6 +289,8 @@ Builders compose: place, flip, flash, slide — mixed and matched anywhere.
 - `flip(…)` — The ruled flip: the back squashes to a line, the face lerps out — relative to the sprite's own rest scale, one input skips both.
 - `resize(…)` — Tween a drawable's display size from one box to another.
 - `flash(…)` — Pulse a tint over a drawable and settle back to clear.
+- `curveTo(…)` — Tween along a quadratic Bézier — from, bent through the control, to the end: the waterfall's arc (skip snaps to the end).
+- `delay(runner: AnimRunner, ms: number)` — Stand still for ms — the stagger between a cascade's cards (skips fast, like every builder).
 - `fade(runner: AnimRunner, d: { setAlpha(n: number)` — Fade a drawable out in place.
 
 ## src/ui/announcements.ts
@@ -448,7 +450,12 @@ engine, and every animation through the skippable runner.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
   - `createLine()` — A split: the band re-solves, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
-  - `endRound()` — The round's cards sweep to the discard tray and go out.
+  - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor.
+  - `discardY(i: number)` — The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15).
+  - `reseatDiscards()` — Compress the pile to its law and keep its SR count honest (E8).
+  - `burnCard()` — A burned card: a back flies from the shoe to the pile, face down, never seen (E15).
+  - `endRound()` — The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15).
+  - `mergeDiscards()` — The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15).
   - `updateCounts(rc: number, tc: number, dealt: number)` — Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card, exposed, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
@@ -456,8 +463,12 @@ engine, and every animation through the skippable runner.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
-  - `shuffleWaves(deck: CenterDeck)` — One piece: the ceremony deck's sprites arc out in seeded waves and return, Z reshuffled every return.
-  - `spawnCenterDeck()` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
+  - `growToCenter(deck: CenterDeck)` — The entrance: the merged deck grows from the shoe to the enlarged center (spec E15).
+  - `shuffleRitual(deck: CenterDeck)` — The shuffle (spec E15): three cycles — waterfall, then strip-out chunks. Orthogonal everywhere but the fall.
+  - `canonicalize(deck: CenterDeck, order: number[])` — Every sprite at its slot's row and depth — the canonical column, card 0 at the bottom (spec E15).
+  - `waterfall(deck: CenterDeck, order: number[])` — One cycle's cascade: the halves rise, fan to the top corners, then fall on curves — randomly interleaving (spec E15).
+  - `pullChunk(deck: CenterDeck, order: number[])` — One strip-out: a random chunk rises out, tucks behind the deck, and lands on the underneath end (spec E15).
+  - `spawnCenterDeck(atHome = false)` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
   - `cutBoundaryY(deck: CenterDeck, at: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).

@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT, TONYS } from "../../config.ts";
-import { AnimRunner, fade, flash, flip, place, resize } from "../anim.ts";
+import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
@@ -64,6 +64,8 @@ export class TableRenderer implements RenderPort {
   private cutFloat?: Phaser.GameObjects.Image;
   private cutDebugText?: Phaser.GameObjects.Text;
   private promptSeat?: () => void;
+  /** the discard pile: settled cards, face down, count-true (spec E15) */
+  private discards: Phaser.GameObjects.Image[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -270,17 +272,62 @@ export class TableRenderer implements RenderPort {
     await Promise.all(list.map((img) => flash(this.runner, img, tint, ANIM.flash)));
   }
 
-  /** The round's cards sweep to the discard tray and go out. */
-  async endRound(): Promise<void> {
+  /** The discard tray's stack anchor: bottom-center of the tray, resting on the floor. */
+  private discardHome(): { x: number; y: number } {
     const d = this.layout.discard;
-    const to = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
+    return { x: d.x + d.w / 2, y: d.y + d.h - this.layout.metrics.cardH / 2 - 4 };
+  }
+
+  /** The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15). */
+  private discardY(i: number): number {
+    const d = this.layout.discard;
+    const spacing = Math.min(3, Math.max(0.5, (d.h - this.layout.metrics.cardH - 8) / Math.max(1, this.discards.length)));
+    return this.discardHome().y - i * spacing;
+  }
+
+  /** Compress the pile to its law and keep its SR count honest (E8). */
+  private reseatDiscards(): void {
+    for (const [i, img] of this.discards.entries()) {
+      img.setPosition(this.discardHome().x, this.discardY(i));
+      img.setDepth(-0.5 - i * 0.01);
+    }
+    registerObject("discard pile", "pile", `Discards: ${this.discards.length} cards.`);
+  }
+
+  /** A burned card: a back flies from the shoe to the pile, face down, never seen (E15). */
+  async burnCard(): Promise<void> {
+    const from = this.shoePoint();
+    const m = this.layout.metrics;
+    const back = backSprite(this.scene, this.deck, this.backIdx, { x: from.x, y: from.y, w: m.cardW, h: m.cardH }, {
+      id: `burned card ${this.discards.length + 1}`,
+      debug: false,
+    });
+    back.setDepth(-0.5 - this.discards.length * 0.01);
+    await place(this.runner, back, from, { x: this.discardHome().x, y: this.discardY(this.discards.length) }, ANIM.place);
+    this.discards.push(back);
+    this.reseatDiscards();
+  }
+
+  /** The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15). */
+  async endRound(): Promise<void> {
     const dealerAll = [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
     const all = [...dealerAll, ...[...this.lines.values()].flat()];
-    await Promise.all([
-      ...all.map((img) => place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.place)),
-      ...all.map((img) => fade(this.runner, img, ANIM.place)),
-    ]);
-    for (const img of all) img.destroy();
+    const backKey = this.deck.backFor(this.backIdx).key;
+    const m = this.layout.metrics;
+    const base = this.discards.length;
+    await Promise.all(
+      all.map((img, i) =>
+        Promise.all([
+          place(this.runner, img, { x: img.x, y: img.y }, { x: this.discardHome().x, y: this.discardY(base + i) }, ANIM.place),
+          flip(this.runner, img, () => {
+            img.setTexture(backKey);
+            img.setDisplaySize(m.cardW, m.cardH);
+          }, ANIM.flip),
+        ]),
+      ),
+    );
+    for (const img of all) this.discards.push(img);
+    this.reseatDiscards();
     this.lines.clear();
     this.hole = undefined;
     this.up = undefined;
@@ -291,6 +338,18 @@ export class TableRenderer implements RenderPort {
     this.betLabel?.destroy();
     this.betMarker = undefined;
     this.betLabel = undefined;
+  }
+
+  /** The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15). */
+  private async mergeDiscards(): Promise<void> {
+    const home = this.shoePoint();
+    await Promise.all(
+      this.discards.map((img, i) => {
+        img.setDepth(-9.5 - i * 0.02); // behind the live stack's band, above the felt
+        return place(this.runner, img, { x: img.x, y: img.y }, home, ANIM.place).then(() => img.destroy());
+      }),
+    );
+    this.discards = [];
   }
 
   /** Counts and shoe state after the latest event — the HUD never recounts; the cut slides at exposure. */
@@ -336,10 +395,12 @@ export class TableRenderer implements RenderPort {
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;
     try {
+      await this.mergeDiscards(); // the discards land behind the undealt pile — one deck again (E15)
       this.retireStack();
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
-      const deck = this.spawnCenterDeck();
-      await this.shuffleWaves(deck);
+      const deck = this.spawnCenterDeck(true);
+      await this.growToCenter(deck);
+      await this.shuffleRitual(deck);
       if (this.cutSkipAll) {
         this.teardownCenterDeck(deck);
         return this.finishCut(cards);
@@ -379,34 +440,165 @@ export class TableRenderer implements RenderPort {
     return Math.round(cards / 2);
   }
 
-  /** One piece: the ceremony deck's sprites arc out in seeded waves and return, Z reshuffled every return. */
-  private async shuffleWaves(deck: CenterDeck): Promise<void> {
+  /** The entrance: the merged deck grows from the shoe to the enlarged center (spec E15). */
+  private async growToCenter(deck: CenterDeck): Promise<void> {
+    const home = this.shoePoint();
+    const m = this.layout.metrics;
+    const targets = deck.sprites.map((s) => ({ x: s.x, y: s.y, w: s.displayWidth, h: s.displayHeight }));
+    const s0 = this.runner.skipCount;
+    await Promise.all(
+      deck.sprites.map((s, i) => {
+        const from = { x: home.x, y: home.y + (deck.n - 1 - i) * CARD_STACK.deckPx };
+        s.setPosition(from.x, from.y);
+        s.setDisplaySize(m.cardW, m.cardH);
+        return Promise.all([
+          place(this.runner, s, from, { x: targets[i].x, y: targets[i].y }, ANIM.cutSeq.part),
+          resize(this.runner, s, { w: m.cardW, h: m.cardH }, { w: targets[i].w, h: targets[i].h }, ANIM.cutSeq.part),
+        ]);
+      }),
+    );
+    if (this.runner.skipCount > s0 || this.cutSkipAll)
+      for (const [i, s] of deck.sprites.entries()) {
+        s.setPosition(targets[i].x, targets[i].y);
+        s.setDisplaySize(targets[i].w, targets[i].h);
+      }
+  }
+
+  /** The shuffle (spec E15): three cycles — waterfall, then strip-out chunks. Orthogonal everywhere but the fall. */
+  private async shuffleRitual(deck: CenterDeck): Promise<void> {
     this.announce?.("Shuffling the deck.");
-    const sprites = deck.sprites;
-    const home = sprites.map((s) => ({ x: s.x, y: s.y }));
-    const start = this.runner.skipCount;
-    for (let w = 0; w < ANIM.cutShuffle.waves; w++) {
-      if (this.cutSkipAll || this.runner.skipCount > start) break;
-      await Promise.all(
-        sprites.map((s, i) => {
-          const side = i % 2 === 0 ? -1 : 1;
-          const out = { x: home[i].x + side * deck.w * (1.2 + this.visualRng()), y: home[i].y - deck.h * 0.35 };
-          return place(this.runner, s, home[i], out, ANIM.cutShuffle.hop).then(() => {
-            s.setDepth(-1 - Math.floor(this.visualRng() * sprites.length) * zStep(sprites.length));
-            return place(this.runner, s, out, home[i], ANIM.cutShuffle.hop);
-          });
-        }),
-      );
+    const order = deck.sprites.map((_, i) => i); // slot s = the s-th dealt; sprite 0 deals first, the bottom row
+    for (let c = 0; c < ANIM.shuffle.cycles && !this.cutSkipAll; c++) {
+      await this.waterfall(deck, order);
+      for (let p = 0; p < ANIM.shuffle.pulls && !this.cutSkipAll; p++) await this.pullChunk(deck, order);
     }
-    // the waves randomize Z mid-shuffle; the deck ends ordered — card 0 (next dealt) renders on top (spec E15)
-    for (const [i, s] of sprites.entries()) s.setDepth(-1 - i * zStep(sprites.length));
-    if (this.runner.skipCount > start || this.cutSkipAll) {
-      for (const [i, s] of sprites.entries()) s.setPosition(home[i].x, home[i].y);
+    this.canonicalize(deck, order);
+  }
+
+  /** Every sprite at its slot's row and depth — the canonical column, card 0 at the bottom (spec E15). */
+  private canonicalize(deck: CenterDeck, order: number[]): void {
+    const cx = deck.x + deck.w / 2;
+    for (const [s, sprite] of order.entries()) {
+      deck.sprites[sprite].setPosition(cx, deck.y + deck.h / 2 + (deck.n - 1 - s) * deck.step);
+      deck.sprites[sprite].setDepth(-1 - s * zStep(deck.n));
     }
   }
 
+  /** One cycle's cascade: the halves rise, fan to the top corners, then fall on curves — randomly interleaving (spec E15). */
+  private async waterfall(deck: CenterDeck, order: number[]): Promise<void> {
+    const cx = deck.x + deck.w / 2;
+    const safe = this.layout.safe;
+    const m = this.layout.metrics;
+    const slotY = (s: number): number => deck.y + deck.h / 2 + (deck.n - 1 - s) * deck.step;
+    const h = Math.floor(deck.n / 2);
+    // rise (V): both halves climb above the deck
+    const riseA = safe.y + safe.h * 0.18;
+    const riseB = safe.y + safe.h * 0.08;
+    let s0 = this.runner.skipCount;
+    await Promise.all(
+      order.map((sprite, s) =>
+        place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: cx, y: s < h ? riseA : riseB }, ANIM.cutSeq.part)),
+    );
+    const risen = (): void => {
+      for (const [s, sprite] of order.entries()) deck.sprites[sprite].setPosition(cx, s < h ? riseA : riseB);
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) risen();
+    // fan (H): the bottom half to the top-left, the top half to the top-right — thin diagonal fans
+    const fanL = safe.x + m.cardW / 2 + 8;
+    const fanR = safe.x + safe.w - m.cardW / 2 - 8;
+    s0 = this.runner.skipCount;
+    await Promise.all(
+      order.map((sprite, s) => {
+        const i = s < h ? s : s - h;
+        const x = (s < h ? fanL : fanR) + i * 1.5;
+        return place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x, y: (s < h ? riseA : riseB) + i * 0.5 }, ANIM.shuffle.fan);
+      }),
+    );
+    const fanned = (): void => {
+      for (const [s, sprite] of order.entries()) {
+        const i = s < h ? s : s - h;
+        deck.sprites[sprite].setPosition((s < h ? fanL : fanR) + i * 1.5, (s < h ? riseA : riseB) + i * 0.5);
+      }
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) fanned();
+    // the riffle: a seeded merge — next card from either side until one runs dry (spec E15)
+    const halfA = order.slice(0, h);
+    const halfB = order.slice(h);
+    const merged: number[] = [];
+    let a = 0;
+    let b = 0;
+    while (a < halfA.length && b < halfB.length) merged.push(this.visualRng() < 0.5 ? halfA[a++] : halfB[b++]);
+    while (a < halfA.length) merged.push(halfA[a++]);
+    while (b < halfB.length) merged.push(halfB[b++]);
+    order.splice(0, order.length, ...merged);
+    // the fall (the one curved move): every card arcs from its corner down to bottom center, staggered by slot
+    const fall0 = this.runner.skipCount;
+    await Promise.all(
+      order.map((sprite, s) => {
+        const from = { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y };
+        const to = { x: cx, y: slotY(s) };
+        const ctrl = { x: from.x + (cx - from.x) * 0.25, y: Math.min(from.y, to.y) - m.cardH * 0.5 };
+        deck.sprites[sprite].setDepth(-1 - s * zStep(deck.n)); // final z before the fall — it lands already stacked
+        return delay(this.runner, s * ANIM.shuffle.stagger).then(() =>
+          curveTo(this.runner, deck.sprites[sprite], from, ctrl, to, ANIM.shuffle.fall));
+      }),
+    );
+    if (this.runner.skipCount > fall0 || this.cutSkipAll) this.canonicalize(deck, order);
+  }
+
+  /** One strip-out: a random chunk rises out, tucks behind the deck, and lands on the underneath end (spec E15). */
+  private async pullChunk(deck: CenterDeck, order: number[]): Promise<void> {
+    const n = order.length;
+    const size = ANIM.shuffle.chunkMin + Math.floor(this.visualRng() * (ANIM.shuffle.chunkMax - ANIM.shuffle.chunkMin + 1));
+    const start = Math.floor(this.visualRng() * (n - size + 1));
+    const chunkSlots = Array.from({ length: size }, (_, k) => start + k);
+    const chunk = chunkSlots.map((s) => order[s]);
+    const chunkSet = new Set(chunk);
+    const moved = order.filter((sprite) => !chunkSet.has(sprite)); // the others keep their order, shifted down
+    const newSlot = new Map<number, number>();
+    moved.forEach((sprite, s) => newSlot.set(sprite, s));
+    chunk.forEach((sprite, k) => newSlot.set(sprite, n - size + k)); // the underneath end, dealt last
+    const cx = deck.x + deck.w / 2;
+    const safe = this.layout.safe;
+    const side = this.visualRng() < 0.5 ? -1 : 1;
+    const outX = cx + side * deck.w * 1.5;
+    const upY = safe.y + deck.h / 2;
+    const slotY = (s: number): number => deck.y + deck.h / 2 + (n - 1 - s) * deck.step;
+    // out (H)
+    let s0 = this.runner.skipCount;
+    await Promise.all(chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: outX, y: deck.sprites[sprite].y }, ANIM.shuffle.pull)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const sprite of chunk) deck.sprites[sprite].setPosition(outX, deck.sprites[sprite].y);
+    // up (V) — the displaced cards yield the top rows, dropping as the chunk climbs
+    s0 = this.runner.skipCount;
+    await Promise.all([
+      ...chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: outX, y: upY }, ANIM.shuffle.pull)),
+      ...moved.filter((sprite) => newSlot.get(sprite) !== order.indexOf(sprite)).map((sprite) =>
+        place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: deck.sprites[sprite].x, y: slotY(newSlot.get(sprite) as number) }, ANIM.shuffle.pull)),
+    ]);
+    const up = (): void => {
+      for (const sprite of chunk) deck.sprites[sprite].setPosition(outX, upY);
+      for (const sprite of moved) deck.sprites[sprite].setPosition(deck.sprites[sprite].x, slotY(newSlot.get(sprite) as number));
+    };
+    if (this.runner.skipCount > s0 || this.cutSkipAll) up();
+    // z behind — the same tuck as the cut's front half (spec E15)
+    for (const [k, sprite] of chunk.entries()) deck.sprites[sprite].setDepth(-9 - (k + 1) * zStep(chunk.length));
+    // in (H), over the column at its raised height
+    s0 = this.runner.skipCount;
+    await Promise.all(chunk.map((sprite) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: cx, y: deck.sprites[sprite].y }, ANIM.shuffle.pull)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) for (const sprite of chunk) deck.sprites[sprite].setPosition(cx, deck.sprites[sprite].y);
+    // down (V) into the top rows — then the whole deck re-bands by its new order
+    s0 = this.runner.skipCount;
+    await Promise.all(chunk.map((sprite, k) => place(this.runner, deck.sprites[sprite], { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y }, { x: cx, y: slotY(n - size + k) }, ANIM.shuffle.pull)));
+    if (this.runner.skipCount > s0 || this.cutSkipAll) {
+      chunk.forEach((sprite, k) => deck.sprites[sprite].setPosition(cx, slotY(n - size + k)));
+      for (const sprite of moved) deck.sprites[sprite].setPosition(cx, slotY(newSlot.get(sprite) as number));
+    }
+    order.splice(0, order.length, ...moved, ...chunk);
+    for (const [s, sprite] of order.entries()) deck.sprites[sprite].setDepth(-1 - s * zStep(n));
+  }
+
   /** The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15). */
-  private spawnCenterDeck(): CenterDeck {
+  private spawnCenterDeck(atHome = false): CenterDeck {
     const l = this.layout;
     const m = l.metrics;
     const w = m.cardW * CEREMONY.scale;
@@ -416,6 +608,7 @@ export class TableRenderer implements RenderPort {
     const x = l.safe.x + (l.safe.w - w) / 2;
     const y = l.safe.y + (l.safe.h - (h + (n - 1) * step)) / 2;
     const sprites: Phaser.GameObjects.Image[] = [];
+    const home = this.shoePoint();
     for (let i = 0; i < n; i++) {
       const b = backSprite(this.scene, this.deck, this.backIdx, { x: 0, y: 0, w, h }, {
         id: `ceremony deck card ${i + 1} of ${n}`,
@@ -423,6 +616,11 @@ export class TableRenderer implements RenderPort {
       });
       b.setPosition(x + w / 2, y + (n - 1 - i) * step + h / 2); // shoe orientation: card 0 — the next card — at the bottom, the pile stacked above it
       b.setDepth(-1 - i * zStep(n));
+      if (atHome) {
+        // the merged pile starts at the shoe, at home footprint — it grows into the ceremony (E15)
+        b.setPosition(home.x, home.y + (n - 1 - i) * CARD_STACK.deckPx);
+        b.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
+      }
       sprites.push(b);
     }
     registerObject(`ceremony deck card 1 of ${n}`, "deck", "The shuffled deck, ready for the cut.");

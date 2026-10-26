@@ -113,7 +113,8 @@ export const ANIM = {
   stagger: 90,
   flip: 280,
   flash: 450,
-  cutShuffle: { waves: 2, hop: 55 },
+  /** the waterfall shuffle (E15): cycles of cascade + strip-out chunks — orthogonal everywhere but the fall */
+  shuffle: { cycles: 3, pulls: 5, chunkMin: 5, chunkMax: 20, fall: 260, stagger: 14, pull: 100, fan: 120 },
   cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 

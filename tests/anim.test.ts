@@ -4,7 +4,7 @@
  * end state — one input, everything landed.
  */
 import { describe, it, expect } from "vitest";
-import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize } from "../src/ui/anim.ts";
+import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize, curveTo, delay } from "../src/ui/anim.ts";
 
 /** A runner on a manual clock. */
 function makeRunner(t: { now: number }): { runner: AnimRunner; advance: (ms: number) => void } {
@@ -135,5 +135,45 @@ describe("resize — the homecoming shrink", () => {
     runner.skip();
     expect(d.w).toBe(100);
     expect(d.h).toBe(140);
+  });
+});
+
+describe("curveTo and delay — the waterfall's pieces", () => {
+  it("curveTo bends through the control point and lands on the target", async () => {
+    const t = { now: 0 };
+    const { runner } = makeRunner(t);
+    const img = { x: 0, y: 0 };
+    const done = curveTo(runner, img, { x: 0, y: 0 }, { x: 200, y: -200 }, { x: 100, y: 0 }, 100);
+    t.now += 50;
+    runner.update();
+    expect(img.x).toBeGreaterThan(60); // the control pulls the arc right of the chord's midpoint
+    t.now += 100;
+    runner.update();
+    await done;
+    expect(img.x).toBeCloseTo(100);
+    expect(img.y).toBeCloseTo(0);
+  });
+
+  it("curveTo skip snaps to the end", async () => {
+    const t = { now: 0 };
+    const { runner } = makeRunner(t);
+    const img = { x: 0, y: 0 };
+    const done = curveTo(runner, img, { x: 0, y: 0 }, { x: 500, y: -500 }, { x: 100, y: 40 }, 1000);
+    runner.skip();
+    await done;
+    expect(img.x).toBeCloseTo(100);
+    expect(img.y).toBeCloseTo(40);
+  });
+
+  it("delay stands still, stays busy, and skips fast", async () => {
+    const t = { now: 0 };
+    const { runner } = makeRunner(t);
+    const done = delay(runner, 100);
+    t.now += 40;
+    runner.update();
+    expect(runner.busy).toBe(true);
+    runner.skip();
+    await done;
+    expect(runner.busy).toBe(false);
   });
 });

@@ -851,3 +851,11 @@ The aside was asymmetric by construction: only the front packet had an aside tar
 ### Addendum 20 — the ritual halves again
 
 The cut choreography's durations halve once more (hop 55 · seat 100 · part 170 · insert 190 · ret 180) — the original-pace restore lasted one eyeball; the ruling is the player's feel, and faster wins.
+
+### Addendum 21 — batch 2b.14: discards, burns, and the waterfall
+
+**Burns (E15, ruled):** `ruleset.burn` — off by default (Tony's hand-shuffled single deck); later shoe eras burn before every hand. The burn lives inside `playRound`: one dealt-never-exposed card, a `burn` event with no identity (structural secrecy), sims inherit it through the same path. Penetration pays naturally — the burn increments dealtCount, so per-hand burning shortens the shoe's life by a card a round. The felt flies a card back from the shoe to the discard pile per burn; announced "A card is burned." Law-tested: burn-before-deal order shift, count exclusion, off = silent. Burns confirmed NOT previously modeled — the ruling adds them.
+
+**The discard pile:** settled cards sweep to the tray running the hole flip in reverse, landing back-up; the pile stacks count-true with compressing spacing (the fit law) and one live SR entry. Pre-shuffle, the discards fly behind the undealt pile — one deck again — and the ceremony grows from that.
+
+**The waterfall shuffle** replaces the wave arcs: the merged deck grows from the shoe to center; three cycles of [waterfall: rise V, fan H to both top corners, seeded-riffle interleave, curved fall (the kit's new `curveTo` — the one non-orthogonal move) + strip-out chunks (5, 5-20 cards, one at a time: out H, up V, the cut's z-drop-behind, in H to the underneath end)]; canonical column at the end. Skip tiers hold. `anim.curveTo`/`delay` law-tested; `ANIM.shuffle` is the tuning home.

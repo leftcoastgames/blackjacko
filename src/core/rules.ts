@@ -15,6 +15,8 @@ export interface Ruleset {
   pen: number;
   /** reshuffle before every round — measures off-the-top EV with zero cut-card effect */
   freshShoe: boolean;
+  /** burn one face-down card before every hand — unseen, uncounted; later shoe eras only (E15) */
+  burn: boolean;
 
   /** natural blackjack payout multiplier on the main bet (1.5 = 3:2, 1.2 = 6:5) */
   bjPayout: number;
@@ -63,6 +65,7 @@ export function blackjackRuleset(overrides: RulesetOverrides = {}): Ruleset {
     spanish: false,
     pen: 0.75,
     freshShoe: false,
+    burn: false,
     bjPayout: 1.5,
     s17: true,
     doubleOn: 'any',
@@ -93,6 +96,7 @@ export function spanish21Ruleset(overrides: RulesetOverrides = {}): Ruleset {
     spanish: true,
     pen: 0.75,
     freshShoe: false,
+    burn: false,
     bjPayout: 1.5,
     s17: true,
     doubleOn: 'any',
@@ -128,5 +132,6 @@ export function describeRuleset(r: Ruleset): string {
   if (!r.peek) parts.push('no-peek');
   if (r.freshShoe) parts.push('fresh');
   else parts.push(`pen ${(r.pen * 100).toFixed(0)}%`);
+  if (r.burn) parts.push('burn');
   return parts.join(' ');
 }

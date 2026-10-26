@@ -128,6 +128,10 @@ function fakePort() {
       log.push("end");
       return Promise.resolve();
     },
+    burnCard: () => {
+      log.push("burn");
+      return Promise.resolve();
+    },
     updateCounts: () => log.push("counts"),
     setBankroll: (units) => {
       log.push(`bankroll ${units}`);
@@ -154,7 +158,7 @@ function fakeControls() {
 }
 
 /** Build the full headless table: bus, human, driver — script and shoe injected. */
-function build(script: Action[], cards: number[], insuranceResponse = false) {
+function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset) {
   const bus = new CommandBus();
   const port = fakePort();
   const controls = fakeControls();
@@ -168,7 +172,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false) {
     port: port.port,
     controls,
     announce: (text) => spoken.push(text),
-    ruleset,
+    ruleset: rs,
     makeShoe: () => shoe,
     bankroll: 200,
     betUnits: 1,
@@ -186,6 +190,20 @@ async function until(pred: () => boolean): Promise<void> {
 }
 
 const S = (rank: number): number => rank * 4; // a spade of the rank index
+
+describe("the burn (spec E15)", () => {
+  it("a burning house burns before every deal — the port hears it before the first card", async () => {
+    // burn a ten, then K+A v 5+K: player blackjack, dealer safe — a compact four-card round
+    const t = build(["S"], [S(9), S(12), S(0), S(4), S(12)], false, blackjackRuleset({ decks: 1, burn: true }));
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log[0]).toBe("begin");
+    expect(t.port.log[1]).toBe("burn");
+    expect(t.port.log[2]).toBe("counts"); // the burn's counts update
+    expect(t.port.log[3]).toBe("card player initial L0"); // the burn consumed the shoe's first card
+    expect(t.port.log.filter((x) => x === "burn")).toHaveLength(1);
+  });
+});
 
 describe("the end-of-shoe flow (spec E15)", () => {
   /** Twelve tens: every hand is 20 v 20 — four cards a round, no dealer draws, no blackjack. */

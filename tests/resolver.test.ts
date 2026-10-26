@@ -19,6 +19,43 @@ const STAND = strat(() => 'S');
 const BJ = () => blackjackRuleset({ decks: 6 });
 const SP21 = () => spanish21Ruleset({ decks: 6 });
 
+describe('the burn (E15)', () => {
+  it('a burning house burns before the deal — the shoe\u2019s second card is the first dealt', async () => {
+    const rules = blackjackRuleset({ decks: 1, burn: true });
+    const probe = makeShoe(rules, 7);
+    const first = probe.deal();
+    const second = probe.deal();
+    const shoe = makeShoe(rules, 7);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: rules, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    expect(events[0].kind).toBe('round-start');
+    expect(events[1].kind).toBe('burn');
+    const dealt = events.find((e): e is Extract<typeof e, { kind: 'card' }> => e.kind === 'card');
+    expect(dealt?.card).toBe(second);
+    expect(dealt?.card).not.toBe(first);
+  });
+
+  it('the burned card is never counted — a burned ten leaves the count untouched', async () => {
+    const rules = blackjackRuleset({ decks: 1, burn: true });
+    const shoe = makeShoe(rules, 7);
+    // burn a ten; K+Q v A+TEN = dealer natural at the peek — all four table cards known, no draws
+    frontLoad(shoe, [c(TEN, SPADES), c(K, HEARTS), c(A, SPADES), c(Q, CLUBS), c(TEN, CLUBS)]);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: rules, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    expect(events.filter((e) => e.kind === 'burn')).toHaveLength(1);
+    expect(shoe.dealtCount()).toBe(5); // the burn plus the four table cards
+    expect(shoe.count.runningCount()).toBe(-4); // K, A, Q, and the hole ten count; the burned ten never does
+  });
+
+  it('a non-burning house emits no burn', async () => {
+    const shoe = makeShoe(BJ(), 7);
+    frontLoad(shoe, [c(K, SPADES), c(FIVE, DIAMONDS), c(A, SPADES), c(NINE, HEARTS)]);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: BJ(), shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    expect(events.filter((e) => e.kind === 'burn')).toHaveLength(0);
+  });
+});
+
 async function run(ruleset: ReturnType<typeof BJ>, deal: number[], strategy: Strategy, betUnits = 1, unitDollars = 25) {
   const shoe = makeShoe(ruleset, 42);
   frontLoad(shoe, deal);

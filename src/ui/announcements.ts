@@ -38,6 +38,8 @@ export function phraseFor(e: RoundEvent): string {
   switch (e.kind) {
     case "round-start":
       return "New hand.";
+    case "burn":
+      return "A card is burned.";
     case "card": {
       if (e.role === "hole") return "Dealer takes a card face down.";
       const name = e.card === undefined ? "a card" : speakCard(e.card);

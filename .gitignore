@@ -6,3 +6,6 @@ dist/
 
 # Retired-tool artifacts (the pre-migration Aider era) — never recreate
 .aider*
+
+# experiments do not commit
+experimental/

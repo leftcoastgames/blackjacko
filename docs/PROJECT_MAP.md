@@ -396,6 +396,66 @@ shake budget, and the demo factories all live behind it.
   - `reap(obj: { destroy()` — Destroy a kit object after ms, unregistering it; 0 destroys immediately.
   - `reapNow(obj: { destroy()` — The reap's landing: one destroy, one unregister, one map delete.
 
+## src/ui/fx/effects/cards.ts
+
+The card-effects batch — landing snaps, felt ripples, motion streaks, hole
+thunks, flip shine, burns, and the dealer upcard menace family. Each effect
+resolves its own target: live sprite when wired, demo card at the pit.
+
+- `dealTarget(ctx: FxContext, e?: FxEvent)` — The sprite a deal event just landed, or a fresh demo card at the pit.
+- `landSnap(ctx: FxContext, img: Phaser.GameObjects.Image, heavy = false)` — Squash-and-stretch one landing card, with a micro camera drop.
+
+## src/ui/fx/effects/chips.ts
+
+The chip batch — the clink family's visuals: placement pops, stack ladders,
+payout cascades, loss rakes, push nudges, trembling stacks, and the bet
+spot's swirl. Demo stacks materialize at the live bet spot for review.
+
+- `chipAt(ctx: FxContext, x: number, y: number, colorIndex: number)` — Spawn one chip image at a point, at a stack height, with a unique id.
+
+## src/ui/fx/effects/index.ts
+
+The effect library's front door — the six batches in menu order, one
+register call. The director owns routing and state; this file owns nothing
+but the order the debug menu and the catalog present the families in.
+
+- `registerAllEffects(director: EffectDirector)` — Register the whole library with the director — the felt scene's one call.
+
+## src/ui/fx/effects/promo.ts
+
+The promo-chip batch — the wagered-chip lifecycle: beam drops, shockwaves,
+sigil holograms, burning stakes, shatter fountains, porcelain deaths, void
+stamps, quicksand, silence, scorch marks, mitosis, and the binary orbit.
+
+- `promoChip(ctx: FxContext, x: number, y: number, color = 0x9c27b0)` — One demo promo chip image at a point — the family's shared actor.
+
+## src/ui/fx/effects/settle.ts
+
+The settlement batch — result stamps, win hops, loss droops, bust scatters,
+blackjack cascades, coin showers, odometers, streak fire and frost, and the
+dealer-bust glass. Wins are loud, losses quiet dignity, pushes a shrug.
+
+- `isWin(o: LineOutcome)` — True when the outcome pays the player — the celebration family's gate.
+
+## src/ui/fx/effects/sidebets.ts
+
+The side-bet batch — one visual motif per bet, paired with its leitmotif:
+the Over/Under mirror, Perfect Pairs unison, Royal Match coronation, Ladies'
+flutter, Buster demolition, the wishing well, 21+3's kit, MTD's echo.
+
+- `arrowGlyph(ctx: FxContext, x: number, y: number, up: boolean, color: number)` — A simple up or down arrow glyph image — the Over/Under mirror's tongue.
+
+## src/ui/fx/effects/tension.ts
+
+The tension batch — the overlay family that sticks to the field: letterbox
+pressure, heartbeats, vignette breaths, the thermal count grade, the corner
+seismograph, dust motes, spotlight focus, camera creep, the cut-card banner.
+
+- `makeThermalGrade()` — The thermal grade: a persistent wash lerping with the true count.
+- `makeSeismograph()` — The count seismograph: a corner sparkline quivering per card revealed.
+- `makeHotShoe()` — The hot shoe: the stack glints like treasure when the count is rich.
+- `makeCutCardBanner()` — The cut-card banner: one-shot at the crossing, with its own edge detect.
+
 ## src/ui/fx/helpers.ts
 
 The FX composition kit — the shared moves every effect is built from:

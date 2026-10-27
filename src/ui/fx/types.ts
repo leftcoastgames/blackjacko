@@ -5,15 +5,26 @@
  */
 import type Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
+import type { Action } from "../../core/strategy/view.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import type { Deck } from "../decks/deck.ts";
 
 /** One live-table moment, tapped from the render port and routed to effects. */
 export type FxEvent =
+  | { type: "deal-start"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "double" | "up" | "hole"; card?: number }
   | { type: "deal"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "double" | "up" | "hole"; card?: number }
+  | { type: "peek" }
+  | { type: "peek-clean" }
+  | { type: "insurance-offer" }
+  | { type: "action"; action: Action }
   | { type: "hole-revealed"; card: number }
-  | { type: "line-created"; hands: number; line: number; from: number }
-  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean }
+  | { type: "line-created"; hands: number; line: number; from: number; pair?: [number, number] }
+  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean; insuranceWon?: boolean }
+  | { type: "insurance"; won: boolean; amount: number }
+  | { type: "dealer-busted"; total: number }
+  | { type: "player-21"; line: number }
+  | { type: "dealer-bj" }
+  | { type: "shuffle-start" }
   | { type: "burn" }
   | { type: "round-start" }
   | { type: "round-end" }
@@ -85,8 +96,8 @@ export interface FxContext {
   lineSprites: (line: number) => Phaser.GameObjects.Image[];
   /** the live dealer sprites: hole, up, then hits */
   dealerSprites: () => Phaser.GameObjects.Image[];
-  /** register a transient object for the panic sweep under its kit id */
-  transient: (obj: FxObject, id?: string) => string;
+  /** register a transient object for the panic sweep under its kit id; ttl defaults to the sweep deadline, Infinity opts out (ambient-owned) */
+  transient: (obj: FxObject, id?: string, ttl?: number) => string;
   /** destroy a kit object after ms, unregistering it from the shell */
   reap: (obj: { destroy(): void }, id: string, ms: number) => void;
   /** the FX band's depth baseline for particles and stamps */

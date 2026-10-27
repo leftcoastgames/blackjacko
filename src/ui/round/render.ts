@@ -5,6 +5,7 @@
  */
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
+import type { Action } from "../../core/strategy/view.ts";
 import { dealerPitch, type TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
@@ -381,6 +382,13 @@ export class TableRenderer implements RenderPort {
   async endRound(): Promise<void> {
     const dealerAll = [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
     const all = [...dealerAll, ...[...this.lines.values()].flat()];
+    // the FX layer's settle tweens die here — a swept card flies clean: no lingering tween, alpha, angle, or tint (the ghost-card law)
+    for (const img of all) {
+      this.scene.tweens.killTweensOf(img);
+      img.setAlpha(1);
+      img.setAngle(0);
+      img.clearTint();
+    }
     const backKey = this.deck.backFor(this.backIdx).key;
     const m = this.layout.metrics;
     const base = this.discards.length;
@@ -431,6 +439,30 @@ export class TableRenderer implements RenderPort {
       void this.cutCardOut();
     }
   }
+
+  /** Insurance resolves: the base felt stays quiet — the FX tap owns the moment. */
+  insuranceSettled(_won: boolean, _payout: number): void {}
+
+  /** The dealer breaks: recorded nowhere on the base felt — the settle stamps carry the exact bust. */
+  dealerBusted(_total: number): void {}
+
+  /** A drawn 21: the base felt stays quiet — the FX tap owns the moment. */
+  playerTwentyOne(_line: number): void {}
+
+  /** Dealer blackjack: the base felt stays quiet — the FX tap owns the consequence. */
+  dealerBlackjack(): void {}
+
+  /** The dealer peeks: the base felt stays quiet — the FX tap owns the hiss. */
+  peek(): void {}
+
+  /** The peek is clean: the base felt stays quiet — the FX tap owns the exhale. */
+  peekClean(): void {}
+
+  /** Insurance is offered: the base felt stays quiet — the FX tap owns the alert. */
+  insuranceOffered(): void {}
+
+  /** The player's decision: the base felt stays quiet — the FX tap owns the call. */
+  decision(_action: Action): void {}
 
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void {

@@ -87,9 +87,14 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   document.body.appendChild(panel);
   const setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";
+    deps.sfx.play(open ? "ui-menu-open" : "ui-menu-close");
     if (open) deps.sfx.resume();
   };
   btn.addEventListener("click", () => setOpen(panel.dataset.open !== "true"));
+  panel.addEventListener("click", () => deps.sfx.play("ui-press"));
+  panel.addEventListener("mouseover", (ev) => {
+    if ((ev.target as HTMLElement | null)?.tagName === "BUTTON") deps.sfx.play("ui-hover");
+  });
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "`" || ev.key === "~") {
       ev.preventDefault();
@@ -115,6 +120,18 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   panic.setAttribute("aria-label", "Panic: clear all live effects");
   panic.addEventListener("click", () => deps.fx.panic());
   head.appendChild(panic);
+  const defaults = document.createElement("button");
+  defaults.type = "button";
+  defaults.className = "bjfx-mini";
+  defaults.textContent = "DEFAULTS";
+  defaults.title = "Reset every effect and sound to its code default";
+  defaults.setAttribute("aria-label", "Reset all arming to code defaults");
+  defaults.addEventListener("click", () => {
+    deps.fx.resetDefaults();
+    deps.sfx.resetDefaults();
+    syncBoxes(deps);
+  });
+  head.appendChild(defaults);
   panel.appendChild(head);
 
   const controls = document.createElement("div");

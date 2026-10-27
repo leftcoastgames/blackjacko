@@ -1,11 +1,11 @@
 /**
  * The promo-chip batch — the wagered-chip lifecycle: beam drops, shockwaves,
  * sigil holograms, burning stakes, shatter fountains, porcelain deaths, void
- * stamps, quicksand, silence, scorch marks, mitosis, and the binary orbit.
+ * stamps, quicksand, scorch marks, mitosis, and the binary orbit.
  */
 import Phaser from "phaser";
 import type { FxContext, FxDef } from "../types.ts";
-import { betSpot, burst, desaturate, fxId, ripple, stampText, wash } from "../helpers.ts";
+import { betSpot, burst, fxId, ripple, stampText, wash } from "../helpers.ts";
 import { image } from "../../kit.ts";
 import { chipTexture, coinTexture, flameTexture, shardTexture, sigilTexture, smokeTexture, sparkTexture, whiteTexture } from "../textures.ts";
 
@@ -238,20 +238,6 @@ export const PROMO_EFFECTS: FxDef[] = [
       ctx.scene.time.delayedCall(1100, () => {
         burst(ctx, spot.x, spot.y, smokeTexture(ctx.scene), { count: 8, speed: [15, 60], lifespan: 1200, scale: [0.9, 0.1], blend: Phaser.BlendModes.NORMAL });
       });
-    },
-  },
-  {
-    id: "promo-moment-silence",
-    label: "Moment of silence (loss)",
-    category: "promo",
-    desc: "The room ducks and desaturates; one high sine rings for the fallen chip.",
-    defaultEnabled: true,
-    events: ["manual"],
-    play: (ctx) => {
-      const spot = betSpot(ctx);
-      promoChip(ctx, spot.x, spot.y, 0x444455);
-      desaturate(ctx, 1800, 1);
-      ctx.sfx.play("promo-silence");
     },
   },
   {

@@ -59,6 +59,20 @@ export function phraseFor(e: RoundEvent): string {
       const net = e.net === 0 ? "" : e.net > 0 ? `, plus ${e.net} units` : `, minus ${Math.abs(e.net)} units`;
       return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${net}.`;
     }
+    case "insurance-settled":
+      return e.won ? `Insurance pays ${e.payout} units.` : "The insurance bet is lost.";
+    case "dealer-busted":
+      return `Dealer busts with ${e.total}!`;
+    case "peek":
+      return "The dealer peeks at the hole card.";
+    case "peek-clean":
+      return "The peek is clean — no blackjack.";
+    case "insurance-offered":
+      return "Insurance is offered.";
+    case "player-twenty-one":
+      return `You draw to twenty-one on hand ${e.line + 1}.`;
+    case "dealer-blackjack":
+      return "The dealer turns over a natural.";
     case "round-end":
       return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.`;
   }

@@ -1,9 +1,8 @@
 /**
  * The render-port tap — a transparent wrapper that forwards every call
  * untouched and, once each animation lands, emits the matching FX event.
- * One heuristic: a player win over a four-plus-card dealer row = dealer bust.
+ * The dealer bust rides the engine's own event — exact, no heuristic.
  */
-import type { LineOutcome } from "../../core/resolver.ts";
 import type { RenderPort } from "../round/driver.ts";
 import type { FxEvent } from "./types.ts";
 
@@ -11,17 +10,27 @@ import type { FxEvent } from "./types.ts";
 export type FxEmit = (e: FxEvent) => void;
 
 /** Wrap one renderer: forward all, emit FX events as each animation lands. */
-export function tapPort(inner: RenderPort, emit: FxEmit, dealerCount: () => number): RenderPort {
-  let prevBankroll = 0;
+export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): RenderPort {
+  let prevBankroll = initialBankroll; // the delta's memory starts at the table's truth — the first hand reads honest
   let dealerBustFired = false;
+  let insuranceWon = false;
+  const initial: Map<number, number[]> = new Map(); // each line's first two card bytes — the split ceremony's memory
   return {
     beginRound: () => {
       dealerBustFired = false;
+      insuranceWon = false;
+      initial.clear();
       inner.beginRound();
       emit({ type: "round-start" });
     },
     dealCard: async (dest, line, role, card) => {
+      emit({ type: "deal-start", dest, line, role, card }); // the flight, not the landing — the flits hang here
       await inner.dealCard(dest, line, role, card);
+      if (dest === "player" && role === "initial" && card !== undefined) {
+        const pair = initial.get(line) ?? [];
+        if (pair.length < 2) pair.push(card);
+        initial.set(line, pair);
+      }
       emit({ type: "deal", dest, line, role, card });
     },
     revealHole: async (card) => {
@@ -30,14 +39,29 @@ export function tapPort(inner: RenderPort, emit: FxEmit, dealerCount: () => numb
     },
     createLine: async (hands, line, from) => {
       await inner.createLine(hands, line, from);
-      emit({ type: "line-created", hands, line, from });
+      const pair = initial.get(from);
+      emit({ type: "line-created", hands, line, from, pair: pair && pair.length === 2 ? (pair as [number, number]) : undefined });
     },
     settleLine: async (line, outcome) => {
       await inner.settleLine(line, outcome);
-      const dealerBust = detectDealerBust(outcome, dealerCount(), dealerBustFired);
-      if (dealerBust) dealerBustFired = true;
-      emit({ type: "settle", line, outcome, dealerBust });
+      const dealerBust = dealerBustFired;
+      if (dealerBust) dealerBustFired = false; // fire once — the first win settle carries the bust
+      emit({ type: "settle", line, outcome, dealerBust, insuranceWon });
     },
+    insuranceSettled: (won, payout) => {
+      if (won) insuranceWon = true;
+      emit({ type: "insurance", won, amount: payout });
+    },
+    dealerBusted: (total) => {
+      dealerBustFired = true;
+      emit({ type: "dealer-busted", total });
+    },
+    playerTwentyOne: (line) => emit({ type: "player-21", line }),
+    dealerBlackjack: () => emit({ type: "dealer-bj" }),
+    peek: () => emit({ type: "peek" }),
+    peekClean: () => emit({ type: "peek-clean" }),
+    insuranceOffered: () => emit({ type: "insurance-offer" }),
+    decision: (action) => emit({ type: "action", action }),
     endRound: async () => {
       await inner.endRound();
       emit({ type: "round-end" });
@@ -56,17 +80,11 @@ export function tapPort(inner: RenderPort, emit: FxEmit, dealerCount: () => numb
       prevBankroll = units;
     },
     cutFlow: async (cards) => {
+      emit({ type: "shuffle-start" }); // the ceremony begins — the soundscape hangs here, not after it
       const at = await inner.cutFlow(cards);
       emit({ type: "shuffle" });
       return at;
     },
     relayout: () => inner.relayout(),
   };
-}
-
-/** The dealer-bust heuristic: a player win over a fat dealer row, once a round. */
-function detectDealerBust(outcome: LineOutcome, dealerCards: number, alreadyFired: boolean): boolean {
-  if (alreadyFired) return false;
-  const playerWon = outcome === "win" || outcome === "twenty-one" || outcome === "super-bonus" || outcome === "blackjack";
-  return playerWon && dealerCards >= 4;
 }

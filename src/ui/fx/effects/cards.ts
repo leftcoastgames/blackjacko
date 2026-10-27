@@ -1,21 +1,22 @@
 /**
  * The card-effects batch — landing snaps, felt ripples, motion streaks, hole
- * thunks, flip shine, burns, and the dealer upcard menace family. Each effect
- * resolves its own target: live sprite when wired, demo card at the pit.
+ * thunks, burns, and the dealer upcard menace family. Each effect resolves its
+ * own target: live sprite when wired, demo card at the pit (menu only).
  */
 import Phaser from "phaser";
 import type { FxContext, FxDef, FxEvent } from "../types.ts";
 import { burst, fxId, glowSpot, ripple, settleTargets, shoeSpot } from "../helpers.ts";
 import { image } from "../../kit.ts";
-import { sigilTexture, sparkTexture, whiteTexture } from "../textures.ts";
+import { sigilTexture, sparkTexture } from "../textures.ts";
 import { isAce, isTenValue } from "../../../core/card.ts";
 
-/** The sprite a deal event just landed, or a fresh demo card at the pit. */
-function dealTarget(ctx: FxContext, e?: FxEvent): { img: Phaser.GameObjects.Image; demo: boolean } {
+/** The sprite a deal event just landed; a demo card only when unwired (the menu's trigger) — live play never fabricates. */
+function dealTarget(ctx: FxContext, e?: FxEvent): { img: Phaser.GameObjects.Image; demo: boolean } | undefined {
   if (e && e.type === "deal") {
     const live = e.dest === "player" ? ctx.lineSprites(e.line) : ctx.dealerSprites();
     const last = live[live.length - 1];
     if (last) return { img: last, demo: false };
+    return undefined; // a live event without its sprite skips the visual — the sound still plays
   }
   return { img: ctx.demoCard(), demo: true };
 }
@@ -46,9 +47,50 @@ export const CARD_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     events: ["deal"],
     play: (ctx, e) => {
-      const { img } = dealTarget(ctx, e);
-      landSnap(ctx, img);
+      const t = dealTarget(ctx, e);
+      if (!t) return;
+      landSnap(ctx, t.img);
       ctx.sfx.play("card-snap");
+    },
+  },
+  {
+    id: "card-flight-fx",
+    label: "Card flights",
+    category: "cards",
+    desc: "Every card's flight gets its whoosh — the player's flit, the dealer's own voice.",
+    defaultEnabled: true,
+    events: ["deal-start"],
+    play: (ctx, e) => {
+      const dest = e?.type === "deal-start" ? e.dest : "player";
+      const role = e?.type === "deal-start" ? e.role : "initial";
+      if (dest === "dealer" && role === "up") ctx.sfx.play("dealer-ack"); // the grudging tip of the visor as the dealer shows
+      ctx.sfx.play(dest === "dealer" ? "dealer-flit" : "card-flit");
+    },
+  },
+  {
+    id: "peek-fx",
+    label: "The peek",
+    category: "cards",
+    desc: "The dealer checks the hole: a near-subliminal hiss and a corner nudge.",
+    defaultEnabled: true,
+    events: ["peek"],
+    play: (ctx) => {
+      const hole = ctx.dealerSprites()[0];
+      if (hole) ctx.scene.tweens.add({ targets: hole, y: hole.y - 4, duration: 120, yoyo: true, ease: "Sine.easeInOut" });
+      ctx.sfx.play("peek-hiss");
+    },
+  },
+  {
+    id: "peek-clean-fx",
+    label: "The peek is clean",
+    category: "cards",
+    desc: "No natural under the ace: the dealer's exhale and a soft relief glow.",
+    defaultEnabled: true,
+    events: ["peek-clean"],
+    play: (ctx) => {
+      const hole = ctx.dealerSprites()[0];
+      if (hole) glowSpot(ctx, hole.x, hole.y, 1.1, 0x7dffa0, 600);
+      ctx.sfx.play("dealer-exhale");
     },
   },
   {
@@ -59,8 +101,9 @@ export const CARD_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     events: ["deal"],
     play: (ctx, e) => {
-      const { img } = dealTarget(ctx, e);
-      ripple(ctx, img.x, img.y, 1.4, 420);
+      const t = dealTarget(ctx, e);
+      if (!t) return;
+      ripple(ctx, t.img.x, t.img.y, 1.4, 420);
     },
   },
   {
@@ -72,8 +115,9 @@ export const CARD_EFFECTS: FxDef[] = [
     events: ["deal"],
     play: (ctx, e) => {
       const from = shoeSpot(ctx);
-      const { img } = dealTarget(ctx, e);
-      const to = { x: img.x, y: img.y };
+      const t = dealTarget(ctx, e);
+      if (!t) return;
+      const to = { x: t.img.x, y: t.img.y };
       const steps = 6;
       for (let i = 0; i < steps; i++) {
         const k = i / (steps - 1);
@@ -104,10 +148,11 @@ export const CARD_EFFECTS: FxDef[] = [
     events: ["deal"],
     play: (ctx, e) => {
       const isHole = e?.type === "deal" && e.role === "hole";
-      const { img } = dealTarget(ctx, e);
+      const t = dealTarget(ctx, e);
       if (!isHole && e) return;
-      landSnap(ctx, img, true);
-      glowSpot(ctx, img.x, img.y, 1.2, 0x203040, 500);
+      if (!t) return;
+      landSnap(ctx, t.img, true);
+      glowSpot(ctx, t.img.x, t.img.y, 1.2, 0x203040, 500);
       ctx.sfx.play("hole-thunk");
     },
   },
@@ -125,33 +170,22 @@ export const CARD_EFFECTS: FxDef[] = [
     },
   },
   {
-    id: "flip-shine-fx",
-    label: "Hole flip shine",
+    id: "double-impact-fx",
+    label: "Double impact",
     category: "cards",
-    desc: "The reveal: a light streak sweeps the hole card and the camera blinks.",
+    desc: "The doubled card lands like a commitment: a meaty boom and the whole hand rumbles.",
     defaultEnabled: true,
-    events: ["hole-revealed"],
-    play: (ctx) => {
-      const dealer = ctx.dealerSprites();
-      const hole = dealer[0] ?? ctx.demoCard(47);
-      const id = fxId("sweep");
-      const l = ctx.layout();
-      const bar = image(ctx.scene, whiteTexture(ctx.scene), hole.x - l.metrics.cardW, hole.y, { id, sr: "A light sweep effect." });
-      bar.setDisplaySize(l.metrics.cardW * 0.3, l.metrics.cardH * 1.3);
-      bar.setAngle(-18);
-      bar.setBlendMode(Phaser.BlendModes.ADD);
-      bar.setAlpha(0.85);
-      bar.setDepth(ctx.layer + 5);
-      ctx.transient(bar, id);
-      ctx.scene.tweens.add({
-        targets: bar,
-        x: hole.x + l.metrics.cardW,
-        duration: 260,
-        ease: "Cubic.easeOut",
-        onComplete: () => ctx.reap(bar, id, 0),
-      });
-      ctx.scene.cameras.main.flash(120, 255, 255, 220);
-      ctx.sfx.play("card-flip");
+    events: ["deal"],
+    play: (ctx, e) => {
+      if (e && (e.type !== "deal" || e.dest !== "player" || e.role !== "double")) return;
+      const t = dealTarget(ctx, e);
+      if (!t) return;
+      const line = e?.type === "deal" ? e.line : 0;
+      for (const c of ctx.lineSprites(line)) {
+        ctx.scene.tweens.add({ targets: c, x: c.x + Phaser.Math.Between(-2.5, 2.5), duration: 45, yoyo: true, repeat: 5, ease: "Sine.easeInOut" });
+      }
+      ripple(ctx, t.img.x, t.img.y, 2.2, 520, 0xffd27a);
+      ctx.sfx.play("double-impact");
     },
   },
   {
@@ -179,6 +213,23 @@ export const CARD_EFFECTS: FxDef[] = [
     },
   },
   {
+    id: "shuffle-soundscape-fx",
+    label: "Shuffle soundscape",
+    category: "cards",
+    desc: "The shuffle gets a voice: waterfall fwips, then the arcs and the riffle.",
+    defaultEnabled: true,
+    events: ["shuffle-start", "shuffle"],
+    play: (ctx, e) => {
+      if (e && e.type === "shuffle") {
+        ctx.sfx.play("session-tally"); // the shoe is spent — the shoe's own tally
+        return;
+      }
+      ctx.sfx.play("riffle-shuffle");
+      ctx.scene.time.delayedCall(2200, () => ctx.sfx.play("shuffle-arcs"));
+      ctx.scene.time.delayedCall(3600, () => ctx.sfx.play("shuffle-fwips"));
+    },
+  },
+  {
     id: "card-settle-tap",
     label: "Split settle tap",
     category: "cards",
@@ -186,8 +237,9 @@ export const CARD_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     events: ["line-created"],
     play: (ctx, e) => {
-      const line = e?.type === "line-created" ? e.line : 0;
-      const live = ctx.lineSprites(line);
+      const from = e?.type === "line-created" ? e.from : 0;
+      const live = ctx.lineSprites(from);
+      if (e && live.length === 0) return; // a live event without its sprites fabricates nothing
       const cards = live.length > 0 ? live : settleTargets(ctx);
       for (const [i, c] of cards.entries()) {
         ctx.scene.tweens.add({
@@ -200,6 +252,7 @@ export const CARD_EFFECTS: FxDef[] = [
         });
       }
       ctx.sfx.play("settle-tk");
+      ctx.scene.time.delayedCall(200, () => ctx.sfx.play("split-pingpong"));
     },
   },
   {
@@ -212,21 +265,22 @@ export const CARD_EFFECTS: FxDef[] = [
     play: (ctx, e) => {
       if (e && (e.type !== "deal" || e.dest !== "dealer" || e.role !== "up" || e.card === undefined || !isAce(e.card))) return;
       const dealer = ctx.dealerSprites();
-      const up = dealer[1] ?? ctx.demoCard(0);
+      const up = dealer[dealer.length - 1] ?? (e ? undefined : ctx.demoCard(0)); // live play anchors to the row's newest sprite — only the menu fabricates
+      if (!up) return;
       const id = fxId("menace");
       const halo = image(ctx.scene, sigilTexture(ctx.scene), up.x, up.y, { id, sr: "The ace's menace halo." });
       halo.setTint(0xff2a2a);
       halo.setBlendMode(Phaser.BlendModes.ADD);
-      halo.setAlpha(0.75);
-      halo.setScale(1.15);
+      halo.setAlpha(0.85);
+      halo.setScale(1.25);
       halo.setDepth(ctx.layer - 1);
       ctx.transient(halo, id);
       ctx.scene.tweens.add({ targets: halo, angle: 360, duration: 3000, repeat: -1 });
       ctx.scene.tweens.add({
         targets: halo,
         alpha: 0,
-        duration: 2600,
-        delay: 400,
+        duration: 3800,
+        delay: 900,
         ease: "Sine.easeIn",
         onComplete: () => ctx.reap(halo, id, 0),
       });
@@ -245,7 +299,8 @@ export const CARD_EFFECTS: FxDef[] = [
       ctx.shake(0.003, 140);
       ctx.sfx.play("ten-thud");
       const dealer = ctx.dealerSprites();
-      const up = dealer[1] ?? ctx.demoCard(9);
+      const up = dealer[dealer.length - 1] ?? (e ? undefined : ctx.demoCard(9)); // the up card is the row's newest sprite at its own beat
+      if (!up) return;
       glowSpot(ctx, up.x, up.y, 1.5, 0x101820, 420);
     },
   },

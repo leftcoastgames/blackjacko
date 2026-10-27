@@ -63,18 +63,25 @@ describe("the recipe book", () => {
   it("pairs the ids the effects reference — the cross-library contract", () => {
     const ids = new Set(SFX_DEFS.map((d) => d.id));
     const paired = [
-      "card-snap", "card-flip", "card-slide", "hole-thunk", "bust-slam", "shoe-chik", "settle-tk",
+      "card-snap", "card-slide", "hole-thunk", "bust-slam", "shoe-chik", "settle-tk",
       "chip-place", "chip-stack-ladder", "payout-cascade", "loss-rake", "push-bump", "chip-tremble",
       "act-split-zip", "ace-menace", "ten-thud", "dealer-draw-tick", "win-s", "win-m", "win-l",
       "lose-muffled", "blackjack-fanfare", "player-bust-splat", "21-ting", "streak-note",
       "odometer-ticks", "kaching", "all-in-hush", "hush-release", "crowd-hush", "crowd-rush",
-      "slowmo-duck", "letterbox-whumm", "heartbeat-tension", "vignette-sub", "cap-creak", "fuse-fizz",
+      "letterbox-whumm", "heartbeat-tension", "cap-creak", "fuse-fizz",
       "cut-slice", "promo-activate", "promo-motif-mirage", "promo-motif-gold", "promo-win", "promo-loss",
-      "promo-crackle", "promo-heartbeat", "promo-shatter", "promo-porcelain", "promo-silence",
+      "promo-crackle", "promo-heartbeat", "promo-shatter", "promo-porcelain",
       "promo-poof", "promo-orbit", "sb-over", "sb-under", "sb-teeter", "sb-pairs-perfect",
       "sb-royal-fanfare", "sb-royal-full", "sb-ladies-flutter", "sb-buster-1", "sb-lucky-well",
       "sb-lucky-777", "sb-213-flush", "sb-213-straight", "sb-213-trips", "sb-213-sf", "sb-213-suited",
       "sb-mtd-echo", "sb-mtd-suited", "sb-busterspanish", "sb-busterspanish-ole",
+      // the moments batch: flights, peeks, actions, consequences, the shuffle's voice
+      "card-flit", "dealer-flit", "dealer-ack", "peek-hiss", "dealer-exhale", "held-breath",
+      "act-hit", "act-stand", "act-double-echo", "act-surrender", "act-insurance", "act-bet-lock",
+      "double-impact", "insurance-win", "insurance-lost", "dealer-bj-sting", "dealer-bust-glass",
+      "dealer-bust-glass-big", "dealer-bust-triumph", "split-pingpong", "lose-wah", "lowbank-heartbeat",
+      "riffle-shuffle", "shuffle-arcs", "shuffle-fwips", "session-tally",
+      "ui-press", "ui-hover", "ui-unlock", "ui-menu-open", "ui-menu-close",
     ];
     for (const id of paired) expect(ids.has(id)).toBe(true);
   });

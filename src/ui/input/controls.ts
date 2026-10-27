@@ -154,6 +154,8 @@ export interface ControlsHandle {
   handles(key: string): boolean;
   /** Position the bar from the solved layout. */
   layout(l: TableLayout): void;
+  /** Attach the ui-sound voice: press and hover on the bar's buttons, the unlock when the bar wakes. */
+  setUiSounds(play: (id: string) => void): void;
   /** Remove the bar and its keyboard listener. */
   destroy(): void;
 }
@@ -190,10 +192,12 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   const buttons = new Map<string, HTMLButtonElement>();
   let mode: ControlMode = "idle";
   let legal: ControlLegality = {};
+  let uiPlay: ((id: string) => void) | undefined;
 
   /** Send one resolved button's command if it is currently legal. */
   function emit(r: ResolvedButton): void {
     if (!r.enabled) return;
+    uiPlay?.("ui-press");
     const c: Command = r.kind === "insurance" ? { kind: "insurance", take: r.take ?? false } : { kind: r.kind };
     bus.emit(c);
   }
@@ -225,6 +229,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       const r = resolveButtons(mode, legal).find((x) => x.id === spec.id);
       if (r) emit(r);
     });
+    b.addEventListener("mouseenter", () => uiPlay?.("ui-hover"));
     group.appendChild(b);
     buttons.set(spec.id, b);
     registerObject(`control ${i + 1} of ${CONTROL_SPECS.length}`, "button", "Context action; its label and key follow the table state.");
@@ -241,7 +246,11 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   bookSpan.textContent = BOOK.label;
   book.append(bookKbd, bookSpan);
   book.setAttribute("aria-label", `${BOOK.label} — the strategy card (key ${BOOK.key})`);
-  book.addEventListener("click", () => bus.emit({ kind: BOOK.kind }));
+  book.addEventListener("click", () => {
+    uiPlay?.("ui-press");
+    bus.emit({ kind: BOOK.kind });
+  });
+  book.addEventListener("mouseenter", () => uiPlay?.("ui-hover"));
   bar.prepend(book);
   registerObject("control book", "button", "Book — open the strategy card (key B). It arrives in pt6.");
 
@@ -263,11 +272,15 @@ export function mountControls(bus: CommandBus): ControlsHandle {
 
   return {
     setMode(m, l = {}) {
+      if (mode === "busy" && m !== "busy") uiPlay?.("ui-unlock"); // the bar wakes: the unlock jingle
       mode = m;
       legal = l;
       render();
       if (m === "insurance") showPrompt(insurancePromptLines(l.evenMoney === true).join("\n"));
       else hidePrompt();
+    },
+    setUiSounds(play) {
+      uiPlay = play;
     },
     handles(key: string): boolean {
       const k = key.toLowerCase();

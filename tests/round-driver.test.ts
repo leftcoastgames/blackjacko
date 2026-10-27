@@ -105,6 +105,8 @@ function fakePort() {
   const countCutAts: (number | undefined)[] = [];
   const settled: { line: number; outcome: string }[] = [];
   const bankroll: number[] = [];
+  const insurances: { won: boolean; payout: number }[] = [];
+  const busts: number[] = [];
   const port: RenderPort = {
     beginRound: () => log.push("begin"),
     dealCard: (dest, line, role) => {
@@ -123,6 +125,32 @@ function fakePort() {
       log.push(`settle L${line} ${outcome}`);
       settled.push({ line, outcome });
       return Promise.resolve();
+    },
+    insuranceSettled: (won, payout) => {
+      log.push(`insurance ${won ? "won" : "lost"} ${payout}`);
+      insurances.push({ won, payout });
+    },
+    dealerBusted: (total) => {
+      log.push(`dealer bust ${total}`);
+      busts.push(total);
+    },
+    peek: () => {
+      log.push("peek");
+    },
+    peekClean: () => {
+      log.push("peek clean");
+    },
+    insuranceOffered: () => {
+      log.push("insurance offered");
+    },
+    decision: (action) => {
+      log.push(`decision ${action}`);
+    },
+    playerTwentyOne: (line) => {
+      log.push(`twenty-one L${line}`);
+    },
+    dealerBlackjack: () => {
+      log.push("dealer blackjack");
     },
     endRound: () => {
       log.push("end");
@@ -146,7 +174,7 @@ function fakePort() {
     },
     relayout: () => log.push("relayout"),
   };
-  return { port, log, settled, bankroll, countCutAts, setCut: (n: number) => (cutAt = n) };
+  return { port, log, settled, bankroll, insurances, busts, countCutAts, setCut: (n: number) => (cutAt = n) };
 }
 
 /** A recording control bar. */
@@ -193,6 +221,40 @@ async function until(pred: () => boolean): Promise<void> {
 }
 
 const S = (rank: number): number => rank * 4; // a spade of the rank index
+
+describe("insurance settlement (the felt sees the side bet)", () => {
+  it("a correct insurance bet lands as a won settle between the reveal and the line's loss", async () => {
+    // deal order p1, up, p2, hole — player 5+6 stands; dealer A+10 is a natural: the insurance bet pays 2:1 on the half-unit
+    const t = build(["S"], [S(4), S(0), S(5), S(9)], true);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.insurances).toEqual([{ won: true, payout: 1 }]);
+    expect(t.port.log).toContain("insurance won 1");
+    expect(t.port.log.indexOf("insurance won 1")).toBeGreaterThan(t.port.log.indexOf("reveal 36"));
+    expect(t.port.log.indexOf("insurance won 1")).toBeLessThan(t.port.log.indexOf("settle L0 lose"));
+  });
+
+  it("a lost insurance bet is spoken quietly before the round plays out", async () => {
+    // deal order p1, up, p2, hole — player T+9 stands on 19; dealer A+6 is a soft 17, no natural: the hedge dies
+    const t = build(["S"], [S(9), S(0), S(8), S(5)], true);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.insurances).toEqual([{ won: false, payout: 0 }]);
+    expect(t.port.log).toContain("insurance lost 0");
+  });
+});
+
+describe("the exact dealer bust (the engine's own truth)", () => {
+  it("the port hears the bust before the win settles — no four-card guess", async () => {
+    // deal order p1, up, p2, hole, draw — player T+9 stands on 19; dealer 6+10 draws a K into 26 — a real bust
+    const t = build(["S"], [S(9), S(5), S(8), S(9), S(12)]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.busts).toEqual([26]);
+    expect(t.port.log.indexOf("dealer bust 26")).toBeLessThan(t.port.log.indexOf("settle L0 win"));
+    expect(t.port.settled[0]?.outcome).toBe("win");
+  });
+});
 
 describe("the burn (spec E15)", () => {
   it("a burning house burns before every deal — the port hears it before the first card", async () => {

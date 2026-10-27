@@ -82,13 +82,18 @@ export const SFX_DEFS: SfxDef[] = [
       tick(e, 0, 2200, 0.16);
       e.tone({ at: 0.005, freq: 640, dur: 0.03, type: "square", gain: 0.08 });
     } },
+  { id: "shuffle-fwips", label: "Shuffle — waterfall fwips", category: "cards", desc: "A run of card fwips at the waterfall's cadence.", defaultEnabled: true,
+    play: (e) => {
+      for (let i = 0; i < 14; i++) e.noise({ at: i * 0.14, dur: 0.05, gain: 0.12, type: "bandpass", freq: 1500 + (i % 3) * 220, q: 1.4 });
+    } },
+  { id: "shuffle-arcs", label: "Shuffle — arcs and riffle", category: "cards", desc: "The halves part, riffle, and square up.", defaultEnabled: true,
+    play: (e) => {
+      e.sweep({ from: 400, to: 900, dur: 0.7, type: "triangle", gain: 0.05 });
+      for (let i = 0; i < 18; i++) e.noise({ at: 0.8 + i * 0.035, dur: 0.02, gain: 0.08, type: "bandpass", freq: 2100, q: 2 });
+      e.noise({ at: 1.6, dur: 0.3, gain: 0.1, type: "lowpass", freq: 700, to: 260 });
+    } },
   { id: "card-slide", label: "Card slide", category: "cards", desc: "A lowpassed swish for cards dragged into place.", defaultEnabled: true,
     play: (e) => e.noise({ dur: 0.09, gain: 0.1, type: "lowpass", freq: 900, to: 400 }) },
-  { id: "card-flip", label: "Card flip", category: "cards", desc: "A double flit — the turn starts, the face catches.", defaultEnabled: true,
-    play: (e) => {
-      e.noise({ dur: 0.05, gain: 0.13, type: "bandpass", freq: 1100, to: 2000 });
-      e.noise({ at: 0.09, dur: 0.04, gain: 0.11, type: "bandpass", freq: 1800, to: 2600 });
-    } },
   { id: "hole-thunk", label: "Hole card thunk", category: "cards", desc: "The dealer's secret arrives with weight: thud under a flit.", defaultEnabled: true,
     play: (e) => {
       e.thud({ gain: 0.26, freq: 60 });
@@ -190,10 +195,27 @@ export const SFX_DEFS: SfxDef[] = [
     } },
   { id: "act-surrender", label: "SURRENDER sigh", category: "actions", desc: "A descending bend — the sound of letting go.", defaultEnabled: true,
     play: (e) => e.sweep({ from: 620, dur: 0.45, to: 170, type: "triangle", gain: 0.13 }) },
+  { id: "double-impact", label: "Double impact", category: "actions", desc: "The meaty commitment: a sub boom, a bark, the felt takes it.", defaultEnabled: true,
+    play: (e) => {
+      e.thud({ gain: 0.3, freq: 46 });
+      e.noise({ at: 0.02, dur: 0.12, gain: 0.2, type: "lowpass", freq: 320, to: 120 });
+      e.tone({ at: 0.06, freq: 82, dur: 0.22, type: "sawtooth", gain: 0.09 });
+    } },
   { id: "act-insurance", label: "INSURANCE dink-donk", category: "actions", desc: "A two-tone alert — urgent, never a full alarm.", defaultEnabled: true,
     play: (e) => {
       e.tone({ freq: 880, dur: 0.07, type: "square", gain: 0.1 });
       e.tone({ at: 0.09, freq: 660, dur: 0.09, type: "square", gain: 0.1 });
+    } },
+  { id: "insurance-win", label: "Insurance win", category: "actions", desc: "The hedge pays: a two-note rise into a bright major chime.", defaultEnabled: true,
+    play: (e) => {
+      e.tone({ freq: N(0), dur: 0.12, type: "triangle", gain: 0.12 });
+      e.tone({ at: 0.1, freq: N(7), dur: 0.14, type: "triangle", gain: 0.12 });
+      e.chime({ at: 0.22, freq: P(5), dur: 0.6, gain: 0.11 });
+    } },
+  { id: "insurance-lost", label: "Insurance lost", category: "actions", desc: "A quiet descending pair — the hedge that wasn't needed.", defaultEnabled: true,
+    play: (e) => {
+      e.tone({ freq: N(2), dur: 0.12, type: "sine", gain: 0.09 });
+      e.tone({ at: 0.11, freq: N(-3), dur: 0.22, type: "sine", gain: 0.08 });
     } },
   { id: "act-bet-lock", label: "Bet lock", category: "actions", desc: "The stamp thunk when a bet is locked in.", defaultEnabled: true,
     play: (e) => {
@@ -208,6 +230,14 @@ export const SFX_DEFS: SfxDef[] = [
     play: (e) => glass(e, 2) },
   { id: "dealer-bust-glass-big", label: "Dealer bust — big glass", category: "dealer", desc: "Tier 3: the full window, sub boom under the cascade.", defaultEnabled: true,
     play: (e) => glass(e, 3) },
+  { id: "dealer-bust-triumph", label: "Dealer bust — triumphant", category: "dealer", desc: "The glass breaks UNDER a rising major run — the table wins together.", defaultEnabled: true,
+    play: (e) => {
+      e.noise({ dur: 0.09, gain: 0.26, type: "highpass", freq: 3200 });
+      e.thud({ gain: 0.22, freq: 55 });
+      for (let i = 0; i < 6; i++) e.tone({ at: 0.08 + i * 0.07, freq: P(i), dur: 0.12, type: "square", gain: 0.13 });
+      e.chime({ at: 0.55, freq: P(7), dur: 0.7, gain: 0.12 });
+      e.chime({ at: 0.62, freq: P(9), dur: 0.7, gain: 0.1 });
+    } },
   { id: "dealer-bj-sting", label: "Dealer blackjack sting", category: "dealer", desc: "A minor-second stab over a sub boom — the horror interval.", defaultEnabled: true,
     play: (e) => {
       e.tone({ freq: 440, dur: 0.3, type: "sawtooth", gain: 0.12 });
@@ -310,21 +340,11 @@ export const SFX_DEFS: SfxDef[] = [
     } },
 
   // --- tension ---
-  { id: "heartbeat-tension", label: "Tension heartbeat", category: "tension", desc: "Three double-thumps, accelerating — the letterbox's pulse.", defaultEnabled: true,
+  { id: "heartbeat-tension", label: "Tension heartbeat", category: "tension", desc: "One clean double-thump — the looping pulse, in phase with its breath.", defaultEnabled: true,
     play: (e) => {
-      for (const at of [0, 0.55, 1.0]) {
-        e.thud({ at, gain: 0.22, freq: 55 });
-        e.thud({ at: at + 0.16, gain: 0.15, freq: 50 });
-      }
+      e.thud({ gain: 0.22, freq: 55 });
+      e.thud({ at: 0.18, gain: 0.15, freq: 50 });
     } },
-  { id: "count-drone", label: "Count drone", category: "tension", desc: "Detuned saws, low, patient — the true count made audible.", defaultEnabled: true,
-    play: (e) => {
-      e.tone({ freq: 110, dur: 1.6, type: "sawtooth", gain: 0.05 });
-      e.tone({ freq: 110.7, dur: 1.6, type: "sawtooth", gain: 0.05 });
-      e.tone({ at: 0.1, freq: 165, dur: 1.5, type: "sawtooth", gain: 0.035 });
-    } },
-  { id: "vignette-sub", label: "Vignette sub-pulse", category: "tension", desc: "A low rumble swell riding the darkening edges.", defaultEnabled: true,
-    play: (e) => e.sweep({ from: 55, to: 44, dur: 0.8, type: "sine", gain: 0.18 }) },
   { id: "letterbox-whumm", label: "Letterbox whumm", category: "tension", desc: "The bars lock: deep saw drop plus a muffled latch.", defaultEnabled: true,
     play: (e) => {
       e.sweep({ from: 130, to: 38, dur: 0.6, type: "sawtooth", gain: 0.14 });
@@ -334,13 +354,6 @@ export const SFX_DEFS: SfxDef[] = [
     play: (e) => e.noise({ dur: 0.7, gain: 0.07, type: "lowpass", freq: 4200, to: 180 }) },
   { id: "crowd-rush", label: "Crowd rush", category: "tension", desc: "The murmur floods back after the verdict.", defaultEnabled: true,
     play: (e) => e.noise({ dur: 0.6, gain: 0.09, type: "lowpass", freq: 200, to: 3600 }) },
-  { id: "slowmo-duck", label: "Slow-mo duck", category: "tension", desc: "The audio literally bends: detune and filter dip with time.", defaultEnabled: true,
-    play: (e) => {
-      e.sweepFilter(400, 250);
-      e.duckDb(-5, 250);
-      e.sweepFilter(20000, 900);
-      e.unduck(900);
-    } },
   { id: "fuse-fizz", label: "Fuse fizz", category: "tension", desc: "Six crackling micro-bursts — a decision burning down.", defaultEnabled: true,
     play: (e) => {
       for (let i = 0; i < 6; i++) e.noise({ at: i * 0.07, dur: 0.03, gain: 0.06, type: "highpass", freq: 5200 });
@@ -565,12 +578,6 @@ export const SFX_DEFS: SfxDef[] = [
     play: (e) => {
       e.noise({ dur: 0.02, gain: 0.26, type: "bandpass", freq: 2500, q: 2 });
       e.sweep({ at: 0.03, from: 220, to: 60, dur: 0.4, type: "sine", gain: 0.12 });
-    } },
-  { id: "promo-silence", label: "Moment of silence", category: "promo", desc: "Everything ducks to a tenth, one high sine left ringing.", defaultEnabled: true,
-    play: (e) => {
-      e.duckDb(-20, 150);
-      e.tone({ freq: 1560, dur: 1.4, type: "sine", gain: 0.05 });
-      e.unduck(1400);
     } },
   { id: "promo-poof", label: "Expiry poof", category: "promo", desc: "A tiny descending 'pfff' — the shoe claims its chip.", defaultEnabled: true,
     play: (e) => e.noise({ dur: 0.28, gain: 0.1, type: "lowpass", freq: 1800, to: 300 }) },

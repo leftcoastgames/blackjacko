@@ -19,7 +19,8 @@
 
 - Camera filters (vignette pulses, desaturation) require WebGL — they no-op on canvas fallbacks.
 - Audio wakes on the first pointer/keystroke (browser autoplay law); the harness resumes it on any trigger too.
-- The dealer-bust glass fires on a heuristic: a player win over a four-plus-card dealer row. Rare false positive: a player 21 against a four-card dealer 17–20.
+- The dealer-bust glass fires on the engine's own event — exact, once per round. The old four-card guess (and its 21-vs-17–20 false positive) is gone.
+- **The camera law:** effects never zoom or pan the camera — vibration (`ctx.shake`) and vignette filters are the only view effects. The zoom/pan effects (camera creep, letterbox, slow-mo reveal) ship disarmed by default.
 - VFX rows trigger with **demo actors** (a card at the pit, chips at the bet spot) when the real table is empty — that's the isolated-review mode. During live play the same effects run on the real sprites.
 - One new devDependency: `jsdom` (pinned 27.4.0) — the registry test needs a DOM to import Phaser under vitest.
 
@@ -34,7 +35,15 @@ director routes events to every armed, wired effect. Wired moments:
 | `deal` | every card landing (dest, line, role, card byte) |
 | `hole-revealed` | the hole flip |
 | `line-created` | splits |
-| `settle` | each line's outcome (win/lose/push/bust/blackjack/21/super/rescue/surrender) |
+| `settle` | each line's outcome (win/lose/push/bust/blackjack/21/super/rescue/surrender) — carries the exact dealer bust and the round's insurance truth |
+| `insurance` | the insurance bet's resolution (won, amount) — the hedge now has its own moment |
+| `player-21` | the player draws to 21 the hard way (not a natural) |
+| `dealer-bj` | the dealer's peek turns a natural — the consequence moment |
+| `shuffle-start` | the cut ceremony begins — the shuffle's voice hangs here, not after it |
+| `peek` / `peek-clean` | the dealer peeks (ten or ace up) and the peek finds no natural |
+| `insurance-offer` | the ace is showing — the alert before the question |
+| `action` | the player's decision lands (hit / stand / double / split / surrender / rescue) |
+| `deal-start` | every card's flight begins — the flits hang here, not at the landing |
 | `burn` | the burned card |
 | `round-start` / `round-end` / `shuffle` | the round and shoe boundaries |
 | `counts` | every count update (rc, tc, dealt, cutAt) |
@@ -44,9 +53,9 @@ Promo-chip and side-bet effects are **debug-trigger only** until those
 mechanics land — their `play()` closures are written against the same live
 table surfaces so wiring later is one emit away.
 
-## VFX inventory (72)
+## VFX inventory (77)
 
-### Cards (10)
+### Cards (12)
 
 | id | live | does |
 | --- | --- | --- |
@@ -55,17 +64,17 @@ table surfaces so wiring later is one emit away.
 | `card-motion-streak` | deal | glow dots streak from shoe to landing |
 | `hole-thunk-fx` | deal (hole) | heavy squash, dark pulse, low thud |
 | `shoe-glint` | deal | spark flash at the shoe's mouth |
-| `flip-shine-fx` | hole-revealed | light-streak sweep across the hole card + camera blink |
 | `burn-whisk` | burn | streak to the discard tray |
 | `card-settle-tap` | line-created | cards reseat-bounce on a split |
 | `dealer-ace-menace` | deal (dealer ace up) | rotating red sigil halo + drone |
 | `dealer-ten-thud-fx` | deal (dealer ten up) | camera drop + dark flash + sub boom |
 
-### Settlement (16)
+### Settlement (21)
 
 | id | live | does |
 | --- | --- | --- |
-| `result-stamp` | settle | WIN/LOSE/PUSH/… rubber stamp slam |
+| `result-stamp` | settle | WIN/LOSE/PUSH/… rubber stamp slam — reads INSURED / EVEN MONEY in gold when the hedge paid |
+| `insurance-settle-fx` | insurance | gold "PAYS 2 TO 1" rise + coins on a win, a grey sigh on a loss |
 | `win-hop` | settle (wins) | staggered card hop |
 | `loss-droop` | settle (lose/surrender) | grey tint + droop angle |
 | `push-shrug` | settle (push) | synchronized left-right tilt |
@@ -73,14 +82,14 @@ table surfaces so wiring later is one emit away.
 | `blackjack-cascade` | settle (blackjack) | backflips + gold ring burst + flash |
 | `win-coin-shower` | settle (wins) | coin eruption scaled by tier |
 | `confetti-burst` | settle (dealer bust / super) | shard rain from above |
-| `dealer-bust-glass-fx` | settle (heuristic) | white flash + shard explosion + big shake |
-| `player-21-shield` | settle (21/super) | gold sheen pulse + shield ting |
+| `dealer-bust-glass-fx` | settle (exact bust) | white flash + shards + shockwave under the triumphant sting |
+| `player-21-shield` | settle / player-21 | a drawn 21 or an automatic one: gold sheen pulse + shield ting |
+| `dealer-bj-fx` | dealer-bj | dark wash + the dealer's cards flare + the horror sting + the stamp |
 | `split-mirror-zip` | line-created | two glow streaks fly apart |
 | `payout-odometer` | bankroll (+) | rolling +N count-up |
 | `bankroll-delta` | bankroll | green/red delta float |
 | `streak-flames` | settle | fire at 2+ win streak, frost at 2+ losses |
-| `slow-mo-reveal` | hole-revealed | zoom pulse + audio bend |
-| `all-in-desaturate-fx` | round-start | grayscale breath + hush/release |
+| `all-in-desaturate-fx` | round-start (all-in only — arms with the chip board) | grey drain + flood |
 
 ### Chips & payouts (9) — debug-trigger on demo stacks
 
@@ -88,25 +97,22 @@ table surfaces so wiring later is one emit away.
 `loss-rake-fx` (also bankroll-wired), `push-nudge-fx`, `chip-tremble-fx`,
 `bet-spot-swirl`, `coin-rain`, `smoke-puff`.
 
-### Tension overlays (13)
+### Tension overlays (10)
 
 | id | live | does |
 | --- | --- | --- |
 | `thermal-grade` | counts | persistent wash: icy blue ↔ gold with the true count |
-| `count-seismograph` | counts | corner sparkline of the running count |
+| `heartbeat-fx` | line-created (tens) / manual | subtle vignette breath + the double-thump, looping until the hand resolves |
 | `shoe-glow-hot` | counts | the shoe glints when TC ≥ +2 |
 | `cut-card-banner` | counts (edge) | LAST HAND stamp at the cut crossing |
 | `letterbox-pressure` | manual | cinematic bars + zoom + heartbeat |
-| `heartbeat-fx` | manual | camera double-thump + vignette breath |
-| `vignette-pulse-fx` | round-start | edge darkening pulse |
 | `dust-motes` | round-start | drifting dust in the spotlight |
 | `spotlight-focus` | manual | darkness with one held circle on the bet |
-| `camera-creep` | manual | drift toward the dealer and back |
 | `crowd-hush-fx` | manual | dim + murmur duck |
 | `fuse-fizz-fx` | manual | spark trickle at the bet spot |
 | `dealer-menace-fx` | deal (dealer hits) | tick + ripple per dealer draw |
 
-### Promo chips (15) — debug-trigger, demo actors
+### Promo chips (14) — debug-trigger, demo actors
 
 `promo-beam-drop`, `promo-shockwave`, `promo-sigil-hologram`,
 `promo-palette-possession`, `promo-burning-stake`, `promo-heartbeat-chip`,
@@ -120,18 +126,18 @@ table surfaces so wiring later is one emit away.
 `sb-buster-demolition`, `sb-lucky-well`, `sb-213-poker-kit`,
 `sb-match-dealer-echo`, `sb-flamenco`.
 
-## SFX inventory (115)
+## SFX inventory (116)
 
 All synthesized live through Web Audio — no sample files anywhere. One master
 bus (gain → lowpass → compressor), one shared pentatonic ladder, ~14-voice cap,
 and a test seam (inject a fake engine; the whole book runs headless).
 
-- **Cards (11):** `card-flit`, `card-snap`, `card-slide`, `card-flip`, `hole-thunk`, `bust-slam`, `shoe-chik`, `riffle-shuffle`, `peek-hiss`, `settle-tk`, `cut-slice`
+- **Cards (12):** `card-flit`, `card-snap`, `shuffle-fwips`, `shuffle-arcs`, `card-slide`, `hole-thunk`, `bust-slam`, `shoe-chik`, `riffle-shuffle`, `peek-hiss`, `settle-tk`, `cut-slice`
 - **Chips (9):** `chip-place`, `chip-stack-ladder`, `chip-toss`, `payout-cascade`, `loss-rake`, `push-bump`, `chip-topple`, `chip-tremble`, `tray-refill`
-- **Actions (7):** `act-hit`, `act-stand`, `act-double-echo`, `act-split-zip`, `act-surrender`, `act-insurance`, `act-bet-lock`
-- **Dealer (10):** `dealer-flit`, `dealer-bust-glass`, `dealer-bust-glass-big`, `dealer-bj-sting`, `dealer-exhale`, `ace-menace`, `ten-thud`, `dealer-draw-tick`, `held-breath`, `dealer-ack`
+- **Actions (10):** `act-hit`, `act-stand`, `act-double-echo`, `double-impact`, `act-split-zip`, `act-surrender`, `act-insurance`, `insurance-win`, `insurance-lost`, `act-bet-lock`
+- **Dealer (11):** `dealer-flit`, `dealer-bust-glass`, `dealer-bust-glass-big`, `dealer-bust-triumph`, `dealer-bj-sting`, `dealer-exhale`, `ace-menace`, `ten-thud`, `dealer-draw-tick`, `held-breath`, `dealer-ack`
 - **Resolution (14):** `win-s`, `win-m`, `win-l`, `lose-muffled`, `lose-wah`, `blackjack-fanfare`, `player-bust-splat`, `21-ting`, `streak-note`, `odometer-ticks`, `kaching`, `all-in-hush`, `hush-release`, `lowbank-heartbeat`
-- **Tension (10):** `heartbeat-tension`, `count-drone`, `vignette-sub`, `letterbox-whumm`, `crowd-hush`, `crowd-rush`, `slowmo-duck`, `fuse-fizz`, `cap-creak`, `split-pingpong`
+- **Tension (7):** `heartbeat-tension`, `letterbox-whumm`, `crowd-hush`, `crowd-rush`, `fuse-fizz`, `cap-creak`, `split-pingpong`
 - **Spanish 21 (8):** `sp21-five-card`, `sp21-678-reels`, `sp21-777-bells`, `sp21-super-bonus`, `sp21-unbeatable`, `sp21-redouble`, `sp21-rescue`, `sp21-paytable-zap`
 - **Side bets (26):** the Over/Under mirror (`sb-over`/`sb-under`/`sb-teeter`), the Pairs unison (`sb-pairs-perfect`/`-colored`/`-mixed`), Royal Match (`sb-royal-fanfare`/`sb-royal-full`), Lucky Ladies (`sb-ladies-flutter`), Buster tiers (`sb-buster-1`/`-2`/`-3`, `sb-buster-creak`), Lucky Lucky (`sb-lucky-well`, `sb-lucky-777`), the 21+3 kit (`sb-213-flush`/`-straight`/`-trips`/`-sf`/`-suited`), Match the Dealer (`sb-mtd-echo`/`-suited`/`-double`/`-miss`), Buster Spanish (`sb-busterspanish`, `sb-busterspanish-ole`)
 - **Promo (14):** `promo-activate`, the family motifs (`promo-motif-void`/`-gold`/`-mirage`), `promo-win`, `promo-loss`, `promo-crackle`, `promo-heartbeat`, `promo-shatter`, `promo-porcelain`, `promo-silence`, `promo-poof`, `promo-orbit`, `promo-house-drone`
@@ -149,7 +155,7 @@ src/ui/fx/            the VFX system
   effects/            six batches: cards, settle, chips, tension, promo, sidebets
 src/ui/sfx/           the SFX system
   engine.ts           Web Audio primitives (tone/sweep/noise/chime/thud/pluck/arp)
-  recipes.ts          the 115-sound book on one pentatonic ladder
+  recipes.ts          the 121-sound book on one pentatonic ladder
   director.ts         registry, arming, master bus, persistence, test seam
 src/ui/debug/menu.ts  the DOM harness: toggles, triggers, sections, panic
 ```

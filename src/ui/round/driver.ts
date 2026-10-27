@@ -7,7 +7,7 @@ import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import { playRound } from "../../core/resolver.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
-import type { Strategy } from "../../core/strategy/view.ts";
+import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
 import { phraseFor } from "../announcements.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
@@ -37,6 +37,22 @@ export interface RenderPort {
   createLine(hands: number, line: number, from: number): Promise<void>;
   /** A line settles: the flash. */
   settleLine(line: number, outcome: LineOutcome): Promise<void>;
+  /** Insurance resolves: won carries the 2:1 payout — the felt may celebrate a hedged round. */
+  insuranceSettled(won: boolean, payout: number): void;
+  /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
+  dealerBusted(total: number): void;
+  /** The player draws to 21 (not a natural) — the felt may mark the moment. */
+  playerTwentyOne(line: number): void;
+  /** The dealer's peek turns a natural — the felt's consequence moment. */
+  dealerBlackjack(): void;
+  /** The dealer peeks at the hole card (ten or ace up). */
+  peek(): void;
+  /** The peek found no natural — the relief beat. */
+  peekClean(): void;
+  /** Insurance is offered — the alert before the question. */
+  insuranceOffered(): void;
+  /** The player's decision lands — the action's voice. */
+  decision(action: Action): void;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
   /** A burned card flies to the discard, face down — unseen, uncounted (E15). */
@@ -220,6 +236,30 @@ export class RoundDriver {
         break;
       case "line-settled":
         await this.deps.port.settleLine(e.line, e.outcome);
+        break;
+      case "insurance-settled":
+        this.deps.port.insuranceSettled(e.won, e.payout);
+        break;
+      case "dealer-busted":
+        this.deps.port.dealerBusted(e.total);
+        break;
+      case "player-twenty-one":
+        this.deps.port.playerTwentyOne(e.line);
+        break;
+      case "dealer-blackjack":
+        this.deps.port.dealerBlackjack();
+        break;
+      case "peek":
+        this.deps.port.peek();
+        break;
+      case "peek-clean":
+        this.deps.port.peekClean();
+        break;
+      case "insurance-offered":
+        this.deps.port.insuranceOffered();
+        break;
+      case "decision":
+        this.deps.port.decision(e.action);
         break;
       case "round-end":
         await this.deps.port.endRound();

@@ -18,6 +18,8 @@ import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/c
 import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import { TableRenderer } from "../ui/round/render.ts";
+import { ChipBoard } from "../ui/chips/board.ts";
+import { chipPort } from "../ui/chips/wire.ts";
 import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
@@ -60,6 +62,7 @@ export class FeltScene extends Phaser.Scene {
   private controls?: ReturnType<typeof mountControls>;
   private render?: TableRenderer;
   private driver?: RoundDriver;
+  private chips?: ChipBoard;
   private human?: HumanStrategy;
 
   constructor() {
@@ -136,7 +139,18 @@ export class FeltScene extends Phaser.Scene {
       registerAllEffects(fx);
       fx.load();
       sfx.load();
+      // the physical money layer: the board seeds the rack, answers the wager
+      // door, and flies the settle moments — the chipPort taps it in-line
+      const chips = new ChipBoard({
+        scene: this,
+        layout: () => this.layout as TableLayout,
+        sfx,
+        announce,
+      });
+      chips.seed(TONYS.bankroll);
+      this.chips = chips;
       const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
+      const moneyPort = chipPort(fxPort, chips);
       const wake = (): void => {
         sfx.resume();
         window.removeEventListener("pointerdown", wake);
@@ -144,12 +158,12 @@ export class FeltScene extends Phaser.Scene {
       };
       window.addEventListener("pointerdown", wake);
       window.addEventListener("keydown", wake);
-      mountDebugMenu({ fx, sfx });
+      mountDebugMenu({ fx, sfx, chips });
       this.controls?.setUiSounds((id: string) => sfx.play(id));
       driver = new RoundDriver({
         bus: this.bus,
         strategy: this.human,
-        port: fxPort,
+        port: moneyPort,
         controls: {
           setMode: (mode: ControlMode, legal?: ControlLegality) => this.controls?.setMode(mode, legal),
         },
@@ -158,6 +172,7 @@ export class FeltScene extends Phaser.Scene {
         makeShoe: () => new Shoe(ruleset, deriveStream(seed, SHOE_SALT)),
         bankroll: TONYS.bankroll,
         betUnits: TONYS.betUnits,
+        wager: () => chips.prepareDeal(),
       });
       this.driver = driver;
     }
@@ -165,7 +180,7 @@ export class FeltScene extends Phaser.Scene {
       if (c.kind === "book") announce("The strategy card opens here in pt6 — the basic strategy and index tables.");
       if (c.kind === "deal") this.render?.requestCutSkip();
     });
-    announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2. Press deal when ready.");
+    announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2. Drag chips to the betting circle, then deal.");
     if (this.deck && this.layout) {
       showLowerThird(this.deck.creditLines().join("\n"), this.layout);
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
@@ -200,6 +215,7 @@ export class FeltScene extends Phaser.Scene {
       this.render.setLayout(this.layout);
       this.render.relayout();
       this.driver?.relayout();
+      this.chips?.relayout();
     }
   }
 

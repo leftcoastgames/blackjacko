@@ -5,12 +5,15 @@
  */
 import type { EffectDirector } from "../fx/director.ts";
 import type { SfxDirector } from "../sfx/director.ts";
+import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
 
 /** The menu's dependencies: the two directors it drives. */
 export interface DebugMenuDeps {
   fx: EffectDirector;
   sfx: SfxDirector;
+  /** the chip board's operator surface, when the money layer is mounted */
+  chips?: ChipMenuApi;
 }
 
 /** The VFX families in presentation order, with their menu headings. */
@@ -181,6 +184,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
       rows.push(sfxRow(deps, def.id, def.label, def.desc));
     }
   }
+  if (deps.chips) rows.push(...chipSection(list, deps.chips));
   for (const row of rows) list.appendChild(row.el);
   search.addEventListener("input", () => {
     const q = search.value.trim().toLowerCase();
@@ -208,6 +212,128 @@ function sectionHead(title: string, onAll: () => void, offAll: () => void): HTML
   off.addEventListener("click", offAll);
   head.append(h, on, off);
   return head;
+}
+
+/** The chip section's persisted operator prefs: drag, riffle, and the art scale. */
+interface ChipPrefs {
+  input: boolean;
+  riffle: boolean;
+  scale: number;
+}
+
+/** The chip prefs' storage key — defaults stand wherever storage is absent. */
+const CHIP_PREFS_KEY = "bjfx.chips";
+
+/** Load the chip prefs; storage is a nicety — defaults stand. */
+function loadChipPrefs(): ChipPrefs {
+  try {
+    const raw = localStorage.getItem(CHIP_PREFS_KEY);
+    if (raw) return { input: true, riffle: true, scale: 1, ...(JSON.parse(raw) as Partial<ChipPrefs>) };
+  } catch {
+    // storage is a nicety — defaults stand
+  }
+  return { input: true, riffle: true, scale: 1 };
+}
+
+/** The chip board's operator section: triggers, the input toggles, the scale dial. */
+function chipSection(list: HTMLDivElement, api: ChipMenuApi): { el: HTMLDivElement; label: string }[] {
+  const prefs = loadChipPrefs();
+  api.setInputEnabled(prefs.input);
+  api.setRiffleEnabled(prefs.riffle);
+  api.setScale(prefs.scale);
+  const save = (): void => {
+    try {
+      localStorage.setItem(CHIP_PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      // same law as load: ignore absent storage
+    }
+  };
+  const rows: { el: HTMLDivElement; label: string }[] = [];
+  const headEl = document.createElement("div");
+  headEl.className = "bjfx-section";
+  const headTitle = document.createElement("h3");
+  headTitle.textContent = "CHIPS — LIVE MONEY SYSTEM";
+  headEl.appendChild(headTitle);
+  list.appendChild(headEl);
+  const trigger = (label: string, run: () => void): void => {
+    const el = document.createElement("div");
+    el.className = "bjfx-row";
+    const name = document.createElement("label");
+    name.style.flex = "1 1 auto";
+    name.textContent = label;
+    const fire = document.createElement("button");
+    fire.type = "button";
+    fire.className = "fire";
+    fire.textContent = "▶";
+    fire.setAttribute("aria-label", `Trigger ${label} now`);
+    fire.addEventListener("click", run);
+    el.append(name, fire);
+    rows.push({ el, label: `chips ${label}` });
+    list.appendChild(el);
+  };
+  trigger("Grant $100 to tray", () => api.grant(100));
+  trigger("Payout demo $37.50", () => api.payoutDemo(37.5));
+  trigger("Payout demo $500", () => api.payoutDemo(500));
+  trigger("Loss demo $25", () => api.lossDemo());
+  trigger("Push nudge demo", () => api.pushDemo());
+  trigger("Color-up now", () => api.colorUpNow());
+  trigger("Riffle demo (tray)", () => api.riffleDemo());
+  trigger("Re-bet last wager", () => api.rebetDemo());
+  trigger("Sweep table to tray", () => api.sweepTable());
+  const toggle = (label: string, read: () => boolean, write: (v: boolean) => void): void => {
+    const el = document.createElement("div");
+    el.className = "bjfx-row";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = read();
+    box.id = `bjfx-c-${label.replace(/\s+/g, "-").toLowerCase()}`;
+    box.setAttribute("aria-label", label);
+    const name = document.createElement("label");
+    name.htmlFor = box.id;
+    name.style.flex = "1 1 auto";
+    name.textContent = label;
+    box.addEventListener("change", () => {
+      write(box.checked);
+      save();
+    });
+    el.append(box, name);
+    rows.push({ el, label: `chips ${label}` });
+    list.appendChild(el);
+  };
+  toggle("Chip drag input", () => api.inputEnabled(), (v) => {
+    prefs.input = v;
+    api.setInputEnabled(v);
+  });
+  toggle("Wheel-riffle fidget", () => api.riffleEnabled(), (v) => {
+    prefs.riffle = v;
+    api.setRiffleEnabled(v);
+  });
+  const scaleRow = document.createElement("div");
+  scaleRow.className = "bjfx-row";
+  const scaleName = document.createElement("label");
+  scaleName.style.flex = "1 1 auto";
+  scaleName.textContent = "Chip scale";
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = "50";
+  slider.max = "200";
+  slider.step = "5";
+  slider.value = String(Math.round(api.scale() * 100));
+  slider.className = "bjfx-slider";
+  slider.setAttribute("aria-label", "Chip art scale percent");
+  const readout = document.createElement("span");
+  readout.textContent = `${Math.round(api.scale() * 100)}%`;
+  slider.addEventListener("input", () => {
+    const v = Number(slider.value) / 100;
+    prefs.scale = v;
+    api.setScale(v);
+    readout.textContent = `${slider.value}%`;
+    save();
+  });
+  scaleRow.append(scaleName, slider, readout);
+  rows.push({ el: scaleRow, label: "chips scale" });
+  list.appendChild(scaleRow);
+  return rows;
 }
 
 /** One VFX row: arm toggle plus the isolated trigger button. */

@@ -143,6 +143,19 @@ and a test seam (inject a fake engine; the whole book runs headless).
 - **Promo (14):** `promo-activate`, the family motifs (`promo-motif-void`/`-gold`/`-mirage`), `promo-win`, `promo-loss`, `promo-crackle`, `promo-heartbeat`, `promo-shatter`, `promo-porcelain`, `promo-silence`, `promo-poof`, `promo-orbit`, `promo-house-drone`
 - **UI (6):** `ui-hover`, `ui-press`, `ui-unlock`, `ui-menu-open`, `ui-menu-close`, `session-tally`
 
+## The chip board — the felt's money, made physical
+
+Below the FX families sits the money layer: ten vector-cylinder denominations,
+a drag-and-stack tray, the single-stack betting circle, and the payout queue.
+The operator's spec, as landed: chips are little vector cylinders; drag chip to
+chip and they stack; winnings auto-stack with like chips; click a stack's body
+to heft it, its top face to pluck one chip; the BET circle takes the wager;
+doubles stand left of the bet; payouts queue left as per-stake piles (the won
+double's four stacks); split hands stand under their own spots, doubles and
+all; the wheel riffles a held stack. The board answers the driver's wager
+door, color-ups at every deal, enforces the table limits, and pays insurance
+in real chips at the circle's right.
+
 ## Architecture (one screen)
 
 ```

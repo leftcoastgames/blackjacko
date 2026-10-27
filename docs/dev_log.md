@@ -1038,4 +1038,14 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 
 **Gate:** `npm run check` green at 219 tests; 52 modules mapped; a11y lint holds. The operator's browser pass adjudicates the feel; the wiring battery keeps the books.
 
+### Addendum 47 — the chips port: the felt's money becomes physical, on the operator's spec
+
+**The port:** the chip system lands in three pieces off the operator's eleven-point spec — the law (ten denominations, the exact half-dollar color-up solver, the no-minting and splittable-loss rules, the cylinder bakery), the behavior (stacks, drag with body-vs-top-face grabs, the wheel riffle, the board's money moments, the deal gate's color-up and re-bet, the withdraw solver with make-change), and the wiring (the board behind the chipPort tap, the driver's wager door, the bankroll speaking dollars). Two spec divergences from the test branch were resolved the operator's way: **payouts park LEFT** in a per-line slot queue, and **each stake earns its own 1:1 payout pile** — a won double reads `[payout-double][payout-bet][double][BET]`, the four-stack row.
+
+**Insurance gets real money:** `insurance-taken` joined the feed — accepting the hedge lands a half-stake pile at the circle's right (a dry tray is house-fronted, the doubles' own edge); a won hedge pays 2:1 beside it; a lost hedge flies away. The settlement stamp and the chips now tell the same story.
+
+**The edges (operator's call pending the smoke):** a tray too thin to re-bet refuses with a teaching caption; a doubled stake on a dry tray is house-fronted. Both are the test branch's own accepted edges, carried forward.
+
+**Gate:** `npm run check` green at 240 tests (+2 wager-door, +19 chip law); 59 modules mapped; a11y lint holds at 38 files. The wiring battery's residue: `chip-toss`/`chip-topple` stay menu-only fidgets (the board's own beats use their own voices); `tray-refill` is wired by the grant. The money-loop smoke is the operator's pass.
+
 **The morning-after:** the first hand after every page load played the payout cascade on a loss — the tap's delta memory started at zero, so round one's `units − prev` read as a giant gain (the odometer rolled +199, the delta float glowed green). The memory is seeded now: `tapPort` takes the table's opening bankroll, and the tap's delta law has its own headless battery (`tests/fx-tap.test.ts`: the first hand reads honest, later hands swing from the last known bankroll, the wrapper stays transparent).

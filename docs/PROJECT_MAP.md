@@ -517,6 +517,8 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the panel, the keyboard hook.
 - `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: masters, search, and every family's rows.
 - `sectionHead(title: string, onAll: ()` — One section header with its all-on / all-off pair.
+- `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
+- `chipSection(list: HTMLDivElement, api: ChipMenuApi)` — The chip board's operator section: triggers, the input toggles, the scale dial.
 - `fxRow(deps: DebugMenuDeps, id: string, label: string, desc: string)` — One VFX row: arm toggle plus the isolated trigger button.
 - `sfxRow(deps: DebugMenuDeps, id: string, label: string, desc: string)` — One SFX row: arm toggle plus the isolated play button.
 - `setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean)` — Arm or disarm one whole VFX family.

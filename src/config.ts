@@ -143,10 +143,12 @@ export const FX = {
 export const CHIPS = {
   /** the chip face radius vs the shared card width — the one size dial */
   rFrac: 0.21,
-  /** the side band's height vs the face radius — the cylinder's depth */
-  bandFrac: 0.44,
+  /** the side band's height vs the face radius — the cylinder's depth (the thinness dial) */
+  bandFrac: 0.22,
   /** the texture bakery's supersampling factor — vector art stays crisp when scaled */
   bakeScale: 2,
+  /** a stack never exceeds this many chips — the next one founds a sibling beside it */
+  maxStack: 20,
   /** the resting chip band: above every card, below the FX layer */
   depth: 150,
   /** the dragged stack rides here — above every resting chip, below FX stamps */

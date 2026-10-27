@@ -29,18 +29,19 @@ describe("the color-up solver", () => {
     expect(breakdown(0)).toEqual([]);
   });
 
-  it("opens half-dollars with one pink snapper", () => {
+  it("pays half-dollars with the piece — exact on the half grid", () => {
     expect(breakdown(7.5)).toEqual([5, 2.5]);
     expect(breakdown(2.5)).toEqual([2.5]);
+    expect(breakdown(0.5)).toEqual([0.5]);
     expect(breakdown(12.5)).toEqual([5, 5, 2.5]);
     expect(breakdown(37.5)).toEqual([25, 5, 5, 2.5]);
     expect(breakdown(22.5)).toEqual([5, 5, 5, 5, 2.5]);
   });
 
-  it("never lets a pink poison a whole-dollar amount", () => {
-    expect(breakdown(3)).toEqual([1, 1, 1]);
-    expect(breakdown(4)).toEqual([1, 1, 1, 1]);
-    expect(breakdown(8)).toEqual([5, 1, 1, 1]);
+  it("pays whole dollars whole — pinks only serve their own value", () => {
+    expect(breakdown(3)).toEqual([2.5, 0.5]);
+    expect(breakdown(4)).toEqual([2.5, 1, 0.5]);
+    expect(breakdown(8)).toEqual([5, 2.5, 0.5]);
     expect(breakdown(6)).toEqual([5, 1]);
   });
 
@@ -59,13 +60,12 @@ describe("the color-up solver", () => {
     expect(breakdown(750)).toEqual([500, 100, 100, 25, 25]);
   });
 
-  it("rounds unpayable money up to the next dollar — the house's courtesy", () => {
-    expect(breakdown(0.25)).toEqual([1]);
-    expect(breakdown(0.5)).toEqual([1]);
-    expect(breakdown(1.5)).toEqual([1, 1]);
-    expect(sumChips(breakdown(3.25))).toBe(3.5);
-    expect(exactChange(0.5)).toBe(false);
-    expect(exactChange(1.5)).toBe(false);
+  it("pays every half-grid amount exactly — the piece ends the ladder", () => {
+    expect(breakdown(0.5)).toEqual([0.5]);
+    expect(breakdown(1.5)).toEqual([1, 0.5]);
+    expect(breakdown(3.5)).toEqual([2.5, 1]);
+    expect(exactChange(0.5)).toBe(true);
+    expect(exactChange(1.5)).toBe(true);
     expect(exactChange(3.5)).toBe(true);
   });
 
@@ -77,10 +77,11 @@ describe("the color-up solver", () => {
 });
 
 describe("the break-even guard", () => {
-  it("lets every chip break evenly except the pink", () => {
+  it("lets every chip and the piece break evenly — the half makes all change possible", () => {
     for (const d of DENOMS) {
-      expect(breaksEvenly(d.value), `${d.name} breaks evenly`).toBe(d.value !== 2.5);
+      expect(breaksEvenly(d.value), `${d.name} breaks evenly`).toBe(true);
     }
+    expect(breaksEvenly(0.5), "the piece is the floor — nothing smaller to break into").toBe(false);
   });
 });
 

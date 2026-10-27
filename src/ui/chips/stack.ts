@@ -7,7 +7,7 @@ import type Phaser from "phaser";
 import { CHIPS } from "../../config.ts";
 import { destroy } from "../kit.ts";
 import type { ChipGeom } from "./art.ts";
-import { sumChips } from "./defs.ts";
+import { isPiece, sumChips } from "./defs.ts";
 
 /** One physical chip: its sprite, its denomination, its transient riffle offset. */
 export interface Chip {
@@ -26,6 +26,8 @@ export type StackZone = "tray" | "bet" | "winnings" | "insurance" | "free" | "dr
 export interface StackDeps {
   scene: Phaser.Scene;
   geom: () => ChipGeom;
+  /** the half-dollar piece's own geometry — thinner, smaller, its own sync sizing */
+  pieceGeom: () => ChipGeom;
   /** create one registered chip sprite (the board owns ids and the kit door) */
   factory: (denom: number) => Chip;
 }
@@ -104,17 +106,28 @@ export class ChipStack {
     return dx * dx + dy * dy <= g.r * g.r * 1.1;
   }
 
-  /** Spawn and stack one chip on top; returns the fresh chip. */
+  /** Spawn and stack one chip on top; the top law keeps pieces riding high. */
   addTop(denom: number): Chip {
     const chip = this.deps.factory(denom);
-    this.chips.push(chip);
+    const top = this.chips[this.chips.length - 1];
+    if (!isPiece(denom) && top && isPiece(top.denom)) {
+      const first = this.chips.findIndex((c) => isPiece(c.denom));
+      this.chips.splice(first, 0, chip);
+    } else {
+      this.chips.push(chip);
+    }
     this.sync();
     return chip;
   }
 
-  /** Insert pre-made chips on top (a drop merging in, a riffle re-shuffle). */
+  /** Insert pre-made chips on top (a drop merging in, a riffle re-shuffle); the top law sorts pieces high. */
   addChips(chips: Chip[]): void {
-    this.chips.push(...chips);
+    const pieces = chips.filter((c) => isPiece(c.denom));
+    const plain = chips.filter((c) => !isPiece(c.denom));
+    const firstPiece = this.chips.findIndex((c) => isPiece(c.denom));
+    const at = firstPiece < 0 ? this.chips.length : firstPiece;
+    this.chips.splice(at, 0, ...plain);
+    this.chips.push(...pieces);
     this.sync();
   }
 
@@ -150,14 +163,16 @@ export class ChipStack {
     return out;
   }
 
-  /** Place every sprite at its slot: base plus stacking law plus riffle offsets. */
+  /** Place every sprite at its slot: base plus stacking law plus riffle offsets — pieces size themselves. */
   sync(): void {
     const g = this.geom;
+    const pg = this.deps.pieceGeom();
     for (const [i, chip] of this.chips.entries()) {
+      const piece = isPiece(chip.denom);
       chip.img.x = this.baseX + chip.ox;
       chip.img.y = this.baseY + slotRel(i, g) + chip.oy;
-      chip.img.setDisplaySize(g.w, g.h);
-      chip.img.setOrigin(0.5, g.originY);
+      chip.img.setDisplaySize(piece ? pg.w : g.w, piece ? pg.h : g.h);
+      chip.img.setOrigin(0.5, piece ? pg.originY : g.originY);
       chip.img.setDepth(this.depthBase + i);
     }
   }

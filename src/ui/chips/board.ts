@@ -9,8 +9,8 @@ import type { TableLayout } from "../../layout/table.ts";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, image as kitImage } from "../kit.ts";
-import { bakeChip, chipGeom, chipKey, type ChipGeom } from "./art.ts";
-import { breakdown, breaksEvenly, formatMoney, sameMoney, splittable, sumChips } from "./defs.ts";
+import { bakeChip, bakeHalf, chipGeom, chipKey, halfGeom, halfKey, type ChipGeom } from "./art.ts";
+import { breakdown, breaksEvenly, formatMoney, isPiece, sameMoney, splittable, sumChips } from "./defs.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -111,11 +111,16 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- stack plumbing ---
 
-  /** Create one registered chip sprite through the kit door. */
+  /** Create one registered chip sprite through the kit door; pieces bake silver. */
   private factory(denom: number): Chip {
     const id = `chip-${++this.seq}`;
-    bakeChip(this.deps.scene, denom);
-    const img = kitImage(this.deps.scene, chipKey(denom), 0, 0, { id, sr: `A ${formatMoney(denom)} chip.` });
+    const piece = isPiece(denom);
+    if (piece) bakeHalf(this.deps.scene, "heads");
+    else bakeChip(this.deps.scene, denom);
+    const img = kitImage(this.deps.scene, piece ? halfKey("heads") : chipKey(denom), 0, 0, {
+      id,
+      sr: piece ? "A fifty-cent piece." : `A ${formatMoney(denom)} chip.`,
+    });
     return { img, denom, id, ox: 0, oy: 0 };
   }
 
@@ -124,12 +129,18 @@ export class ChipBoard implements ChipMenuApi {
     const stack = new Stack({
       scene: this.deps.scene,
       geom: () => this.geom(),
+      pieceGeom: () => this.halfGeom(),
       factory: (d) => this.factory(d),
     });
     stack.setBase(x, y);
     stack.setZone(zone);
     this.stacks.push(stack);
     return stack;
+  }
+
+  /** The half-dollar piece's live geometry — its own dial, smaller and slimmer. */
+  private halfGeom(): ChipGeom {
+    return halfGeom(this.deps.layout().metrics.cardW, this.artScale);
   }
 
   /** Drop a stack object from the board entirely (chips already moved or destroyed). */
@@ -342,10 +353,12 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- drag host ---
 
-  /** Attempt a grab at a point: top face takes the top chip, body takes the pile. */
+  /** Attempt a grab at a point: top face takes the top chip, body takes the pile — the bet freezes mid-hand. */
   private tryGrab(px: number, py: number): DragHandle | null {
     const best = this.pickStack(px, py);
     if (!best) return null;
+    // mid-hand: the tray and parked winnings fidget freely — the at-risk money freezes
+    if (this.roundLocked && best.zone !== "tray" && best.zone !== "winnings") return null;
     const g = this.geom();
     const drag = this.newStack("drag", best.baseX, best.baseY);
     if (best.hitTopFace(px, py) && best.count > 1) {
@@ -406,17 +419,30 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Resolve a drop: the bet circle first, then the tray, else fly home. */
-  private dropDrag(handle: DragHandle, px: number, py: number): void {
+  /** Resolve a drop: the click flips a piece, the zones own everything else. */
+  dropDrag(handle: DragHandle, px: number, py: number): void {
     const drag = handle.stack;
     const l = this.deps.layout();
     const anchor = this.betAnchor(0);
     const g = this.geom();
+    const moved = Math.hypot(px - drag.baseX, py - drag.baseY);
+    const top = drag.chips[drag.chips.length - 1];
+    // a clicked piece flips in place — heads or tails, nothing moves
+    if (moved < 6 && drag.count === 1 && top && isPiece(top.denom)) {
+      this.flipPiece(drag);
+      return;
+    }
     const spot = l.betSpots[0];
     const betHit = spot
       ? px >= anchor.x - spot.w / 2 - g.r &&
         px <= anchor.x + spot.w / 2 + g.r &&
         Math.abs(py - anchor.y) <= spot.h / 2 + g.r * 1.4
       : false;
+    if (betHit && this.roundLocked) {
+      // the at-risk money freezes mid-hand: a locked bet-area drop clamps to the nearest tray rail
+      this.clampToTray(drag, px, py);
+      return;
+    }
     if (betHit) {
       const bet = this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y);
       bet.line = 0;
@@ -442,15 +468,40 @@ export class ChipBoard implements ChipMenuApi {
         return;
       }
       // a free drop: the held pile stands right where it lands, clamped inside — no slot law
-      drag.slot = -1;
-      const snapX = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, px));
-      const snapY = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, py));
-      drag.setBase(snapX, snapY);
-      drag.setZone("tray");
-      drag.sync();
+      this.clampToTray(drag, px, py);
       return;
     }
-    this.cancelDrag(handle);
+    // out of every zone: the shortest move back — clamp to the nearest tray rail
+    this.clampToTray(drag, px, py);
+  }
+
+  /** The shortest move back: clamp a held pile to the nearest point inside the tray. */
+  private clampToTray(drag: ChipStack, px: number, py: number): void {
+    const tray = this.deps.layout().chipTray;
+    const g = this.geom();
+    drag.slot = -1;
+    const cx = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, px));
+    const cy = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, py));
+    drag.setBase(cx, cy);
+    drag.setZone("tray");
+    drag.sync();
+    this.deps.sfx.play("chip-place");
+  }
+
+  /** A clicked piece flips: squash to a line, swap the shade, spring back. */
+  private flipPiece(stack: ChipStack): void {
+    const chip = stack.chips[0];
+    if (!chip) return;
+    const heads = chip.img.texture.key === halfKey("heads");
+    this.deps.sfx.play("half-flip");
+    this.deps.scene.tweens.add({
+      targets: chip.img,
+      scaleY: chip.img.scaleY * 0.1,
+      duration: 130,
+      yoyo: true,
+      ease: "Sine.easeInOut",
+      onYoyo: () => chip.img.setTexture(halfKey(heads ? "tails" : "heads")),
+    });
   }
 
   /** A nowhere-drop: the held chips fold back into the tray's like stacks. */
@@ -768,8 +819,10 @@ export class ChipBoard implements ChipMenuApi {
       const ratio = net / totalStake;
       for (const s of mains) {
         const amount = Math.round(s.value * ratio * 2) / 2;
+        if (amount < 0.5) continue; // sub-piece winnings are the house's dust
         await this.flyInPayoutAt(line, amount);
       }
+      this.consolidateHalves(line);
       return;
     }
     if (net < 0) {
@@ -913,6 +966,27 @@ export class ChipBoard implements ChipMenuApi {
         });
       }
     }
+  }
+
+  /** Halves pair up: one on the bet and one in the winnings become a dollar on the winnings. */
+  private consolidateHalves(line: number): void {
+    const mains = this.betStacks().filter((s) => s.line === line);
+    const wins = this.winningsStacks().filter((s) => s.line === line);
+    const topIsPiece = (s: ChipStack): boolean => {
+      const t = s.chips[s.chips.length - 1];
+      return Boolean(t && isPiece(t.denom));
+    };
+    const bet = mains.find(topIsPiece);
+    const win = wins.find(topIsPiece);
+    if (!bet || !win) return;
+    const fromBet = bet.takeTop();
+    const fromWin = win.takeTop();
+    if (fromBet) kitDestroy(this.deps.scene, fromBet.img, fromBet.id);
+    if (fromWin) kitDestroy(this.deps.scene, fromWin.img, fromWin.id);
+    win.addTop(1);
+    bet.sync();
+    win.sync();
+    this.deps.sfx.play("chip-place");
   }
 
   /** The round ends: the felt reopens for chip fidgeting and re-bets. */

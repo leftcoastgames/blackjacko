@@ -345,6 +345,9 @@ stacked chips tile perfectly because the bulge is the face's lower half.
 - `wallPath(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, band: number)` — Draw the side wall: the band rect closed by the bottom half-circle bulge.
 - `paintFace(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, value: number)` — Draw one denomination's face: rings, dash print, money, and metal gleams.
 - `bakeChip(scene: Phaser.Scene, value: number)` — Bake one denomination's cylinder; safe to call repeatedly — one texture per key.
+- `halfGeom(cardW: number, scale = 1)` — The half-dollar piece's display geometry: slightly smaller, slimmer than any chip.
+- `halfKey(side: "heads" | "tails")` — The half-dollar piece's texture keys — two silver shades, heads and tails.
+- `bakeHalf(scene: Phaser.Scene, side: "heads" | "tails")` — Bake one side of the half-dollar piece: silver, blank, slimmer than any chip.
 - `bakeAllChips(scene: Phaser.Scene)` — Bake every denomination once — the felt calls this before the first chip spawns.
 
 ## src/ui/chips/board.ts
@@ -362,8 +365,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
-  - `factory(denom: number)` — Create one registered chip sprite through the kit door.
+  - `factory(denom: number)` — Create one registered chip sprite through the kit door; pieces bake silver.
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
+  - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; resolves on landing.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
@@ -380,10 +384,12 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
   - `doubleAnchor(line: number)` — The double-down duplicate's home: one stack-width to the circle's left.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
-  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile.
+  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile — the bet freezes mid-hand.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
-  - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the bet circle first, then the tray, else fly home.
+  - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
+  - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
+  - `flipPiece(stack: ChipStack)` — A clicked piece flips: squash to a line, swap the shade, spring back.
   - `cancelDrag(handle: DragHandle)` — A nowhere-drop: the held chips fold back into the tray's like stacks.
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
   - `prepareDeal()` — The driver's wager provider: color up, re-bet, and hand back the stake.
@@ -409,6 +415,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `flyInPayoutAt(line: number, amount: number)` — The dealer pays at a walked slot: piles over the stack cap split into siblings.
   - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
   - `pushPulse(stacks: ChipStack[])` — A push breathes: every line stack squishes once and settles.
+  - `consolidateHalves(line: number)` — Halves pair up: one on the bet and one in the winnings become a dollar on the winnings.
   - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.
   - `relayout()` — Re-place every stack after a resize or a hands re-solve.
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
@@ -434,14 +441,15 @@ The chip table's pure law: the ten denominations with their casino colors,
 the minimal-breakdown (color-up) solver, the splittable-loss solver, and
 money formatting — no engine, no DOM, shared by felt and tests alike.
 
+- `isPiece(value: number)` — True when a value is the half-dollar piece — the money below the white.
 - `snap(v: number)` — Snap a float onto the half-dollar grid — every denomination is a multiple of 0.5.
 - `sameMoney(a: number, b: number)` — True when two half-grid money values carry the same value.
 - `denomOf(value: number)` — One denomination's definition by value; the $1 white is the never-miss floor.
 - `formatMoney(v: number)` — Format dollars for readouts, captions, and chip faces: $2.50, $1,250, $10,000.
 - `sumChips(values: readonly number[])` — Sum a list of denomination values.
-- `breakdown(amount: number, capBelow?: number)` — The color-up solver: the fewest chips summing to the amount — pinks serve halves, whole dollars stay whole.
+- `breakdown(amount: number, capBelow?: number)` — The color-up solver: the fewest chips summing to the amount — the half-dollar piece ends the ladder.
 - `exactChange(amount: number)` — True when an amount can be paid exactly by the whole ladder (no rounding).
-- `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — pinks never do.
+- `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — with the piece, everything does.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
 
@@ -485,13 +493,13 @@ transient per-chip offsets, and the sync that glues sprites to the base.
   - `bounds()` — The stack's bounding box: the full cylinder silhouette from bulge to face.
   - `hitBody(px: number, py: number)` — True when the point sits inside the stack's bounding box (slack included).
   - `hitTopFace(px: number, py: number)` — True when the point sits on the top chip's face disc — the top-chip grab.
-  - `addTop(denom: number)` — Spawn and stack one chip on top; returns the fresh chip.
-  - `addChips(chips: Chip[])` — Insert pre-made chips on top (a drop merging in, a riffle re-shuffle).
+  - `addTop(denom: number)` — Spawn and stack one chip on top; the top law keeps pieces riding high.
+  - `addChips(chips: Chip[])` — Insert pre-made chips on top (a drop merging in, a riffle re-shuffle); the top law sorts pieces high.
   - `insertAt(index: number, chip: Chip)` — Insert one pre-made chip at an arbitrary index (the riffle's interleave).
   - `takeTop()` — Pop the top chip off (not destroyed — the caller owns it now).
   - `takeTopN(n: number)` — Take the top n chips off, top-first order preserved for the flight out.
   - `takeAll()` — Take every chip, emptying the stack without destroying anything.
-  - `sync()` — Place every sprite at its slot: base plus stacking law plus riffle offsets.
+  - `sync()` — Place every sprite at its slot: base plus stacking law plus riffle offsets — pieces size themselves.
   - `setZone(zone: StackZone)` — Move to a zone: the zone picks the depth band, then the pile re-syncs.
   - `setBase(x: number, y: number)` — Move the base point and re-place every chip — the drag follow's one call.
   - `clearOffsets()` — Zero every chip's transient offset — the riffle's clean slate.

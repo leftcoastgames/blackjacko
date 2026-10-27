@@ -156,6 +156,75 @@ export function bakeChip(scene: Phaser.Scene, value: number): string {
   return key;
 }
 
+/** The half-dollar piece's baked radius — slimmer and smaller than any chip's. */
+const HALF_BAKE_R = 36;
+
+/** The half-dollar piece's display geometry: slightly smaller, slimmer than any chip. */
+export function halfGeom(cardW: number, scale = 1): ChipGeom {
+  const r = Math.max(7, cardW * CHIPS.halfRFrac * scale);
+  const band = r * CHIPS.halfBandFrac;
+  return { r, band, w: r * 2, h: r * 2 + band, originY: (PAD + HALF_BAKE_R) / (PAD * 2 + HALF_BAKE_R * 2 + HALF_BAKE_R * 0.3) };
+}
+
+/** The half-dollar piece's texture keys — two silver shades, heads and tails. */
+export function halfKey(side: "heads" | "tails"): string {
+  return `bjhalf-${side}`;
+}
+
+/** Bake one side of the half-dollar piece: silver, blank, slimmer than any chip. */
+export function bakeHalf(scene: Phaser.Scene, side: "heads" | "tails"): string {
+  const key = halfKey(side);
+  if (scene.textures.exists(key)) return key;
+  const r = HALF_BAKE_R;
+  const band = Math.round(r * 0.3);
+  const cv = document.createElement("canvas");
+  cv.width = PAD * 2 + r * 2;
+  cv.height = PAD * 2 + r * 2 + band;
+  const g = cv.getContext("2d");
+  if (!g) return key;
+  const cx = PAD + r;
+  const cy = PAD + r;
+  const body = side === "heads" ? "#eef0f4" : "#c9cfd8";
+  const rim = side === "heads" ? "#a9b0bb" : "#8f97a1";
+  wallPath(g, cx, cy, r, band);
+  g.fillStyle = body;
+  g.fill();
+  g.save();
+  wallPath(g, cx, cy, r, band);
+  g.clip();
+  g.globalAlpha = 0.28;
+  g.fillStyle = "#000000";
+  g.fillRect(cx - r, cy + band - Math.max(1, band * 0.14), r * 2, Math.max(1, band * 0.14));
+  g.restore();
+  wallPath(g, cx, cy, r, band);
+  g.lineWidth = Math.max(1.5, r * 0.05);
+  g.strokeStyle = rim;
+  g.stroke();
+  const grad = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.5, body);
+  grad.addColorStop(1, rim);
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fillStyle = grad;
+  g.fill();
+  g.lineWidth = Math.max(1.5, r * 0.05);
+  g.strokeStyle = rim;
+  g.stroke();
+  g.save();
+  g.strokeStyle = "#7a828d";
+  g.globalAlpha = 0.45;
+  g.lineWidth = Math.max(1, r * 0.05);
+  g.setLineDash([r * 0.09, r * 0.075]);
+  g.beginPath();
+  g.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  g.restore();
+  scene.textures.addCanvas(key, cv);
+  return key;
+}
+
 /** Bake every denomination once — the felt calls this before the first chip spawns. */
 export function bakeAllChips(scene: Phaser.Scene): void {
   for (const d of DENOMS) bakeChip(scene, d.value);

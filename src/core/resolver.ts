@@ -96,6 +96,7 @@ export type RoundEvent =
   | { kind: 'peek' }
   | { kind: 'peek-clean' }
   | { kind: 'insurance-offered' }
+  | { kind: 'insurance-taken'; amount: number }
   | { kind: 'player-twenty-one'; line: number }
   | { kind: 'dealer-blackjack' }
   | { kind: 'round-end'; result: RoundResult };
@@ -175,6 +176,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     if (await strategy.insurance(insView)) {
       insuranceBet = betUnits / 2;
       atRisk += insuranceBet;
+      emit({ kind: 'insurance-taken', amount: insuranceBet });
       if (tally) tally.insuranceTaken++;
     }
   }

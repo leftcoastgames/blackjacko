@@ -1,0 +1,131 @@
+/**
+ * The chip drag controller — the felt's pointer law: a stack's body hefts
+ * the whole pile, the top chip's face plucks just that chip; while a pile
+ * is held, the mouse wheel riffles it. One listener set, manual hit-tests.
+ */
+import type Phaser from "phaser";
+import type { ChipStack } from "./stack.ts";
+
+/** What the host (the board) must provide to the dragger. */
+export interface DragHost {
+  /** True while chip interaction is off (round in flight, or operator mute). */
+  locked(): boolean;
+  /** Resolve a grab at a world point into a held stack, or null. */
+  tryGrab(px: number, py: number): DragHandle | null;
+  /** Resolve a drop: the host owns zone rules and merge animations. */
+  dropDrag(handle: DragHandle, px: number, py: number): void;
+  /** Return a held pile home — the nowhere-drop and lock-release path. */
+  cancelDrag(handle: DragHandle): void;
+  /** True while the wheel-riffle fidget is enabled. */
+  riffleOnWheel(): boolean;
+  /** Fire one riffle on the held stack (the host owns sound and queueing). */
+  riffle(stack: ChipStack): void;
+  /** Right-click: break the stack's top chip into its best change. */
+  breakAt(px: number, py: number): void;
+}
+
+/** One live grab: the held stack plus the pointer's offset from its base. */
+export interface DragHandle {
+  stack: ChipStack;
+  offX: number;
+  offY: number;
+}
+
+/** Pointer gesture state: follow, hover, and the riffle queue. */
+export class ChipDragger {
+  private handle: DragHandle | null = null;
+  private riffling = false;
+  private riffleQueue = 0;
+  private movers: (() => void)[] = [];
+
+  /** Wire the scene-level listeners; the board mounts one dragger per scene. */
+  constructor(private readonly scene: Phaser.Scene, private readonly host: DragHost) {
+    this.scene.input.mouse?.disableContextMenu();
+    const down = (p: Phaser.Input.Pointer): void => this.onDown(p);
+    const move = (p: Phaser.Input.Pointer): void => this.onMove(p);
+    const up = (p: Phaser.Input.Pointer): void => this.onUp(p);
+    const wheel = (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number): void => this.onWheel(p, dy);
+    scene.input.on("pointerdown", down);
+    scene.input.on("pointermove", move);
+    scene.input.on("pointerup", up);
+    scene.input.on("wheel", wheel);
+    this.movers = [
+      () => scene.input.off("pointerdown", down),
+      () => scene.input.off("pointermove", move),
+      () => scene.input.off("pointerup", up),
+      () => scene.input.off("wheel", wheel),
+    ];
+  }
+
+  /** A press: the left button grabs, the right breaks the top chip into change. */
+  private onDown(p: Phaser.Input.Pointer): void {
+    if (this.host.locked()) return;
+    if (p.rightButtonDown()) {
+      this.host.breakAt(p.worldX, p.worldY);
+      return;
+    }
+    if (this.handle) return;
+    const handle = this.host.tryGrab(p.worldX, p.worldY);
+    if (!handle) return;
+    this.handle = handle;
+    this.scene.input.setDefaultCursor("grabbing");
+  }
+
+  /** A move while holding: the base chases the pointer, minus the grab offset. */
+  private onMove(p: Phaser.Input.Pointer): void {
+    if (!this.handle) return;
+    this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
+  }
+
+  /** A release: the host resolves the drop target. */
+  private onUp(p: Phaser.Input.Pointer): void {
+    if (!this.handle) return;
+    const handle = this.handle;
+    this.handle = null;
+    this.riffleQueue = 0;
+    this.scene.input.setDefaultCursor("grab");
+    this.host.dropDrag(handle, p.worldX, p.worldY);
+  }
+
+  /** The wheel while holding a multi-chip pile: one riffle per notch. */
+  private onWheel(_p: Phaser.Input.Pointer, dy: number): void {
+    if (!this.handle || Math.abs(dy) < 1) return;
+    if (!this.host.riffleOnWheel() || this.handle.stack.count < 2) return;
+    if (this.riffling) {
+      this.riffleQueue = Math.min(2, this.riffleQueue + 1);
+      return;
+    }
+    this.playRiffle();
+  }
+
+  /** Run one riffle now, draining the queue when it lands. */
+  private playRiffle(): void {
+    const stack = this.handle?.stack;
+    if (!stack) return;
+    this.riffling = true;
+    this.host.riffle(stack);
+    this.scene.time.delayedCall(900, () => {
+      this.riffling = false;
+      if (this.riffleQueue > 0 && this.handle) {
+        this.riffleQueue -= 1;
+        this.playRiffle();
+      }
+    });
+  }
+
+  /** Force-release the live grab, if any (locks and deal demand the felt). */
+  cancelActive(): void {
+    if (!this.handle) return;
+    const handle = this.handle;
+    this.handle = null;
+    this.riffleQueue = 0;
+    this.scene.input.setDefaultCursor("grab");
+    this.host.cancelDrag(handle);
+  }
+
+  /** Unwire every listener (scene shutdown). */
+  dispose(): void {
+    for (const off of this.movers) off();
+    this.movers = [];
+  }
+}

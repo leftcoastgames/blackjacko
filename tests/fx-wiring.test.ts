@@ -62,6 +62,8 @@ function referencedRecipes(): string[] {
     "fx/director.ts",
     "input/controls.ts",
     "debug/menu.ts",
+    "chips/board.ts",
+    "chips/riffle.ts",
   ];
   for (const f of files) {
     const src = readFileSync(`src/ui/${f}`, "utf8");
@@ -189,6 +191,7 @@ describe("layer 3: the standard-game feed is alive end to end", () => {
       "line-settled",
       "round-end",
       "insurance-offered",
+      "insurance-taken",
       "insurance-settled",
       "dealer-busted",
       "dealer-blackjack",

@@ -64,7 +64,7 @@ describe("the recipe book", () => {
     const ids = new Set(SFX_DEFS.map((d) => d.id));
     const paired = [
       "card-snap", "card-slide", "hole-thunk", "bust-slam", "shoe-chik", "settle-tk",
-      "chip-place", "chip-stack-ladder", "payout-cascade", "loss-rake", "push-bump", "chip-tremble",
+      "chip-place", "chip-stack-ladder", "chip-riffle", "chip-colorup", "payout-cascade", "loss-rake", "push-bump", "chip-tremble",
       "act-split-zip", "ace-menace", "ten-thud", "dealer-draw-tick", "win-s", "win-m", "win-l",
       "lose-muffled", "blackjack-fanfare", "player-bust-splat", "21-ting", "streak-note",
       "odometer-ticks", "kaching", "all-in-hush", "hush-release", "crowd-hush", "crowd-rush",

@@ -464,6 +464,9 @@ export class TableRenderer implements RenderPort {
   /** The player's decision: the base felt stays quiet — the FX tap owns the call. */
   decision(_action: Action): void {}
 
+  /** The hedge is taken: the base felt stays quiet — the chip board owns the pile. */
+  insuranceTaken(_amount: number): void {}
+
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void {
     this.bankroll = units;

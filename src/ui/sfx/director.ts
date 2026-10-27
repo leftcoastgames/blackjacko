@@ -140,4 +140,10 @@ export class SfxDirector {
       // same law as load
     }
   }
+
+  /** Return every sound's arming to its code default — mute and volume ride untouched. */
+  resetDefaults(): void {
+    for (const [id, def] of this.defs) this.enabled.set(id, def.defaultEnabled);
+    this.save();
+  }
 }

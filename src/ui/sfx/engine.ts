@@ -102,6 +102,25 @@ export function pentatonic(i: number, base = 0): number {
 /** The maximum simultaneous voices — beyond this, new sounds are skipped. */
 const VOICE_CAP = 14;
 
+/** Render one Karplus-Strong string into an offline buffer — the burst runs in plain JS, so no live feedback cycle ever enters the graph. */
+function renderPluck(ctx: BaseAudioContext, freq: number, dur: number): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const n = Math.max(1, Math.floor(dur * sr));
+  const buf = ctx.createBuffer(1, n, sr);
+  const out = buf.getChannelData(0);
+  const period = Math.max(2, Math.round(sr / Math.max(60, freq)));
+  const line = new Float32Array(period);
+  for (let i = 0; i < period; i++) line[i] = Math.random() * 2 - 1;
+  let idx = 0;
+  for (let i = 0; i < n; i++) {
+    const cur = line[idx] as number;
+    out[i] = cur;
+    line[idx] = (cur + (line[(idx + 1) % period] as number)) * 0.5 * 0.996;
+    idx = (idx + 1) % period;
+  }
+  return buf;
+}
+
 /** The real engine: lazily opens its AudioContext on the first gesture-safe call. */
 export function createEngine(): SfxEngine {
   const ctxRef: { ctx?: AudioContext } = {};
@@ -149,12 +168,11 @@ export function createEngine(): SfxEngine {
     return true;
   };
 
-  /** Release a voice after its tail ends. */
-  const release = (ctx: AudioContext, at: number): void => {
-    const ms = Math.max(0, (at - ctx.currentTime) * 1000) + 120;
+  /** Release a voice after its tail ends: endsAt is the relative offset the caller passed (at + dur), never context time. */
+  const release = (ctx: AudioContext, endsAt: number): void => {
     setTimeout(() => {
       voices -= 1;
-    }, ms);
+    }, Math.max(0, endsAt * 1000) + 120);
   };
 
   /** Build the standard gain envelope: instant attack, exponential decay. */
@@ -252,31 +270,15 @@ export function createEngine(): SfxEngine {
     },
     pluck(o) {
       const ctx = bus();
-      if (!ctx || !claim(ctx) || !noiseBuf) return;
+      if (!ctx || !claim(ctx)) return;
       const dur = o.dur ?? 0.5;
       const at = o.at ?? 0;
       const t0 = ctx.currentTime + at;
       const src = ctx.createBufferSource();
-      src.buffer = noiseBuf;
-      const burst = ctx.createGain();
-      burst.gain.setValueAtTime(0.5, t0);
-      burst.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.012);
-      const delay = ctx.createDelay(0.05);
-      delay.delayTime.value = 1 / Math.max(60, o.freq);
-      const loop = ctx.createGain();
-      loop.gain.value = 0.965;
-      const damp = ctx.createBiquadFilter();
-      damp.type = "lowpass";
-      damp.frequency.value = 4200;
-      const out = env(ctx, at, dur, o.gain ?? 0.2);
-      src.connect(burst);
-      burst.connect(delay);
-      delay.connect(damp);
-      damp.connect(loop);
-      loop.connect(delay);
-      damp.connect(out);
+      src.buffer = renderPluck(ctx, o.freq, dur);
+      src.connect(env(ctx, at, dur, o.gain ?? 0.2));
       src.start(t0);
-      src.stop(t0 + 0.05);
+      src.stop(t0 + dur + 0.02);
       release(ctx, at + dur);
     },
     arp(o) {

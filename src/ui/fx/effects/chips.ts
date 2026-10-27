@@ -12,8 +12,8 @@ import { chipTexture, coinTexture, smokeTexture, sparkTexture } from "../texture
 /** The demo stack's chip colors, bottom-up — the classic casino ladder. */
 const CHIP_COLORS = [0xd63447, 0x2e86de, 0x1dd1a1, 0xf5c542, 0x9c88ff] as const;
 
-/** Spawn one chip image at a point, at a stack height, with a unique id. */
-function chipAt(ctx: FxContext, x: number, y: number, colorIndex: number): Phaser.GameObjects.Image {
+/** Spawn one chip image at a point, at a stack height, with a unique id — reaped at ttl (the sweep's backstop stands behind it). */
+function chipAt(ctx: FxContext, x: number, y: number, colorIndex: number, ttl: number): Phaser.GameObjects.Image {
   const r = ctx.layout().metrics.chipR;
   const color = CHIP_COLORS[colorIndex % CHIP_COLORS.length] as number;
   const id = fxId("chip");
@@ -21,6 +21,7 @@ function chipAt(ctx: FxContext, x: number, y: number, colorIndex: number): Phase
   img.setDisplaySize(r * 2, r * 2);
   img.setDepth(ctx.layer - 8);
   ctx.transient(img, id);
+  ctx.reap(img, id, ttl);
   return img;
 }
 
@@ -36,7 +37,7 @@ export const CHIP_EFFECTS: FxDef[] = [
     play: (ctx) => {
       const spot = betSpot(ctx);
       const r = ctx.layout().metrics.chipR;
-      const chip = chipAt(ctx, spot.x, spot.y - r * 4, 0);
+      const chip = chipAt(ctx, spot.x, spot.y - r * 4, 0, 900);
       ctx.scene.tweens.add({ targets: chip, y: spot.y, duration: 220, ease: "Bounce.easeOut" });
       ctx.scene.tweens.add({
         targets: chip,
@@ -61,7 +62,7 @@ export const CHIP_EFFECTS: FxDef[] = [
       const spot = betSpot(ctx);
       const r = ctx.layout().metrics.chipR;
       for (let i = 0; i < 5; i++) {
-        const chip = chipAt(ctx, spot.x + Phaser.Math.Between(-3, 3), spot.y - r * 6 - i * r * 0.5, i);
+        const chip = chipAt(ctx, spot.x + Phaser.Math.Between(-3, 3), spot.y - r * 6 - i * r * 0.5, i, 1600);
         ctx.scene.tweens.add({ targets: chip, y: spot.y - r * 0.55 - i * r * 0.5, duration: 240, delay: i * 130, ease: "Bounce.easeOut" });
         ctx.scene.time.delayedCall(i * 130, () => ctx.sfx.play("chip-place"));
       }
@@ -76,11 +77,12 @@ export const CHIP_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     events: ["bankroll"],
     play: (ctx, e) => {
-      void e;
+      const delta = e?.type === "bankroll" ? e.units - e.prev : 5;
+      if (delta <= 0) return; // pays only on gains — losses are the rake's, pushes are nobody's
       const from = dealerSpot(ctx);
       const to = betSpot(ctx);
       for (let i = 0; i < 5; i++) {
-        const chip = chipAt(ctx, from.x, from.y, i + 2);
+        const chip = chipAt(ctx, from.x, from.y, i + 2, 2400);
         ctx.scene.tweens.add({
           targets: chip,
           x: to.x + Phaser.Math.Between(-8, 8),
@@ -102,12 +104,13 @@ export const CHIP_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     events: ["bankroll"],
     play: (ctx, e) => {
-      void e;
+      const delta = e?.type === "bankroll" ? e.units - e.prev : -5;
+      if (delta >= 0) return; // rakes only on losses — wins are the cascade's
       const to = dealerSpot(ctx);
       const spot = betSpot(ctx);
       const r = ctx.layout().metrics.chipR;
       for (let i = 0; i < 3; i++) {
-        const chip = chipAt(ctx, spot.x, spot.y - i * r * 0.5, i);
+        const chip = chipAt(ctx, spot.x, spot.y - i * r * 0.5, i, 2200);
         ctx.scene.tweens.add({
           targets: chip,
           x: to.x,
@@ -130,7 +133,7 @@ export const CHIP_EFFECTS: FxDef[] = [
     events: ["manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
-      const chip = chipAt(ctx, spot.x - 26, spot.y - 8, 1);
+      const chip = chipAt(ctx, spot.x - 26, spot.y - 8, 1, 1200);
       ctx.scene.tweens.add({ targets: chip, x: spot.x, duration: 700, ease: "Bounce.easeOut" });
       ctx.sfx.play("push-bump");
     },
@@ -146,7 +149,7 @@ export const CHIP_EFFECTS: FxDef[] = [
       const spot = betSpot(ctx);
       const r = ctx.layout().metrics.chipR;
       const stack: Phaser.GameObjects.Image[] = [];
-      for (let i = 0; i < 3; i++) stack.push(chipAt(ctx, spot.x, spot.y - i * r * 0.5, i));
+      for (let i = 0; i < 3; i++) stack.push(chipAt(ctx, spot.x, spot.y - i * r * 0.5, i, 3800));
       for (const chip of stack) {
         const home = chip.x;
         ctx.scene.tweens.add({

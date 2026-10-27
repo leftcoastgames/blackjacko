@@ -118,6 +118,7 @@ export class FeltScene extends Phaser.Scene {
         setMode: (mode: ControlMode, legal?: ControlLegality) => driver?.promptGate(mode, legal),
         handles: (key: string) => this.controls?.handles(key) ?? false,
         layout: (l: TableLayout) => this.controls?.layout(l),
+        setUiSounds: (play) => this.controls?.setUiSounds(play),
         destroy: () => this.controls?.destroy(),
       };
       this.human = new HumanStrategy(this.bus, gated);
@@ -135,7 +136,7 @@ export class FeltScene extends Phaser.Scene {
       registerAllEffects(fx);
       fx.load();
       sfx.load();
-      const fxPort = tapPort(this.render, (e) => fx.handle(e), () => this.render?.dealerSprites().length ?? 0);
+      const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
       const wake = (): void => {
         sfx.resume();
         window.removeEventListener("pointerdown", wake);
@@ -144,6 +145,7 @@ export class FeltScene extends Phaser.Scene {
       window.addEventListener("pointerdown", wake);
       window.addEventListener("keydown", wake);
       mountDebugMenu({ fx, sfx });
+      this.controls?.setUiSounds((id: string) => sfx.play(id));
       driver = new RoundDriver({
         bus: this.bus,
         strategy: this.human,

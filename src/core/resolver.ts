@@ -91,6 +91,13 @@ export type RoundEvent =
   | { kind: 'decision'; line: number; action: Action }
   | { kind: 'line-created'; line: number; from: number }
   | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome }
+  | { kind: 'insurance-settled'; won: boolean; payout: number }
+  | { kind: 'dealer-busted'; total: number }
+  | { kind: 'peek' }
+  | { kind: 'peek-clean' }
+  | { kind: 'insurance-offered' }
+  | { kind: 'player-twenty-one'; line: number }
+  | { kind: 'dealer-blackjack' }
   | { kind: 'round-end'; result: RoundResult };
 
 export interface RoundEnv {
@@ -164,6 +171,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       rawTc: shoe.count.rawTrueCount(),
       playerCards: [p1, p2],
     };
+    emit({ kind: 'insurance-offered' });
     if (await strategy.insurance(insView)) {
       insuranceBet = betUnits / 2;
       atRisk += insuranceBet;
@@ -189,9 +197,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
   // --- peek (US hole card) ---
   if (isTenValue(up) || upIsAce) {
+    emit({ kind: 'peek' });
     if (dealerHasNatural) {
       exposeHole();
+      emit({ kind: 'dealer-blackjack' });
       if (insuranceBet > 0) net += insuranceBet * 2;
+      if (insuranceBet > 0) emit({ kind: 'insurance-settled', won: true, payout: insuranceBet * 2 });
       if (tally) tally.dealerNaturals++;
       if (tally && insuranceBet > 0) tally.insuranceWon++;
       if (isNatural([p1, p2])) {
@@ -211,7 +222,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       return finish(1);
     }
     // no dealer natural: taken insurance is lost; the hole card stays unknown
-    if (insuranceBet > 0) net -= insuranceBet;
+    if (insuranceBet > 0) {
+      net -= insuranceBet;
+      emit({ kind: 'insurance-settled', won: false, payout: 0 });
+    }
+    emit({ kind: 'peek-clean' });
   }
 
   // --- main line ---
@@ -337,6 +352,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           settleSp21Win(line, idx);
         } else if (t2.total === 21) {
           line.phase = 'standing';
+          emit({ kind: 'player-twenty-one', line: idx });
         }
         break;
       }
@@ -375,6 +391,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           }
         } else {
           line.phase = 'standing';
+          if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx });
         }
         break;
       }
@@ -412,7 +429,10 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       dt = handTotal(dealerCards);
     }
     const dealerTotal = dt.total;
-    if (tally && dealerTotal > 21) tally.dealerBusts++;
+    if (dealerTotal > 21) {
+      if (tally) tally.dealerBusts++;
+      emit({ kind: 'dealer-busted', total: dealerTotal });
+    }
     for (const [lineIdx, line] of lines.entries()) {
       if (line.phase !== 'standing') continue;
       const pt = handTotal(line.cards).total;

@@ -399,6 +399,7 @@ shake budget, and the demo factories all live behind it.
   - `setEnabled(id: string, on: boolean)` — Toggle one effect's live wiring; ambient effects stop when switched off.
   - `load()` — Load persisted overrides over the defaults; safe where storage is absent.
   - `save()` — Persist the enabled map; safe where storage is absent.
+  - `resetDefaults()` — Return every effect's arming to its code default — the operator's door back after a persisted drift.
   - `play(id: string, e?: FxEvent)` — Play one effect by id regardless of wiring — the debug menu's door.
   - `handle(e: FxEvent)` — Route one live event to every enabled, wired definition.
   - `panic()` — Destroy every transient and stop every ambient effect — the panic sweep.
@@ -407,17 +408,19 @@ shake budget, and the demo factories all live behind it.
   - `webgl()` — True when the renderer is WebGL — the camera filters' gate.
   - `demoCard(card?: number)` — Spawn one demo card at the pit's center, registered and transient.
   - `demoChips(n = 3)` — Spawn a demo chip stack at the bet spot: n chips, bottom-up, jittered.
-  - `transient(obj: FxObject, id?: string)` — Register a transient under its kit id (or a fresh one); returns the key.
+  - `transient(obj: FxObject, id?: string, ttl = TRANSIENT_TTL)` — Register a transient under its kit id (or a fresh one); ttl defaults to the sweep deadline, Infinity opts out (ambient-owned).
+  - `ensureSweeper()` — Start the one reaper interval — lazily, on first use: the constructor stays side-effect free.
+  - `sweepTransients()` — Reap every transient past its deadline — the backstop that nothing FX-spawned ever sticks.
   - `reap(obj: { destroy()` — Destroy a kit object after ms, unregistering it; 0 destroys immediately.
   - `reapNow(obj: { destroy()` — The reap's landing: one destroy, one unregister, one map delete.
 
 ## src/ui/fx/effects/cards.ts
 
 The card-effects batch — landing snaps, felt ripples, motion streaks, hole
-thunks, flip shine, burns, and the dealer upcard menace family. Each effect
-resolves its own target: live sprite when wired, demo card at the pit.
+thunks, burns, and the dealer upcard menace family. Each effect resolves its
+own target: live sprite when wired, demo card at the pit (menu only).
 
-- `dealTarget(ctx: FxContext, e?: FxEvent)` — The sprite a deal event just landed, or a fresh demo card at the pit.
+- `dealTarget(ctx: FxContext, e?: FxEvent)` — The sprite a deal event just landed; a demo card only when unwired (the menu's trigger) — live play never fabricates.
 - `landSnap(ctx: FxContext, img: Phaser.GameObjects.Image, heavy = false)` — Squash-and-stretch one landing card, with a micro camera drop.
 
 ## src/ui/fx/effects/chips.ts
@@ -426,7 +429,7 @@ The chip batch — the clink family's visuals: placement pops, stack ladders,
 payout cascades, loss rakes, push nudges, trembling stacks, and the bet
 spot's swirl. Demo stacks materialize at the live bet spot for review.
 
-- `chipAt(ctx: FxContext, x: number, y: number, colorIndex: number)` — Spawn one chip image at a point, at a stack height, with a unique id.
+- `chipAt(ctx: FxContext, x: number, y: number, colorIndex: number, ttl: number)` — Spawn one chip image at a point, at a stack height, with a unique id — reaped at ttl (the sweep's backstop stands behind it).
 
 ## src/ui/fx/effects/index.ts
 
@@ -440,7 +443,7 @@ but the order the debug menu and the catalog present the families in.
 
 The promo-chip batch — the wagered-chip lifecycle: beam drops, shockwaves,
 sigil holograms, burning stakes, shatter fountains, porcelain deaths, void
-stamps, quicksand, silence, scorch marks, mitosis, and the binary orbit.
+stamps, quicksand, scorch marks, mitosis, and the binary orbit.
 
 - `promoChip(ctx: FxContext, x: number, y: number, color = 0x9c27b0)` — One demo promo chip image at a point — the family's shared actor.
 
@@ -451,6 +454,7 @@ blackjack cascades, coin showers, odometers, streak fire and frost, and the
 dealer-bust glass. Wins are loud, losses quiet dignity, pushes a shrug.
 
 - `isWin(o: LineOutcome)` — True when the outcome pays the player — the celebration family's gate.
+- `makeLowbank()` — The low-bankroll watch: slow sub double-thumps while the felt worries — silent once the bankroll recovers.
 
 ## src/ui/fx/effects/sidebets.ts
 
@@ -463,13 +467,13 @@ flutter, Buster demolition, the wishing well, 21+3's kit, MTD's echo.
 ## src/ui/fx/effects/tension.ts
 
 The tension batch — the overlay family that sticks to the field: letterbox
-pressure, heartbeats, vignette breaths, the thermal count grade, the corner
-seismograph, dust motes, spotlight focus, camera creep, the cut-card banner.
+pressure, heartbeats, vignette breaths, the thermal count grade, dust motes,
+spotlight focus, and the cut-card banner.
 
 - `makeThermalGrade()` — The thermal grade: a persistent wash lerping with the true count.
-- `makeSeismograph()` — The count seismograph: a corner sparkline quivering per card revealed.
 - `makeHotShoe()` — The hot shoe: the stack glints like treasure when the count is rich.
 - `makeCutCardBanner()` — The cut-card banner: one-shot at the crossing, with its own edge detect.
+- `makeHeartbeat()` — The tension heartbeat: a subtle vignette breath and the double-thump, looping until the hand resolves — the bold split's score.
 
 ## src/ui/fx/helpers.ts
 
@@ -480,8 +484,8 @@ points. Creation flows through the render kit; lifetimes through reap.
 - `fxId(prefix: string)` — One unique kit id for a transient FX object.
 - `outcomeWord(o: LineOutcome)` — The outcome's display word and ink — the stamp and float vocabulary.
 - `spotOf(ctx: FxContext, e?: FxEvent)` — The effect's focal point: the live line's home, or the bet spot in demo mode.
-- `settleTargets(ctx: FxContext, e?: FxEvent)` — The live line's card sprites, or three demo cards at the pit when absent.
-- `dealerTargets(ctx: FxContext)` — The dealer's live card sprites, or two demo cards when the row is empty.
+- `settleTargets(ctx: FxContext, e?: FxEvent)` — The live line's card sprites; three demo cards only when unwired (the menu's trigger) — a live miss returns nothing.
+- `dealerTargets(ctx: FxContext, e?: FxEvent)` — The dealer's live card sprites; two demo cards only when unwired (the menu's trigger) — a live miss returns nothing.
 - `dealerSpot(ctx: FxContext)` — A center point of the dealer zone — menace halos and demolition anchors.
 - `shoeSpot(ctx: FxContext)` — The shoe's mouth — trails and glints launch from here.
 - `betSpot(ctx: FxContext)` — The bet circle's center — chips, stomps, and shockwaves call it home.
@@ -498,10 +502,9 @@ points. Creation flows through the render kit; lifetimes through reap.
 
 The render-port tap — a transparent wrapper that forwards every call
 untouched and, once each animation lands, emits the matching FX event.
-One heuristic: a player win over a four-plus-card dealer row = dealer bust.
+The dealer bust rides the engine's own event — exact, no heuristic.
 
-- `tapPort(inner: RenderPort, emit: FxEmit, dealerCount: ()` — Wrap one renderer: forward all, emit FX events as each animation lands.
-- `detectDealerBust(outcome: LineOutcome, dealerCards: number, alreadyFired: boolean)` — The dealer-bust heuristic: a player win over a fat dealer row, once a round.
+- `tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0)` — Wrap one renderer: forward all, emit FX events as each animation lands.
 
 ## src/ui/fx/textures.ts
 
@@ -686,6 +689,7 @@ gesture. The injected-engine seam keeps the whole library testable headless.
   - `sweepFilter(freq: number, ms: number)` — Pass-through filter sweep — the master lowpass bends for time dilation.
   - `load()` — Load persisted overrides; safe where storage is absent.
   - `save()` — Persist the enabled map and mute state; safe where storage is absent.
+  - `resetDefaults()` — Return every sound's arming to its code default — mute and volume ride untouched.
 
 ## src/ui/sfx/engine.ts
 
@@ -695,6 +699,7 @@ lowpass, compressor). Every arcade sound in the game composes from these.
 
 - `noteFreq(semi: number)` — A4 = 440; semitones up (or down) from it, 12 per octave.
 - `pentatonic(i: number, base = 0)` — Major-pentatonic degree i from A4 — the game's shared scale ladder.
+- `renderPluck(ctx: BaseAudioContext, freq: number, dur: number)` — Render one Karplus-Strong string into an offline buffer — the burst runs in plain JS, so no live feedback cycle ever enters the graph.
 - `createEngine()` — The real engine: lazily opens its AudioContext on the first gesture-safe call.
 
 ## src/ui/sfx/recipes.ts

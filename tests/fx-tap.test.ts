@@ -1,0 +1,90 @@
+/**
+ * The tap's delta law — the bankroll's memory starts at the table's truth, so
+ * the first hand's swing reads honest: a loss is negative from card one. The
+ * wrapper stays transparent: every call forwards, every animation lands first.
+ */
+import { describe, it, expect } from "vitest";
+import { tapPort } from "../src/ui/fx/tap.ts";
+import type { FxEvent } from "../src/ui/fx/types.ts";
+import type { RenderPort } from "../src/ui/round/driver.ts";
+
+/** A recording inner port: every forwarded call logged, every promise instant. */
+function recordingInner(): { port: RenderPort; calls: string[] } {
+  const calls: string[] = [];
+  const port: RenderPort = {
+    beginRound: () => calls.push("begin"),
+    dealCard: async () => {
+      calls.push("card");
+    },
+    revealHole: async () => {
+      calls.push("reveal");
+    },
+    createLine: async () => {
+      calls.push("line");
+    },
+    settleLine: async () => {
+      calls.push("settle");
+    },
+    insuranceSettled: () => calls.push("insurance"),
+    dealerBusted: () => calls.push("bust"),
+    peek: () => calls.push("peek"),
+    peekClean: () => calls.push("peek clean"),
+    insuranceOffered: () => calls.push("insurance offered"),
+    decision: (action) => calls.push(`decision ${action}`),
+    playerTwentyOne: () => calls.push("21"),
+    dealerBlackjack: () => calls.push("dealer bj"),
+    endRound: async () => {
+      calls.push("end");
+    },
+    burnCard: async () => {
+      calls.push("burn");
+    },
+    updateCounts: () => calls.push("counts"),
+    setBankroll: (units) => calls.push(`bankroll ${units}`),
+    cutFlow: async () => {
+      calls.push("cut");
+      return 39;
+    },
+    relayout: () => calls.push("relayout"),
+  };
+  return { port, calls };
+}
+
+/** Wire a tap over a recording inner, collecting every emitted FX event. */
+function wire(initial: number): { tap: RenderPort; events: FxEvent[] } {
+  const { port } = recordingInner();
+  const events: FxEvent[] = [];
+  return { tap: tapPort(port, (e) => events.push(e), initial), events };
+}
+
+describe("the tap's bankroll delta law", () => {
+  it("the first hand's delta is honest — the memory starts at the table's bankroll", async () => {
+    const t = wire(200);
+    await t.tap.setBankroll(199); // a first-hand loss
+    const bank = t.events.find((e): e is Extract<FxEvent, { type: "bankroll" }> => e.type === "bankroll");
+    expect(bank).toEqual({ type: "bankroll", units: 199, prev: 200 });
+  });
+
+  it("later hands swing from the last known bankroll", async () => {
+    const t = wire(200);
+    await t.tap.setBankroll(201);
+    await t.tap.setBankroll(203);
+    await t.tap.setBankroll(202);
+    const deltas = t.events
+      .filter((e): e is Extract<FxEvent, { type: "bankroll" }> => e.type === "bankroll")
+      .map((e) => e.units - e.prev);
+    expect(deltas).toEqual([1, 2, -1]);
+  });
+});
+
+describe("the wrapper's transparency", () => {
+  it("forwards every call untouched — the inner hears everything", async () => {
+    const { port, calls } = recordingInner();
+    const tap = tapPort(port, () => {}, 200);
+    await tap.settleLine(0, "win");
+    await tap.burnCard();
+    tap.updateCounts(1, 2, 3, 39);
+    tap.setBankroll(205);
+    expect(calls).toEqual(["settle", "burn", "counts", "bankroll 205"]);
+  });
+});

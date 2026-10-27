@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import type { FxDef } from "../types.ts";
 import type { LineOutcome } from "../../../core/resolver.ts";
-import { burst, desaturate, floatText, fxId, glowSpot, outcomeWord, ripple, settleTargets, spotOf, stampText } from "../helpers.ts";
+import { betSpot, burst, dealerTargets, desaturate, floatText, fxId, glowSpot, outcomeWord, ripple, settleTargets, spotOf, stampText } from "../helpers.ts";
 import { image, text } from "../../kit.ts";
 import { coinTexture, flameTexture, shardTexture, sparkTexture } from "../textures.ts";
 
@@ -15,8 +15,38 @@ function isWin(o: LineOutcome): boolean {
   return o === "win" || o === "blackjack" || o === "twenty-one" || o === "super-bonus";
 }
 
+/** The low-bankroll watch: slow sub double-thumps while the felt worries — silent once the bankroll recovers. */
+function makeLowbank(): FxDef {
+  let timer: Phaser.Time.TimerEvent | undefined;
+  return {
+    id: "lowbank-fx",
+    label: "Low bankroll watch",
+    category: "settle",
+    desc: "Below the worry line the felt breathes slow sub thumps for you — until the bankroll recovers.",
+    defaultEnabled: true,
+    events: ["bankroll"],
+    play: (ctx, e) => {
+      const units = e?.type === "bankroll" ? e.units : 200;
+      const low = units < 50;
+      if (!low) {
+        if (timer) timer.remove();
+        timer = undefined;
+        return;
+      }
+      if (timer) return;
+      const beat = (): void => ctx.sfx.play("lowbank-heartbeat");
+      beat();
+      timer = ctx.scene.time.addEvent({ delay: 1300, loop: true, callback: beat });
+    },
+    stop: (ctx) => {
+      void ctx;
+    },
+  };
+}
+
 /** The settlement batch: one effect per emotional register. */
 export const SETTLE_EFFECTS: FxDef[] = [
+  makeLowbank(),
   {
     id: "result-stamp",
     label: "Result stamp",
@@ -26,11 +56,92 @@ export const SETTLE_EFFECTS: FxDef[] = [
     events: ["settle"],
     play: (ctx, e) => {
       const o = e?.type === "settle" ? e.outcome : "win";
-      const { word, color } = outcomeWord(o);
+      const insured = e?.type === "settle" && e.insuranceWon;
+      let word: string;
+      let color: string;
+      if (insured && o === "lose") {
+        word = "INSURED";
+        color = "#ffd700";
+      } else if (insured && o === "push") {
+        word = "EVEN MONEY";
+        color = "#ffd700";
+      } else {
+        ({ word, color } = outcomeWord(o));
+      }
       const spot = spotOf(ctx, e);
       stampText(ctx, spot.x, spot.y, word, color);
       ctx.shake(0.003, 130);
     },
+  },
+  {
+    id: "insurance-settle-fx",
+    label: "Insurance settle",
+    category: "settle",
+    desc: "The hedge resolves: a gold two-to-one rise when it pays, a quiet grey sigh when it dies.",
+    defaultEnabled: true,
+    events: ["insurance"],
+    play: (ctx, e) => {
+      const won = e?.type === "insurance" ? e.won : true;
+      const spot = betSpot(ctx);
+      if (won) {
+        floatText(ctx, spot.x, spot.y - 30, "INSURANCE PAYS 2 TO 1", "#ffd700", -54, 1500);
+        burst(ctx, spot.x, spot.y, coinTexture(ctx.scene), { count: 12, speed: [80, 240], lifespan: 800, scale: [0.7, 0.2], gravityY: 420, angle: { min: 240, max: 300 }, blend: Phaser.BlendModes.NORMAL });
+        ctx.sfx.play("insurance-win");
+      } else {
+        floatText(ctx, spot.x, spot.y - 30, "insurance lost", "#aaaaaa", 42, 950);
+        ctx.sfx.play("insurance-lost");
+      }
+    },
+  },
+  {
+    id: "dealer-bj-fx",
+    label: "Dealer blackjack",
+    category: "settle",
+    desc: "The house turns a natural: a dark wash, the cards flare, the horror sting, the stamp.",
+    defaultEnabled: true,
+    events: ["dealer-bj"],
+    play: (ctx) => {
+      desaturate(ctx, 1400, 0.8);
+      for (const c of dealerTargets(ctx)) glowSpot(ctx, c.x, c.y, 1.4, 0xff3020, 700);
+      const spot = spotOf(ctx);
+      stampText(ctx, spot.x, spot.y - 20, "DEALER BLACKJACK", "#ff4444", 1500);
+      ctx.sfx.play("dealer-bj-sting");
+    },
+  },
+  {
+    id: "insurance-offer-fx",
+    label: "Insurance offered",
+    category: "settle",
+    desc: "The ace is showing: the dink-donk alert and a gold pulse at the circle.",
+    defaultEnabled: true,
+    events: ["insurance-offer"],
+    play: (ctx) => {
+      const spot = betSpot(ctx);
+      ripple(ctx, spot.x, spot.y, 1.6, 520, 0xffd700);
+      ctx.sfx.play("act-insurance");
+    },
+  },
+  {
+    id: "action-calls-fx",
+    label: "Action calls",
+    category: "settle",
+    desc: "Every decision answers: hit, stand, surrender, and the double's echo.",
+    defaultEnabled: true,
+    events: ["action"],
+    play: (ctx, e) => {
+      const a = e?.type === "action" ? e.action : "H";
+      const id = a === "H" ? "act-hit" : a === "S" ? "act-stand" : a === "R" ? "act-surrender" : a === "D" ? "act-double-echo" : undefined;
+      if (id) ctx.sfx.play(id);
+    },
+  },
+  {
+    id: "bet-lock-fx",
+    label: "Bet lock",
+    category: "settle",
+    desc: "The stake locks as the round begins: one stamping thunk.",
+    defaultEnabled: true,
+    events: ["round-start"],
+    play: (ctx) => ctx.sfx.play("act-bet-lock"),
   },
   {
     id: "win-hop",
@@ -69,7 +180,7 @@ export const SETTLE_EFFECTS: FxDef[] = [
         c.setTint(0x777777);
         ctx.scene.tweens.add({ targets: c, angle: c.angle + Phaser.Math.Between(4, 9), duration: 420, ease: "Quad.easeIn" });
       }
-      ctx.sfx.play("lose-muffled");
+      ctx.sfx.play(o === "surrender" ? "lose-wah" : "lose-muffled");
     },
   },
   {
@@ -204,32 +315,39 @@ export const SETTLE_EFFECTS: FxDef[] = [
     id: "dealer-bust-glass-fx",
     label: "Dealer bust — glass",
     category: "settle",
-    desc: "The house breaks: white flash, shard explosion, detuning bells, big shake.",
+    desc: "The house breaks: white flash, shards, a shockwave — a triumphant sting on top.",
     defaultEnabled: true,
-    events: ["settle"],
+    events: ["settle", "dealer-busted"],
     play: (ctx, e) => {
+      if (e && e.type === "dealer-busted") {
+        ctx.sfx.play("dealer-bust-glass"); // the first crack lands at the break itself
+        return;
+      }
       const isDealerBust = e?.type === "settle" ? e.dealerBust : true;
       if (!isDealerBust) return;
       const l = ctx.layout();
       const x = l.dealer.x + l.dealer.w / 2;
       const y = l.dealer.y + l.dealer.h / 2;
       ctx.scene.cameras.main.flash(140, 210, 240, 255);
-      ctx.shake(0.007, 300);
-      burst(ctx, x, y, shardTexture(ctx.scene), { count: 36, speed: [180, 520], lifespan: 900, scale: [1.1, 0.1], gravityY: 600, blend: Phaser.BlendModes.ADD });
+      ctx.shake(0.009, 380);
+      burst(ctx, x, y, shardTexture(ctx.scene), { count: 44, speed: [180, 560], lifespan: 900, scale: [1.1, 0.1], gravityY: 600, blend: Phaser.BlendModes.ADD });
+      ripple(ctx, x, y, 2.6, 620, 0xffffff);
       ctx.sfx.play("dealer-bust-glass-big");
+      ctx.scene.time.delayedCall(260, () => ctx.sfx.play("dealer-bust-triumph"));
     },
   },
   {
     id: "player-21-shield",
     label: "Player 21 golden sheen",
     category: "settle",
-    desc: "A 21 that cannot lose gets the gold sheen sweep and a shield ting.",
+    desc: "A 21 — drawn the hard way or automatic — gets the gold sheen sweep and a shield ting.",
     defaultEnabled: true,
-    events: ["settle"],
+    events: ["settle", "player-21"],
     play: (ctx, e) => {
+      const drawn = e?.type === "player-21";
       const o = e?.type === "settle" ? e.outcome : "twenty-one";
-      if (o !== "twenty-one" && o !== "super-bonus") return;
-      const cards = settleTargets(ctx, e);
+      if (!drawn && o !== "twenty-one" && o !== "super-bonus") return;
+      const cards = e?.type === "player-21" ? settleTargets(ctx, { type: "settle", line: e.line, outcome: "win", dealerBust: false }) : settleTargets(ctx, e);
       for (const [i, c] of cards.entries()) {
         ctx.scene.tweens.add({
           targets: c,
@@ -352,33 +470,11 @@ export const SETTLE_EFFECTS: FxDef[] = [
     },
   },
   {
-    id: "slow-mo-reveal",
-    label: "Micro slow-mo reveal",
-    category: "settle",
-    desc: "The hole flip in a big hand: a zoom pulse, a vignette breath, audio bending.",
-    defaultEnabled: true,
-    events: ["hole-revealed"],
-    play: (ctx) => {
-      const cam = ctx.scene.cameras.main;
-      const zoom = { z: 1 };
-      ctx.scene.tweens.add({
-        targets: zoom,
-        z: 1.05,
-        duration: 320,
-        yoyo: true,
-        ease: "Sine.easeInOut",
-        onUpdate: () => cam.setZoom(zoom.z),
-        onComplete: () => cam.setZoom(1),
-      });
-      ctx.sfx.play("slowmo-duck");
-    },
-  },
-  {
     id: "all-in-desaturate-fx",
     label: "All-in desaturation",
     category: "settle",
     desc: "Everything but the chips drains to grey, then floods back.",
-    defaultEnabled: true,
+    defaultEnabled: false, // the all-in moment is real only with a live wager — the chip board arms it (pieces 5-7)
     events: ["round-start"],
     play: (ctx) => {
       desaturate(ctx, 1600, 1);

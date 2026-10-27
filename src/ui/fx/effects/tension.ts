@@ -1,14 +1,18 @@
 /**
  * The tension batch — the overlay family that sticks to the field: letterbox
- * pressure, heartbeats, vignette breaths, the thermal count grade, the corner
- * seismograph, dust motes, spotlight focus, camera creep, the cut-card banner.
+ * pressure, heartbeats, vignette breaths, the thermal count grade, dust motes,
+ * spotlight focus, and the cut-card banner.
  */
 import Phaser from "phaser";
-import type { FxDef } from "../types.ts";
+import type { FxContext, FxDef } from "../types.ts";
+import { isTenValue } from "../../../core/card.ts";
 import { betSpot, burst, dealerSpot, fxId, ripple, shoeSpot, stampText, vignettePulse, wash } from "../helpers.ts";
-import { graphics, image } from "../../kit.ts";
+import { image } from "../../kit.ts";
 import { darkHoleTexture, barTexture, glowTexture, sparkTexture } from "../textures.ts";
 import { FX } from "../../../config.ts";
+
+/** The dealer-menace family's breath flag: one held breath per up card's draw window. */
+let menaceBreath = false;
 
 /** The thermal grade: a persistent wash lerping with the true count. */
 function makeThermalGrade(): FxDef {
@@ -30,7 +34,7 @@ function makeThermalGrade(): FxDef {
         overlay.setBlendMode(Phaser.BlendModes.ADD);
         overlay.setAlpha(0);
         overlay.setDepth(ctx.layer + 58);
-        ctx.transient(overlay, overlayId);
+        ctx.transient(overlay, overlayId, Infinity);
       }
       if (e && e.type === "counts") {
         const tc = e.tc;
@@ -50,63 +54,6 @@ function makeThermalGrade(): FxDef {
       const o = overlay;
       ctx.scene.tweens.add({ targets: o, alpha: 0, duration: 600, onComplete: () => ctx.reap(o, overlayId, 0) });
       overlay = undefined;
-    },
-  };
-}
-
-/** The count seismograph: a corner sparkline quivering per card revealed. */
-function makeSeismograph(): FxDef {
-  let g: Phaser.GameObjects.Graphics | undefined;
-  let gId = "";
-  const history: number[] = [];
-  return {
-    id: "count-seismograph",
-    label: "Count seismograph",
-    category: "tension",
-    desc: "A corner sparkline of the running count — the needle quivers on every card.",
-    defaultEnabled: true,
-    events: ["counts"],
-    play: (ctx, e) => {
-      if (!g || !g.active) {
-        gId = fxId("seismo");
-        g = graphics(ctx.scene, { id: gId, sr: "A running-count sparkline graph." });
-        g.setDepth(ctx.layer + 20);
-        ctx.transient(g, gId);
-      }
-      if (e && e.type === "counts") {
-        history.push(e.rc);
-        if (history.length > 41) history.shift();
-      } else {
-        history.length = 0;
-        for (let i = 0; i < 40; i++) history.push(Math.round(Math.sin(i / 3) * (2 + i / 12)));
-      }
-      const l = ctx.layout();
-      const w = l.countHud.w;
-      const h = l.countHud.h;
-      const x0 = l.countHud.x + w + 8;
-      const y0 = l.countHud.y - 4;
-      g.clear();
-      g.lineStyle(1, 0xffffff, 0.25);
-      g.strokeRect(x0, y0, w, h);
-      g.lineStyle(2, 0xeab308, 1);
-      g.beginPath();
-      const maxAbs = Math.max(4, ...history.map((v) => Math.abs(v)));
-      for (const [i, v] of history.entries()) {
-        const px = x0 + (i / 40) * w;
-        const py = y0 + h / 2 - (v / maxAbs) * (h / 2 - 2);
-        if (i === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      }
-      g.strokePath();
-      const last = history[history.length - 1] ?? 0;
-      const px = x0 + ((history.length - 1) / 40) * w;
-      const py = y0 + h / 2 - (last / maxAbs) * (h / 2 - 2);
-      g.fillStyle(last >= 0 ? 0x22c55e : 0xef4444, 1);
-      g.fillCircle(px, py, 2.5);
-    },
-    stop: (ctx) => {
-      if (g) ctx.reap(g, gId, 0);
-      g = undefined;
     },
   };
 }
@@ -137,7 +84,7 @@ function makeHotShoe(): FxDef {
         glow.setAlpha(0);
         glow.setDisplaySize(ctx.layout().shoe.w * 1.8, ctx.layout().shoe.h * 3);
         glow.setDepth(ctx.layer - 6);
-        ctx.transient(glow, glowId);
+        ctx.transient(glow, glowId, Infinity);
       }
       glow.setVisible(true);
       glow.setAlpha(0);
@@ -175,18 +122,53 @@ function makeCutCardBanner(): FxDef {
   };
 }
 
+/** The tension heartbeat: a subtle vignette breath and the double-thump, looping until the hand resolves — the bold split's score. */
+function makeHeartbeat(): FxDef {
+  let timer: Phaser.Time.TimerEvent | undefined;
+  const beat = (ctx: FxContext): void => {
+    ctx.sfx.play("heartbeat-tension");
+    vignettePulse(ctx, 1, 0.16, 850);
+  };
+  const stop = (ctx: FxContext): void => {
+    if (timer) timer.remove();
+    timer = undefined;
+  };
+  return {
+    id: "heartbeat-fx",
+    label: "Tension heartbeat",
+    category: "tension",
+    desc: "A subtle vignette breath with the double-thump, looping until the hand resolves — the bold split's score.",
+    defaultEnabled: true,
+    events: ["manual", "line-created", "settle", "round-end"],
+    play: (ctx, e) => {
+      if (e && (e.type === "settle" || e.type === "round-end")) {
+        stop(ctx);
+        return;
+      }
+      if (e && e.type === "line-created") {
+        const p = e.pair;
+        if (!p || !isTenValue(p[0] as number) || !isTenValue(p[1] as number)) return;
+      }
+      stop(ctx);
+      beat(ctx);
+      timer = ctx.scene.time.addEvent({ delay: 900, loop: true, callback: () => beat(ctx) });
+    },
+    stop: (ctx) => stop(ctx),
+  };
+}
+
 /** The tension batch: pressure, breath, and dread. */
 export const TENSION_EFFECTS: FxDef[] = [
   makeThermalGrade(),
-  makeSeismograph(),
   makeHotShoe(),
   makeCutCardBanner(),
+  makeHeartbeat(),
   {
     id: "letterbox-pressure",
     label: "Table-limit letterbox",
     category: "tension",
     desc: "Cinematic bars close in, the camera leans, the heartbeat starts.",
-    defaultEnabled: true,
+    defaultEnabled: false, // the camera law: never zoom or lean — disarmed by default, re-armable in the menu
     events: ["manual"],
     play: (ctx) => {
       const l = ctx.layout();
@@ -215,42 +197,6 @@ export const TENSION_EFFECTS: FxDef[] = [
           ctx.scene.tweens.add({ targets: b, alpha: 0, duration: 380, onComplete: () => ctx.reap(b, bid, 0) });
         }
       });
-    },
-  },
-  {
-    id: "heartbeat-fx",
-    label: "Tension heartbeat",
-    category: "tension",
-    desc: "The camera thumps twice, the vignette breathes — everything is at stake.",
-    defaultEnabled: true,
-    events: ["manual"],
-    play: (ctx) => {
-      const cam = ctx.scene.cameras.main;
-      const zoom = { z: 1 };
-      ctx.scene.tweens.add({
-        targets: zoom,
-        z: 1.014,
-        duration: 130,
-        yoyo: true,
-        repeat: 3,
-        ease: "Sine.easeInOut",
-        onUpdate: () => cam.setZoom(zoom.z),
-        onComplete: () => cam.setZoom(1),
-      });
-      vignettePulse(ctx, 3, 0.4, 1300);
-      ctx.sfx.play("heartbeat-tension");
-    },
-  },
-  {
-    id: "vignette-pulse-fx",
-    label: "Vignette pulse",
-    category: "tension",
-    desc: "The edges close in and release — the spotlight narrows with the stakes.",
-    defaultEnabled: true,
-    events: ["round-start"],
-    play: (ctx) => {
-      vignettePulse(ctx, 2, 0.35, 1100);
-      ctx.sfx.play("vignette-sub");
     },
   },
   {
@@ -311,25 +257,6 @@ export const TENSION_EFFECTS: FxDef[] = [
     },
   },
   {
-    id: "camera-creep",
-    label: "Camera creep",
-    category: "tension",
-    desc: "The view drifts imperceptibly toward the dealer's turn, then snaps back.",
-    defaultEnabled: true,
-    events: ["manual"],
-    play: (ctx) => {
-      const cam = ctx.scene.cameras.main;
-      const d = dealerSpot(ctx);
-      const l = ctx.layout();
-      cam.pan(d.x, d.y, 900, "Sine.easeInOut", false, () => {
-        ctx.scene.time.delayedCall(700, () => cam.pan(l.width / 2, l.height / 2, 500, "Cubic.easeOut"));
-      });
-      cam.zoomTo(1.04, 900, "Sine.easeInOut", false, () => {
-        ctx.scene.time.delayedCall(1200, () => cam.zoomTo(1, 500, "Cubic.easeOut"));
-      });
-    },
-  },
-  {
     id: "crowd-hush-fx",
     label: "Crowd hush",
     category: "tension",
@@ -368,8 +295,13 @@ export const TENSION_EFFECTS: FxDef[] = [
     events: ["deal"],
     play: (ctx, e) => {
       if (e && (e.type !== "deal" || e.dest !== "dealer")) return;
+      if (e && e.role === "up") menaceBreath = false; // a new up card opens a fresh bust window
       if (e && e.role !== "hit") return;
       ctx.sfx.play("dealer-draw-tick");
+      if (!menaceBreath) {
+        menaceBreath = true;
+        ctx.sfx.play("held-breath"); // the first draw opens the bust window — the room holds its air
+      }
       const d = dealerSpot(ctx);
       ripple(ctx, d.x, d.y, 1.1, 350, 0xffffff);
     },

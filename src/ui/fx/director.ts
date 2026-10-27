@@ -25,11 +25,18 @@ export interface FxDeps {
 /** The storage key every enabled-override map persists under. */
 const STORE_KEY = "bjfx.vfx";
 
+/** The default transient deadline (ms) — the sweep's backstop; nothing FX-spawned outlives it. */
+const TRANSIENT_TTL = 12000;
+
 /** One director: the registry, the live context, and the routing law. */
 export class EffectDirector {
   private defs: FxDef[] = [];
   private enabled = new Map<string, boolean>();
   private transients = new Map<string, FxObject>();
+  /** Deadline per transient id — the sweep's truth (absent for Infinity-registered ambients). */
+  private expiry = new Map<string, number>();
+  /** The reaper interval, started lazily on first use — the constructor stays side-effect free. */
+  private sweeper?: Phaser.Time.TimerEvent;
   private streak = 0;
   private lastShakeAt = 0;
   private lastShakeIntensity = 0;
@@ -52,7 +59,7 @@ export class EffectDirector {
       webgl: () => self.webgl(),
       demoCard: (card?: number) => self.demoCard(card),
       demoChips: (n?: number) => self.demoChips(n),
-      transient: (obj: FxObject, id?: string) => self.transient(obj, id),
+      transient: (obj: FxObject, id?: string, ttl?: number) => self.transient(obj, id, ttl),
       reap: (obj: { destroy(): void }, id: string, ms: number) => self.reap(obj, id, ms),
     };
   }
@@ -110,8 +117,15 @@ export class EffectDirector {
     }
   }
 
+  /** Return every effect's arming to its code default — the operator's door back after a persisted drift. */
+  resetDefaults(): void {
+    for (const def of this.defs) this.enabled.set(def.id, def.defaultEnabled);
+    this.save();
+  }
+
   /** Play one effect by id regardless of wiring — the debug menu's door. */
   play(id: string, e?: FxEvent): void {
+    this.ensureSweeper();
     const def = this.byId(id);
     if (!def) return;
     try {
@@ -123,6 +137,7 @@ export class EffectDirector {
 
   /** Route one live event to every enabled, wired definition. */
   handle(e: FxEvent): void {
+    this.ensureSweeper();
     if (e.type === "settle") this.trackStreak(e.outcome);
     for (const def of this.defs) {
       if (!this.enabled.get(def.id)) continue;
@@ -141,6 +156,7 @@ export class EffectDirector {
       destroy(this.deps.scene, obj as Parameters<typeof destroy>[1], id);
       this.transients.delete(id);
     }
+    this.expiry.clear();
     for (const def of this.defs) {
       try {
         def.stop?.(this.ctx);
@@ -181,7 +197,7 @@ export class EffectDirector {
     const id = `fx-demo-card-${++this.uid}`;
     const img = cardSprite(this.deps.scene, this.deps.deck(), card ?? 31, box, { id, debug: false });
     img.setDepth(FX.layer - 10);
-    this.transient(img, id);
+    this.transient(img, id, 4000);
     return img;
   }
 
@@ -198,17 +214,37 @@ export class EffectDirector {
       const img = image(this.deps.scene, chipTexture(this.deps.scene, colors[i % colors.length] as number), cx + Phaser.Math.Between(-3, 3), cy - r * 0.55 - i * r * 0.5, { id, sr: "A demo casino chip." });
       img.setDisplaySize(r * 2, r * 2);
       img.setDepth(FX.layer - 8);
-      this.transient(img, id);
+      this.transient(img, id, 4000);
       out.push(img);
     }
     return out;
   }
 
-  /** Register a transient under its kit id (or a fresh one); returns the key. */
-  private transient(obj: FxObject, id?: string): string {
+  /** Register a transient under its kit id (or a fresh one); ttl defaults to the sweep deadline, Infinity opts out (ambient-owned). */
+  private transient(obj: FxObject, id?: string, ttl = TRANSIENT_TTL): string {
     const key = id ?? `fx-t-${++this.uid}`;
     this.transients.set(key, obj);
+    if (Number.isFinite(ttl)) this.expiry.set(key, performance.now() + ttl);
     return key;
+  }
+
+  /** Start the one reaper interval — lazily, on first use: the constructor stays side-effect free. */
+  private ensureSweeper(): void {
+    if (this.sweeper || !this.deps.scene.time) return;
+    this.sweeper = this.deps.scene.time.addEvent({ delay: 2000, loop: true, callback: () => this.sweepTransients() });
+  }
+
+  /** Reap every transient past its deadline — the backstop that nothing FX-spawned ever sticks. */
+  private sweepTransients(): void {
+    const now = performance.now();
+    for (const [id, at] of [...this.expiry]) {
+      if (at > now) continue;
+      const obj = this.transients.get(id);
+      this.expiry.delete(id);
+      if (!obj) continue;
+      this.transients.delete(id);
+      destroy(this.deps.scene, obj as Parameters<typeof destroy>[1], id);
+    }
   }
 
   /** Destroy a kit object after ms, unregistering it; 0 destroys immediately. */
@@ -224,6 +260,7 @@ export class EffectDirector {
   private reapNow(obj: { destroy(): void }, id: string): void {
     if (this.transients.has(id)) {
       this.transients.delete(id);
+      this.expiry.delete(id);
       destroy(this.deps.scene, obj as Parameters<typeof destroy>[1], id);
     } else {
       obj.destroy();

@@ -46,11 +46,12 @@ export function spotOf(ctx: FxContext, e?: FxEvent): { x: number; y: number } {
   return { x: p.x + p.w / 2, y: p.y + p.h / 2 };
 }
 
-/** The live line's card sprites, or three demo cards at the pit when absent. */
+/** The live line's card sprites; three demo cards only when unwired (the menu's trigger) — a live miss returns nothing. */
 export function settleTargets(ctx: FxContext, e?: FxEvent): Phaser.GameObjects.Image[] {
   if (e && e.type === "settle") {
     const live = ctx.lineSprites(e.line);
     if (live.length > 0) return live;
+    return []; // a live settle without its sprites fabricates nothing
   }
   const l = ctx.layout();
   const box = { x: l.pit.x + l.pit.w / 2 - l.metrics.cardW * 2, y: l.pit.y + l.pit.h / 2 - l.metrics.cardH / 2, w: l.metrics.cardW, h: l.metrics.cardH };
@@ -60,15 +61,17 @@ export function settleTargets(ctx: FxContext, e?: FxEvent): Phaser.GameObjects.I
     const card = cardSprite(ctx.scene, ctx.deck(), 4 + i * 9, { x: box.x + i * (l.metrics.cardW + 8), y: box.y, w: box.w, h: box.h }, { id: did, debug: false });
     card.setDepth(ctx.layer - 10);
     ctx.transient(card, did);
+    ctx.reap(card, did, 4000);
     out.push(card);
   }
   return out;
 }
 
-/** The dealer's live card sprites, or two demo cards when the row is empty. */
-export function dealerTargets(ctx: FxContext): Phaser.GameObjects.Image[] {
+/** The dealer's live card sprites; two demo cards only when unwired (the menu's trigger) — a live miss returns nothing. */
+export function dealerTargets(ctx: FxContext, e?: FxEvent): Phaser.GameObjects.Image[] {
   const live = ctx.dealerSprites();
   if (live.length > 0) return live;
+  if (e) return []; // a live event without dealer sprites fabricates nothing
   const l = ctx.layout();
   const out: Phaser.GameObjects.Image[] = [];
   for (let i = 0; i < 2; i++) {
@@ -76,6 +79,7 @@ export function dealerTargets(ctx: FxContext): Phaser.GameObjects.Image[] {
     const card = cardSprite(ctx.scene, ctx.deck(), 20 + i * 8, { x: l.dealer.x + l.dealer.w / 2 - l.metrics.cardW + i * (l.metrics.cardW + 10), y: l.dealer.y + l.dealer.h / 2 - l.metrics.cardH / 2, w: l.metrics.cardW, h: l.metrics.cardH }, { id: did, debug: false });
     card.setDepth(ctx.layer - 10);
     ctx.transient(card, did);
+    ctx.reap(card, did, 4000);
     out.push(card);
   }
   return out;

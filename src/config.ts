@@ -139,3 +139,27 @@ export const FX = {
   volume: 0.8,
 } as const;
 
+/** The physical chip system (effects-testing branch): geometry, flight, and fidget tunables. */
+export const CHIPS = {
+  /** the chip face radius vs the shared card width — the one size dial */
+  rFrac: 0.21,
+  /** the side band's height vs the face radius — the cylinder's depth */
+  bandFrac: 0.44,
+  /** the texture bakery's supersampling factor — vector art stays crisp when scaled */
+  bakeScale: 2,
+  /** the resting chip band: above every card, below the FX layer */
+  depth: 150,
+  /** the dragged stack rides here — above every resting chip, below FX stamps */
+  dragDepth: 192,
+  /** payout/loss flights (ms) — the top-center commute */
+  flyMs: 560,
+  /** per-chip stagger inside a flight or stack build (ms) */
+  stagger: 55,
+  /** the riffle fidget: half-stack spread (face radii), per-chip slot (ms), settle (ms) */
+  riffle: { spread: 2.1, step: 52, settle: 150 },
+  /** the tray's slot grid: columns and the base inset vs the tray's short side */
+  tray: { cols: 3, insetFrac: 0.08, rowLeadFrac: 0.14 },
+  /** the default chip art scale — the debug menu's slider breathes around it */
+  scale: 1,
+} as const;
+

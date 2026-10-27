@@ -355,7 +355,7 @@ center, losses flying off, the deal-time color-up, and make-change.
 
 - **class ChipBoard** — One board owns every stack; the felt asks it for wagers and settle flights.
   - `geom()` — The live chip geometry — the one dial every sprite and slot reads.
-  - `seed(amount: number)` — Seed the buy-in as a playable rack: one high chip, the rest in felt-sized change.
+  - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
   - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
@@ -373,7 +373,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
-  - `restackTray()` — Re-place every tray stack onto its slot — resize and reseed share this.
+  - `restackTray()` — Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails.
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
   - `winningsAnchor(line: number, index: number)` — The winnings parking spot: the next free slot to the circle's left — payouts queue up.
   - `insuranceAnchor()` — The insurance hedge's home: one stack-width to the circle's right.
@@ -386,10 +386,10 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the bet circle first, then the tray, else fly home.
   - `cancelDrag(handle: DragHandle)` — A nowhere-drop: the held chips fold back into the tray's like stacks.
-  - `flyBase(stack: ChipStack, x: number, y: number, ms = 200)` — Tween a whole stack's base from here to there; resolves on landing.
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
   - `prepareDeal()` — The driver's wager provider: color up, re-bet, and hand back the stake.
   - `autoRebet(amount: number)` — Withdraw the last bet from the tray and stand it on the circle.
+  - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max.
   - `withdraw(amount: number)` — Pull chips worth exactly the amount from the tray, breaking big chips as needed.
   - `largestAffordable(rest: number)` — The largest denomination at or under the rest that the tray actually holds.
   - `smallestBreakable(rest: number)` — The smallest tray denomination strictly over the rest that breaks evenly — the pink never does.
@@ -397,6 +397,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakChip(denom: number)` — Break one big chip into its best change below it, right where it stood.
   - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
+  - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
   - `beginRound()` — A round begins: the felt is already locked by prepareDeal.
   - `onDouble(line: number)` — The player doubles: the stake duplicates to the circle's left.
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.

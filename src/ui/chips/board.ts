@@ -71,11 +71,10 @@ export class ChipBoard implements ChipMenuApi {
     return chipGeom(this.deps.layout().metrics.cardW, this.artScale);
   }
 
-  /** Seed the buy-in as a playable rack: one high chip, the rest in felt-sized change. */
+  /** Seed the buy-in as the house rack: all $5 reds from top center. */
   seed(amount: number): void {
-    const big = amount >= 100 ? 100 : 0;
-    const rack = big > 0 ? [big, ...breakdown(amount - big, big)] : breakdown(amount);
-    for (const value of rack) this.spawnTrayChip(value, this.topCenter());
+    const fives = Math.max(0, Math.floor(amount / 5));
+    for (let i = 0; i < fives; i++) this.spawnTrayChip(5, this.topCenter());
   }
 
   // --- the money view ---
@@ -255,10 +254,19 @@ export class ChipBoard implements ChipMenuApi {
     for (const chip of chips) this.absorbChipIntoTray(chip);
   }
 
-  /** Re-place every tray stack onto its slot — resize and reseed share this. */
+  /** Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails. */
   private restackTray(): void {
     const slots = this.traySlots();
+    const tray = this.deps.layout().chipTray;
+    const g = this.geom();
     for (const stack of this.trayStacks()) {
+      if (stack.slot < 0) {
+        stack.setBase(
+          Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, stack.baseX)),
+          Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, stack.baseY)),
+        );
+        continue;
+      }
       const p = (slots[Math.min(Math.max(stack.slot, 0), slots.length - 1)] ?? { x: stack.baseX, y: stack.baseY }) as {
         x: number;
         y: number;
@@ -420,18 +428,13 @@ export class ChipBoard implements ChipMenuApi {
         void this.absorbInto(target, chips);
         return;
       }
-      // a free drop: the held pile becomes a tray stack, base clamped inside
-      drag.slot = this.freeSlot();
-      const slots = this.traySlots();
-      const p = (slots[Math.min(drag.slot, slots.length - 1)] ?? { x: drag.baseX, y: drag.baseY }) as {
-        x: number;
-        y: number;
-      };
+      // a free drop: the held pile stands right where it lands, clamped inside — no slot law
+      drag.slot = -1;
       const snapX = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, px));
       const snapY = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, py));
       drag.setBase(snapX, snapY);
       drag.setZone("tray");
-      void this.flyBase(drag, p.x, p.y);
+      drag.sync();
       return;
     }
     this.cancelDrag(handle);
@@ -443,24 +446,6 @@ export class ChipBoard implements ChipMenuApi {
     const chips = drag.takeAll();
     this.retire(drag);
     this.absorbChipsIntoTray(chips);
-  }
-
-  /** Tween a whole stack's base from here to there; resolves on landing. */
-  private flyBase(stack: ChipStack, x: number, y: number, ms = 200): Promise<void> {
-    return new Promise((resolve) => {
-      this.deps.scene.tweens.add({
-        targets: stack,
-        baseX: x,
-        baseY: y,
-        duration: ms,
-        ease: "Quad.easeOut",
-        onUpdate: () => stack.sync(),
-        onComplete: () => {
-          stack.setBase(x, y);
-          resolve();
-        },
-      });
-    });
   }
 
   /** Force-release any live drag (the deal button or a lock demands the felt). */
@@ -506,17 +491,14 @@ export class ChipBoard implements ChipMenuApi {
     }
     const bet = this.betStack(0);
     if (!bet || bet.empty) return null;
+    if (bet.value > TONYS.max) this.trimBetTo(TONYS.max);
     const wager = bet.value;
-    if (wager > TONYS.max) {
-      this.deps.announce(`Table maximum is ${formatMoney(TONYS.max)} — trim the bet (right-click a chip to break it).`);
-      return null;
-    }
     if (wager < TONYS.min) {
       this.deps.announce(`Table minimum is ${formatMoney(TONYS.min)}.`);
       return null;
     }
     this.lastBet = wager;
-    void this.colorUpTable();
+    void this.colorUpBets();
     this.roundLocked = true;
     this.deps.sfx.play("act-bet-lock");
     return wager;
@@ -542,6 +524,33 @@ export class ChipBoard implements ChipMenuApi {
     }
     this.deps.announce(`Same bet — ${formatMoney(amount)}.`);
     this.deps.sfx.play("chip-stack-ladder");
+  }
+
+  /** Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max. */
+  private trimBetTo(max: number): void {
+    const bet = this.betStack(0);
+    if (!bet) return;
+    const popped: Chip[] = [];
+    while (bet.value > max + 1e-9 && bet.count > 0) {
+      const chip = bet.takeTop();
+      if (!chip) break;
+      popped.push(chip);
+    }
+    this.absorbChipsIntoTray(popped);
+    const deficit = Math.round((max - bet.value) * 2) / 2;
+    if (deficit > 0) {
+      const refill = this.withdraw(deficit);
+      for (const chip of refill ?? []) {
+        const pos = { x: chip.img.x, y: chip.img.y };
+        bet.addChips([chip]);
+        chip.ox = pos.x - bet.baseX;
+        chip.oy = pos.y - bet.baseY;
+      }
+      bet.sync();
+      for (const [i, chip] of bet.chips.entries()) void this.absorbChip(bet, chip, i * CHIPS.stagger);
+    }
+    this.deps.announce(`Bet trimmed to the table maximum — ${formatMoney(bet.value)}.`);
+    this.deps.sfx.play("chip-place");
   }
 
   // --- the withdraw solver (with make-change) ---
@@ -674,6 +683,11 @@ export class ChipBoard implements ChipMenuApi {
   colorUpTable(): Promise<void> {
     const jobs = [...this.betStacks(), ...this.trayStacks()].map((s) => this.colorUpStack(s));
     return Promise.all(jobs).then(() => this.restackTray());
+  }
+
+  /** The deal-time rule: only the chips riding the bet color up — the rack keeps its shape. */
+  private colorUpBets(): Promise<void> {
+    return Promise.all(this.betStacks().map((s): Promise<void> => this.colorUpStack(s))).then(() => undefined);
   }
 
   // --- the round flow (the port's calls land here) ---

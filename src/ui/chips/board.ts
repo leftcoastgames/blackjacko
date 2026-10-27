@@ -56,7 +56,7 @@ export class ChipBoard implements ChipMenuApi {
   /** Build the board around its dependencies; nothing spawns until seed. */
   constructor(private readonly deps: ChipBoardDeps) {
     this.dragger = new ChipDragger(deps.scene, {
-      locked: () => this.roundLocked || !this.inputOn,
+      locked: () => !this.inputOn,
       tryGrab: (x, y) => this.tryGrab(x, y),
       dropDrag: (h, x, y) => this.dropDrag(h, x, y),
       cancelDrag: (h) => this.cancelDrag(h),
@@ -399,6 +399,8 @@ export class ChipBoard implements ChipMenuApi {
     const stack = this.pickStack(px, py);
     const top = stack?.chips[stack.chips.length - 1];
     if (!stack || !top) return;
+    // mid-hand: the at-risk money freezes — only the rack and parked winnings break
+    if (this.roundLocked && stack.zone !== "tray" && stack.zone !== "winnings") return;
     if (!breaksEvenly(top.denom)) {
       this.deps.announce("No change for the pink snapper.");
       return;
@@ -537,8 +539,7 @@ export class ChipBoard implements ChipMenuApi {
       if (stack === main) continue;
       const chips = stack.takeAll();
       this.retire(stack);
-      if (main) void this.absorbInto(main, chips, false);
-      else this.absorbChipsIntoTray(chips);
+      this.absorbChipsIntoTray(chips);
     }
     if (!main || main.empty) {
       if (this.lastBet > 0) {
@@ -563,7 +564,6 @@ export class ChipBoard implements ChipMenuApi {
     }
     this.lastBet = wager;
     void this.colorUpBets();
-    this.roundLocked = true;
     this.deps.sfx.play("act-bet-lock");
     return wager;
   }
@@ -756,7 +756,7 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- the round flow (the port's calls land here) ---
 
-  /** A round begins: the felt is already locked by prepareDeal. */
+  /** A round begins: the money locks as the cards start flying. */
   beginRound(): void {
     this.roundLocked = true;
   }

@@ -1,0 +1,118 @@
+/**
+ * The chip table's pure law: the ten denominations with their casino colors,
+ * the minimal-breakdown (color-up) solver, the splittable-loss solver, and
+ * money formatting — no engine, no DOM, shared by felt and tests alike.
+ */
+
+/** One denomination's identity: value in dollars, felt colors, face label. */
+export interface DenomDef {
+  value: number;
+  name: string;
+  /** the body fill as a #rrggbb string — canvas ink, not a Phaser number */
+  body: string;
+  /** the edge-spot ink — the band's alternating blocks */
+  spot: string;
+  /** the face's text and ring ink */
+  ink: string;
+  /** the darker rim used for strokes and the bottom bulge's shade */
+  rim: string;
+}
+
+/** The house ladder, low to high: white through gold (the user's ten). */
+export const DENOMS: readonly DenomDef[] = [
+  { value: 1, name: "white", body: "#f2f3ef", spot: "#3d5a80", ink: "#232733", rim: "#b9bdb4" },
+  { value: 2.5, name: "pink", body: "#f2a3c0", spot: "#8c2f56", ink: "#5c1f38", rim: "#c86e92" },
+  { value: 5, name: "red", body: "#c8382d", spot: "#f5e9d7", ink: "#f5e9d7", rim: "#8e231c" },
+  { value: 25, name: "green", body: "#2e7d4f", spot: "#eef5ea", ink: "#eef5ea", rim: "#1d5434" },
+  { value: 100, name: "black", body: "#26262b", spot: "#e8e8ea", ink: "#e8e8ea", rim: "#101013" },
+  { value: 500, name: "purple", body: "#7b3fa0", spot: "#f0e6f7", ink: "#f0e6f7", rim: "#54276e" },
+  { value: 1000, name: "orange", body: "#e8862e", spot: "#2b2013", ink: "#2b2013", rim: "#a85a1a" },
+  { value: 2500, name: "blue", body: "#2b62c9", spot: "#eaf0ff", ink: "#eaf0ff", rim: "#1a3d85" },
+  { value: 5000, name: "silver", body: "#c6ccd4", spot: "#3a4048", ink: "#2f343b", rim: "#8f97a1" },
+  { value: 10000, name: "gold", body: "#e9b83c", spot: "#4d3608", ink: "#4d3608", rim: "#a8801f" },
+] as const;
+
+/** The ladder high-first — the breakdown solver's working order. */
+const LADDER: readonly number[] = [...DENOMS].map((d) => d.value).sort((a, b) => b - a);
+
+/** Snap a float onto the half-dollar grid — every denomination is a multiple of 0.5. */
+function snap(v: number): number {
+  return Math.round(v * 2) / 2;
+}
+
+/** True when two half-grid money values carry the same value. */
+export function sameMoney(a: number, b: number): boolean {
+  return snap(a) === snap(b);
+}
+
+/** One denomination's definition by value; the $1 white is the never-miss floor. */
+export function denomOf(value: number): DenomDef {
+  for (const d of DENOMS) if (sameMoney(d.value, value)) return d;
+  return DENOMS[0] as DenomDef;
+}
+
+/** Format dollars for readouts, captions, and chip faces: $2.50, $1,250, $10,000. */
+export function formatMoney(v: number): string {
+  const s = snap(v);
+  const whole = Math.floor(s);
+  const frac = Math.round((s - whole) * 100);
+  const wholeStr = whole.toLocaleString("en-US");
+  return frac === 0 ? `$${wholeStr}` : `$${wholeStr}.${String(frac).padStart(2, "0")}`;
+}
+
+/** Sum a list of denomination values. */
+export function sumChips(values: readonly number[]): number {
+  return snap(values.reduce((acc, v) => acc + v, 0));
+}
+
+/** The color-up solver: the fewest chips summing to the amount — pinks serve halves, whole dollars stay whole. */
+export function breakdown(amount: number, capBelow?: number): number[] {
+  const v = snap(amount);
+  const cap = capBelow === undefined ? Number.POSITIVE_INFINITY : snap(capBelow);
+  const allowed = LADDER.filter((d) => d < cap);
+  const half = v - Math.floor(v) >= 0.5;
+  const pink = half && v >= 2.5 && allowed.includes(2.5);
+  const out: number[] = [];
+  // a payable half opens with the pink; an unpayable one rounds up a dollar
+  let rest = pink ? snap(v - 2.5) : half ? Math.floor(v) + 1 : v;
+  for (const d of allowed) {
+    if (d === 2.5) continue;
+    while (rest >= d - 1e-9) {
+      out.push(d);
+      rest = snap(rest - d);
+    }
+  }
+  if (pink) out.push(2.5);
+  if (rest > 1e-9) out.push(1);
+  return out;
+}
+
+/** True when an amount can be paid exactly by the whole ladder (no rounding). */
+export function exactChange(amount: number): boolean {
+  return sumChips(breakdown(amount)) === snap(amount);
+}
+
+/** True when one chip of this value breaks into exact smaller change — pinks never do. */
+export function breaksEvenly(value: number): boolean {
+  return sumChips(breakdown(value, value)) === value;
+}
+
+/** The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue). */
+export function splittable(total: number, lost: number): { kept: number[]; lostChips: number[] } {
+  const t = snap(total);
+  const l = snap(Math.min(Math.max(lost, 0), t));
+  const kept = breakdown(t - l);
+  const lostChips = breakdown(l);
+  if (!sameMoney(sumChips(kept) + sumChips(lostChips), t)) {
+    // unreachable on the half-grid, but the solver never lies about money
+    return { kept: breakdown(t), lostChips: [] };
+  }
+  return { kept, lostChips };
+}
+
+/** Count each denomination in a chip list: a value→count map on the half grid. */
+export function tallyChips(values: readonly number[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const v of values) out.set(snap(v), (out.get(snap(v)) ?? 0) + 1);
+  return out;
+}

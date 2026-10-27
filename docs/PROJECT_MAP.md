@@ -333,6 +333,37 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `deckStack(…)` — Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top.
 - `shoeRow(…)` — Create the horizontal shoe row: planted at the window-side edge, running toward the pit, the tail planted.
 
+## src/ui/chips/art.ts
+
+The chip art bakery — one baked texture per denomination, drawn as the
+classic vector cylinder: circle face, striped band, half-circle bulge;
+stacked chips tile perfectly because the bulge is the face's lower half.
+
+- `chipGeom(cardW: number, scale = 1)` — Solve the chip geometry from the shared card width and the operator's scale dial.
+- `bandOf(r: number)` — The band's baked height at the bakery's fixed resolution.
+- `chipKey(value: number)` — The texture key for one denomination — stable across the whole session.
+- `wallPath(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, band: number)` — Draw the side wall: the band rect closed by the bottom half-circle bulge.
+- `paintFace(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, value: number)` — Draw one denomination's face: rings, dash print, money, and metal gleams.
+- `bakeChip(scene: Phaser.Scene, value: number)` — Bake one denomination's cylinder; safe to call repeatedly — one texture per key.
+- `bakeAllChips(scene: Phaser.Scene)` — Bake every denomination once — the felt calls this before the first chip spawns.
+
+## src/ui/chips/defs.ts
+
+The chip table's pure law: the ten denominations with their casino colors,
+the minimal-breakdown (color-up) solver, the splittable-loss solver, and
+money formatting — no engine, no DOM, shared by felt and tests alike.
+
+- `snap(v: number)` — Snap a float onto the half-dollar grid — every denomination is a multiple of 0.5.
+- `sameMoney(a: number, b: number)` — True when two half-grid money values carry the same value.
+- `denomOf(value: number)` — One denomination's definition by value; the $1 white is the never-miss floor.
+- `formatMoney(v: number)` — Format dollars for readouts, captions, and chip faces: $2.50, $1,250, $10,000.
+- `sumChips(values: readonly number[])` — Sum a list of denomination values.
+- `breakdown(amount: number, capBelow?: number)` — The color-up solver: the fewest chips summing to the amount — pinks serve halves, whole dollars stay whole.
+- `exactChange(amount: number)` — True when an amount can be paid exactly by the whole ladder (no rounding).
+- `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — pinks never do.
+- `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
+- `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
+
 ## src/ui/debug/menu.ts
 
 The effects debug menu — a DOM cockpit over both directors: every effect

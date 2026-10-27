@@ -32,8 +32,13 @@ export const DENOMS: readonly DenomDef[] = [
   { value: 10000, name: "gold", body: "#e9b83c", spot: "#4d3608", ink: "#4d3608", rim: "#a8801f" },
 ] as const;
 
-/** The ladder high-first — the breakdown solver's working order. */
-const LADDER: readonly number[] = [...DENOMS].map((d) => d.value).sort((a, b) => b - a);
+/** The ladder high-first — the breakdown solver's working order, the piece at its end. */
+const LADDER: readonly number[] = [...DENOMS.map((d) => d.value), 0.5].sort((a, b) => b - a);
+
+/** True when a value is the half-dollar piece — the money below the white. */
+export function isPiece(value: number): boolean {
+  return sameMoney(value, 0.5);
+}
 
 /** Snap a float onto the half-dollar grid — every denomination is a multiple of 0.5. */
 function snap(v: number): number {
@@ -65,25 +70,19 @@ export function sumChips(values: readonly number[]): number {
   return snap(values.reduce((acc, v) => acc + v, 0));
 }
 
-/** The color-up solver: the fewest chips summing to the amount — pinks serve halves, whole dollars stay whole. */
+/** The color-up solver: the fewest chips summing to the amount — the half-dollar piece ends the ladder. */
 export function breakdown(amount: number, capBelow?: number): number[] {
   const v = snap(amount);
   const cap = capBelow === undefined ? Number.POSITIVE_INFINITY : snap(capBelow);
   const allowed = LADDER.filter((d) => d < cap);
-  const half = v - Math.floor(v) >= 0.5;
-  const pink = half && v >= 2.5 && allowed.includes(2.5);
   const out: number[] = [];
-  // a payable half opens with the pink; an unpayable one rounds up a dollar
-  let rest = pink ? snap(v - 2.5) : half ? Math.floor(v) + 1 : v;
+  let rest = v;
   for (const d of allowed) {
-    if (d === 2.5) continue;
     while (rest >= d - 1e-9) {
       out.push(d);
       rest = snap(rest - d);
     }
   }
-  if (pink) out.push(2.5);
-  if (rest > 1e-9) out.push(1);
   return out;
 }
 
@@ -92,7 +91,7 @@ export function exactChange(amount: number): boolean {
   return sumChips(breakdown(amount)) === snap(amount);
 }
 
-/** True when one chip of this value breaks into exact smaller change — pinks never do. */
+/** True when one chip of this value breaks into exact smaller change — with the piece, everything does. */
 export function breaksEvenly(value: number): boolean {
   return sumChips(breakdown(value, value)) === value;
 }

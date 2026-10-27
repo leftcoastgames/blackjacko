@@ -149,6 +149,9 @@ export const CHIPS = {
   bakeScale: 2,
   /** a stack never exceeds this many chips — the next one founds a sibling beside it */
   maxStack: 20,
+  /** the half-dollar piece: a slightly smaller radius and a slimmer band than any chip */
+  halfRFrac: 0.17,
+  halfBandFrac: 0.3,
   /** the resting chip band: above every card, below the FX layer */
   depth: 150,
   /** the dragged stack rides here — above every resting chip, below FX stamps */

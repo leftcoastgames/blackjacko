@@ -146,6 +146,11 @@ export const SFX_DEFS: SfxDef[] = [
       for (let i = 0; i < 4; i++) e.tone({ at: i * 0.05, freq: P(i, -12), dur: 0.08, type: "triangle", gain: 0.13 });
       e.chime({ at: 0.24, freq: P(6, -12), dur: 0.28, gain: 0.08 });
     } },
+  { id: "half-flip", label: "Half flip", category: "chips", desc: "A silver ping as the piece spins and settles.", defaultEnabled: true,
+    play: (e) => {
+      e.tone({ freq: 2093, dur: 0.06, type: "triangle", gain: 0.07 });
+      tick(e, 0.13, 3600, 0.05);
+    } },
   { id: "chip-stack-ladder", label: "Stack ladder", category: "chips", desc: "Each chip lands a note up the shared pentatonic.", defaultEnabled: true,
     play: (e) => {
       for (let i = 0; i < 5; i++) e.tone({ at: i * 0.07, freq: P(i, -12), dur: 0.06, type: "triangle", gain: 0.18 });

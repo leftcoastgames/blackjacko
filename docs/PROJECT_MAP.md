@@ -403,7 +403,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
-  - `beginRound()` — A round begins: the felt is already locked by prepareDeal.
+  - `beginRound()` — A round begins: the money locks as the cards start flying.
   - `onDouble(line: number)` — The player doubles: the stake duplicates to the circle's left.
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
   - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number)` — Withdraw a stake and stand it somewhere, house-filling any shortfall.

@@ -369,15 +369,14 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
   - `traySlots()` — The tray's slot base points: a fixed grid, bottom row first.
   - `freeSlot()` — The first slot with no live stack, else the slot with the shortest pile.
-  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination, else a fresh one in a free slot.
+  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one in a free slot.
   - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
   - `restackTray()` — Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails.
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
-  - `winningsAnchor(line: number, index: number)` — The winnings parking spot: the next free slot to the circle's left — payouts queue up.
+  - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
   - `insuranceAnchor()` — The insurance hedge's home: one stack-width to the circle's right.
-  - `leftSlotCount(line: number)` — How many stacks already stand to a line's left — the double first, then parked payouts.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
   - `doubleAnchor(line: number)` — The double-down duplicate's home: one stack-width to the circle's left.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
@@ -406,8 +405,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right (the house fronts a dry tray).
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
   - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
-  - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center and park beside the bet.
-  - `flyInPayoutAt(line: number, index: number, amount: number)` — The dealer pays at a chosen left-side slot — the per-stake payout queue.
+  - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center, parking in walked free slots.
+  - `flyInPayoutAt(line: number, amount: number)` — The dealer pays at a walked slot: piles over the stack cap split into siblings.
   - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
   - `pushPulse(stacks: ChipStack[])` — A push breathes: every line stack squishes once and settles.
   - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.

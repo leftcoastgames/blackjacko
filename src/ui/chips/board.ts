@@ -157,16 +157,32 @@ export class ChipBoard implements ChipMenuApi {
   /** Move live chips into a stack, animating each from its current sprite position. */
   private absorbInto(target: ChipStack, chips: Chip[], clink = true): Promise<void> {
     const posns = chips.map((c) => ({ x: c.img.x, y: c.img.y }));
-    target.addChips(chips);
+    const room = Math.max(0, CHIPS.maxStack - target.count);
+    const keep = chips.slice(0, room);
+    const spill = chips.slice(room);
+    target.addChips(keep);
     const g = this.geom();
     const jobs: Promise<void>[] = [];
-    for (const [i, chip] of chips.entries()) {
+    for (const [i, chip] of keep.entries()) {
       const slotIdx = target.chips.indexOf(chip);
       const from = posns[i] as { x: number; y: number };
       chip.ox = from.x - target.baseX;
       chip.oy = from.y - (target.baseY + slotRel(slotIdx, g));
       jobs.push(this.absorbChip(target, chip, i * CHIPS.stagger));
       if (clink) this.deps.scene.time.delayedCall(i * CHIPS.stagger, () => this.deps.sfx.play("chip-place"));
+    }
+    if (spill.length > 0) {
+      const sib = this.newStack(target.zone, target.baseX + g.r * 2.2, target.baseY);
+      sib.line = target.line;
+      sib.slot = -1;
+      for (const [i, chip] of spill.entries()) {
+        const from = posns[room + i] as { x: number; y: number };
+        sib.addChips([chip]);
+        chip.ox = from.x - sib.baseX;
+        chip.oy = from.y - (sib.baseY + slotRel(i, g));
+        jobs.push(this.absorbChip(sib, chip, i * CHIPS.stagger));
+      }
+      sib.sync();
     }
     target.sync();
     return Promise.all(jobs).then(() => target.sync());
@@ -214,11 +230,11 @@ export class ChipBoard implements ChipMenuApi {
     return best;
   }
 
-  /** The tray stack whose top chip matches the denomination, else a fresh one in a free slot. */
+  /** The tray stack whose top chip matches the denomination and has room, else a fresh one in a free slot. */
   private trayTargetFor(denom: number): ChipStack {
     const like = this.trayStacks().find((s) => {
       const top = s.chips[s.chips.length - 1];
-      return top !== undefined && sameMoney(top.denom, denom);
+      return top !== undefined && sameMoney(top.denom, denom) && s.count < CHIPS.maxStack;
     });
     if (like) return like;
     const slot = this.freeSlot();
@@ -286,11 +302,17 @@ export class ChipBoard implements ChipMenuApi {
     return { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
   }
 
-  /** The winnings parking spot: the next free slot to the circle's left — payouts queue up. */
-  private winningsAnchor(line: number, index: number): { x: number; y: number } {
+  /** The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground. */
+  private payoutSlot(line: number): { x: number; y: number } {
     const a = this.betAnchor(line);
     const g = this.geom();
-    return { x: a.x - g.r * 2.6 * (index + 1), y: a.y };
+    const step = g.r * 2.6;
+    const occupied = (x: number): boolean =>
+      this.stacks.some((s) => s.zone !== "drag" && !s.empty && Math.abs(s.baseX - x) < g.r * 1.2);
+    let x = a.x - step;
+    let guard = 0;
+    while (guard++ < 24 && occupied(x)) x -= step;
+    return { x, y: a.y };
   }
 
   /** The insurance hedge's home: one stack-width to the circle's right. */
@@ -298,15 +320,6 @@ export class ChipBoard implements ChipMenuApi {
     const a = this.betAnchor(0);
     const g = this.geom();
     return { x: a.x + g.r * 2.6, y: a.y };
-  }
-
-  /** How many stacks already stand to a line's left — the double first, then parked payouts. */
-  private leftSlotCount(line: number): number {
-    const a = this.betAnchor(line);
-    return (
-      this.betStacks().filter((s) => s.line === line && s.baseX < a.x).length +
-      this.winningsStacks().filter((s) => s.line === line && s.baseX < a.x).length
-    );
   }
 
   /** Every hedge stack standing at the insurance anchor. */
@@ -750,15 +763,13 @@ export class ChipBoard implements ChipMenuApi {
       return;
     }
     if (net > 0) {
-      // per-stake payouts: each standing stack earns its own 1:1 pile — the won double's four stacks
-      let slot = this.leftSlotCount(line);
-      let last: Promise<void> = Promise.resolve();
+      // per-stake payouts at the round's true ratio: a natural pays 1.5× its stake as chips
+      const totalStake = sumChips(mains.flatMap((s) => s.chips.map((c) => c.denom)));
+      const ratio = net / totalStake;
       for (const s of mains) {
-        const stake = sumChips(s.chips.map((c) => c.denom));
-        last = this.flyInPayoutAt(line, slot, stake);
-        slot += 1;
+        const amount = Math.round(s.value * ratio * 2) / 2;
+        await this.flyInPayoutAt(line, amount);
       }
-      await last;
       return;
     }
     if (net < 0) {
@@ -831,32 +842,34 @@ export class ChipBoard implements ChipMenuApi {
     this.retire(flight);
   }
 
-  /** The dealer pays: minimal chips fly in from top center and park beside the bet. */
+  /** The dealer pays: minimal chips fly in from top center, parking in walked free slots. */
   private flyInPayout(line: number, amount: number): Promise<void> {
-    return this.flyInPayoutAt(line, this.leftSlotCount(line), amount);
+    return this.flyInPayoutAt(line, amount);
   }
 
-  /** The dealer pays at a chosen left-side slot — the per-stake payout queue. */
-  private flyInPayoutAt(line: number, index: number, amount: number): Promise<void> {
-    const anchor = this.winningsAnchor(line, index);
-    const stack = this.newStack("winnings", anchor.x, anchor.y);
-    stack.line = line;
+  /** The dealer pays at a walked slot: piles over the stack cap split into siblings. */
+  private flyInPayoutAt(line: number, amount: number): Promise<void> {
+    const values = breakdown(amount);
     const top = this.topCenter();
     const g = this.geom();
-    const values = breakdown(amount);
-    for (const [i, denom] of values.entries()) {
-      const chip = this.factory(denom);
-      stack.addChips([chip]);
-      chip.ox = top.x - anchor.x;
-      chip.oy = top.y - i * g.band - (anchor.y + slotRel(i, g));
-      void this.absorbChip(stack, chip, i * CHIPS.stagger);
-      this.deps.scene.time.delayedCall(i * CHIPS.stagger, () => this.deps.sfx.play("chip-place"));
+    const jobs: Promise<void>[] = [];
+    for (let start = 0; start < values.length; start += CHIPS.maxStack) {
+      const anchor = this.payoutSlot(line);
+      const chunk = values.slice(start, start + CHIPS.maxStack) as number[];
+      const stack = this.newStack("winnings", anchor.x, anchor.y);
+      stack.line = line;
+      for (const [i, denom] of chunk.entries()) {
+        const chip = this.factory(denom);
+        stack.addChips([chip]);
+        chip.ox = top.x - anchor.x;
+        chip.oy = top.y - i * g.band - (anchor.y + slotRel(i, g));
+        jobs.push(this.absorbChip(stack, chip, i * CHIPS.stagger));
+        this.deps.scene.time.delayedCall(i * CHIPS.stagger, () => this.deps.sfx.play("chip-place"));
+      }
+      stack.sync();
     }
-    stack.sync();
     this.deps.sfx.play("payout-cascade");
-    return new Promise((resolve) =>
-      this.deps.scene.time.delayedCall(values.length * CHIPS.stagger + CHIPS.flyMs, () => resolve()),
-    );
+    return Promise.all(jobs).then(() => undefined);
   }
 
   /** The house takes it: the pile flies off toward top center, staggered from the top. */
@@ -915,7 +928,7 @@ export class ChipBoard implements ChipMenuApi {
       stack.setBase(a.x, a.y);
     }
     for (const stack of this.winningsStacks()) {
-      const a = this.winningsAnchor(stack.line, this.leftSlotCount(stack.line));
+      const a = this.payoutSlot(stack.line);
       stack.setBase(a.x, a.y);
     }
     for (const stack of this.insuranceStacks()) {

@@ -136,6 +136,16 @@ export const SFX_DEFS: SfxDef[] = [
       e.tone({ freq: 520, dur: 0.05, type: "triangle", gain: 0.2 });
       tick(e, 0, 2500, 0.12);
     } },
+  { id: "chip-riffle", label: "Chip riffle", category: "chips", desc: "The fidget: rapid plastic clacks as the halves interleave, then the settle.", defaultEnabled: true,
+    play: (e) => {
+      for (let i = 0; i < 11; i++) tick(e, 0.16 + i * 0.048, 2100 + Math.random() * 700, 0.09);
+      knock(e, 0.74, 240);
+    } },
+  { id: "chip-colorup", label: "Color-up shimmer", category: "chips", desc: "Chips merge to their highest value: a rising arp with a bell seal.", defaultEnabled: true,
+    play: (e) => {
+      for (let i = 0; i < 4; i++) e.tone({ at: i * 0.05, freq: P(i, -12), dur: 0.08, type: "triangle", gain: 0.13 });
+      e.chime({ at: 0.24, freq: P(6, -12), dur: 0.28, gain: 0.08 });
+    } },
   { id: "chip-stack-ladder", label: "Stack ladder", category: "chips", desc: "Each chip lands a note up the shared pentatonic.", defaultEnabled: true,
     play: (e) => {
       for (let i = 0; i < 5; i++) e.tone({ at: i * 0.07, freq: P(i, -12), dur: 0.06, type: "triangle", gain: 0.18 });

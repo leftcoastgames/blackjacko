@@ -103,7 +103,7 @@ function fakePort() {
   const log: string[] = [];
   let cutAt: number | undefined;
   const countCutAts: (number | undefined)[] = [];
-  const settled: { line: number; outcome: string }[] = [];
+  const settled: { line: number; outcome: string; net: number }[] = [];
   const bankroll: number[] = [];
   const insurances: { won: boolean; payout: number }[] = [];
   const busts: number[] = [];
@@ -121,14 +121,17 @@ function fakePort() {
       log.push("line");
       return Promise.resolve();
     },
-    settleLine: (line, outcome) => {
-      log.push(`settle L${line} ${outcome}`);
-      settled.push({ line, outcome });
+    settleLine: (line, outcome, net) => {
+      log.push(`settle L${line} ${outcome} net ${net}`);
+      settled.push({ line, outcome, net });
       return Promise.resolve();
     },
     insuranceSettled: (won, payout) => {
       log.push(`insurance ${won ? "won" : "lost"} ${payout}`);
       insurances.push({ won, payout });
+    },
+    insuranceTaken: () => {
+      log.push("insurance taken");
     },
     dealerBusted: (total) => {
       log.push(`dealer bust ${total}`);
@@ -231,7 +234,9 @@ describe("insurance settlement (the felt sees the side bet)", () => {
     expect(t.port.insurances).toEqual([{ won: true, payout: 1 }]);
     expect(t.port.log).toContain("insurance won 1");
     expect(t.port.log.indexOf("insurance won 1")).toBeGreaterThan(t.port.log.indexOf("reveal 36"));
-    expect(t.port.log.indexOf("insurance won 1")).toBeLessThan(t.port.log.indexOf("settle L0 lose"));
+    expect(t.port.log.indexOf("insurance won 1")).toBeLessThan(
+      t.port.log.findIndex((l) => l.startsWith("settle L0 lose")),
+    );
   });
 
   it("a lost insurance bet is spoken quietly before the round plays out", async () => {
@@ -251,8 +256,59 @@ describe("the exact dealer bust (the engine's own truth)", () => {
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.busts).toEqual([26]);
-    expect(t.port.log.indexOf("dealer bust 26")).toBeLessThan(t.port.log.indexOf("settle L0 win"));
+    expect(t.port.log.indexOf("dealer bust 26")).toBeLessThan(
+      t.port.log.findIndex((l) => l.startsWith("settle L0 win")),
+    );
     expect(t.port.settled[0]?.outcome).toBe("win");
+  });
+});
+
+describe("the wager door (the chip board's contract)", () => {
+  it("a refused wager keeps the felt idle — no cards, no round, no lock", async () => {
+    const bus = new CommandBus();
+    const port = fakePort();
+    const controls = fakeControls();
+    const shoe = new FakeShoe([S(4), S(4), S(9), S(8), S(4)]);
+    const driver = new RoundDriver({
+      bus,
+      strategy: new ScriptStrategy(["S"]),
+      port: port.port,
+      controls,
+      announce: () => {},
+      ruleset,
+      makeShoe: () => shoe,
+      bankroll: 200,
+      betUnits: 1,
+      wager: () => null,
+    });
+    void driver;
+    bus.emit({ kind: "deal" });
+    await until(() => controls.modes.at(-1) === "idle");
+    expect(port.log).toEqual([]); // the refusal is total: the core never hears a round
+  });
+
+  it("a funded wager reaches the core as the stake", async () => {
+    const bus = new CommandBus();
+    const port = fakePort();
+    const controls = fakeControls();
+    const shoe = new FakeShoe([S(9), S(5), S(8), S(9), S(12)]);
+    const driver = new RoundDriver({
+      bus,
+      strategy: new ScriptStrategy(["S"]),
+      port: port.port,
+      controls,
+      announce: () => {},
+      ruleset,
+      makeShoe: () => shoe,
+      bankroll: 200,
+      betUnits: 1,
+      wager: () => 5,
+    });
+    void driver;
+    bus.emit({ kind: "deal" });
+    await until(() => controls.modes.at(-1) === "idle");
+    console.log("[wager5] log:", port.log, "busts:", port.busts, "settled:", port.settled, "modes:", controls.modes);
+    expect(port.log.filter((l) => l === "settle L0 win net 5")).toHaveLength(1); // the dealer busts: 5 staked, 5 won
   });
 });
 
@@ -327,7 +383,7 @@ describe("the round driver (spec E14)", () => {
       "counts",
       "card dealer hit L0",
       "counts",
-      "settle L0 lose",
+      "settle L0 lose net -1",
       "end",
       "bankroll 199",
     ]);
@@ -341,7 +397,7 @@ describe("the round driver (spec E14)", () => {
     const t = build(["S"], [S(0), S(4), S(12), S(5)]);
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
-    expect(t.port.log).toContain("settle L0 blackjack");
+    expect(t.port.log).toContain("settle L0 blackjack net 1.5");
     expect(t.port.log).not.toContain("card dealer hit L0");
     expect(t.driver.balance).toBeCloseTo(201.5, 5);
   });
@@ -382,7 +438,7 @@ describe("the round driver (spec E14)", () => {
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log.filter((x) => x === "card player hit L0")).toHaveLength(1);
-    expect(t.port.log).toContain("settle L0 win");
+    expect(t.port.log).toContain("settle L0 win net 1");
     expect(t.driver.balance).toBe(201);
   });
 
@@ -392,7 +448,7 @@ describe("the round driver (spec E14)", () => {
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log.filter((x) => x === "card player double L0")).toHaveLength(1);
-    expect(t.port.log).toContain("settle L0 win");
+    expect(t.port.log).toContain("settle L0 win net 2");
     expect(t.driver.balance).toBe(202);
   });
 

@@ -26,6 +26,7 @@ function recordingInner(): { port: RenderPort; calls: string[] } {
       calls.push("settle");
     },
     insuranceSettled: () => calls.push("insurance"),
+    insuranceTaken: () => calls.push("insurance taken"),
     dealerBusted: () => calls.push("bust"),
     peek: () => calls.push("peek"),
     peekClean: () => calls.push("peek clean"),
@@ -81,7 +82,7 @@ describe("the wrapper's transparency", () => {
   it("forwards every call untouched — the inner hears everything", async () => {
     const { port, calls } = recordingInner();
     const tap = tapPort(port, () => {}, 200);
-    await tap.settleLine(0, "win");
+    await tap.settleLine(0, "win", 1);
     await tap.burnCard();
     tap.updateCounts(1, 2, 3, 39);
     tap.setBankroll(205);

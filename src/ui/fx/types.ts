@@ -16,6 +16,7 @@ export type FxEvent =
   | { type: "peek" }
   | { type: "peek-clean" }
   | { type: "insurance-offer" }
+  | { type: "insurance-taken"; amount: number }
   | { type: "action"; action: Action }
   | { type: "hole-revealed"; card: number }
   | { type: "line-created"; hands: number; line: number; from: number; pair?: [number, number] }

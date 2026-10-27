@@ -71,11 +71,11 @@ export const CHIP_EFFECTS: FxDef[] = [
   },
   {
     id: "payout-cascade-fx",
-    label: "Payout cascade",
+    label: "Payout cascade (demo)",
     category: "chips",
     desc: "The house pays: chips fly from the dealer's tray to the bet spot, spinning.",
     defaultEnabled: true,
-    events: ["bankroll"],
+    events: ["manual"],
     play: (ctx, e) => {
       const delta = e?.type === "bankroll" ? e.units - e.prev : 5;
       if (delta <= 0) return; // pays only on gains — losses are the rake's, pushes are nobody's
@@ -98,11 +98,11 @@ export const CHIP_EFFECTS: FxDef[] = [
   },
   {
     id: "loss-rake-fx",
-    label: "Loss rake",
+    label: "Loss rake (demo)",
     category: "chips",
     desc: "The house drags the bet away: chips slide dealer-ward and fade.",
     defaultEnabled: true,
-    events: ["bankroll"],
+    events: ["manual"],
     play: (ctx, e) => {
       const delta = e?.type === "bankroll" ? e.units - e.prev : -5;
       if (delta >= 0) return; // rakes only on losses — wins are the cascade's

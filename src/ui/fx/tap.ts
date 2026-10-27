@@ -42,8 +42,8 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       const pair = initial.get(from);
       emit({ type: "line-created", hands, line, from, pair: pair && pair.length === 2 ? (pair as [number, number]) : undefined });
     },
-    settleLine: async (line, outcome) => {
-      await inner.settleLine(line, outcome);
+    settleLine: async (line, outcome, net) => {
+      await inner.settleLine(line, outcome, net);
       const dealerBust = dealerBustFired;
       if (dealerBust) dealerBustFired = false; // fire once — the first win settle carries the bust
       emit({ type: "settle", line, outcome, dealerBust, insuranceWon });
@@ -58,6 +58,7 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
     },
     playerTwentyOne: (line) => emit({ type: "player-21", line }),
     dealerBlackjack: () => emit({ type: "dealer-bj" }),
+    insuranceTaken: (amount) => emit({ type: "insurance-taken", amount }),
     peek: () => emit({ type: "peek" }),
     peekClean: () => emit({ type: "peek-clean" }),
     insuranceOffered: () => emit({ type: "insurance-offer" }),

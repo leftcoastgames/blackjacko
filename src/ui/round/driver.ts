@@ -35,8 +35,8 @@ export interface RenderPort {
   revealHole(card: number): Promise<void>;
   /** A split: the band re-solves, cards resize and re-place. */
   createLine(hands: number, line: number, from: number): Promise<void>;
-  /** A line settles: the flash. */
-  settleLine(line: number, outcome: LineOutcome): Promise<void>;
+  /** A line settles: the flash, then the money's flight — net carries the swing. */
+  settleLine(line: number, outcome: LineOutcome, net: number): Promise<void>;
   /** Insurance resolves: won carries the 2:1 payout — the felt may celebrate a hedged round. */
   insuranceSettled(won: boolean, payout: number): void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
@@ -53,6 +53,8 @@ export interface RenderPort {
   insuranceOffered(): void;
   /** The player's decision lands — the action's voice. */
   decision(action: Action): void;
+  /** The hedge is taken — the money stands at the circle's side. */
+  insuranceTaken(amount: number): void;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
   /** A burned card flies to the discard, face down — unseen, uncounted (E15). */
@@ -79,6 +81,9 @@ export type Announce = (text: string) => void;
  * The strategy's prompt hook gates the bar behind the pump, so buttons light
  * only after the cards land.
  */
+/** The wager door: the board answers the deal with a stake, or null to refuse. */
+export type WagerProvider = () => number | null;
+
 /** The felt's state machine: Deal in, one full round through the core, bankroll out. */
 export class RoundDriver {
   private shoe: DriverShoe;
@@ -101,6 +106,8 @@ export class RoundDriver {
       makeShoe: () => DriverShoe;
       bankroll: number;
       betUnits: number;
+      /** the live wager door (the chip board); absent means the fixed unit bet */
+      wager?: WagerProvider;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -135,6 +142,13 @@ export class RoundDriver {
     this.state = "busy";
     this.deps.controls.setMode("busy");
     this.hands = 1;
+    const stake = this.resolveStake();
+    if (stake <= 0) {
+      // the wager door refused the deal (no bet, thin bankroll, table limits)
+      this.state = "idle";
+      this.deps.controls.setMode("idle");
+      return;
+    }
     if (this.shoe.needsShuffle()) {
       this.deps.controls.setMode("cut");
       const at = await this.deps.port.cutFlow(this.shoe.total);
@@ -152,7 +166,7 @@ export class RoundDriver {
       // the driver's contract is structural; the env's concrete type is wider
       shoe: this.shoe as unknown as Shoe,
       strategy: this.deps.strategy,
-      betUnits: this.deps.betUnits,
+      betUnits: stake,
       unitDollars: 1,
       events: (e) => {
         // snapshot at enqueue: the resolver runs ahead; the HUD must not
@@ -235,7 +249,7 @@ export class RoundDriver {
         await this.deps.port.createLine(this.hands, e.line, e.from);
         break;
       case "line-settled":
-        await this.deps.port.settleLine(e.line, e.outcome);
+        await this.deps.port.settleLine(e.line, e.outcome, e.net);
         break;
       case "insurance-settled":
         this.deps.port.insuranceSettled(e.won, e.payout);
@@ -261,10 +275,19 @@ export class RoundDriver {
       case "decision":
         this.deps.port.decision(e.action);
         break;
+      case "insurance-taken":
+        this.deps.port.insuranceTaken(e.amount);
+        break;
       case "round-end":
         await this.deps.port.endRound();
         break;
     }
+  }
+
+  /** The stake for this round: the wager door's answer, or the fixed unit bet. */
+  private resolveStake(): number {
+    const viaDoor = this.deps.wager ? this.deps.wager() : this.deps.betUnits;
+    return viaDoor ?? 0;
   }
 
   /** Phrase one event through the a11y map — speech and captions, one string. */

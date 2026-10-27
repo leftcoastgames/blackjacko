@@ -347,6 +347,87 @@ stacked chips tile perfectly because the bulge is the face's lower half.
 - `bakeChip(scene: Phaser.Scene, value: number)` — Bake one denomination's cylinder; safe to call repeatedly — one texture per key.
 - `bakeAllChips(scene: Phaser.Scene)` — Bake every denomination once — the felt calls this before the first chip spawns.
 
+## src/ui/chips/board.ts
+
+The chip board — the physical money layer: the tray's auto-stacking
+bankroll, the single-stack betting circle, payouts flying in from top
+center, losses flying off, the deal-time color-up, and make-change.
+
+- **class ChipBoard** — One board owns every stack; the felt asks it for wagers and settle flights.
+  - `geom()` — The live chip geometry — the one dial every sprite and slot reads.
+  - `seed(amount: number)` — Seed the buy-in as a playable rack: one high chip, the rest in felt-sized change.
+  - `trayStacks()` — Every chip currently standing in the tray.
+  - `betStacks()` — Every stack riding the betting circle (mains and double dups).
+  - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
+  - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
+  - `trayTotal()` — The tray's total money.
+  - `tableTotal()` — The money standing on the table — bets plus parked winnings.
+  - `factory(denom: number)` — Create one registered chip sprite through the kit door.
+  - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
+  - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
+  - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; resolves on landing.
+  - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
+  - `traySlots()` — The tray's slot base points: a fixed grid, bottom row first.
+  - `freeSlot()` — The first slot with no live stack, else the slot with the shortest pile.
+  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination, else a fresh one in a free slot.
+  - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
+  - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
+  - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
+  - `restackTray()` — Re-place every tray stack onto its slot — resize and reseed share this.
+  - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
+  - `winningsAnchor(line: number, index: number)` — The winnings parking spot: the next free slot to the circle's left — payouts queue up.
+  - `insuranceAnchor()` — The insurance hedge's home: one stack-width to the circle's right.
+  - `leftSlotCount(line: number)` — How many stacks already stand to a line's left — the double first, then parked payouts.
+  - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
+  - `doubleAnchor(line: number)` — The double-down duplicate's home: one stack-width to the circle's left.
+  - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
+  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile.
+  - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
+  - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
+  - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the bet circle first, then the tray, else fly home.
+  - `cancelDrag(handle: DragHandle)` — A nowhere-drop: the held chips fold back into the tray's like stacks.
+  - `flyBase(stack: ChipStack, x: number, y: number, ms = 200)` — Tween a whole stack's base from here to there; resolves on landing.
+  - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
+  - `prepareDeal()` — The driver's wager provider: color up, re-bet, and hand back the stake.
+  - `autoRebet(amount: number)` — Withdraw the last bet from the tray and stand it on the circle.
+  - `withdraw(amount: number)` — Pull chips worth exactly the amount from the tray, breaking big chips as needed.
+  - `largestAffordable(rest: number)` — The largest denomination at or under the rest that the tray actually holds.
+  - `smallestBreakable(rest: number)` — The smallest tray denomination strictly over the rest that breaks evenly — the pink never does.
+  - `pullDenom(denom: number)` — Pull one chip of a denomination out of the tray, wherever it stands.
+  - `breakChip(denom: number)` — Break one big chip into its best change below it, right where it stood.
+  - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
+  - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
+  - `beginRound()` — A round begins: the felt is already locked by prepareDeal.
+  - `onDouble(line: number)` — The player doubles: the stake duplicates to the circle's left.
+  - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
+  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number)` — Withdraw a stake and stand it somewhere, house-filling any shortfall.
+  - `onSettle(line: number, outcome: LineOutcome, net: number)` — One line settles: payout lands, losses fly, pushes breathe.
+  - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right (the house fronts a dry tray).
+  - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
+  - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
+  - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center and park beside the bet.
+  - `flyInPayoutAt(line: number, index: number, amount: number)` — The dealer pays at a chosen left-side slot — the per-stake payout queue.
+  - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
+  - `pushPulse(stacks: ChipStack[])` — A push breathes: every line stack squishes once and settles.
+  - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.
+  - `relayout()` — Re-place every stack after a resize or a hands re-solve.
+  - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
+  - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
+  - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.
+  - `pushDemo()` — Fire an isolated push breath on whatever stands on the circle.
+  - `colorUpNow()` — Run the universal color-up right now, between hands.
+  - `riffleDemo()` — Riffle a demo pile in the tray — eight chips, then it vanishes.
+  - `rebetDemo()` — Place the last bet again, exactly as the auto-re-bet would.
+  - `sweepTable()` — Sweep every table stack back into the tray — the operator's broom.
+  - `inputEnabled()` — True while chip interaction is switched on.
+  - `setInputEnabled(v: boolean)` — Toggle chip interaction — the FX reviewer's silence mode.
+  - `scale()` — The chip art scale dial.
+  - `setScale(v: number)` — Set the chip art scale and re-place every sprite.
+  - `riffleEnabled()` — True while the wheel-riffle fidget is switched on.
+  - `setRiffleEnabled(v: boolean)` — Toggle the wheel-riffle fidget.
+  - `dispose()` — Tear the whole board down (scene shutdown).
+- `sameMultiset(a: number[], b: number[])` — True when two denomination lists carry the same multiset of values.
+
 ## src/ui/chips/defs.ts
 
 The chip table's pure law: the ten denominations with their casino colors,
@@ -363,6 +444,69 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — pinks never do.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
+
+## src/ui/chips/drag.ts
+
+The chip drag controller — the felt's pointer law: a stack's body hefts
+the whole pile, the top chip's face plucks just that chip; while a pile
+is held, the mouse wheel riffles it. One listener set, manual hit-tests.
+
+- **class ChipDragger** — Pointer gesture state: follow, hover, and the riffle queue.
+  - `onDown(p: Phaser.Input.Pointer)` — A press: the left button grabs, the right breaks the top chip into change.
+  - `onMove(p: Phaser.Input.Pointer)` — A move while holding: the base chases the pointer, minus the grab offset.
+  - `onUp(p: Phaser.Input.Pointer)` — A release: the host resolves the drop target.
+  - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle per notch.
+  - `playRiffle()` — Run one riffle now, draining the queue when it lands.
+  - `cancelActive()` — Force-release the live grab, if any (locks and deal demand the felt).
+  - `dispose()` — Unwire every listener (scene shutdown).
+
+## src/ui/chips/riffle.ts
+
+The riffle fidget — the poker player's idle shuffle as one animation:
+the held stack splits in half (bottom left, top right), then the chips
+interleave back into one pile, offsets relative to the live base.
+
+- `interleave(bottom: Chip[], top: Chip[])` — Interleave two half-lists bottom-up, bottom half leading — the riffle's landing order.
+- `tweenOx(deps: RiffleDeps, stack: ChipStack, chip: Chip, to: number, ms: number)` — Tween one chip's transient x offset, syncing the stack as it moves.
+- `riffleStack(deps: RiffleDeps, stack: ChipStack)` — Play one riffle on a stack of two or more chips; resolves when the pile settles.
+
+## src/ui/chips/stack.ts
+
+The physical chip stack — one vertical pile of baked cylinder sprites,
+bottom-up, with the grab hit-tests (top face vs body), the riffle's
+transient per-chip offsets, and the sync that glues sprites to the base.
+
+- **class ChipStack** — A vertical stack of chips: model, sprites, and hit-tests in one object.
+  - `value()` — The stack's money — every chip's denomination summed.
+  - `count()` — How many chips stand in the pile.
+  - `empty()` — True when the pile stands empty.
+  - `geom()` — The live geometry the stack places its chips by.
+  - `topFace()` — The top chip's face center in world space — the single-chip grab target.
+  - `bounds()` — The stack's bounding box: the full cylinder silhouette from bulge to face.
+  - `hitBody(px: number, py: number)` — True when the point sits inside the stack's bounding box (slack included).
+  - `hitTopFace(px: number, py: number)` — True when the point sits on the top chip's face disc — the top-chip grab.
+  - `addTop(denom: number)` — Spawn and stack one chip on top; returns the fresh chip.
+  - `addChips(chips: Chip[])` — Insert pre-made chips on top (a drop merging in, a riffle re-shuffle).
+  - `insertAt(index: number, chip: Chip)` — Insert one pre-made chip at an arbitrary index (the riffle's interleave).
+  - `takeTop()` — Pop the top chip off (not destroyed — the caller owns it now).
+  - `takeTopN(n: number)` — Take the top n chips off, top-first order preserved for the flight out.
+  - `takeAll()` — Take every chip, emptying the stack without destroying anything.
+  - `sync()` — Place every sprite at its slot: base plus stacking law plus riffle offsets.
+  - `setZone(zone: StackZone)` — Move to a zone: the zone picks the depth band, then the pile re-syncs.
+  - `setBase(x: number, y: number)` — Move the base point and re-place every chip — the drag follow's one call.
+  - `clearOffsets()` — Zero every chip's transient offset — the riffle's clean slate.
+  - `height()` — The whole pile's height in pixels — the tray's clipping allowance.
+  - `destroyAll()` — Destroy every sprite through the kit door and empty the model.
+  - `depthFor(zone: StackZone, i: number)` — The resting depth for this stack's zone — dragged stacks ride higher.
+- `slotRel(i: number, geom: ChipGeom)` — The face-center y of chip i, relative to the base — the stacking law.
+
+## src/ui/chips/wire.ts
+
+The chip port — the money layer's tap on the render port: every call
+forwards untouched while the hooked moments (double, split, settlement,
+round lock) land on the chip board after the felt's own animation.
+
+- `chipPort(inner: RenderPort, board: ChipBoard)` — Wrap one renderer: forward all, hook the chip board's money moments.
 
 ## src/ui/debug/menu.ts
 
@@ -630,6 +774,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
   - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
+  - `resolveStake()` — The stake for this round: the wager door's answer, or the fixed unit bet.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts

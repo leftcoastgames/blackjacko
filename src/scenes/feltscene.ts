@@ -17,6 +17,10 @@ import { mountControls } from "../ui/input/controls.ts";
 import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/controls.ts";
 import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
+import type { RenderPort } from "../ui/round/driver.ts";
+import { SimPlayer } from "../core/player.ts";
+import { AccuracyTally, AccuracyView } from "../ui/book/accuracy.ts";
+import { mountBook } from "../ui/book/book.ts";
 import { TableRenderer } from "../ui/round/render.ts";
 import { ChipBoard } from "../ui/chips/board.ts";
 import { chipPort } from "../ui/chips/wire.ts";
@@ -64,6 +68,9 @@ export class FeltScene extends Phaser.Scene {
   private driver?: RoundDriver;
   private chips?: ChipBoard;
   private human?: HumanStrategy;
+  private book?: ReturnType<typeof mountBook>;
+  private accuracy?: AccuracyTally;
+  private accuracyView?: AccuracyView;
 
   constructor() {
     super("felt");
@@ -154,10 +161,37 @@ export class FeltScene extends Phaser.Scene {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
       });
       // the human legs against the board's funds gate — doubles, splits, and
-      // the hedge must come off the rack; the house never fronts a dry tray
-      this.human = new HumanStrategy(this.bus, gated, chips.funds());
+      // the hedge must come off the rack; the house never fronts a dry tray.
+      // the referee is the same decision layer the sims run — I18+F4, insurance by index
+      const judge = new SimPlayer({ play: "i18+fab4", insurance: "index" });
+      const accuracy = new AccuracyTally();
+      const accuracyView = new AccuracyView(this);
+      this.accuracy = accuracy;
+      this.accuracyView = accuracyView;
+      this.human = new HumanStrategy(this.bus, gated, chips.funds(), {
+        play: (view, action) => {
+          const correct = judge.play(view) === action;
+          accuracy.record(correct);
+          accuracyView.flash(correct);
+          accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
+        },
+        insurance: (view, took) => {
+          const correct = judge.insurance(view) === took;
+          accuracy.record(correct);
+          accuracyView.flash(correct);
+          accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
+        },
+      });
       const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
       const moneyPort = chipPort(fxPort, chips);
+      // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
+      const bookPort: RenderPort = {
+        ...moneyPort,
+        cutFlow: async (cards: number) => {
+          accuracy.endShoe();
+          return moneyPort.cutFlow(cards);
+        },
+      };
       const wake = (): void => {
         sfx.resume();
         window.removeEventListener("pointerdown", wake);
@@ -170,7 +204,7 @@ export class FeltScene extends Phaser.Scene {
       driver = new RoundDriver({
         bus: this.bus,
         strategy: this.human,
-        port: moneyPort,
+        port: bookPort,
         controls: {
           setMode: (mode: ControlMode, legal?: ControlLegality) => this.controls?.setMode(mode, legal),
         },
@@ -182,9 +216,10 @@ export class FeltScene extends Phaser.Scene {
         wager: () => chips.prepareDeal(),
       });
       this.driver = driver;
+      this.book = mountBook(ruleset);
     }
     this.bus.on((c) => {
-      if (c.kind === "book") announce("The strategy card opens here in pt6 — the basic strategy and index tables.");
+      if (c.kind === "book") this.book?.toggle();
       if (c.kind === "deal") this.render?.requestCutSkip();
     });
     announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2. Drag chips to the betting circle, then deal.");
@@ -224,6 +259,7 @@ export class FeltScene extends Phaser.Scene {
       this.driver?.relayout();
       this.chips?.relayout();
     }
+    this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { shoe: "—", last: "—", session: "—" });
   }
 
   /** The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14). */

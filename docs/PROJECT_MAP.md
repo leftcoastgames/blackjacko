@@ -87,6 +87,8 @@ I18 deviations > unconditional LS overlay > WoO base chart; Sp21: count-in-hand 
 Betting flat / TC ramp / Kelly; insurance never or I18 #1 (floored TC >= +3); Sp21 insurance never.
 
 - **class SimPlayer** — The Strategy implementation driving the sims: bet sizing, insurance, and per-line play decisions.
+  - `noteOutcome(net: number)` — The wong protocol's outcome memory: the direction the bet may move next hand.
+  - `resetWong()` — The wong protocol's shuffle beat: back to the minimum, direction forgotten.
   - `betUnits(tc: number | null)` — Bet size for the next round, decided pre-deal from the current TC.
   - `insurance(v: InsuranceView)` — Insurance decision from the I18 #1 index (never on Spanish 21, E4).
   - `play(v: PlayerView)` — The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart.
@@ -229,6 +231,7 @@ e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d
 - `padL(s: string, n: number)` — Right-justify, hard-clipping when over the width.
 - `verdictFor(res: ScenarioResult, baseline?: ScenarioResult)` — PASS/NEAR/FAIL against the scenario's expectation (absolute, delta vs baseline, or soft reference).
 - `varianceOk(res: ScenarioResult)` — ' var✓' when simulated variance matches the target within 0.06, else a ' var✗(...)' flag.
+- `avgBetOk(res: ScenarioResult)` — ' bet✓' when the average final bet matches the target within its tolerance, else a ' bet✗(...)' flag.
 - `fmtPct(x: number)` — Signed percent with three decimals ('+0.890%').
 - `printResultRow(res: ScenarioResult, baseline?: ScenarioResult)` — One table row for a finished scenario (verdict + variance check, delta scenarios vs the baseline).
 - `printHeader()` — The column header line matching printResultRow.
@@ -302,6 +305,31 @@ and outcome unions make a missed kind a compile error.
 
 - `speakCard(card: number)` — Speak a card byte as words: "ace of spades".
 - `phraseFor(e: RoundEvent)` — Phrase a RoundEvent for speech and captions; never empty for a known kind.
+
+## src/ui/book/accuracy.ts
+
+The decision-adjudicator's felt layer: the tallies (this shoe, last shoe,
+session) and the three-line readout above the Book button, plus the
+Correct!/Incorrect. flash. Felt depth — under the cards and the chips.
+
+- **class AccuracyTally** — Pure tallies: this shoe, last shoe, and the session — the reset law lives here.
+  - `record(correct: boolean)` — Fold one adjudicated decision into every tally.
+  - `endShoe()` — The shuffle beat: the running shoe freezes into "last", the new shoe starts clean.
+  - `snapshot()` — The three lines' text, shoe first — dash when a tally has nothing to say.
+- **class AccuracyView** — The felt readout: three lines above the Book button plus the verdict flash.
+  - `ensure()` — Create the readout's four texts and the flash (idempotent — layout calls it freely).
+  - `layout(l: TableLayout, snap: { shoe: string; last: string; session: string })` — Re-place and resize the readout from a fresh solve.
+  - `flash(correct: boolean)` — Flash Correct!/Incorrect. above the readout; it fades away on its own.
+  - `destroy()` — Tear the readout down (scene shutdown).
+
+## src/ui/book/book.ts
+
+The strategy card — the Book button's overlay: the basic-strategy chart for
+the live ruleset, the Illustrious 18 and the Fab 4 in value order, and the
+citation. DOM tables over the same core charts the sims and the referee read.
+
+- `mountBook(ruleset: Ruleset)` — Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus.
+- `buildContent(panel: HTMLDivElement, ruleset: Ruleset)` — Build the panel's body: the chart, the surrender overlay, the I18, the Fab 4, the citation.
 
 ## src/ui/cardart.ts
 
@@ -539,7 +567,7 @@ transient per-chip offsets, and the sync that glues sprites to the base.
   - `empty()` — True when the pile stands empty.
   - `geom()` — The live geometry the stack places its chips by.
   - `topFace()` — The top chip's face center in world space — the single-chip grab target.
-  - `bounds()` — The stack's bounding box: the full cylinder silhouette from bulge to face.
+  - `bounds()` — The stack's bounding box: the full silhouette, measured over the chips' actual offsets.
   - `hitBody(px: number, py: number)` — True when the point sits inside the stack's bounding box (slack included).
   - `hitTopFace(px: number, py: number)` — True when the point sits on the top chip's face disc — the top-chip grab.
   - `addTop(denom: number)` — Add one chip on top — the stacking law seats it, smallest chips crown the pile.
@@ -802,7 +830,7 @@ each promise is awaited. Sync sims never touch this class.
   - `insurance(view: InsuranceView)` — Await the player's insurance decision — a natural speaks even money (ruled 2c.6).
   - `play(view: PlayerView)` — Await the player's action for the active line (legality drives the bar — funds included).
   - `dispose()` — Stop listening (teardown).
-  - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise.
+  - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise — the referee checks each choice.
 
 ## src/ui/kit.ts
 

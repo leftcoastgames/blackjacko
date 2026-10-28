@@ -10,7 +10,7 @@ import { sp21Decision, sp21RescueDecision } from './strategy/spanish21.ts';
 import { cardValue } from './card.ts';
 
 export type PlayMode = 'basic' | 'i18' | 'i18+fab4' | 'sp21';
-export type BetMode = 'flat' | 'ramp' | 'kelly';
+export type BetMode = 'flat' | 'ramp' | 'kelly' | 'wong';
 export type InsuranceMode = 'never' | 'index';
 
 export interface RampStep {
@@ -33,6 +33,8 @@ export interface SimPlayerConfig {
   /** off-the-top disadvantage the ramp must overcome (e.g. 0.005 for 6D S17) */
   baseHouseEdge: number;
   varianceEstimate: number;
+  /** the wong ramp's spread: the maximum bet in base units (min is always baseUnits) */
+  wongSpread: number;
 }
 
 export const DEFAULT_PLAYER: SimPlayerConfig = {
@@ -47,16 +49,32 @@ export const DEFAULT_PLAYER: SimPlayerConfig = {
   tcValuePerUnit: 0.005,
   baseHouseEdge: 0.005,
   varianceEstimate: 1.3,
+  wongSpread: 5,
 };
 
 /** The Strategy implementation driving the sims: bet sizing, insurance, and per-line play decisions. */
 export class SimPlayer implements Strategy {
   bankroll: number;
   private readonly cfg: SimPlayerConfig;
+  /** the wong protocol's current bet level and outcome memory */
+  private wongBet: number;
+  private wongLast?: 'win' | 'loss' | 'push';
 
   constructor(cfg: Partial<SimPlayerConfig>) {
     this.cfg = { ...DEFAULT_PLAYER, ...cfg };
     this.bankroll = this.cfg.kellyBankroll;
+    this.wongBet = this.cfg.baseUnits;
+  }
+
+  /** The wong protocol's outcome memory: the direction the bet may move next hand. */
+  noteOutcome(net: number): void {
+    this.wongLast = net > 0 ? 'win' : net < 0 ? 'loss' : 'push';
+  }
+
+  /** The wong protocol's shuffle beat: back to the minimum, direction forgotten. */
+  resetWong(): void {
+    this.wongBet = this.cfg.baseUnits;
+    this.wongLast = undefined;
   }
 
   /** Bet size for the next round, decided pre-deal from the current TC. */
@@ -67,6 +85,16 @@ export class SimPlayer implements Strategy {
       let units = cfg.baseUnits;
       for (const step of cfg.ramp) if (tc !== null && tc >= step.tc) units = step.units;
       return units;
+    }
+    if (cfg.bet === 'wong') {
+      // the wong protocol: the TC names the ramp target (floored TC + 1 across the spread),
+      // but the bet only moves to it in the last outcome's direction — up after a
+      // win, down after a loss, frozen on a push, reset to the min after a shuffle
+      const target =
+        tc === null ? cfg.baseUnits : Math.max(cfg.baseUnits, Math.min(cfg.wongSpread, Math.floor(tc) + 1));
+      if (this.wongLast === 'win') this.wongBet = Math.max(this.wongBet, target);
+      else if (this.wongLast === 'loss') this.wongBet = Math.min(this.wongBet, target);
+      return this.wongBet;
     }
     // kelly
     const edge = tc === null ? -cfg.baseHouseEdge : tc * cfg.tcValuePerUnit - cfg.baseHouseEdge;

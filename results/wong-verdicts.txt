@@ -1,0 +1,21 @@
+
+> blackjacko@0.0.1 sim
+> node src/sim/cli.ts --suite wong --hands 2e6
+
+BLACKJACK BALATRO — CORE VERIFICATION HARNESS v0.1.0
+scale=quick hands/scenario=2,000,000 seed=42
+count convention: floored TC · deck-keyed total-dependent charts · US hole-card
+
+=== WONG — High-Low vs the CVCX table (I18+F4, red-flag protocol) ===
+SCENARIO                   RULES                              HANDS AVGBET       EV%      ±SE   U/100     VAR  H/SHOE VERDICT detail
+------------------------------------------------------------------------------------------------------------------------------------------------------
+wong-6d-i18f4-pen4-spread5 6D 3:2 S17 DAS RSA LS pen 67%    2000000   1.43   +0.170%   ±0.097    0.24   3.860    38.6    PASS Δ+0.013% var✗(3.860 vs 2.25) bet✓
+wong-6d-i18f4-pen4-spread… 6D 3:2 S17 DAS RSA LS pen 67%    2000000   1.46   +0.228%   ±0.100    0.33   4.244    38.6    PASS Δ-0.140% var✗(4.244 vs 4.1616) bet✓
+wong-6d-i18f4-pen4-spread… 6D 3:2 S17 DAS RSA LS pen 67%    2000000   1.46   +0.228%   ±0.100    0.33   4.251    38.6    NEAR Δ-0.350% var✗(4.251 vs 7.1289) bet✓
+wong-6d-i18f4-pen455-spre… 6D 3:2 S17 DAS RSA LS pen 75%    2000000   1.50   +0.477%   ±0.098    0.72   4.371    43.4    PASS Δ+0.177% var✗(4.371 vs 2.56) bet✓
+wong-6d-i18f4-pen455-spre… 6D 3:2 S17 DAS RSA LS pen 75%    2000000   1.55   +0.600%   ±0.104    0.93   5.131    43.4    PASS Δ+0.013% var✓ bet✓
+wong-6d-i18f4-pen455-spre… 6D 3:2 S17 DAS RSA LS pen 75%    2000000   1.55   +0.605%   ±0.104    0.94   5.167    43.4    PASS Δ-0.229% var✗(5.167 vs 9.3636) bet✗(1.55 vs 1.9)
+wong-6d-i18f4-pen5-spread5 6D 3:2 S17 DAS RSA LS pen 83%    2000000   1.57   +0.638%   ±0.100    1.00   4.898    48.2    PASS Δ+0.169% var✗(4.898 vs 2.89) bet✓
+wong-6d-i18f4-pen5-spread… 6D 3:2 S17 DAS RSA LS pen 83%    2000000   1.65   +0.829%   ±0.107    1.37   6.275    48.2    PASS Δ-0.008% var✗(6.275 vs 6.3504) bet✓
+wong-6d-i18f4-pen5-spread… 6D 3:2 S17 DAS RSA LS pen 83%    2000000   1.65   +0.852%   ±0.108    1.41   6.433    48.2    PASS Δ-0.295% var✗(6.433 vs 12.1801) bet✗(1.65 vs 2.1)
+    (14.6s total)

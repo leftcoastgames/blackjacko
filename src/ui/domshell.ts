@@ -19,6 +19,8 @@ const state = {
   lowerThird: null as HTMLElement | null,
   objects: new Map<string, Entry>(),
   captionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** whether the caption sink prints — the SR announcer always speaks */
+  captionsOn: true as boolean,
   creditShown: false,
 };
 
@@ -26,6 +28,11 @@ const state = {
 export function mountDomShell(): void {
   state.announcer = document.getElementById("sr-announcer");
   state.statePanel = document.getElementById("sr-state");
+  try {
+    state.captionsOn = localStorage.getItem(CAPTIONS_KEY) !== "0";
+  } catch {
+    // storage is a nicety — on is the default
+  }
   if (!state.captions) {
     state.captions = document.createElement("div");
     state.captions.id = "bj-captions";
@@ -94,6 +101,7 @@ export function applyZones(l: TableLayout): void {
 
 /** Print a caption only — an on-screen label that is not a game event (no speech). */
 export function caption(text: string): void {
+  if (!state.captionsOn) return;
   if (!state.captions) return;
   state.captions.textContent = text;
   state.captions.style.display = "block";
@@ -101,6 +109,26 @@ export function caption(text: string): void {
   state.captionTimer = setTimeout(() => {
     if (state.captions) state.captions.style.display = "none";
   }, CAPTIONS.displayMs);
+}
+
+/** The caption sink's persistence key — on is the default. */
+const CAPTIONS_KEY = "blackjacko.captions";
+
+/** Turn the caption sink on or off — the SR announcer keeps speaking either way. */
+export function setCaptionsEnabled(on: boolean): void {
+  state.captionsOn = on;
+  if (!on && state.captions) state.captions.style.display = "none";
+  if (state.captionTimer) clearTimeout(state.captionTimer);
+  try {
+    localStorage.setItem(CAPTIONS_KEY, on ? "1" : "0");
+  } catch {
+    // storage is a nicety, never a gate
+  }
+}
+
+/** Whether the caption sink is printing. */
+export function captionsEnabled(): boolean {
+  return state.captionsOn;
 }
 
 /** Register a game object's SR description; the kit calls this on creation. */
@@ -120,7 +148,7 @@ export function announce(text: string, opts: { speaker?: string } = {}): void {
   if (text.length === 0) return;
   const line = opts.speaker ? `${opts.speaker}: ${text}` : text;
   if (state.announcer) state.announcer.textContent = line;
-  if (state.captions) {
+  if (state.captions && state.captionsOn) {
     state.captions.textContent = line;
     state.captions.style.display = "block";
     if (state.captionTimer) clearTimeout(state.captionTimer);

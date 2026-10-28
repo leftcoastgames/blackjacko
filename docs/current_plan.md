@@ -113,9 +113,9 @@ record rulings in the dev log.
   back; else drawn. Decided during pt3.
 - **Keybind map:** proposal lands in pt4 (H/S/D/P/R, arrows+Enter chips,
   I insurance) — adjust by ruling anytime.
-- **Boot distribution vs saved slots (2026-10-28):** the all-red buy-in can't
-  stage a green-bearing slot at boot; restore stages what composes and says
-  so. A boot color-up ceremony is the candidate fix — by ruling if wanted.
+- ~~**Boot distribution vs saved slots (2026-10-28):**~~ resolved same day by
+  ruling: one color-up pass on the rack after seeding arms the denominations
+  the slots need (addendum 42); slots also normalize at every deal gate.
 - **Battery-perf contingency:** if pt0's async measurably slows the 20M battery,
   a sync fast-path for sync strategies is the sanctioned fix (flagged, not
   built).

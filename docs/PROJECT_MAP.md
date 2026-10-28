@@ -376,6 +376,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; resolves on landing.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
+  - `bayStrip()` — The vertical strip the bays and the bankroll readout own at the tray's floor.
   - `traySlots()` — The tray's slot base points: a fixed grid, bottom row first.
   - `freeSlot()` — The first slot with no live stack, else the slot with the shortest pile.
   - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one in a free slot.
@@ -394,10 +395,11 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
-  - `flipPiece(stack: ChipStack)` — A clicked piece flips: squash to a line, swap the shade, spring back.
+  - `flipPiece(stack: ChipStack)` — A clicked piece flips: it rises, spins through a gravity arc, drifts, and lands where chance puts it.
   - `cancelDrag(handle: DragHandle)` — The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned).
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
   - `prepareDeal()` — The driver's wager provider: the derived game-over gate, color up, and hand back the stake.
+  - `colorUpSlots()` — The slots show what will end up in play: every staged slot morphs to its minimal form at the deal gate.
   - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max.
   - `withdraw(amount: number)` — Pull chips worth exactly the amount from the rack, breaking big chips as the composer orders — no minting, ever.
   - `pullDenom(denom: number)` — Pull one chip of a denomination out of the tray, wherever it stands — the ledger marks it held.
@@ -433,9 +435,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `slotStates()` — The six slots' persisted shapes: a multiset per staged slot, null when empty.
   - `paintBays()` — Paint the six bays: outlined wells with their number and staged value.
   - `repaintBays()` — Repaint the bays from a fresh solve (boot, resize, re-flow).
-  - `bayValue(n: number)` — One bay's staged-value text.
-  - `baySr(n: number)` — One bay's screen-reader description.
-  - `refreshBay(n: number)` — Refresh one bay's value label and SR text after a mutation.
+  - `baySr(n: number)` — One bay's screen-reader description — the value speaks, it no longer prints.
+  - `refreshBay(n: number)` — Refresh one bay's SR text after a mutation.
   - `paintSpots()` — Paint the betting circles: one outlined ring per line spot, part of the felt.
   - `repaintSpots()` — Repaint the rings from a fresh solve.
   - `seatBet(stack: ChipStack)` — Seat a bet stack: the pile's midpoint sits at its circle's center — tall piles split their overflow.
@@ -541,8 +542,9 @@ transient per-chip offsets, and the sync that glues sprites to the base.
   - `bounds()` — The stack's bounding box: the full cylinder silhouette from bulge to face.
   - `hitBody(px: number, py: number)` — True when the point sits inside the stack's bounding box (slack included).
   - `hitTopFace(px: number, py: number)` — True when the point sits on the top chip's face disc — the top-chip grab.
-  - `addTop(denom: number)` — Spawn and stack one chip on top; the top law keeps pieces riding high.
-  - `addChips(chips: Chip[])` — Insert pre-made chips on top (a drop merging in, a riffle re-shuffle); the top law sorts pieces high.
+  - `addTop(denom: number)` — Add one chip on top — the stacking law seats it, smallest chips crown the pile.
+  - `addChips(chips: Chip[])` — Insert pre-made chips on top — the stacking law re-seats the whole pile, smallest on top.
+  - `sortLaw()` — The stacking law: big chips below, small on top — the half-dollar piece (the smallest) always crowns the pile.
   - `insertAt(index: number, chip: Chip)` — Insert one pre-made chip at an arbitrary index (the riffle's interleave).
   - `takeTop()` — Pop the top chip off (not destroyed — the caller owns it now).
   - `takeTopN(n: number)` — Take the top n chips off, top-first order preserved for the flight out.
@@ -571,7 +573,7 @@ and sound listed by family, each with an arm/disarm toggle and an immediate
 isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 
 - `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the panel, the keyboard hook.
-- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: masters, search, and every family's rows.
+- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar.
 - `sectionHead(title: string, onAll: ()` — One section header with its all-on / all-off pair.
 - `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
 - `chipSection(list: HTMLDivElement, api: ChipMenuApi)` — The chip board's operator section: triggers, the input toggles, the scale dial.
@@ -607,6 +609,8 @@ SR text here; the announcer and captions are one string, two sinks.
 - `zoneMap(l: TableLayout)` — Every named zone of a layout, as a plain map for var/probe iteration.
 - `applyZones(l: TableLayout)` — Apply the solved zones to CSS custom properties on the root element.
 - `caption(text: string)` — Print a caption only — an on-screen label that is not a game event (no speech).
+- `setCaptionsEnabled(on: boolean)` — Turn the caption sink on or off — the SR announcer keeps speaking either way.
+- `captionsEnabled()` — Whether the caption sink is printing.
 - `registerObject(id: string, role: string, sr: string)` — Register a game object's SR description; the kit calls this on creation.
 - `unregisterObject(id: string)` — Drop a game object from the registry.
 - `announce(text: string, opts: { speaker?: string } = {})` — Announce text to the SR layer and print it as a caption (one string, two sinks).
@@ -850,7 +854,7 @@ engine, and every animation through the skippable runner.
   - `activeHands()` — The live hand count — the felt's re-solve input for splits and resizes.
   - `lineSprites(line: number)` — The live sprites of one player line, oldest first — the effects window in.
   - `dealerSprites()` — The dealer's live sprites: hole, up, then hits — the effects window in.
-  - `betCircle()` — The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1).
+  - `betCircle()` — The bet circle: the solver's chip-hugging spot on line zero — the stack's anchor and the cards' rest (ruled 2c.1).
   - `circleTop()` — The circle's top — the first card's bottom edge rests here (ruled 2c.1).
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's column, the stack rising from the circle's top.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
@@ -915,14 +919,14 @@ gesture. The injected-engine seam keeps the whole library testable headless.
   - `useEngine(engine: SfxEngine | undefined)` — The test seam: hand in a fake engine, take the real one out of play.
   - `setMuted(m: boolean)` — The master mute — one switch for the whole library.
   - `isMuted()` — Whether the library is muted outright.
-  - `setVolume(v: number)` — The master level, 0..1.
+  - `setVolume(v: number)` — The master level, 0..1 — persisted like the mute.
   - `getVolume()` — The master level as set.
   - `resume()` — Wake the AudioContext — wire to the first pointer or key gesture.
   - `duck(db: number, ms: number)` — Pass-through duck: effects call it for slow-mo and hush moments.
   - `unduck(ms: number)` — Pass-through unduck.
   - `sweepFilter(freq: number, ms: number)` — Pass-through filter sweep — the master lowpass bends for time dilation.
   - `load()` — Load persisted overrides; safe where storage is absent.
-  - `save()` — Persist the enabled map and mute state; safe where storage is absent.
+  - `save()` — Persist the enabled map, mute state, and volume; safe where storage is absent.
   - `resetDefaults()` — Return every sound's arming to its code default — mute and volume ride untouched.
 
 ## src/ui/sfx/engine.ts

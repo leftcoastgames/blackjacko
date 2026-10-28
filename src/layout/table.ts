@@ -213,11 +213,12 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     textSize: Math.max(12, Math.round(cardH * TEXT_SCALE)),
   };
 
-  // the stakes: bet bottom-center of its slot, insurance top-center (spec E11); the circle hugs the chip (ruled)
+  // the stakes: the bet circle centers on the player/controls border (ruled 2026-10-28),
+  // insurance top-center of its slot (spec E11)
   const betSpots: Rect[] = slots.map((s) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
     const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
-    return { x: s.x + s.w / 2 - d / 2, y: s.y + s.h - s.h * SPOT_INSET - d, w: d, h: d };
+    return { x: s.x + s.w / 2 - d / 2, y: player.y + player.h - d / 2, w: d, h: d };
   });
   const insuranceSpots: Rect[] = slots.map((s) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;

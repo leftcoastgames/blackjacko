@@ -265,8 +265,8 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       bus.emit({ kind: BOOK.kind });
       return;
     }
-    // the saved bet slots: digits 1–6 press their slot while the table takes bets
-    if (mode === "idle" && /^[1-6]$/.test(e.key)) {
+    // the saved bet slots: digits 1–6 press their slot while the table takes bets — idle, and straight through the cut
+    if ((mode === "idle" || mode === "cut") && /^[1-6]$/.test(e.key)) {
       e.preventDefault();
       bus.emit({ kind: "bet", slot: Number(e.key) });
       return;
@@ -294,7 +294,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       const k = key.toLowerCase();
       if (k === BOOK.key.toLowerCase()) return true; // the Book never sleeps
       if (k === "enter" || k === " ") return true; // button activation is a command
-      if (mode === "idle" && /^[1-6]$/.test(k)) return true; // the saved bet slots
+      if ((mode === "idle" || mode === "cut") && /^[1-6]$/.test(k)) return true; // the saved bet slots
       return resolveButtons(mode, legal).some((b) => b.enabled && b.key.toLowerCase() === k);
     },
     layout(l: TableLayout) {

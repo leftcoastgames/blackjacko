@@ -147,6 +147,7 @@ export class FeltScene extends Phaser.Scene {
         announce,
       });
       chips.seed(TONYS.bankroll);
+      chips.colorUpNow(); // the boot color-up: the rack arms its big denominations so saved slots stage exactly (ruled 2026-10-28)
       this.chips = chips;
       chips.loadSlots();
       this.bus.on((c) => {

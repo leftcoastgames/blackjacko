@@ -141,13 +141,8 @@ export class RoundDriver {
     this.state = "busy";
     this.deps.controls.setMode("busy");
     this.hands = 1;
-    const stake = this.resolveStake();
-    if (stake <= 0) {
-      // the wager door refused the deal (no bet, thin bankroll, table limits)
-      this.state = "idle";
-      this.deps.controls.setMode("idle");
-      return;
-    }
+    // the shoe's maintenance runs first — the wager is read fresh once the felt is truly open,
+    // so the player can stage bets straight through the cut ceremony (ruled 2026-10-28)
     if (this.shoe.needsShuffle()) {
       this.deps.controls.setMode("cut");
       const at = await this.deps.port.cutFlow(this.shoe.total);
@@ -155,6 +150,13 @@ export class RoundDriver {
       this.shoe.cut(at);
       this.cutAnnounced = false;
       this.deps.controls.setMode("busy");
+    }
+    const stake = this.resolveStake();
+    if (stake <= 0) {
+      // the wager door refused the deal (no bet, thin bankroll, table limits)
+      this.state = "idle";
+      this.deps.controls.setMode("idle");
+      return;
     }
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
     this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);

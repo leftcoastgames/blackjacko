@@ -7,12 +7,13 @@ import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { Action } from "../../core/strategy/view.ts";
 import { dealerPitch, type TableLayout } from "../../layout/table.ts";
-import { ANIM, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
+import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
+import { formatMoney } from "../chips/defs.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
-import { circle, cutCard, text } from "../kit.ts";
+import { cutCard, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -73,8 +74,7 @@ export class TableRenderer implements RenderPort {
   private ceremonyOrder?: number[];
   /** the live hand count — the split's re-solve input (spec E15) */
   private handCount = 1;
-  /** the standing bet spot: an outlined circle on the player/controls border (spec E15) */
-  private betSpot?: Phaser.GameObjects.Image;
+  /** the standing bet spot's caption — the ring itself is the chip board's painted circle */
   private betSpotText?: Phaser.GameObjects.Text;
 
   constructor(
@@ -121,35 +121,26 @@ export class TableRenderer implements RenderPort {
       ...meta,
     });
     this.countText.setDepth(100);
-    this.bankrollText = text(this.scene, l.bankrollPoint.x, l.bankrollPoint.y, `Bankroll ${this.bankroll}`, {
+    this.bankrollText = text(this.scene, l.bankrollPoint.x, l.bankrollPoint.y, `Bankroll ${formatMoney(this.bankroll)}`, {
       id: "bankroll",
-      sr: `Bankroll ${this.bankroll} units.`,
+      sr: `Bankroll ${formatMoney(this.bankroll)} units.`,
       color: FELT.readout,
       size: l.metrics.textSize,
       ...meta,
     });
     this.bankrollText.setOrigin(0.5, 1);
     this.bankrollText.setDepth(100);
-    // the standing bet spot: an outlined circle straddling the player/controls border (ruled 2c.1)
+    // the standing bet spot's caption: centered in the chip-hugging circle the chip board paints (ruled 2c.1)
     const bc = this.betCircle();
-    this.betSpot = circle(this.scene, bc.x, bc.y, bc.r, {
-      id: "bet spot",
-      sr: "The betting spot — one unit, dealt on deal.",
-      stroke: 0xffffff,
-      strokeWidth: 2,
-    });
-    this.betSpot.setDepth(-20);
     this.betSpotText = text(this.scene, bc.x, bc.y, "BET", {
       id: "bet label",
       sr: "Bet.",
       color: "#ffffff",
-      size: l.metrics.textSize,
+      size: Math.max(9, bc.r * 0.8),
       align: "center",
       ...meta,
     });
     this.betSpotText.setOrigin(0.5);
-    this.betSpotText.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
-    this.betSpotText.setOrigin(0.5, 0.5);
     this.betSpotText.setDepth(-19);
     this.rebuildStack();
   }
@@ -213,10 +204,12 @@ export class TableRenderer implements RenderPort {
     return [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
   }
 
-  /** The bet circle: centered on the player/controls border — the stack's anchor (ruled 2c.1). */
+  /** The bet circle: the solver's chip-hugging spot on line zero — the stack's anchor and the cards' rest (ruled 2c.1). */
   private betCircle(): { x: number; y: number; r: number } {
+    const spot = this.layout.betSpots[0];
+    if (spot) return { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2, r: spot.w / 2 };
     const p = this.layout.player;
-    return { x: p.x + p.w / 2, y: p.y + p.h, r: this.layout.metrics.cardW * 0.45 };
+    return { x: p.x + p.w / 2, y: p.y + p.h, r: this.layout.metrics.cardW * 0.25 };
   }
 
   /** The circle's top — the first card's bottom edge rests here (ruled 2c.1). */
@@ -230,7 +223,8 @@ export class TableRenderer implements RenderPort {
     const dx = this.layout.metrics.stackDX;
     const dy = this.layout.metrics.stackDY;
     const x = slot.x + slot.w / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx); // the card's center on the slot's center
-    const y = this.circleTop() - this.layout.metrics.cardH / 2 - index * dy;
+    const y =
+      this.circleTop() - this.layout.metrics.cardH * CARD.restFrac - this.layout.metrics.cardH / 2 - index * dy;
     return { x, y };
   }
 
@@ -470,7 +464,7 @@ export class TableRenderer implements RenderPort {
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void {
     this.bankroll = units;
-    this.bankrollText?.setText(`Bankroll ${units}`);
+    this.bankrollText?.setText(`Bankroll ${formatMoney(units)}`);
   }
 
   /** The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
@@ -978,9 +972,8 @@ export class TableRenderer implements RenderPort {
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
     this.bankrollText?.setFontSize(ts);
     const bc = this.betCircle();
-    this.betSpot?.setPosition(bc.x, bc.y);
     this.betSpotText?.setPosition(bc.x, bc.y);
-    this.betSpotText?.setFontSize(ts);
+    this.betSpotText?.setFontSize(Math.max(9, bc.r * 0.8));
     for (const [line, list] of this.lines) {
       for (const [i, img] of list.entries()) {
         const p = this.playerPoint(line, i);

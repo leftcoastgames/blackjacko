@@ -7,6 +7,7 @@ import type { EffectDirector } from "../fx/director.ts";
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
+import { captionsEnabled, setCaptionsEnabled } from "../domshell.ts";
 
 /** The menu's dependencies: the two directors it drives. */
 export interface DebugMenuDeps {
@@ -51,10 +52,18 @@ const MENU_CSS = `
 #bjfx-panel[data-open="false"] { display: none; }
 #bjfx-head { padding: 10px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #bjfx-head h2 { font: 700 13px monospace; margin: 0 auto 0 0; }
+#bjfx-tabs { display: flex; gap: 6px; }
+.bjfx-tab { font: 700 12px monospace; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.bjfx-tab[data-active="true"] { background: #14381f; }
+#bjfx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+#bjfx-acc .row { display: flex; align-items: center; gap: 10px; }
+#bjfx-acc .row label { flex: 0 0 auto; cursor: pointer; }
+#bjfx-acc .row input[type="range"] { flex: 1 1 auto; }
+#bjfx-fx { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #bjfx-controls { padding: 8px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #bjfx-search { flex: 1 1 120px; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a;
   border-radius: 4px; padding: 4px 8px; font: 12px monospace; }
-#bjfx-list { overflow-y: auto; padding: 4px 0 12px; flex: 1; }
+#bjfx-list { overflow-y: auto; padding: 4px 0 12px; flex: 1 1 auto; min-height: 0; }
 .bjfx-section { padding: 8px 12px 2px; display: flex; align-items: center; gap: 8px; }
 .bjfx-section h3 { font: 700 11px monospace; color: #8fd8b0; margin: 0 auto 0 0; letter-spacing: 0.06em; }
 .bjfx-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px; }
@@ -79,13 +88,13 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   const btn = document.createElement("button");
   btn.id = "bjfx-btn";
   btn.type = "button";
-  btn.textContent = "FX";
-  btn.setAttribute("aria-label", "Toggle the effects debug menu (backquote)");
+  btn.textContent = "Options";
+  btn.setAttribute("aria-label", "Toggle the options menu (backquote)");
   const panel = document.createElement("div");
   panel.id = "bjfx-panel";
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Effects debug menu");
+  panel.setAttribute("aria-label", "Options menu");
   document.body.appendChild(btn);
   document.body.appendChild(panel);
   const setOpen = (open: boolean): void => {
@@ -108,13 +117,90 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   buildPanel(panel, deps);
 }
 
-/** Build the panel's whole body: masters, search, and every family's rows. */
+/** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. */
 function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   const head = document.createElement("div");
   head.id = "bjfx-head";
   const title = document.createElement("h2");
-  title.textContent = "EFFECTS TEST HARNESS";
+  title.textContent = "OPTIONS";
   head.appendChild(title);
+  const tabs = document.createElement("div");
+  tabs.id = "bjfx-tabs";
+  const accBtn = document.createElement("button");
+  accBtn.type = "button";
+  accBtn.className = "bjfx-tab";
+  accBtn.textContent = "Accessibility";
+  accBtn.setAttribute("aria-label", "Accessibility options tab");
+  const fxBtn = document.createElement("button");
+  fxBtn.type = "button";
+  fxBtn.className = "bjfx-tab";
+  fxBtn.textContent = "FX";
+  fxBtn.setAttribute("aria-label", "Effects test harness tab");
+  tabs.append(accBtn, fxBtn);
+  head.appendChild(tabs);
+  panel.appendChild(head);
+
+  const acc = document.createElement("div");
+  acc.id = "bjfx-acc";
+  const fx = document.createElement("div");
+  fx.id = "bjfx-fx";
+  fx.style.display = "none";
+  panel.append(acc, fx);
+  const setTab = (tab: "acc" | "fx"): void => {
+    acc.style.display = tab === "acc" ? "flex" : "none";
+    fx.style.display = tab === "fx" ? "flex" : "none";
+    accBtn.dataset.active = tab === "acc" ? "true" : "false";
+    fxBtn.dataset.active = tab === "fx" ? "true" : "false";
+  };
+  accBtn.addEventListener("click", () => setTab("acc"));
+  fxBtn.addEventListener("click", () => setTab("fx"));
+  setTab("acc");
+
+  // the accessibility pane: volume, mute, captions — every row persisted
+  const volumeRow = document.createElement("div");
+  volumeRow.className = "row";
+  const volLabel = document.createElement("label");
+  volLabel.textContent = "volume";
+  volLabel.htmlFor = "bjfx-volume";
+  const vol = document.createElement("input");
+  vol.type = "range";
+  vol.id = "bjfx-volume";
+  vol.min = "0";
+  vol.max = "100";
+  vol.value = String(Math.round(deps.sfx.getVolume() * 100));
+  vol.setAttribute("aria-label", "Master volume");
+  vol.addEventListener("input", () => deps.sfx.setVolume(Number(vol.value) / 100));
+  volumeRow.append(volLabel, vol);
+  acc.appendChild(volumeRow);
+  const muteRow = document.createElement("div");
+  muteRow.className = "row";
+  const mute = document.createElement("input");
+  mute.type = "checkbox";
+  mute.id = "bjfx-mute";
+  mute.checked = deps.sfx.isMuted();
+  const muteLabel = document.createElement("label");
+  muteLabel.htmlFor = "bjfx-mute";
+  muteLabel.textContent = "mute all sound";
+  mute.addEventListener("change", () => deps.sfx.setMuted(mute.checked));
+  muteRow.append(mute, muteLabel);
+  acc.appendChild(muteRow);
+  const capRow = document.createElement("div");
+  capRow.className = "row";
+  const cap = document.createElement("input");
+  cap.type = "checkbox";
+  cap.id = "bjfx-captions";
+  cap.checked = captionsEnabled();
+  const capLabel = document.createElement("label");
+  capLabel.htmlFor = "bjfx-captions";
+  capLabel.textContent = "captions";
+  cap.setAttribute("aria-label", "Show captions");
+  cap.addEventListener("change", () => setCaptionsEnabled(cap.checked));
+  capRow.append(cap, capLabel);
+  acc.appendChild(capRow);
+
+  // the FX pane: the harness, exactly as it was
+  const fxHead = document.createElement("div");
+  fxHead.id = "bjfx-controls";
   const panic = document.createElement("button");
   panic.type = "button";
   panic.className = "bjfx-mini";
@@ -122,7 +208,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   panic.title = "Destroy every live effect and stop ambient loops";
   panic.setAttribute("aria-label", "Panic: clear all live effects");
   panic.addEventListener("click", () => deps.fx.panic());
-  head.appendChild(panic);
+  fxHead.appendChild(panic);
   const defaults = document.createElement("button");
   defaults.type = "button";
   defaults.className = "bjfx-mini";
@@ -134,40 +220,18 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
     deps.sfx.resetDefaults();
     syncBoxes(deps);
   });
-  head.appendChild(defaults);
-  panel.appendChild(head);
-
-  const controls = document.createElement("div");
-  controls.id = "bjfx-controls";
-  const mute = document.createElement("input");
-  mute.type = "checkbox";
-  mute.id = "bjfx-mute";
-  mute.checked = deps.sfx.isMuted();
-  const muteLabel = document.createElement("label");
-  muteLabel.htmlFor = "bjfx-mute";
-  muteLabel.textContent = "mute";
-  mute.addEventListener("change", () => {
-    deps.sfx.setMuted(mute.checked);
-    deps.sfx.save();
-  });
-  const vol = document.createElement("input");
-  vol.type = "range";
-  vol.min = "0";
-  vol.max = "100";
-  vol.value = String(Math.round(deps.sfx.getVolume() * 100));
-  vol.setAttribute("aria-label", "Master volume");
-  vol.addEventListener("input", () => deps.sfx.setVolume(Number(vol.value) / 100));
+  fxHead.appendChild(defaults);
   const search = document.createElement("input");
   search.type = "search";
   search.id = "bjfx-search";
   search.placeholder = "filter…";
   search.setAttribute("aria-label", "Filter effects and sounds");
-  controls.append(mute, muteLabel, vol, search);
-  panel.appendChild(controls);
+  fxHead.appendChild(search);
+  fx.appendChild(fxHead);
 
   const list = document.createElement("div");
   list.id = "bjfx-list";
-  panel.appendChild(list);
+  fx.appendChild(list);
 
   const rows: { el: HTMLDivElement; label: string }[] = [];
   for (const section of FX_SECTIONS) {

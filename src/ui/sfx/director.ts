@@ -77,6 +77,7 @@ export class SfxDirector {
   setMuted(m: boolean): void {
     this.muted = m;
     this.engineRef().setMuted(m);
+    this.save();
   }
 
   /** Whether the library is muted outright. */
@@ -84,10 +85,11 @@ export class SfxDirector {
     return this.muted;
   }
 
-  /** The master level, 0..1. */
+  /** The master level, 0..1 — persisted like the mute. */
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
     this.engineRef().setVolume(this.volume);
+    this.save();
   }
 
   /** The master level as set. */
@@ -124,18 +126,21 @@ export class SfxDirector {
       for (const k of Object.keys(parsed)) this.enabled.set(k, parsed[k] === true);
       const mutedRaw = localStorage.getItem(`${STORE_KEY}.muted`);
       if (mutedRaw === "1") this.setMuted(true);
+      const volumeRaw = localStorage.getItem(`${STORE_KEY}.volume`);
+      if (volumeRaw !== null) this.setVolume(Number(volumeRaw));
     } catch {
       // storage is a nicety, never a gate
     }
   }
 
-  /** Persist the enabled map and mute state; safe where storage is absent. */
+  /** Persist the enabled map, mute state, and volume; safe where storage is absent. */
   save(): void {
     try {
       const out: Record<string, boolean> = {};
       for (const [k, v] of this.enabled) out[k] = v;
       localStorage.setItem(STORE_KEY, JSON.stringify(out));
       localStorage.setItem(`${STORE_KEY}.muted`, this.muted ? "1" : "0");
+      localStorage.setItem(`${STORE_KEY}.volume`, String(this.volume));
     } catch {
       // same law as load
     }

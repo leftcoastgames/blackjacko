@@ -108,29 +108,25 @@ export class ChipStack {
     return dx * dx + dy * dy <= g.r * g.r * 1.1;
   }
 
-  /** Spawn and stack one chip on top; the top law keeps pieces riding high. */
+  /** Add one chip on top — the stacking law seats it, smallest chips crown the pile. */
   addTop(denom: number): Chip {
     const chip = this.deps.factory(denom);
-    const top = this.chips[this.chips.length - 1];
-    if (!isPiece(denom) && top && isPiece(top.denom)) {
-      const first = this.chips.findIndex((c) => isPiece(c.denom));
-      this.chips.splice(first, 0, chip);
-    } else {
-      this.chips.push(chip);
-    }
+    this.chips.push(chip);
+    this.sortLaw();
     this.sync();
     return chip;
   }
 
-  /** Insert pre-made chips on top (a drop merging in, a riffle re-shuffle); the top law sorts pieces high. */
+  /** Insert pre-made chips on top — the stacking law re-seats the whole pile, smallest on top. */
   addChips(chips: Chip[]): void {
-    const pieces = chips.filter((c) => isPiece(c.denom));
-    const plain = chips.filter((c) => !isPiece(c.denom));
-    const firstPiece = this.chips.findIndex((c) => isPiece(c.denom));
-    const at = firstPiece < 0 ? this.chips.length : firstPiece;
-    this.chips.splice(at, 0, ...plain);
-    this.chips.push(...pieces);
+    this.chips.push(...chips);
+    this.sortLaw();
     this.sync();
+  }
+
+  /** The stacking law: big chips below, small on top — the half-dollar piece (the smallest) always crowns the pile. */
+  private sortLaw(): void {
+    this.chips.sort((a, b) => b.denom - a.denom);
   }
 
   /** Insert one pre-made chip at an arbitrary index (the riffle's interleave). */

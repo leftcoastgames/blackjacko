@@ -1071,3 +1071,45 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **Open item:** the all-red house buy-in (forty $5 reds) cannot compose a saved slot holding a $25 green at boot — boot restore stages what composes and announces what it couldn't. If green-bearing slots should fill on every fresh boot, the boot distribution needs a ruling (e.g., one color-up ceremony after seeding). Left as-is pending the operator.
 
 **Gate:** `npm run check` green at 259 tests (19 new: the composer and the inventory law); `vite build` smoke green; core and sim untouched (purity greps hold); the a11y lint holds.
+
+### Addendum 42 — the nit pass: one circle, cut-mode betting, the slot color-up law
+
+**One circle (nit 1):** the felt was drawing two rings — the renderer's old bet spot (r = 0.45 cardW, straddling the player/controls border) and the board's new chip-hugging circle at the solver's spot, chips seated in the small one. The renderer's ring is deleted; its `betCircle()` geometry is re-homed onto the solver's spot (line zero), so the ruled card anchor (2c.1 — the first card's bottom rests on the circle's top) now follows the *drawn* circle, and the "BET" caption shrinks to fit inside it.
+
+**Betting through the cut (nit 2):** two blockers died. `startRound` read the wager *before* the shuffle check — the stake froze at press time, so any mid-ceremony restage would desync — the ceremony now runs first and the wager is read fresh once the felt is truly open (E15's straight-into-the-ritual flow keeps its meaning: an empty circle after the ritual refuses to idle, as before). And the digit gate accepts `"cut"` alongside `"idle"` — keys 1–6, bay taps, and drags all stage bets straight through the ceremony.
+
+**The slot color-up law (nit 3, ruling):** a slot's canonical form is its minimal breakdown. Boot: seed → one color-up pass on the rack (the mathematically required enabler — greens exist only if bigger chips do) → slots fill exactly. Deal gate: `colorUpSlots` morphs every staged slot to minimal form alongside `colorUpBets`, so the bay shows precisely what lands on the circle next press. The scope stays "for bet slots": after boot, the rack keeps whatever shape play gives it, per the standing ruling.
+
+**Bays clear the readout (nit 4):** the bay grid's floor pad is now text-aware (`floorText` dial, 1.1 × textSize on top of the 0.25-radius pad), and the general rack grid's bottom pad grew to the full bay strip — rack stacks can no longer collide with bays or the bankroll line.
+
+**No printed values (nit 5):** the bay's visual `formatMoney` label is deleted (creation, field, refresh); the value still speaks through the bay's SR description.
+
+**Gate:** `npm run check` green (259 tests, audit, a11y lint); `vite build` smoke green.
+
+### Addendum 43 — the second nit pass: the options menu and the circle's final seat
+
+**Captions get a switch (nit 1):** `domshell` carries a captions-enabled flag (default on, persisted under `blackjacko.captions`); the caption sink gates in both `caption` and `announce`'s caption branch — the SR announcer keeps speaking either way.
+
+**The FX toggle is now the Options menu (nit 2):** the corner button reads "Options"; the panel opens on an **Accessibility** tab (master volume slider, mute, captions — every row persisted; the sfx director now persists volume alongside mute) with the whole effects harness demoted to an **FX** sub-tab, byte-for-byte as it was. Backquote still opens the panel.
+
+**The circle straddles the border (nit 3, ruling):** the solver seats every bet circle centered on the player/controls border — the old big circle's law, at chip size — and `playerPoint` drops the cards to rest on the circle's top with a felt margin (`CARD.restFrac`, 10% of card height, tunable). Chips stay centered via the seat law, which reads the same rect.
+
+**The bankroll speaks dollars (nit 4):** the readout prints `Bankroll $1,250` through `formatMoney` — the one money formatter — SR text included.
+
+**The stacking law (nit 5, ruling):** every stack re-seats denomination-descending after an insert — big below, small on top, the half-dollar piece (the smallest value) always crowning the pile. Equal denoms keep arrival order; the riffle's `insertAt` stays raw by design.
+
+**The flip lives (nit 6):** the flip's forever-break was a missing texture — the factory bakes only "heads", and `flipPiece` swapped to a "tails" key nobody had baked, landing on Phaser's missing-texture fallback, where the side-sniff could never again read "heads". The far side now bakes before the swap; the clicked piece also rests at chip depth (zone "free") where it was clicked instead of riding the drag depth, and a mid-tween click no longer stacks tweens.
+
+**Gate:** `npm run check` green (259 tests, audit, a11y lint); `vite build` smoke green.
+
+### Addendum 44 — the third nit pass: the click law, the coin's flight, and the swallowed wager
+
+**The FX tab scrolls (nit 1):** the tab rework had nested the list inside an unbounded pane — the classic flex-scroll collapse. `#bjfx-fx` is a bounded flex column again (`flex: 1; min-height: 0`), toggled to `flex` not `block`, and the list carries `min-height: 0`. The scroll chain matches the pre-tab layout.
+
+**The swallowed wager (nit 2):** a won double leaves two line-0 bet stacks standing, and `betFromSlot` swept only the *first* of them home — then re-resolved `betStack(0)` onto the **double's dup**, merging the slot's chips *into* it. Set semantics now sweep **every** standing bet stack home before staging, exactly as the deal gate does; the slot's chips land on a fresh circle, always a replacement.
+
+**The coin flies (nit 3, design):** the flip is a real flight — four parallel sprite-space tweens over one 620–780 ms toss. Altitude runs a quad-out rise with yoyo (its reversed traversal is the accelerating gravity fall); the spin runs 2–3 whole turns, linear, either direction, through rise and fall; the drift lands the coin up to four fifths of a chip-radius off its slot and **stays** — the offset is written into the chip's resting pose; the tumble squashes to edge-on at the apex and springs back. Heads and tails swap at the apex, where the far side has already been baked. The model never moves mid-flight; at landing one `sync()` re-seats it at chip depth.
+
+**The click law (nit 4):** the flip test had been measuring the distance to the stack's *base* — but the base chases the pointer during a drag, so at release it read the **grab offset** (~1.2 chip-radii for a top-face grab), always over threshold: genuine clicks read as drags and the coin teleported to the cursor. The handle now carries the press point and the pre-grab base; the click law measures **pointer travel** from the press, restores the piece to its origin on a click, and flips. Drags are unchanged.
+
+**Gate:** `npm run check` green (259 tests, audit, a11y lint); `vite build` smoke green.

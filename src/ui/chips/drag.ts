@@ -24,11 +24,17 @@ export interface DragHost {
   breakAt(px: number, py: number): void;
 }
 
-/** One live grab: the held stack plus the pointer's offset from its base. */
+/** One live grab: the held stack, the grab offset, and the click law's memory. */
 export interface DragHandle {
   stack: ChipStack;
   offX: number;
   offY: number;
+  /** the pointer's press point — pointer travel from here separates a click from a drag */
+  downX: number;
+  downY: number;
+  /** the stack's pre-grab base — a click restores it, so a flipped piece never hops to the cursor */
+  originX: number;
+  originY: number;
 }
 
 /** Pointer gesture state: follow, hover, and the riffle queue. */

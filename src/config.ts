@@ -24,11 +24,13 @@ export const DEBUG = {
 export const SHOE_SALT = 0x5bcd0e5;
 export const CUTSEQ_SALT = 0x0defa11;
 
-/** The card palette: face, ink, and the red suit — the contrast law's subjects (spec E8). */
+/** The card palette: face, ink, and the red suit — plus the stack-rest margin (spec E8). */
 export const CARD = {
   face: "#ffffff",
   ink: "#1a1a1a",
   red: "#c8102e",
+  /** the felt gap between the bet circle's top and the first card's bottom (vs card height) */
+  restFrac: 0.1,
 } as const;
 
 /** Closed captions (CEA-style, spec E8): bottom-center band, on by default. */
@@ -165,7 +167,7 @@ export const CHIPS = {
   /** the tray's slot grid: columns and the base inset vs the tray's short side */
   tray: { cols: 3, insetFrac: 0.08, rowLeadFrac: 0.14 },
   /** the saved bet slots: a 2×3 bay grid reserved at the chip tray's floor (sizes in chip radii) */
-  slots: { cols: 3, rows: 2, bayW: 2.5, bayH: 2.2, gap: 0.4, floorPad: 0.25 },
+  slots: { cols: 3, rows: 2, bayW: 2.5, bayH: 2.2, gap: 0.4, floorPad: 0.25, floorText: 1.1 },
   /** the default chip art scale — the debug menu's slider breathes around it */
   scale: 1,
 } as const;

@@ -83,11 +83,21 @@ export class ChipStack {
     return { x: this.baseX + (top?.ox ?? 0), y: this.baseY + slotRel(Math.max(0, this.chips.length - 1), g) + (top?.oy ?? 0) };
   }
 
-  /** The stack's bounding box: the full cylinder silhouette from bulge to face. */
+  /** The stack's bounding box: the full silhouette, measured over the chips' actual offsets. */
   bounds(): { x: number; y: number; w: number; h: number } {
     const g = this.geom;
     const h = g.r * 2 + g.band * this.chips.length;
-    return { x: this.baseX - g.r, y: this.baseY - h, w: g.r * 2, h };
+    let minX = -g.r;
+    let maxX = g.r;
+    let minY = -g.band;
+    let maxY = 0;
+    for (const chip of this.chips) {
+      minX = Math.min(minX, chip.ox - g.r);
+      maxX = Math.max(maxX, chip.ox + g.r);
+      minY = Math.min(minY, chip.oy - g.band);
+      maxY = Math.max(maxY, chip.oy);
+    }
+    return { x: this.baseX + minX, y: this.baseY - h + minY, w: maxX - minX, h: h + maxY - minY };
   }
 
   /** True when the point sits inside the stack's bounding box (slack included). */

@@ -14,6 +14,10 @@ export interface ExpectedTarget {
   /** target EV as fraction of initial bet (e.g. -0.00573) */
   evPct?: number;
   variance?: number;
+  /** target average final bet in base units (e.g. 1.35) */
+  avgBet?: number;
+  /** separate tolerance for the average-bet check */
+  avgBetTolerance?: number;
   /** for delta scenarios: expected change vs the sweep baseline */
   deltaPct?: number;
   tolerance: number;
@@ -26,7 +30,7 @@ export interface ExpectedTarget {
 export interface Scenario {
   id: string;
   name: string;
-  group: 'anchors' | 'fresh' | 'sweep' | 'pen' | 'spread' | 'count';
+  group: 'anchors' | 'fresh' | 'sweep' | 'pen' | 'spread' | 'count' | 'wong';
   ruleset: Ruleset;
   player: Partial<SimPlayerConfig>;
   unitDollars: number;
@@ -57,9 +61,11 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
   for (let i = 0; i < hands; i++) {
     if (scenario.ruleset.freshShoe) {
       shoe.shuffle();
+      player.resetWong();
       stats.shoes++;
     } else if (shoe.needsShuffle() || shoe.remaining() < MIN_CARDS_FOR_ROUND) {
       shoe.shuffle();
+      player.resetWong();
       stats.shoes++;
     }
     const tc = shoe.count.trueCount();
@@ -73,6 +79,7 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
     });
     stats.addRound(res.net, res.initialWager, res.totalAtRisk);
     player.bankroll += res.net;
+    player.noteOutcome(res.net);
     if (scenario.player.bet === 'kelly' && player.bankroll < 1) {
       player.bankroll = scenario.player.kellyBankroll ?? 1000; // rebuy: keep the sim alive
       rebuys++;

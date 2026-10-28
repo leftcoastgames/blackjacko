@@ -107,6 +107,15 @@ function varianceOk(res: ScenarioResult): string {
   return Math.abs(v - ex.variance) <= 0.06 ? ' var✓' : ` var✗(${v.toFixed(3)} vs ${ex.variance})`;
 }
 
+/** ' bet✓' when the average final bet matches the target within its tolerance, else a ' bet✗(...)' flag. */
+function avgBetOk(res: ScenarioResult): string {
+  const ex = res.scenario.expected;
+  if (!ex || ex.avgBet === undefined) return '';
+  const d = Math.abs(res.stats.avgInitialBet() - ex.avgBet);
+  const tol = ex.avgBetTolerance ?? 0.15;
+  return d <= tol ? ' bet✓' : ` bet✗(${res.stats.avgInitialBet().toFixed(2)} vs ${ex.avgBet})`;
+}
+
 /** Signed percent with three decimals ('+0.890%'). */
 function fmtPct(x: number): string {
   return `${x >= 0 ? '+' : ''}${(x * 100).toFixed(3)}%`;
@@ -128,7 +137,7 @@ function printResultRow(res: ScenarioResult, baseline?: ScenarioResult): void {
     padL(st.variance().toFixed(3), 7),
     padL(st.handsPerShoe() > 0 ? st.handsPerShoe().toFixed(1) : '–', 7),
     padL(v.text, 7),
-    v.detail + varianceOk(res),
+    v.detail + varianceOk(res) + avgBetOk(res),
   ].join(' ');
   console.log(line);
 }
@@ -226,6 +235,9 @@ async function main(): Promise<void> {
       break;
     case 'count':
       await runGroup('COUNTING', scenariosByGroup('count'), hands, opts.seed);
+      break;
+    case 'wong':
+      await runGroup('WONG — High-Low vs the CVCX table (I18+F4, red-flag protocol)', scenariosByGroup('wong'), hands, opts.seed);
       break;
     default:
       throw new Error(`unknown suite: ${opts.suite}`);

@@ -5,6 +5,7 @@
  */
 import type { Scenario } from './runner.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../core/rules.ts';
+import type { Ruleset } from '../core/rules.ts';
 import type { RampStep, SimPlayerConfig } from '../core/player.ts';
 
 const RAMP_1_12: RampStep[] = [
@@ -310,7 +311,72 @@ const countScenarios: Scenario[] = [
   })),
 ];
 
-export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios];
+// ---------------------------------------------------------------------------
+// Wong verification — Stanford Wong's High-Low table (via Wizard of Odds, CVCX):
+// liberal Vegas shoe (6D S17 LS DAS RSA-4), I18+F4 play, the red-flag betting
+// protocol (up after a win, down after a loss, frozen on a push, min on shuffle),
+// the classic TC-minus-one ramp across spreads 1-5 / 1-10 / 1-15, pens 4 / 4.5 / 5.
+// Targets: player advantage (fraction of initial bets), variance, average bet.
+// ---------------------------------------------------------------------------
+
+const WONG_SOURCE = 'Stanford Wong High-Low table via Wizard of Odds (CVCX)';
+
+const wongRules = (penDecks: number): Ruleset =>
+  blackjackRuleset({ decks: 6, s17: true, das: true, rsa: true, surrender: true, pen: penDecks / 6 });
+
+const wongPlayer = (spread: number): Partial<SimPlayerConfig> => ({
+  play: 'i18+fab4',
+  insurance: 'index',
+  bet: 'wong',
+  baseUnits: 1,
+  wongSpread: spread,
+});
+
+// evPct = player advantage; variance = std²; avgBet = average final bet in units
+const WONG_ROWS: Record<string, Record<number, { evPct: number; variance: number; avgBet: number }>> = {
+  4: {
+    5: { evPct: 0.00157, variance: 2.25, avgBet: 1.35 },
+    10: { evPct: 0.00368, variance: 4.1616, avgBet: 1.57 },
+    15: { evPct: 0.00578, variance: 7.1289, avgBet: 1.73 },
+  },
+  4.5: {
+    5: { evPct: 0.003, variance: 2.56, avgBet: 1.41 },
+    10: { evPct: 0.00587, variance: 5.1529, avgBet: 1.68 },
+    15: { evPct: 0.00834, variance: 9.3636, avgBet: 1.9 },
+  },
+  5: {
+    5: { evPct: 0.00469, variance: 2.89, avgBet: 1.47 },
+    10: { evPct: 0.00837, variance: 6.3504, avgBet: 1.8 },
+    15: { evPct: 0.01147, variance: 12.1801, avgBet: 2.1 },
+  },
+};
+
+const wongScenarios: Scenario[] = [];
+for (const pen of [4, 4.5, 5] as const) {
+  for (const spread of [5, 10, 15] as const) {
+    const row = WONG_ROWS[String(pen)]![spread]!;
+    wongScenarios.push({
+      id: `wong-6d-i18f4-pen${String(pen).replace('.', '5')}-spread${spread}`,
+      name: `Wong: 6D S17 LS DAS RSA pen ${pen} spread 1-${spread} (I18+F4)`,
+      group: 'wong',
+      ruleset: wongRules(pen),
+      player: wongPlayer(spread),
+      unitDollars: 25,
+      expected: {
+        evPct: row.evPct,
+        variance: row.variance,
+        avgBet: row.avgBet,
+        avgBetTolerance: 0.35,
+        tolerance: 0.003,
+        source: WONG_SOURCE,
+        kind: 'absolute',
+      },
+      note: 'tolerance calibrated for the 2M-hand scale; the deliberate long run can tighten',
+    });
+  }
+}
+
+export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios, ...wongScenarios];
 
 /** All scenarios in a group, in declaration order. */
 export function scenariosByGroup(group: Scenario['group']): Scenario[] {

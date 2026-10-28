@@ -29,11 +29,12 @@ describe("command bus", () => {
   it("delivers the full vocabulary, payloads intact", () => {
     const bus = new CommandBus();
     const seen: string[] = [];
-    bus.on((c) => seen.push(c.kind === "insurance" ? `insurance:${c.take}` : c.kind));
+    bus.on((c) => seen.push(c.kind === "insurance" ? `insurance:${c.take}` : c.kind === "bet" ? `bet:${c.slot}` : c.kind));
     bus.emit({ kind: "insurance", take: true });
     bus.emit({ kind: "surrender" });
     bus.emit({ kind: "rescue" });
-    expect(seen).toEqual(["insurance:true", "surrender", "rescue"]);
+    bus.emit({ kind: "bet", slot: 4 });
+    expect(seen).toEqual(["insurance:true", "surrender", "rescue", "bet:4"]);
   });
 });
 

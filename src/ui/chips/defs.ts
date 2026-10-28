@@ -115,3 +115,48 @@ export function tallyChips(values: readonly number[]): Map<number, number> {
   for (const v of values) out.set(snap(v), (out.get(snap(v)) ?? 0) + 1);
   return out;
 }
+
+/** The exact-multiset composer's plan: pool chips to break (in order), then the denominations to pull. */
+export interface ComposePlan {
+  /** pool chip values to break, in application order */
+  breaks: number[];
+  /** the denominations pulled from the pool — equals the target multiset exactly */
+  picks: number[];
+}
+
+/** Plan an exact denomination-multiset pull from a pool: break larger pool chips only as needed; null when the pool cannot compose it. */
+export function composeMultiset(target: readonly number[], pool: readonly number[]): ComposePlan | null {
+  const want = tallyChips(target);
+  const have = tallyChips(pool);
+  if (sumChips(pool) + 1e-9 < sumChips(target)) return null;
+  const breaks: number[] = [];
+  const picks: number[] = [];
+  const order = [...want.entries()].sort((a, b) => (b[0] as number) - (a[0] as number));
+  for (const [denom, count] of order) {
+    for (let i = 0; i < (count as number); i++) {
+      if (!fillDenom(snap(denom), have, breaks, picks)) return null;
+    }
+  }
+  return { breaks, picks };
+}
+
+/** Take one denomination from the working tally, breaking the smallest larger chip whenever the exact is missing. */
+function fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[]): boolean {
+  let guard = 0;
+  while (guard++ < 200) {
+    if ((have.get(denom) ?? 0) > 0) {
+      have.set(denom, (have.get(denom) as number) - 1);
+      picks.push(denom);
+      return true;
+    }
+    const bigger = [...have.entries()]
+      .filter(([v, n]) => v > denom + 1e-9 && n > 0)
+      .map(([v]) => v as number)
+      .sort((a, b) => a - b)[0];
+    if (bigger === undefined) return false;
+    have.set(bigger, (have.get(bigger) as number) - 1);
+    breaks.push(bigger);
+    for (const v of breakdown(bigger, bigger)) have.set(snap(v), (have.get(snap(v)) ?? 0) + 1);
+  }
+  return false;
+}

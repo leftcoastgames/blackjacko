@@ -278,8 +278,8 @@ function chipSection(list: HTMLDivElement, api: ChipMenuApi): { el: HTMLDivEleme
   trigger("Push nudge demo", () => api.pushDemo());
   trigger("Color-up now", () => api.colorUpNow());
   trigger("Riffle demo (tray)", () => api.riffleDemo());
-  trigger("Re-bet last wager", () => api.rebetDemo());
   trigger("Sweep table to tray", () => api.sweepTable());
+  trigger("Clear saved bet slots", () => api.clearSlots());
   const toggle = (label: string, read: () => boolean, write: (v: boolean) => void): void => {
     const el = document.createElement("div");
     el.className = "bjfx-row";

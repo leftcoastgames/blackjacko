@@ -3,6 +3,7 @@
  * One quartered grid serves every aspect (spec E14): dealer top, player
  * bottom, and one calculated card size shared by buttons and every card.
  */
+import { CHIPS } from "../config.ts";
 
 /** A rectangle in logical pixels; every zone is one. */
 export interface Rect {
@@ -101,7 +102,8 @@ const HAND_W = 1.2; // a stacked hand's width vs card width
 const SPOT_H = 0.12; // spot diameter vs slot height
 const SPOT_W = 0.45; // spot diameter vs slot width
 const SPOT_INSET = 0.02; // spot inset vs slot height
-const SPOT_CARD = 0.6; // spot diameter vs card width (the tall band must not balloon it)
+const SPOT_CARD = 0.5; // spot diameter vs card width — the circle hugs the chip (ruled: just over its circumference)
+const SPOT_CHIP = 1.2; // the circle's floor: chip diameter × this — a bet spot never smaller than its chip
 const TEXT_SCALE = 0.13; // table text size vs card height — one size for every readout (ruled 2c.4)
 const DEALER_SQUASH_FLOOR = 0.22; // the dealer row's pitch floor vs card width — a corner number stays visible (ruled 2c.7)
 
@@ -211,13 +213,15 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     textSize: Math.max(12, Math.round(cardH * TEXT_SCALE)),
   };
 
-  // the stakes: bet bottom-center of its slot, insurance top-center (spec E11)
+  // the stakes: bet bottom-center of its slot, insurance top-center (spec E11); the circle hugs the chip (ruled)
   const betSpots: Rect[] = slots.map((s) => {
-    const d = Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD);
+    const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
+    const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
     return { x: s.x + s.w / 2 - d / 2, y: s.y + s.h - s.h * SPOT_INSET - d, w: d, h: d };
   });
   const insuranceSpots: Rect[] = slots.map((s) => {
-    const d = Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD);
+    const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
+    const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
     return { x: s.x + s.w / 2 - d / 2, y: s.y + s.h * SPOT_INSET, w: d, h: d };
   });
 

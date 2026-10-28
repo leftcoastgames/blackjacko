@@ -164,6 +164,8 @@ export const CHIPS = {
   riffle: { spread: 2.1, step: 52, settle: 150 },
   /** the tray's slot grid: columns and the base inset vs the tray's short side */
   tray: { cols: 3, insetFrac: 0.08, rowLeadFrac: 0.14 },
+  /** the saved bet slots: a 2×3 bay grid reserved at the chip tray's floor (sizes in chip radii) */
+  slots: { cols: 3, rows: 2, bayW: 2.5, bayH: 2.2, gap: 0.4, floorPad: 0.25 },
   /** the default chip art scale — the debug menu's slider breathes around it */
   scale: 1,
 } as const;

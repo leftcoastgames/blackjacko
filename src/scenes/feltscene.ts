@@ -124,7 +124,6 @@ export class FeltScene extends Phaser.Scene {
         setUiSounds: (play) => this.controls?.setUiSounds(play),
         destroy: () => this.controls?.destroy(),
       };
-      this.human = new HumanStrategy(this.bus, gated);
       // the juice harness: sound director, effect director, the port tap —
       // one emit per landed render call, routed to every armed effect
       const sfx = new SfxDirector();
@@ -149,6 +148,13 @@ export class FeltScene extends Phaser.Scene {
       });
       chips.seed(TONYS.bankroll);
       this.chips = chips;
+      chips.loadSlots();
+      this.bus.on((c) => {
+        if (c.kind === "bet") chips.betFromSlot(c.slot);
+      });
+      // the human legs against the board's funds gate — doubles, splits, and
+      // the hedge must come off the rack; the house never fronts a dry tray
+      this.human = new HumanStrategy(this.bus, gated, chips.funds());
       const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
       const moneyPort = chipPort(fxPort, chips);
       const wake = (): void => {
@@ -170,7 +176,7 @@ export class FeltScene extends Phaser.Scene {
         announce,
         ruleset,
         makeShoe: () => new Shoe(ruleset, deriveStream(seed, SHOE_SALT)),
-        bankroll: TONYS.bankroll,
+        bankrollProvider: () => chips.bankroll(),
         betUnits: TONYS.betUnits,
         wager: () => chips.prepareDeal(),
       });

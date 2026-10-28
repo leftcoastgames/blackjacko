@@ -107,6 +107,9 @@ function fakePort() {
   const bankroll: number[] = [];
   const insurances: { won: boolean; payout: number }[] = [];
   const busts: number[] = [];
+  // the harness plays the money layer: a running mirror the provider answers from
+  let bal = 200;
+  let insStake = 0;
   const port: RenderPort = {
     beginRound: () => log.push("begin"),
     dealCard: (dest, line, role) => {
@@ -124,14 +127,17 @@ function fakePort() {
     settleLine: (line, outcome, net) => {
       log.push(`settle L${line} ${outcome} net ${net}`);
       settled.push({ line, outcome, net });
+      bal += net;
       return Promise.resolve();
     },
     insuranceSettled: (won, payout) => {
       log.push(`insurance ${won ? "won" : "lost"} ${payout}`);
       insurances.push({ won, payout });
+      bal += won ? payout : -insStake;
     },
-    insuranceTaken: () => {
+    insuranceTaken: (amount) => {
       log.push("insurance taken");
+      insStake = amount;
     },
     dealerBusted: (total) => {
       log.push(`dealer bust ${total}`);
@@ -177,7 +183,7 @@ function fakePort() {
     },
     relayout: () => log.push("relayout"),
   };
-  return { port, log, settled, bankroll, insurances, busts, countCutAts, setCut: (n: number) => (cutAt = n) };
+  return { port, log, settled, bankroll, insurances, busts, countCutAts, setCut: (n: number) => (cutAt = n), balance: () => bal };
 }
 
 /** A recording control bar. */
@@ -208,7 +214,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false, rs:
     announce: (text) => spoken.push(text),
     ruleset: rs,
     makeShoe: () => shoe,
-    bankroll: 200,
+    bankrollProvider: () => port.balance(),
     betUnits: 1,
   });
   strategy.onPrompt = (mode, view) =>
@@ -277,7 +283,7 @@ describe("the wager door (the chip board's contract)", () => {
       announce: () => {},
       ruleset,
       makeShoe: () => shoe,
-      bankroll: 200,
+      bankrollProvider: () => port.balance(),
       betUnits: 1,
       wager: () => null,
     });
@@ -300,7 +306,7 @@ describe("the wager door (the chip board's contract)", () => {
       announce: () => {},
       ruleset,
       makeShoe: () => shoe,
-      bankroll: 200,
+      bankrollProvider: () => port.balance(),
       betUnits: 1,
       wager: () => 5,
     });

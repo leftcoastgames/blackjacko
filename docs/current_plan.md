@@ -86,7 +86,7 @@ record rulings in the dev log.
 | pt2 | the solver | zone solver v2 (stacking law, dealer choreography, 10%/50% card metrics, hands parameter, dual context rects, axisFlip) + vitest suite (ratio sweep, goldens, hand-count expansion); the render kit + A11y registry (E8 law: SR-required creators, a11y grep lint, announcement map); contrast-law test; debug zone overlay through the kit; DOM anchors share one solve | solver tested across the ratio sweep; a11y lint green |
 | pt3 | the deck | `scripts/extract-deck.ts`: parse the English-pattern SVG (grid-positional — the source has no labels — calibrated once against your eyes) → per-card SVGs + manifest in `public/assets/decks/english/`; green background dropped, the four white-outlined backs preserved; number and face art extracted in separable layers (the large-number option swaps them independently — E8); Deck interface; device-scaled rasterization; lower-third deck credit at start of play | A♠ lands where A♠ should |
 | pt4 | the hand | HumanStrategy over the command bus; DOM buttons + keybinds; events → animation kit; a full Tony's round (hit/stand/double/split/surrender, insurance, peek); settlement flash — **batches 1.x + 2a done (2026-10-23): the bar, the solver grid (E14), the skippable anim engine, the live driver; 2b done (2026-10-23): the cut card is a sim citizen — the player's rotation cut + the dealer's pen insertion (E15), the shuffle arcs, the center-screen cut prompt; 2c (split re-place, replay log, gate battery) remains** | the first playable hand |
-| pt5 | the money | drawn chip tray (denomination-sorted, promo area reserved), click+drag + keyboard chips, bet circle, bankroll + min/max context, rebet | betting plays by all three input modes |
+| pt5 | the money | drawn chip tray (denomination-sorted, promo area reserved), click+drag + keyboard chips, bet circle, bankroll + min/max context, saved bet slots 1–6 (drag-staged chip multisets, key/tap-bet, auto-restage, persisted) — the inventory is the bankroll's single source of truth, auto-bet removed by ruling | betting plays by all three input modes |
 | pt6 | the counter | RC/TC in its grid cell; the count visualizer; strategy card in the context panel; a11y layer complete end-to-end | SR-playable; counts never drift from the engine |
 | pt7 | the gate | exit tests (50 hands by hand; seeded card-for-card replay vs the harness; purity greps; the a11y lint; check); the gate's dev_log entry; spec erratum E10 (presentation law); roadmap 0.1.0 scope rewrite; tag v0.1.0 on the go | the gate passes or it doesn't |
 
@@ -113,6 +113,9 @@ record rulings in the dev log.
   back; else drawn. Decided during pt3.
 - **Keybind map:** proposal lands in pt4 (H/S/D/P/R, arrows+Enter chips,
   I insurance) — adjust by ruling anytime.
+- **Boot distribution vs saved slots (2026-10-28):** the all-red buy-in can't
+  stage a green-bearing slot at boot; restore stages what composes and says
+  so. A boot color-up ceremony is the candidate fix — by ruling if wanted.
 - **Battery-perf contingency:** if pt0's async measurably slows the 20M battery,
   a sync fast-path for sync strategies is the sanctioned fix (flagged, not
   built).

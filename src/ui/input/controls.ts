@@ -19,13 +19,15 @@ export interface ControlLegality {
   rescue?: boolean;
   /** the player holds a natural — the insurance pair speaks even money (ruled 2c.6) */
   evenMoney?: boolean;
+  /** the rack cannot cover the hedge — the Yes button sits out (the inventory law) */
+  afford?: boolean;
 }
 
-/** One context's binding: the key chip, the label, and the command. */
+/** One context's binding: the key chip, the label, and the command — bets ride their own digit law, never a button. */
 export interface Binding {
   label: string;
   key: string;
-  kind: CommandKind;
+  kind: Exclude<CommandKind, "bet">;
   /** payload for the insurance pair */
   take?: boolean;
 }
@@ -88,7 +90,7 @@ export interface ResolvedButton {
   id: string;
   label: string;
   key: string;
-  kind: CommandKind;
+  kind: Exclude<CommandKind, "bet">;
   /** payload for the insurance pair */
   take?: boolean;
   /** the screen-reader phrase when it carries more than the label (the insurance pair's context) */
@@ -123,7 +125,7 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
           (binding.kind === "split" && legal.split === true) ||
           (binding.kind === "surrender" && legal.surrender === true);
       } else {
-        enabled = true;
+        enabled = binding.kind !== "insurance" || binding.take !== true || legal.afford !== false;
       }
     }
     const sr =
@@ -263,6 +265,12 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       bus.emit({ kind: BOOK.kind });
       return;
     }
+    // the saved bet slots: digits 1–6 press their slot while the table takes bets
+    if (mode === "idle" && /^[1-6]$/.test(e.key)) {
+      e.preventDefault();
+      bus.emit({ kind: "bet", slot: Number(e.key) });
+      return;
+    }
     const r = resolveButtons(mode, legal).find((x) => x.enabled && x.key.toLowerCase() === e.key.toLowerCase());
     if (!r) return;
     e.preventDefault();
@@ -286,6 +294,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       const k = key.toLowerCase();
       if (k === BOOK.key.toLowerCase()) return true; // the Book never sleeps
       if (k === "enter" || k === " ") return true; // button activation is a command
+      if (mode === "idle" && /^[1-6]$/.test(k)) return true; // the saved bet slots
       return resolveButtons(mode, legal).some((b) => b.enabled && b.key.toLowerCase() === k);
     },
     layout(l: TableLayout) {

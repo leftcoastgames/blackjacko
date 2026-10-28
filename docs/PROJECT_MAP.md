@@ -365,10 +365,15 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
-  - `factory(denom: number)` — Create one registered chip sprite through the kit door; pieces bake silver.
+  - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver.
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
+  - `bankroll()` — The derived bankroll — every chip everywhere, money at risk included.
+  - `funds()` — The funds gate the strategy legs against: doubles, splits, and the hedge must come off the rack.
+  - `placeOf(stack: ChipStack)` — The inventory place a stack stands at — zones map one for one.
+  - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
+  - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; resolves on landing.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
   - `traySlots()` — The tray's slot base points: a fixed grid, bottom row first.
@@ -384,31 +389,28 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
   - `doubleAnchor(line: number)` — The double-down duplicate's home: one stack-width to the circle's left.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
-  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile — the bet freezes mid-hand.
+  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
   - `flipPiece(stack: ChipStack)` — A clicked piece flips: squash to a line, swap the shade, spring back.
-  - `cancelDrag(handle: DragHandle)` — A nowhere-drop: the held chips fold back into the tray's like stacks.
+  - `cancelDrag(handle: DragHandle)` — The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned).
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
-  - `prepareDeal()` — The driver's wager provider: color up, re-bet, and hand back the stake.
-  - `autoRebet(amount: number)` — Withdraw the last bet from the tray and stand it on the circle.
+  - `prepareDeal()` — The driver's wager provider: the derived game-over gate, color up, and hand back the stake.
   - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max.
-  - `withdraw(amount: number)` — Pull chips worth exactly the amount from the tray, breaking big chips as needed.
-  - `largestAffordable(rest: number)` — The largest denomination at or under the rest that the tray actually holds.
-  - `smallestBreakable(rest: number)` — The smallest tray denomination strictly over the rest that breaks evenly — the pink never does.
-  - `pullDenom(denom: number)` — Pull one chip of a denomination out of the tray, wherever it stands.
-  - `breakChip(denom: number)` — Break one big chip into its best change below it, right where it stood.
+  - `withdraw(amount: number)` — Pull chips worth exactly the amount from the rack, breaking big chips as the composer orders — no minting, ever.
+  - `pullDenom(denom: number)` — Pull one chip of a denomination out of the tray, wherever it stands — the ledger marks it held.
+  - `breakRackChip(denom: number)` — Break one big rack chip into its best change below it, right where it stood — ledger and sprites together.
   - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
   - `beginRound()` — A round begins: the money locks as the cards start flying.
   - `onDouble(line: number)` — The player doubles: the stake duplicates to the circle's left.
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
-  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number)` — Withdraw a stake and stand it somewhere, house-filling any shortfall.
+  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number)` — Withdraw a stake and stand it — the funds gate guarantees the rack covers it.
   - `onSettle(line: number, outcome: LineOutcome, net: number)` — One line settles: payout lands, losses fly, pushes breathe.
-  - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right (the house fronts a dry tray).
+  - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
   - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
   - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center, parking in walked free slots.
@@ -418,13 +420,31 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `consolidateHalves(line: number)` — Halves pair up: one on the bet and one in the winnings become a dollar on the winnings.
   - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.
   - `relayout()` — Re-place every stack after a resize or a hands re-solve.
+  - `slotBays()` — The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor.
+  - `slotBay(n: number)` — One bay's rect by slot number (1-based, row-major from the top).
+  - `bayAt(px: number, py: number)` — The saved slot number under a point, or undefined.
+  - `slotStack(n: number)` — The stack standing in one saved slot, if any.
+  - `slotStacks()` — Every saved-slot stack.
+  - `slotAnchor(n: number)` — The slot stack's base anchor: near the bay's floor, so the pile rises inside the well.
+  - `betFromSlot(n: number)` — Press a saved slot: the standing bet flies home, the slot takes the circle, the slot restages.
+  - `saveSlots()` — Persist the six saved slots' multisets; safe where storage is absent.
+  - `loadSlots()` — Restore saved slots from storage, staging each from the rack in order.
+  - `clearSlots()` — The operator's reset: every saved slot empties, its chips go home, storage clears.
+  - `slotStates()` — The six slots' persisted shapes: a multiset per staged slot, null when empty.
+  - `paintBays()` — Paint the six bays: outlined wells with their number and staged value.
+  - `repaintBays()` — Repaint the bays from a fresh solve (boot, resize, re-flow).
+  - `bayValue(n: number)` — One bay's staged-value text.
+  - `baySr(n: number)` — One bay's screen-reader description.
+  - `refreshBay(n: number)` — Refresh one bay's value label and SR text after a mutation.
+  - `paintSpots()` — Paint the betting circles: one outlined ring per line spot, part of the felt.
+  - `repaintSpots()` — Repaint the rings from a fresh solve.
+  - `seatBet(stack: ChipStack)` — Seat a bet stack: the pile's midpoint sits at its circle's center — tall piles split their overflow.
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
   - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
   - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.
   - `pushDemo()` — Fire an isolated push breath on whatever stands on the circle.
   - `colorUpNow()` — Run the universal color-up right now, between hands.
   - `riffleDemo()` — Riffle a demo pile in the tray — eight chips, then it vanishes.
-  - `rebetDemo()` — Place the last bet again, exactly as the auto-re-bet would.
   - `sweepTable()` — Sweep every table stack back into the tray — the operator's broom.
   - `inputEnabled()` — True while chip interaction is switched on.
   - `setInputEnabled(v: boolean)` — Toggle chip interaction — the FX reviewer's silence mode.
@@ -452,6 +472,8 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — with the piece, everything does.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
+- `composeMultiset(target: readonly number[], pool: readonly number[])` — Plan an exact denomination-multiset pull from a pool: break larger pool chips only as needed; null when the pool cannot compose it.
+- `fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[])` — Take one denomination from the working tally, breaking the smallest larger chip whenever the exact is missing.
 
 ## src/ui/chips/drag.ts
 
@@ -467,6 +489,32 @@ is held, the mouse wheel riffles it. One listener set, manual hit-tests.
   - `playRiffle()` — Run one riffle now, draining the queue when it lands.
   - `cancelActive()` — Force-release the live grab, if any (locks and deal demand the felt).
   - `dispose()` — Unwire every listener (scene shutdown).
+
+## src/ui/chips/inventory.ts
+
+The chip inventory — the one ledger of every chip the player owns and where
+it stands (rack, slot, bet line, winnings, insurance, held). Bankroll sums
+from this list alone; house pays spawn, house takes burn, all else preserves.
+
+- **class ChipInventory** — The one ledger of owned chips — the bankroll's single source of truth.
+  - `spawn(denom: number, place: Place)` — Mint one chip into a place — the house pays, the buy-in seeds, change appears.
+  - `spawnMany(denoms: readonly number[], place: Place)` — Mint many chips into one place, in order.
+  - `destroy(id: number)` — Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id.
+  - `chipsAt(place: Place)` — Every chip standing at one place.
+  - `move(id: number, to: Place)` — Move one chip to a place.
+  - `moveAll(ids: readonly number[], to: Place)` — Move many chips to one place.
+  - `totalAt(place: Place)` — The money standing at one place.
+  - `bankroll()` — The player's whole bankroll — every chip everywhere, money at risk included.
+  - `gameOver(min: number)` — Derived game-over: the whole bank sits under the table minimum.
+  - `multisetAt(place: Place)` — The denomination multiset at a place, high to low — persistence and slot laws read this.
+  - `breakChip(id: number)` — Break one chip into its exact change at the same place; null when it has no change (the piece).
+  - `takeMultiset(target: readonly number[], from: Place, to: Place)` — Pull an exact denomination multiset from one place to another, breaking larger chips as needed; null (untouched) when impossible.
+  - `takeValue(amount: number, from: Place, to: Place)` — Pull a value's minimal breakdown from one place to another — the withdraw law through the one composer.
+  - `normalize(place: Place)` — The color-up law at one place: morph to the minimal multiset; null when already minimal or empty.
+- `slotPlace(slot: number)` — A saved bet slot's place (1–6).
+- `betPlace(line: number)` — A betting spot's place for one player line.
+- `winningsPlace(line: number)` — A parked payout's place for one player line.
+- `placeKey(p: Place)` — A stable string key for a place — the one equality law.
 
 ## src/ui/chips/riffle.ts
 
@@ -748,7 +796,7 @@ each promise is awaited. Sync sims never touch this class.
 
 - **class HumanStrategy** — The human at the felt: bus commands in, core decisions out.
   - `insurance(view: InsuranceView)` — Await the player's insurance decision — a natural speaks even money (ruled 2c.6).
-  - `play(view: PlayerView)` — Await the player's action for the active line (legality drives the bar).
+  - `play(view: PlayerView)` — Await the player's action for the active line (legality drives the bar — funds included).
   - `dispose()` — Stop listening (teardown).
   - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise.
 
@@ -776,7 +824,7 @@ session seed, a fixed-unit bet, and the core's async resolver wired to the
 human's bus strategy. Pure orchestration; the port and controls inject.
 
 - **class RoundDriver** — The felt's state machine: Deal in, one full round through the core, bankroll out.
-  - `balance()` — The bankroll right now (units).
+  - `balance()` — The bankroll right now (units) — always the money layer's answer, never a driver count.
   - `activeHands()` — The active hand count — the renderer re-solves the band from it.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.

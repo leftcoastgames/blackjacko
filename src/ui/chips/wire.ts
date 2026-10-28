@@ -42,8 +42,9 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     playerTwentyOne: (line) => inner.playerTwentyOne(line),
     dealerBlackjack: () => inner.dealerBlackjack(),
     endRound: async () => {
-      await inner.endRound();
+      // the money is settled — the felt reopens before the discard sweep, never mid-at-risk
       board.onRoundEnd();
+      await inner.endRound();
     },
     burnCard: () => inner.burnCard(),
     updateCounts: (rc, tc, dealt, cutAt) => {

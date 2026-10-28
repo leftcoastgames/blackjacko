@@ -87,7 +87,6 @@ export type WagerProvider = () => number | null;
 /** The felt's state machine: Deal in, one full round through the core, bankroll out. */
 export class RoundDriver {
   private shoe: DriverShoe;
-  private bankroll: number;
   private state: "idle" | "busy" = "idle";
   private hands = 1;
   private queue: { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number }[] = [];
@@ -104,22 +103,22 @@ export class RoundDriver {
       announce: Announce;
       ruleset: Ruleset;
       makeShoe: () => DriverShoe;
-      bankroll: number;
+      /** the derived bankroll — the money layer's inventory answers, the driver never counts */
+      bankrollProvider: () => number;
       betUnits: number;
       /** the live wager door (the chip board); absent means the fixed unit bet */
       wager?: WagerProvider;
     },
   ) {
     this.shoe = deps.makeShoe();
-    this.bankroll = deps.bankroll;
     deps.bus.on((c) => {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
     });
   }
 
-  /** The bankroll right now (units). */
+  /** The bankroll right now (units) — always the money layer's answer, never a driver count. */
   get balance(): number {
-    return this.bankroll;
+    return this.deps.bankrollProvider();
   }
 
   /** The active hand count — the renderer re-solves the band from it. */
@@ -161,7 +160,7 @@ export class RoundDriver {
     this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
-    const result = await playRound({
+    await playRound({
       ruleset: this.deps.ruleset,
       // the driver's contract is structural; the env's concrete type is wider
       shoe: this.shoe as unknown as Shoe,
@@ -184,8 +183,7 @@ export class RoundDriver {
       },
     });
     await this.pumpIdle();
-    this.bankroll += result.net;
-    this.deps.port.setBankroll(this.bankroll);
+    this.deps.port.setBankroll(this.deps.bankrollProvider());
     this.state = "idle";
     // E15: the shoe's end flows straight into the ritual — no extra deal press;
     // a rejected chain (an over-dry scenario) stops dealing and says so

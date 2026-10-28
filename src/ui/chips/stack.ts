@@ -15,12 +15,14 @@ export interface Chip {
   denom: number;
   /** the kit registration id — destroy must unregister through the same door */
   id: string;
+  /** the inventory's ledger id — every sprite pairs with exactly one owned chip */
+  invId: number;
   ox: number;
   oy: number;
 }
 
 /** Where a stack lives — the drop rules branch on this. */
-export type StackZone = "tray" | "bet" | "winnings" | "insurance" | "free" | "drag";
+export type StackZone = "tray" | "slot" | "bet" | "winnings" | "insurance" | "free" | "drag";
 
 /** The stack's birth dependencies: the scene, the live geometry, the chip factory. */
 export interface StackDeps {

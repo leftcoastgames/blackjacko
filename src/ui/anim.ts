@@ -21,16 +21,32 @@ interface Item {
   resolve: () => void;
 }
 
-/** One animation on the runner's clock: eased progress, resolved at done or skip. */
+/** One animation on the runner's scaled clock — eased progress, resolved at done or skip. */
 export class AnimRunner {
+  // the clock accumulates scaled real time, so the a11y speed dial stretches and
+  // contracts in-flight animations smoothly — no jumps when the dial moves.
   private items: Item[] = [];
+  /** the scaled animation clock (ms) */
+  private clock = 0;
+  private lastReal: number | undefined;
+  /** the a11y speed multiplier: 1 is max, 0.01 is the crawl */
+  timeScale = 1;
 
   constructor(private readonly now: () => number) {}
 
+  /** Advance and return the scaled clock (first read primes it at zero elapsed). */
+  private tick(): number {
+    const real = this.now();
+    if (this.lastReal !== undefined) this.clock += (real - this.lastReal) * this.timeScale;
+    this.lastReal = real;
+    return this.clock;
+  }
+
   /** Add one animation; resolves when it completes or is skipped. */
   add(dur: number, apply: (k: number) => void, ease: Ease = easeOutQuad): Promise<void> {
+    const t0 = this.tick();
     return new Promise((resolve) => {
-      this.items.push({ t0: this.now(), dur, ease, apply, resolve });
+      this.items.push({ t0, dur, ease, apply, resolve });
     });
   }
 
@@ -45,7 +61,7 @@ export class AnimRunner {
 
   /** Drive from the scene's update loop; completes and resolves finished items. */
   update(): void {
-    const now = this.now();
+    const now = this.tick();
     for (const it of [...this.items]) {
       const k = Math.min(1, (now - it.t0) / it.dur);
       it.apply(it.ease(k));

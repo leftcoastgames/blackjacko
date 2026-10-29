@@ -82,15 +82,15 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 
 ## src/core/player.ts
 
-SimPlayer: the simulated advantage player. Play precedence (BJ): Fab 4 surrenders >
-I18 deviations > unconditional LS overlay > WoO base chart; Sp21: count-in-hand chart + rescue (E4).
-Betting flat / TC ramp / Kelly; insurance never or I18 #1 (floored TC >= +3); Sp21 insurance never.
+SimPlayer: the advantage player. BJ precedence: Fab 4 (15 v 10 yielding to the
+I18 stand above its index) > I18 deviations at any card count > LS > WoO chart;
+Sp21: count chart + rescue (E4). Bets flat/ramp/Kelly/wong; insurance by I18 #1.
 
 - **class SimPlayer** — The Strategy implementation driving the sims: bet sizing, insurance, and per-line play decisions.
   - `noteOutcome(net: number)` — The wong protocol's outcome memory: the direction the bet may move next hand.
   - `resetWong()` — The wong protocol's shuffle beat: back to the minimum, direction forgotten.
   - `betUnits(tc: number | null)` — Bet size for the next round, decided pre-deal from the current TC.
-  - `insurance(v: InsuranceView)` — Insurance decision from the I18 #1 index (never on Spanish 21, E4).
+  - `insurance(v: InsuranceView)` — Insurance decision: the deck-counted Hi-Lo index on the raw (unfloored) true count (ruled 2026-10-29).
   - `play(v: PlayerView)` — The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart.
   - `chartAction(…)` — Base-chart lookup with legality fallbacks (resplit cap, canDouble, treatAsHard).
 
@@ -117,6 +117,7 @@ Every scenario run is exactly reproducible from its integer seed.
 
 - `mulberry32(seed: number)` — Build a mulberry32 generator from an integer seed; the result maps () => [0, 1).
 - `hashStringToSeed(s: string)` — FNV-1a 32-bit hash of a string, usable as a mulberry32 seed.
+- `deriveStream(seed: number, salt: number)` — Branch a child stream off a session seed — deterministic, shuffle-safe; the felt and the battery share it.
 
 ## src/core/rules.ts
 
@@ -161,24 +162,24 @@ Basic strategy charts — transcribed from the Wizard of Odds calculator by
 `scripts/parse-basic.ts` (the oracle: `basic-woo.json` + this typed mirror,
 twenty-four rule combinations). Dh→D, Ds→Ds; surrender lives in the overlay.
 
-- `decksKey(decks: number)` — The decks key into the oracle tables.
 - `ourCode(code: WooCode)` — Our chart code for one WoO calculator code — the surrender half splits off to the overlay.
 - `wooChart(t: WooTable)` — Build one Chart from its oracle table, normalizing every cell.
-- `chartFor(decks: number, s17: boolean, das: boolean)` — Select the chart for a ruleset — the surrender:false oracle table carries the base codes.
+- `chartFor(s17: boolean, das: boolean)` — The shoe chart is law for every deck count (ruled 2026-10-29) — one table, by dealer rule and DAS.
 - `upCol(up: number)` — Chart column for an upcard face value (A = 11 → column 9).
 - `lookupBasic(chart: Chart, v: { total: number; soft: boolean; cardCount: number; up: number; isPair: boolean; pairValue: number })` — Look up the base-chart action for a (possibly soft / pair) hand.
 - `upOfCol(col: number)` — The upcard face value for a chart column (A = 11).
 - `pairFace(label: string)` — The pair row's face value: "A,A" → 11, else the leading number.
-- `surrenderTableFor(s17: boolean, das: boolean, decks: number)` — The deck-aware late-surrender overlay, derived from the LS oracle table (its Rh/Rs/Rp cells).
+- `surrenderTableFor(s17: boolean, das: boolean)` — The deck-aware late-surrender overlay, derived from the shoe LS oracle table (its Rh/Rs/Rp cells).
 
 ## src/core/strategy/i18.ts
 
-Illustrious 18 + Fab 4 (spec S13, Schlesinger lineage); floored TC, 2-card hands, Hi-Lo.
-Indices are the canonical multi-deck set (per-config SD sets slot in later; documented ±1 caveat).
-Precedence: Fab 4 governs its four hands entirely, then I18, then the base chart.
+Illustrious 18 + Fab 4 (spec S13, Schlesinger lineage); floored TC, Hi-Lo.
+Hard indices govern the decision point at ANY card count; the 15 v 10 stand
+overrides its Fab 4 surrender above +4; pairs are 2-card. Canonical MD set (±1 SD caveat).
 
 - `idxFor(entry: { idxH17: number; idxS17: number }, s17: boolean)` — The index for this entry under the dealer rule (S17/H17).
-- `insuranceByI18(tc: number | null)` — Insurance decision per I18 #1: take at floored TC >= +3.
+- `insuranceIndexFor(decks: number)` — The Hi-Lo insurance index by deck count (Wong, Professional Blackjack): 1.4 / 2.4 / 3.0 / 3.1.
+- `insuranceByI18(rawTc: number | null, decks: number)` — Insurance decision: the raw (unfloored) true count at or above the deck's index (ruled 2026-10-29).
 
 ## src/core/strategy/spanish21.ts
 
@@ -249,6 +250,18 @@ e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d
 - `runGroup(name: string, scenarios: Scenario[], hands: number, seed: number)` — Run a scenario list in order, then the monotonic check when the group declares one.
 - `main()` — CLI entry: parse args, dispatch to --list / --scenario / a named suite.
 
+## src/sim/replay.ts
+
+The replay battery's engine — a headless session mirroring the felt's exact
+shoe lifecycle: salted derivation, ceremony shuffle-then-cut, standard 50% cut.
+Records every shoe mutation so a fixed seed proves card-for-card against the driver.
+
+- **class RecordingShoe** — A real Shoe that narrates every mutation — the transcript both sides of the battery record.
+  - `deal()` — Pop the next card, recorded.
+  - `shuffle()` — Fisher-Yates, recorded — ceremonies and deep-split exhaustion land here alike.
+  - `cut(at: number)` — The player's rotation, recorded at the requested position (E15).
+- `runHeadlessSession(…)` — Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut.
+
 ## src/sim/runner.ts
 
 Headless simulation runner: N rounds of one scenario, streamed stats.
@@ -295,7 +308,8 @@ The animation engine (spec E14): a time-driven runner whose every animation
 is skippable — any player input snaps all in-flight work to its end state.
 Builders compose: place, flip, flash, slide — mixed and matched anywhere.
 
-- **class AnimRunner** — One animation on the runner's clock: eased progress, resolved at done or skip.
+- **class AnimRunner** — One animation on the runner's scaled clock — eased progress, resolved at done or skip.
+  - `tick()` — Advance and return the scaled clock (first read primes it at zero elapsed).
   - `skip()` — Any player input: every active animation snaps to its end state.
   - `update()` — Drive from the scene's update loop; completes and resolves finished items.
   - `busy()` — True while anything is in flight.
@@ -316,6 +330,9 @@ and outcome unions make a missed kind a compile error.
 
 - `speakCard(card: number)` — Speak a card byte as words: "ace of spades".
 - `phraseFor(e: RoundEvent)` — Phrase a RoundEvent for speech and captions; never empty for a known kind.
+- `signedCount(n: number)` — Speak a signed number the way a dealer would: "plus two", "minus one", "even".
+- `countPhrase(rc: number, tc: number)` — The count line, spoken after each settle — the betting number for the next hand.
+- `promptPhrase(v: PlayerView)` — The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes.
 
 ## src/ui/book/accuracy.ts
 
@@ -400,7 +417,9 @@ center, losses flying off, the deal-time color-up, and make-change.
 
 - **class ChipBoard** — One board owns every stack; the felt asks it for wagers and settle flights.
   - `geom()` — The live chip geometry — the one dial every sprite and slot reads.
-  - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live.
+  - `rememberSlot(n: number)` — One slot's content changed by hand (or by normalization): the memory becomes the bay's physical truth.
+  - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
+  - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live, and let drained slots restage.
   - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
   - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
@@ -414,7 +433,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
   - `bankroll()` — The derived bankroll — every chip everywhere, money at risk included.
-  - `funds()` — The funds gate the strategy legs against: doubles, splits, and the hedge must come off the rack.
+  - `funds()` — The funds gate the strategy legs against: doubles, splits, and the hedge draw on the rack AND the saved slots.
   - `placeOf(stack: ChipStack)` — The inventory place a stack stands at — zones map one for one.
   - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
@@ -436,6 +455,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
   - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
+  - `hitTest(px: number, py: number)` — True when a chip stack sits under the point — the cut flow's press discriminator.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
@@ -445,8 +465,12 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `prepareDeal()` — The driver's wager provider: the derived game-over gate, color up, and hand back the stake.
   - `colorUpSlots()` — The slots show what will end up in play: every staged slot morphs to its minimal form at the deal gate.
   - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max.
-  - `withdraw(amount: number)` — Pull chips worth exactly the amount from the rack, breaking big chips as the composer orders — no minting, ever.
-  - `pullDenom(denom: number)` — Pull one chip of a denomination out of the tray, wherever it stands — the ledger marks it held.
+  - `withdraw(amount: number)` — Pull chips worth exactly the amount — the rack first, then the saved slots fund the shortfall (the auto-draft law).
+  - `withdrawRack(amount: number)` — The rack-only solver — the first leg of the auto-draft.
+  - `findSpendable(denom: number)` — A spendable chip of the denomination — tray, parked pile, or bay.
+  - `breakSpendable(big: Chip)` — Break one spendable chip into its change right where it stood — tray, parked pile, or bay.
+  - `pullSlotDenom(denom: number)` — Pull one chip of a denomination out of a saved bay — the ledger marks it held.
+  - `pullDenom(denom: number)` — Pull one chip of a denomination out of the rack's spendable stacks — the ledger marks it held.
   - `breakRackChip(denom: number)` — Break one big rack chip into its best change below it, right where it stood — ledger and sprites together.
   - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
@@ -466,22 +490,22 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `consolidateHalves(line: number)` — Halves pair up: one on the bet and one in the winnings become a dollar on the winnings.
   - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.
   - `relayout()` — Re-place every stack after a resize or a hands re-solve.
-  - `slotBays()` — The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor.
+  - `slotBays()` — The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor — fit-aware, always on the felt.
   - `slotBay(n: number)` — One bay's rect by slot number (1-based, row-major from the top).
   - `bayAt(px: number, py: number)` — The saved slot number under a point, or undefined.
   - `slotStack(n: number)` — The stack standing in one saved slot, if any.
   - `slotStacks()` — Every saved-slot stack.
   - `slotAnchor(n: number)` — The slot stack's base anchor: near the bay's floor, so the pile rises inside the well.
   - `betFromSlot(n: number)` — Press a saved slot: the standing bet flies home, the slot takes the circle, the slot restages.
-  - `saveSlots()` — Persist the six saved slots' multisets; safe where storage is absent.
+  - `saveSlots()` — Persist the six saved slots' remembered multisets; safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `exchangeIntoSlot(n: number, multiset: number[])` — Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape.
-  - `loadSlots()` — Restore saved slots from storage: a cage exchange — the rack lends the value, the bay mints the saved shape.
+  - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
+  - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.
   - `pullValueLoose(amount: number)` — Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull.
   - `largestRackChipAtMost(rest: number)` — The largest rack chip denomination at or under the rest.
   - `smallestRackChipOver(rest: number)` — The smallest rack chip denomination strictly over the rest that breaks evenly.
   - `clearSlots()` — The operator's reset: every saved slot empties, its chips go home, storage clears.
-  - `slotStates()` — The six slots' persisted shapes: a multiset per staged slot, null when empty.
   - `paintBays()` — Paint the six bays: outlined wells with their number and staged value.
   - `repaintBays()` — Repaint the bays from a fresh solve (boot, resize, re-flow).
   - `baySr(n: number)` — One bay's screen-reader description — the value speaks, it no longer prints.
@@ -565,6 +589,7 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
 - `betPlace(line: number)` — A betting spot's place for one player line.
 - `winningsPlace(line: number)` — A parked payout's place for one player line.
 - `placeKey(p: Place)` — A stable string key for a place — the one equality law.
+- `slotShortfall(memory: readonly number[], physical: readonly number[])` — What a slot still lacks against its remembered worth — 0 once covered; overage is the player's business.
 
 ## src/ui/chips/riffle.ts
 
@@ -663,7 +688,14 @@ SR text here; the announcer and captions are one string, two sinks.
 - `captionsEnabled()` — Whether the caption sink is printing.
 - `registerObject(id: string, role: string, sr: string)` — Register a game object's SR description; the kit calls this on creation.
 - `unregisterObject(id: string)` — Drop a game object from the registry.
-- `announce(text: string, opts: { speaker?: string } = {})` — Announce text to the SR layer and print it as a caption (one string, two sinks).
+- `announce(text: string, opts: { speaker?: string; important?: boolean } = {})` — Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately.
+- `armPacer()` — The pace beat: after it fires, the next queued line (if any) speaks.
+- `flushAnnouncements()` — The SR flush (the X key): drop everything pending — nothing speaks until the next line arrives.
+- `setVerbose(full: boolean)` — The verbosity persistence: concise keeps only the decision-relevant narration.
+- `isVerbose()` — Whether the SR layer narrates everything (true) or only decision-relevant lines.
+- `getGameSpeed()` — The current game speed multiplier.
+- `setGameSpeed(v: number)` — Set the game speed (clamped 0.01–1), persist it, and tell the felt's clocks.
+- `onGameSpeed(fn: (v: number)` — Subscribe to game-speed changes; the felt applies them to its clocks.
 - `setStateSummary(text: string)` — Replace the SR state panel summary text.
 - `showProbes(l: TableLayout)` — (Debug) Draw dashed probe divs for every zone, proving the shared solve.
 - `clearProbes()` — Remove the debug probe divs.
@@ -927,6 +959,7 @@ engine, and every animation through the skippable runner.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
+  - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
@@ -955,7 +988,6 @@ The session seed — the one number every deterministic stream derives from.
 Child streams keep decoration from ever perturbing the cards.
 
 - `sessionSeed(search: string = window.location.search)` — The session seed: `?seed=` as an int (or hashed string); absent, a fresh random draw.
-- `deriveStream(seed: number, salt: number)` — Branch a child stream off the session seed — deterministic, shuffle-safe.
 
 ## src/ui/sfx/director.ts
 

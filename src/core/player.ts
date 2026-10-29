@@ -1,7 +1,7 @@
 /**
- * SimPlayer: the simulated advantage player. Play precedence (BJ): Fab 4 surrenders >
- * I18 deviations > unconditional LS overlay > WoO base chart; Sp21: count-in-hand chart + rescue (E4).
- * Betting flat / TC ramp / Kelly; insurance never or I18 #1 (floored TC >= +3); Sp21 insurance never.
+ * SimPlayer: the advantage player. BJ precedence: Fab 4 (15 v 10 yielding to the
+ * I18 stand above its index) > I18 deviations at any card count > LS > WoO chart;
+ * Sp21: count chart + rescue (E4). Bets flat/ramp/Kelly/wong; insurance by I18 #1.
  */
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 import { chartFor, lookupBasic, surrenderTableFor, upCol } from './strategy/basic.ts';
@@ -103,10 +103,10 @@ export class SimPlayer implements Strategy {
     return Math.max(1, Math.min(cfg.kellyMaxBet, Math.round(b)));
   }
 
-  /** Insurance decision from the I18 #1 index (never on Spanish 21, E4). */
+  /** Insurance decision: the deck-counted Hi-Lo index on the raw (unfloored) true count (ruled 2026-10-29). */
   insurance(v: InsuranceView): boolean {
     if (v.ruleset.spanish) return false; // E4: Sp21 insurance indices deferred
-    return this.cfg.insurance === 'index' && insuranceByI18(v.tc);
+    return this.cfg.insurance === 'index' && insuranceByI18(v.rawTc, v.ruleset.decks);
   }
 
   /** The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart. */
@@ -135,15 +135,20 @@ export class SimPlayer implements Strategy {
     ) {
       const fab = FAB_4.find((f) => f.total === v.total && f.up === v.up);
       if (fab) {
+        // the I18's 15 v 10 stand index overtakes the surrender at hot counts (Schlesinger):
+        // standing beats the half-unit giveup once TC reaches the stand index
+        const stand15v10 = ILLUSTRIOUS_18.find((e) => e.kind === 'hard' && e.key === 15 && e.up === 10);
+        if (stand15v10 && v.tc !== null && v.tc >= idxFor(stand15v10, s17)) return 'S';
         if (v.tc !== null && v.tc >= idxFor(fab, s17)) return 'R';
         // below the Fab 4 index: do not surrender — fall to the chart action
         return this.chartAction(v, s17, isPairHand, pairValue, treatAsHard, true);
       }
     }
 
-    // --- I18 deviations (2-card hard hands & 10-value pairs) ---
+    // --- I18 deviations (hard totals at ANY card count — the indices govern the
+    // decision point, not the card count; 10-value pairs are 2-card by nature) ---
     if (this.cfg.play === 'i18' || this.cfg.play === 'i18+fab4') {
-      if (v.cardCount === 2 && v.tc !== null) {
+      if (v.tc !== null) {
         for (const e of ILLUSTRIOUS_18) {
           if (e.kind === 'insurance') continue;
           if (e.kind === 'hard') {
@@ -170,7 +175,7 @@ export class SimPlayer implements Strategy {
 
     // --- unconditional late-surrender overlay ---
     if (v.canSurrender && v.cardCount === 2 && !v.fromSplit) {
-      const tbl = surrenderTableFor(s17, v.ruleset.das, v.ruleset.decks);
+      const tbl = surrenderTableFor(s17, v.ruleset.das);
       const pairKey = `${pairValue}|${v.up}`;
       const handKey = `${v.total}|${v.up}`;
       if ((isPairHand && tbl.pairs.has(pairKey)) || (!isPairHand && !v.soft && tbl.hands.has(handKey))) {
@@ -190,7 +195,7 @@ export class SimPlayer implements Strategy {
     treatAsHard: boolean,
     fabBelow: boolean,
   ): Action {
-    const chart = chartFor(v.ruleset.decks, s17, v.ruleset.das);
+    const chart = chartFor(s17, v.ruleset.das);
     void upCol;
     let a = lookupBasic(chart, {
       total: v.total,

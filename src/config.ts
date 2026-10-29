@@ -31,6 +31,8 @@ export const CARD = {
   red: "#c8102e",
   /** the felt gap between the bet circle's top and the first card's bottom (vs card height) */
   restFrac: 0.1,
+  /** the cut card's hover gap above the pointer while the player carries it (vs card height) */
+  hoverFrac: 0.5,
 } as const;
 
 /** Closed captions (CEA-style, spec E8): bottom-center band, on by default. */
@@ -126,7 +128,7 @@ export const TONYS = {
   betUnits: 1,
   min: 1,
   max: 25,
-  ruleTags: ["S17", "Blackjacks Pay 3:2"],
+  ruleTags: ["S17", "Blackjacks Pay 3:2", "Resplit Aces Allowed"],
 } as const;
 
 /** The juice harness (effects-testing branch): depths, budgets, and default levels. */

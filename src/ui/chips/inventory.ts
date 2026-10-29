@@ -175,3 +175,8 @@ export class ChipInventory {
     return { removed, added };
   }
 }
+
+/** What a slot still lacks against its remembered worth — 0 once covered; overage is the player's business. */
+export function slotShortfall(memory: readonly number[], physical: readonly number[]): number {
+  return Math.max(0, Math.round((sumChips([...memory]) - sumChips([...physical])) * 2) / 2);
+}

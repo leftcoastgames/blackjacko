@@ -1,7 +1,7 @@
 /**
- * Illustrious 18 + Fab 4 (spec S13, Schlesinger lineage); floored TC, 2-card hands, Hi-Lo.
- * Indices are the canonical multi-deck set (per-config SD sets slot in later; documented ±1 caveat).
- * Precedence: Fab 4 governs its four hands entirely, then I18, then the base chart.
+ * Illustrious 18 + Fab 4 (spec S13, Schlesinger lineage); floored TC, Hi-Lo.
+ * Hard indices govern the decision point at ANY card count; the 15 v 10 stand
+ * overrides its Fab 4 surrender above +4; pairs are 2-card. Canonical MD set (±1 SD caveat).
  */
 
 export type I18Kind = 'hard' | 'pair' | 'insurance';
@@ -70,7 +70,15 @@ export function idxFor(entry: { idxH17: number; idxS17: number }, s17: boolean):
   return s17 ? entry.idxS17 : entry.idxH17;
 }
 
-/** Insurance decision per I18 #1: take at floored TC >= +3. */
-export function insuranceByI18(tc: number | null): boolean {
-  return tc !== null && tc >= 3;
+/** The Hi-Lo insurance index by deck count (Wong, Professional Blackjack): 1.4 / 2.4 / 3.0 / 3.1. */
+export function insuranceIndexFor(decks: number): number {
+  if (decks <= 1) return 1.4;
+  if (decks === 2) return 2.4;
+  if (decks >= 8) return 3.1;
+  return 3.0;
+}
+
+/** Insurance decision: the raw (unfloored) true count at or above the deck's index (ruled 2026-10-29). */
+export function insuranceByI18(rawTc: number | null, decks: number): boolean {
+  return rawTc !== null && rawTc + 1e-9 >= insuranceIndexFor(decks);
 }

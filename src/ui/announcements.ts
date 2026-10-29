@@ -3,7 +3,7 @@
  * captions (spec E8: one string, two sinks). The Record types over the event
  * and outcome unions make a missed kind a compile error.
  */
-import type { Action } from "../core/strategy/view.ts";
+import type { Action, PlayerView } from "../core/strategy/view.ts";
 import type { LineOutcome, RoundEvent } from "../core/resolver.ts";
 
 const RANK_WORDS = ["ace", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "jack", "queen", "king"];
@@ -78,4 +78,32 @@ export function phraseFor(e: RoundEvent): string {
     case "round-end":
       return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.`;
   }
+}
+
+const UP_WORDS: Record<number, string> = {
+  2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+  7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "ace",
+};
+
+/** Speak a signed number the way a dealer would: "plus two", "minus one", "even". */
+export function signedCount(n: number): string {
+  if (n === 0) return "even";
+  return n > 0 ? `plus ${n}` : `minus ${Math.abs(n)}`;
+}
+
+/** The count line, spoken after each settle — the betting number for the next hand. */
+export function countPhrase(rc: number, tc: number): string {
+  return `Count: running ${signedCount(rc)}, true ${signedCount(tc)}.`;
+}
+
+/** The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes. */
+export function promptPhrase(v: PlayerView): string {
+  const hand =
+    v.fromSplit && v.cardCount === 2
+      ? `a pair of ${RANK_WORDS[v.splitOf === 11 ? 0 : v.splitOf - 1]}s`
+      : v.soft
+        ? `soft ${v.total}`
+        : `${v.total}`;
+  const count = v.tc === null ? "" : `, true count ${signedCount(v.tc)}`;
+  return `Your hand: ${hand}, dealer shows ${UP_WORDS[v.up] ?? v.up}${count}.`;
 }

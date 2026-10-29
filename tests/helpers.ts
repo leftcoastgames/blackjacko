@@ -53,7 +53,7 @@ export function makeView(over: Partial<PlayerView> & { cards: number[]; up: numb
     splitOf: over.splitOf ?? 0,
     upcard: over.upcard ?? over.up,
     up: over.up,
-    canDouble: over.canDouble ?? true,
+    canDouble: over.canDouble ?? over.cards.length === 2, // the engine's law: doubles live on the first two cards only
     canSplit: over.canSplit ?? (pair > 0 && isSplitPair(over.cards)),
     canSurrender: over.canSurrender ?? false,
     canRescue: over.canRescue ?? false,

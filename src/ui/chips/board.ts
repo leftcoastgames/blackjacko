@@ -88,6 +88,43 @@ export class ChipBoard implements ChipMenuApi {
   /** Rack-money observers — the play bar's legality reads the rack live. */
   private rackWatchers: (() => void)[] = [];
 
+  /** What each saved slot is supposed to hold — player edits rewrite it, drains and refills don't. */
+  private slotMemory: number[][] = [[], [], [], [], [], []];
+
+  /** One slot's content changed by hand (or by normalization): the memory becomes the bay's physical truth. */
+  private rememberSlot(n: number): void {
+    const stack = this.slotStack(n);
+    this.slotMemory[n - 1] = stack && !stack.empty ? stack.chips.map((c) => c.denom).sort((a, b) => b - a) : [];
+    this.saveSlots();
+  }
+
+  /** The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it. */
+  private tryRefillSlots(): void {
+    if (this.refilling) return;
+    this.refilling = true;
+    try {
+      for (let n = 1; n <= CHIPS.slots.cols * CHIPS.slots.rows; n++) {
+        const memory = this.slotMemory[n - 1] ?? [];
+        const want = sumChips(memory);
+        if (want <= 0) continue;
+        const have = this.slotStack(n)?.value ?? 0; // the bay's physical worth, not a lagging ledger
+        if (have + 1e-9 >= want) continue;
+        if (this.exchangeIntoSlot(n, breakdown(want - have))) {
+          this.deps.announce(`Slot ${n} restages from the rack.`);
+          break; // one restage per rack change — the next change continues the chore
+        }
+      }
+    } finally {
+      this.refilling = false;
+    }
+  }
+
+  /** Re-entrancy guard for the refill chore (its own flights fire rack changes). */
+  private refilling = false;
+
+  /** The exchange lock: while a cage exchange is in flight, the refill chore is blind to its pulls. */
+  private exchangeLock = 0;
+
   /** Watch for rack-money changes; returns the unsubscribe function. */
   onRackChange(cb: () => void): () => void {
     this.rackWatchers.push(cb);
@@ -96,9 +133,11 @@ export class ChipBoard implements ChipMenuApi {
     };
   }
 
-  /** The rack moved — tell the play bar so its funds legality re-reads live. */
+  /** The rack moved — tell the play bar so its funds legality re-reads live, and let drained slots restage. */
   private notifyRack(): void {
     for (const cb of this.rackWatchers) cb();
+    // an exchange in flight is a refill already happening — the chore must never double it
+    if (this.exchangeLock === 0) this.tryRefillSlots();
   }
 
   /** Seed the buy-in as the house rack: all $5 reds from top center. */
@@ -190,20 +229,23 @@ export class ChipBoard implements ChipMenuApi {
     return this.inv.bankroll();
   }
 
-  /** The funds gate the strategy legs against: doubles, splits, and the hedge must come off the rack. */
+  /** The funds gate the strategy legs against: doubles, splits, and the hedge draw on the rack AND the saved slots. */
   funds(): { double(): boolean; split(): boolean; insurance(): boolean } {
-    const rack = (): number => this.inv.totalAt(RACK);
+    // every read is physical — stack models are current; the ledger can lag a flight
+    const available = (): number =>
+      [...this.moneyStacks(), ...this.slotStacks()].reduce((sum, s) => sum + s.value, 0);
     const stake = (): number => this.betStack(0)?.value ?? 0;
     return {
-      double: () => rack() + 1e-9 >= stake(),
-      split: () => rack() + 1e-9 >= stake(),
-      insurance: () => rack() + 1e-9 >= stake() / 2,
+      double: () => available() + 1e-9 >= stake(),
+      split: () => available() + 1e-9 >= stake(),
+      insurance: () => available() + 1e-9 >= stake() / 2,
     };
   }
 
   /** The inventory place a stack stands at — zones map one for one. */
   private placeOf(stack: ChipStack): Place {
     if (stack.zone === "tray") return RACK;
+    if (stack.zone === "free") return RACK; // a parked coin lies where it lies — still spendable rack money
     if (stack.zone === "slot") return slotPlace(stack.slot);
     if (stack.zone === "bet") return betPlace(stack.line);
     if (stack.zone === "winnings") return winningsPlace(stack.line);
@@ -253,6 +295,7 @@ export class ChipBoard implements ChipMenuApi {
     const keep = chips.slice(0, room);
     const spill = chips.slice(room);
     target.addChips(keep);
+    this.syncStack(target); // the glue law at every mutation — the ledger never lags the model
     const g = this.geom();
     const jobs: Promise<void>[] = [];
     for (const [i, chip] of keep.entries()) {
@@ -541,6 +584,11 @@ export class ChipBoard implements ChipMenuApi {
     return best;
   }
 
+  /** True when a chip stack sits under the point — the cut flow's press discriminator. */
+  hitTest(px: number, py: number): boolean {
+    return this.pickStack(px, py) !== undefined;
+  }
+
   /** Right-click: break the picked stack's top chip into its best smaller change. */
   breakAt(px: number, py: number): void {
     const stack = this.pickStack(px, py);
@@ -556,6 +604,7 @@ export class ChipBoard implements ChipMenuApi {
     const pos = { x: top.img.x, y: top.img.y };
     const taken = stack.takeTop();
     if (!taken) return;
+    if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // a hand-broken bay — memory follows
     this.inv.destroy(taken.invId);
     kitDestroy(this.deps.scene, taken.img, taken.id);
     const fresh: Chip[] = [];
@@ -575,6 +624,9 @@ export class ChipBoard implements ChipMenuApi {
     const l = this.deps.layout();
     const anchor = this.betAnchor(0);
     const g = this.geom();
+    // pulling from a bay is a player-authored drain — its memory becomes the post-grab truth
+    const originBay = this.bayAt(handle.originX, handle.originY);
+    if (originBay !== undefined) this.rememberSlot(originBay);
     // the click law: pointer travel from the press separates a click from a drag —
     // the stack's base chases the pointer, so the base distance can never do this job
     const moved = Math.hypot(px - handle.downX, py - handle.downY);
@@ -616,6 +668,7 @@ export class ChipBoard implements ChipMenuApi {
       const chips = drag.takeAll();
       this.retire(drag);
       void this.absorbInto(home, chips);
+      this.rememberSlot(bay); // a player-authored staging — the memory becomes the bay's truth
       return;
     }
     const tray = l.chipTray;
@@ -799,9 +852,36 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- the withdraw solver (with make-change) ---
 
-  /** Pull chips worth exactly the amount from the rack, breaking big chips as the composer orders — no minting, ever. */
+  /** Pull chips worth exactly the amount — the rack first, then the saved slots fund the shortfall (the auto-draft law). */
   private withdraw(amount: number): Chip[] | null {
-    const plan = composeMultiset(breakdown(amount), this.inv.multisetAt(RACK));
+    const rack = this.withdrawRack(amount);
+    if (rack) return rack;
+    const staged = this.slotStacks().reduce((sum, s) => sum + s.value, 0);
+    if (staged < amount - 1e-9) return null;
+    // the auto-draft: compose across the rack and the bays together (physical, not lagging), breaking as ordered
+    const combined = this.moneyStacks().flatMap((s) => s.chips.map((c) => c.denom));
+    for (const s of this.slotStacks()) combined.push(...s.chips.map((c) => c.denom));
+    const plan = composeMultiset(breakdown(amount), combined);
+    if (!plan) return null;
+    for (const v of plan.breaks) {
+      const big = this.findSpendable(v);
+      if (!big) return null; // unreachable — the plan came from this pool
+      this.breakSpendable(big);
+    }
+    const collected: Chip[] = [];
+    for (const d of plan.picks) {
+      const chip = this.pullDenom(d) ?? this.pullSlotDenom(d);
+      if (!chip) return null; // unreachable — same law
+      collected.push(chip);
+    }
+    return collected.sort((a, b) => b.denom - a.denom);
+  }
+
+  /** The rack-only solver — the first leg of the auto-draft. */
+  private withdrawRack(amount: number): Chip[] | null {
+    // the composer reads the physical rack — stack models are current; the ledger can lag a flight
+    const rack = this.moneyStacks().flatMap((s) => s.chips.map((c) => c.denom));
+    const plan = composeMultiset(breakdown(amount), rack);
     if (!plan) return null;
     for (const v of plan.breaks) this.breakRackChip(v);
     const collected: Chip[] = [];
@@ -813,9 +893,59 @@ export class ChipBoard implements ChipMenuApi {
     return collected.sort((a, b) => b.denom - a.denom);
   }
 
-  /** Pull one chip of a denomination out of the tray, wherever it stands — the ledger marks it held. */
+  /** A spendable chip of the denomination — tray, parked pile, or bay. */
+  private findSpendable(denom: number): Chip | undefined {
+    for (const stack of this.moneyStacks()) {
+      const chip = stack.chips.find((c) => sameMoney(c.denom, denom));
+      if (chip) return chip;
+    }
+    return undefined;
+  }
+
+  /** Break one spendable chip into its change right where it stood — tray, parked pile, or bay. */
+  private breakSpendable(big: Chip): void {
+    for (const stack of this.moneyStacks()) {
+      const idx = stack.chips.findIndex((c) => c === big);
+      if (idx < 0) continue;
+      stack.chips.splice(idx, 1);
+      this.inv.destroy(big.invId);
+      kitDestroy(this.deps.scene, big.img, big.id);
+      const at = { x: stack.baseX, y: stack.baseY + slotRel(idx, this.geom()) };
+      for (const v of breakdown(big.denom, big.denom)) {
+        const chip = this.factory(v);
+        chip.img.setPosition(at.x, at.y);
+        stack.chips.splice(idx, 0, chip);
+      }
+      this.syncStack(stack);
+      stack.sync();
+      this.deps.sfx.play("chip-colorup");
+      this.notifyRack();
+      return;
+    }
+  }
+
+  /** Pull one chip of a denomination out of a saved bay — the ledger marks it held. */
+  private pullSlotDenom(denom: number): Chip | undefined {
+    for (const stack of this.slotStacks()) {
+      const idx = stack.chips.findIndex((c) => sameMoney(c.denom, denom));
+      if (idx < 0) continue;
+      const chips = stack.chips.splice(idx, 1);
+      stack.sync();
+      if (stack.empty) this.retire(stack);
+      const chip = chips[0];
+      if (!chip) return undefined;
+      chip.ox = 0;
+      chip.oy = 0;
+      this.inv.move(chip.invId, HELD);
+      this.notifyRack();
+      return chip;
+    }
+    return undefined;
+  }
+
+  /** Pull one chip of a denomination out of the rack's spendable stacks — the ledger marks it held. */
   private pullDenom(denom: number): Chip | undefined {
-    for (const stack of this.trayStacks()) {
+    for (const stack of this.moneyStacks()) {
       const idx = stack.chips.findIndex((c) => sameMoney(c.denom, denom));
       if (idx < 0) continue;
       const chips = stack.chips.splice(idx, 1);
@@ -863,6 +993,7 @@ export class ChipBoard implements ChipMenuApi {
   private colorUpStack(stack: ChipStack): Promise<void> {
     const target = breakdown(stack.value);
     if (sameMultiset(target, stack.chips.map((c) => c.denom)) || stack.empty) {
+      if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // already minimal — the memory settles to it
       return Promise.resolve();
     }
     const scene = this.deps.scene;
@@ -917,7 +1048,9 @@ export class ChipBoard implements ChipMenuApi {
   onDouble(line: number): void {
     const main = this.betStack(line) ?? this.betStack(0);
     if (!main) return;
+    const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
     this.buildSideStack(main.value, this.doubleAnchor(line), line);
+    if (drafted) this.deps.announce("The saved slot funds the double.");
     this.deps.sfx.play("act-double-echo");
   }
 
@@ -925,7 +1058,9 @@ export class ChipBoard implements ChipMenuApi {
   onSplit(line: number): void {
     const main = this.betStack(0);
     if (!main) return;
+    const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
     this.buildSideStack(main.value, this.betAnchor(line), line);
+    if (drafted) this.deps.announce("The saved slot funds the split.");
     this.deps.sfx.play("act-split-zip");
   }
 
@@ -985,9 +1120,11 @@ export class ChipBoard implements ChipMenuApi {
   /** The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it. */
   onInsuranceTaken(amount: number): void {
     this.releaseDrag();
+    const drafted = this.inv.totalAt(RACK) + 1e-9 < amount;
     const anchor = this.insuranceAnchor();
     const stack = this.newStack("insurance", anchor.x, anchor.y);
     const pulled = this.withdraw(amount);
+    if (drafted) this.deps.announce("The saved slot funds the hedge.");
     for (const chip of pulled ?? []) {
       const pos = { x: chip.img.x, y: chip.img.y };
       stack.addChips([chip]);
@@ -1180,15 +1317,18 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- the saved bet slots ---
 
-  /** The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor. */
+  /** The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor — fit-aware, always on the felt. */
   private slotBays(): { x: number; y: number; w: number; h: number }[] {
     const t = this.deps.layout().chipTray;
     const g = this.geom();
-    const bw = g.r * CHIPS.slots.bayW;
-    const bh = g.r * CHIPS.slots.bayH;
     const gap = g.r * CHIPS.slots.gap;
     const cols = CHIPS.slots.cols;
     const rows = CHIPS.slots.rows;
+    // fit-aware: the configured bay width, shrunk when the tray can't hold the grid at full size
+    const avail = t.w - (cols - 1) * gap - g.r; // a half-radius rail margin per side
+    const bw = Math.min(g.r * CHIPS.slots.bayW, Math.max(g.r * 1.4, avail / cols));
+    const scale = bw / (g.r * CHIPS.slots.bayW);
+    const bh = g.r * CHIPS.slots.bayH * scale;
     const gridW = cols * bw + (cols - 1) * gap;
     const gridH = rows * bh + (rows - 1) * gap;
     const x0 = t.x + (t.w - gridW) / 2;
@@ -1257,18 +1397,19 @@ export class ChipBoard implements ChipMenuApi {
     this.retire(slot);
     void this.absorbInto(bet, chips).then(() => this.seatBet(bet));
     // the refill is a cage exchange: the rack lends the value loosely and the bay
-    // colors it up to the saved shape — fill-then-color-up, automatically
+    // colors it up to the saved shape — and if the rack can't cover it now, the
+    // memory remembers and the quiet chore restages when the rack recovers
     if (!this.exchangeIntoSlot(n, multiset)) {
-      this.deps.announce(`Slot ${n} could not restage — the rack lacks the chips.`);
+      this.deps.announce(`Slot ${n} will restage when the rack can cover it.`);
     }
     this.deps.announce(`Slot ${n} — ${formatMoney(value)} to the circle.`);
     this.deps.sfx.play("chip-stack-ladder");
   }
 
-  /** Persist the six saved slots' multisets; safe where storage is absent. */
+  /** Persist the six saved slots' remembered multisets; safe where storage is absent. */
   private saveSlots(): void {
     try {
-      localStorage.setItem(SLOT_STORE_KEY, JSON.stringify(this.slotStates()));
+      localStorage.setItem(SLOT_STORE_KEY, JSON.stringify(this.slotMemory));
     } catch {
       // storage absent — the slots live for the session only
     }
@@ -1309,19 +1450,24 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape. */
   private exchangeIntoSlot(n: number, multiset: number[]): boolean {
-    const value = sumChips(multiset);
-    if (value <= 0) return false;
-    const pulled = this.pullValueLoose(value);
-    if (!pulled) return false;
-    const a = this.slotAnchor(n);
-    const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
-    home.slot = n;
-    if (home.count === 0) home.setBase(a.x, a.y);
-    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
-    return true;
+    this.exchangeLock++; // the pulls here are this exchange's own work — the chore must not double them
+    try {
+      const value = sumChips(multiset);
+      if (value <= 0) return false;
+      const pulled = this.pullValueLoose(value);
+      if (!pulled) return false;
+      const a = this.slotAnchor(n);
+      const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
+      home.slot = n;
+      if (home.count === 0) home.setBase(a.x, a.y);
+      void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
+      return true;
+    } finally {
+      this.exchangeLock--;
+    }
   }
 
-  /** Restore saved slots from storage: a cage exchange — the rack lends the value, the bay mints the saved shape. */
+  /** Restore saved slots from storage: the memory loads, each slot restages by cage exchange. */
   loadSlots(): void {
     let states: unknown;
     try {
@@ -1336,26 +1482,16 @@ export class ChipBoard implements ChipMenuApi {
       const n = i + 1;
       if (!Array.isArray(state)) continue;
       const multiset = state as number[];
-      const value = sumChips(multiset);
-      if (value <= 0) continue;
-      const pulled = this.pullValueLoose(value);
-      if (!pulled) {
-        this.deps.announce(`Saved slot ${n} could not be staged from the rack.`);
-        continue;
+      this.slotMemory[n - 1] = multiset; // the memory is the persisted truth — drains never erase it
+      if (sumChips(multiset) > 0 && !this.exchangeIntoSlot(n, multiset)) {
+        this.deps.announce(`Saved slot ${n} will restage when the rack can cover it.`);
       }
-      // the cage exchange: the pulled chips vanish; the saved shape mints fresh
-      for (const chip of pulled) {
-        this.inv.destroy(chip.invId);
-        kitDestroy(this.deps.scene, chip.img, chip.id);
-      }
-      const a = this.slotAnchor(n);
-      const home = this.newStack("slot", a.x, a.y);
-      home.slot = n;
-      const fresh = multiset.map((d) => this.factory(d));
-      const from = { x: this.topCenter().x, y: this.topCenter().y };
-      for (const chip of fresh) chip.img.setPosition(from.x, from.y);
-      void this.absorbInto(home, fresh);
     }
+  }
+
+  /** The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money. */
+  private moneyStacks(): ChipStack[] {
+    return [...this.trayStacks(), ...this.stacks.filter((s) => s.zone === "free")];
   }
 
   /** Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull. */
@@ -1386,7 +1522,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The largest rack chip denomination at or under the rest. */
   private largestRackChipAtMost(rest: number): number | null {
     let best: number | null = null;
-    for (const stack of this.trayStacks()) {
+    for (const stack of this.moneyStacks()) {
       for (const chip of stack.chips) {
         if (chip.denom <= rest + 1e-9 && (best === null || chip.denom > best)) best = chip.denom;
       }
@@ -1397,7 +1533,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The smallest rack chip denomination strictly over the rest that breaks evenly. */
   private smallestRackChipOver(rest: number): number | null {
     let best: number | null = null;
-    for (const stack of this.trayStacks()) {
+    for (const stack of this.moneyStacks()) {
       for (const chip of stack.chips) {
         if (chip.denom <= rest + 1e-9) continue;
         if (!breaksEvenly(chip.denom)) continue;
@@ -1414,22 +1550,13 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
+    this.slotMemory = [[], [], [], [], [], []];
     try {
       localStorage.removeItem(SLOT_STORE_KEY);
     } catch {
       // absent — nothing to clear
     }
     this.saveSlots();
-  }
-
-  /** The six slots' persisted shapes: a multiset per staged slot, null when empty. */
-  private slotStates(): (number[] | null)[] {
-    const out: (number[] | null)[] = [];
-    for (let n = 1; n <= CHIPS.slots.cols * CHIPS.slots.rows; n++) {
-      const stack = this.slotStack(n);
-      out.push(stack && !stack.empty ? this.inv.multisetAt(slotPlace(n)) : null);
-    }
-    return out;
   }
 
   /** Paint the six bays: outlined wells with their number and staged value. */

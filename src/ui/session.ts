@@ -3,7 +3,7 @@
  * `?seed=` names it; an absent seed draws a fresh random one per session.
  * Child streams keep decoration from ever perturbing the cards.
  */
-import { hashStringToSeed, mulberry32, type RngFn } from "../core/rng.ts";
+import { hashStringToSeed } from "../core/rng.ts";
 
 /** The session seed: `?seed=` as an int (or hashed string); absent, a fresh random draw. */
 export function sessionSeed(search: string = window.location.search): number {
@@ -12,7 +12,5 @@ export function sessionSeed(search: string = window.location.search): number {
   return /^[0-9]+$/.test(raw) ? (Number(raw) >>> 0) : hashStringToSeed(raw);
 }
 
-/** Branch a child stream off the session seed — deterministic, shuffle-safe. */
-export function deriveStream(seed: number, salt: number): RngFn {
-  return mulberry32(((seed ^ salt) >>> 0) || 1);
-}
+// deriveStream lives in core/rng.ts now — the sim's replay battery shares the felt's exact derivation.
+export { deriveStream } from "../core/rng.ts";

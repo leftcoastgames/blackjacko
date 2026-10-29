@@ -482,3 +482,14 @@ describe("the cutAt passthrough (ruled 2c.9)", () => {
     expect(t.port.countCutAts.every((at) => at === t.shoe.cutIndex)).toBe(true);
   });
 });
+
+describe("the count narration law (E18.6)", () => {
+  it("the count speaks at settle — the betting number for the next hand", async () => {
+    const t = build(["S"], [S(9), S(12), S(0), S(4), S(12), S(5), S(6)]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const line = t.spoken.find((s) => s.startsWith("Count: running"));
+    expect(line).toBeDefined();
+    expect(line).toMatch(/true (plus|minus|even)/);
+  });
+});

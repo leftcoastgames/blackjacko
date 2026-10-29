@@ -1,0 +1,4 @@
+# card-for-card battery — 40 hands/seed, standard 50% cut
+seed 7: 238 mutations (224 deals, 7 shuffles, 7 cuts) over 40 hands — PASS
+seed 42: 218 mutations (204 deals, 7 shuffles, 7 cuts) over 40 hands — PASS
+seed 2026: 224 mutations (210 deals, 7 shuffles, 7 cuts) over 40 hands — PASS

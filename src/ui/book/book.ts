@@ -6,7 +6,8 @@
 import type { Ruleset } from "../../core/rules.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { chartFor, surrenderTableFor } from "../../core/strategy/basic.ts";
-import { FAB_4, ILLUSTRIOUS_18, idxFor } from "../../core/strategy/i18.ts";
+import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
+import { announce } from "../domshell.ts";
 
 /** The cell code's display ink — the book reads at a glance, not by squinting. */
 const CODE_INK: Record<string, string> = {
@@ -56,6 +57,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   panel.id = "bj-book";
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-label", "Strategy card — basic strategy, Illustrious 18, and Fab 4");
   const close = document.createElement("button");
   close.type = "button";
@@ -78,7 +80,12 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     panel.style.maxHeight = `${s.h}px`;
   };
   const toggle = (): void => {
-    panel.dataset.open = panel.dataset.open === "true" ? "false" : "true";
+    const open = panel.dataset.open !== "true";
+    panel.dataset.open = open ? "true" : "false";
+    if (open) {
+      close.focus(); // the SR player learns the card opened — focus moves, nothing auto-dumps
+      announce("Strategy card open — basic strategy, Illustrious 18, and Fab 4. Escape closes.", { important: true });
+    }
   };
   return {
     toggle,
@@ -108,7 +115,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   cols.append(left, right);
   panel.appendChild(cols);
 
-  const chart = chartFor(ruleset.decks, ruleset.s17, ruleset.das);
+  const chart = chartFor(ruleset.s17, ruleset.das);
   const section = (target: HTMLElement, t: string): void => {
     const h = document.createElement("h3");
     h.textContent = t;
@@ -150,7 +157,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
 
   if (ruleset.surrender) {
     section(right, "LATE SURRENDER (basic)");
-    const overlay = surrenderTableFor(ruleset.s17, ruleset.das, ruleset.decks);
+    const overlay = surrenderTableFor(ruleset.s17, ruleset.das);
     const upName = (up: number): string => (up === 11 ? "A" : String(up));
     const parts: string[] = [];
     for (const key of overlay.hands) {
@@ -183,7 +190,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
     const row = i18Table.insertRow();
     row.insertCell().textContent = String(i + 1);
     row.insertCell().textContent = e.label;
-    row.insertCell().textContent = e.kind === "insurance" ? "≥ +3" : idx(e);
+    row.insertCell().textContent = e.kind === "insurance" ? `≥ +${insuranceIndexFor(ruleset.decks)}` : idx(e);
   });
   right.appendChild(i18Table);
 

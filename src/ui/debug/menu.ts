@@ -7,7 +7,7 @@ import type { EffectDirector } from "../fx/director.ts";
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
-import { captionsEnabled, setCaptionsEnabled } from "../domshell.ts";
+import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose } from "../domshell.ts";
 
 /** The menu's dependencies: the two directors it drives. */
 export interface DebugMenuDeps {
@@ -94,13 +94,18 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   panel.id = "bjfx-panel";
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-label", "Options menu");
   document.body.appendChild(btn);
   document.body.appendChild(panel);
   const setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";
     deps.sfx.play(open ? "ui-menu-open" : "ui-menu-close");
-    if (open) deps.sfx.resume();
+    if (open) {
+      deps.sfx.resume();
+      panel.tabIndex = -1;
+      panel.focus(); // the SR player learns the menu opened — focus moves, not silence
+    }
   };
   btn.addEventListener("click", () => setOpen(panel.dataset.open !== "true"));
   panel.addEventListener("click", () => deps.sfx.play("ui-press"));
@@ -197,6 +202,34 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   cap.addEventListener("change", () => setCaptionsEnabled(cap.checked));
   capRow.append(cap, capLabel);
   acc.appendChild(capRow);
+  const verbRow = document.createElement("div");
+  verbRow.className = "row";
+  const verb = document.createElement("input");
+  verb.type = "checkbox";
+  verb.id = "bjfx-verbose";
+  verb.checked = isVerbose();
+  const verbLabel = document.createElement("label");
+  verbLabel.htmlFor = "bjfx-verbose";
+  verbLabel.textContent = "screen reader speaks everything";
+  verb.setAttribute("aria-label", "Screen reader speaks everything");
+  verb.addEventListener("change", () => setVerbose(verb.checked));
+  verbRow.append(verb, verbLabel);
+  acc.appendChild(verbRow);
+  const speedRow = document.createElement("div");
+  speedRow.className = "row";
+  const speedLabel = document.createElement("label");
+  speedLabel.textContent = "game speed";
+  speedLabel.htmlFor = "bjfx-speed";
+  const speed = document.createElement("input");
+  speed.type = "range";
+  speed.id = "bjfx-speed";
+  speed.min = "10";
+  speed.max = "100";
+  speed.value = String(Math.round(Math.sqrt(getGameSpeed()) * 100));
+  speed.setAttribute("aria-label", "Game speed");
+  speed.addEventListener("input", () => setGameSpeed((Number(speed.value) / 100) ** 2));
+  speedRow.append(speedLabel, speed);
+  acc.appendChild(speedRow);
 
   // the FX pane: the harness, exactly as it was
   const fxHead = document.createElement("div");

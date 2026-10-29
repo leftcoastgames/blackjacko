@@ -94,18 +94,21 @@ export class TableRenderer implements RenderPort {
     /** when a key IS a command, it is not a skip (spec E14's skip law, refined) */
     private readonly isCommand?: (key: string) => boolean,
     /** the a11y bridge for the cut flow's own announcements (spec E8) */
-    private readonly announce?: (text: string) => void,
+    private readonly announce?: (text: string, opts?: { speaker?: string; important?: boolean }) => void,
     /** the decoration stream — the cut choreography's arcs, never the shoe's randomness */
     private readonly visualRng: () => number = Math.random,
     /** the hands-aware re-solve: a split runs the felt's full reflow path (spec E15) */
     private readonly resolve?: (hands: number) => void,
+    /** true when a press lands on a chip — the cut never seats on a chip gesture */
+    private readonly chipHit?: (x: number, y: number) => boolean,
   ) {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
     this.bankroll = bankroll;
     this.cutAt = Math.round(CARD_STACK.pen * cards); // the mount default — the driver's first tick brings the shoe's truth
     scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
-    scene.input.on("pointerdown", () => {
+    scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (this.chipHit?.(p.x, p.y)) return; // a chip gesture: neither seat the cut nor skip a beat
       if (this.promptSeat) this.promptSeat();
       else this.runner.skip();
     });
@@ -498,6 +501,11 @@ export class TableRenderer implements RenderPort {
     this.runner.skip();
   }
 
+  /** The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl). */
+  setSpeed(v: number): void {
+    this.runner.timeScale = v;
+  }
+
   /** The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut. */
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;
@@ -515,7 +523,10 @@ export class TableRenderer implements RenderPort {
         this.teardownCenterDeck(deck);
         return this.finishCut(cards);
       }
-      this.announce?.("Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.");
+      this.announce?.(
+        "Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.",
+        { important: true },
+      );
       caption("Cut the cards.");
       const at = await this.cutPrompt(deck, cards);
       if (this.cutSkipAll) {
@@ -797,7 +808,7 @@ export class TableRenderer implements RenderPort {
         // the pointer lives in stripe space: the clicked card is the one whose top edge is under it (spec E15)
         const k = Math.min(deck.n - 1, Math.max(0, Math.round(deck.n - 1 - (p.y - deck.y) / deck.step)));
         at = Math.min(hi, Math.max(lo, k + 1)); // the cut sinks into card k's top edge — in front of everything below it
-        floater.setPosition(p.x, p.y - deck.h / 2); // the player carries the card — bottom-center on the pointer
+        floater.setPosition(p.x, p.y - deck.h / 2 - deck.h * CARD.hoverFrac); // the card hovers above the pointer; the slot still reads the pointer's stripe
         this.cutDebug(deck, at);
       };
       this.promptSeat = () => finish(at);

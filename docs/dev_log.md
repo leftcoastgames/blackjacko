@@ -1221,3 +1221,219 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **Craft note:** the bakery already had a white five-point `starTexture` (`fx-star` — the wishing-well/jackpot twinkle); the celebration **tints it gold at use** (`setTint(0xffd700)`) rather than baking a duplicate texture — one star shape, two palettes. Apex/drift/spin jitter is `Math.random` — decoration RNG, outside the seeded streams per the coin-flight ruling.
 
 **Gate:** `npm run check` green at 291 tests; docstring audit (63 modules), a11y law, `vite build` smoke — all green.
+
+### Addendum 54 — the errata drafts, the card-for-card battery, and the count that speaks
+
+**The errata drafts (awaiting ratification).** E16 was already taken (the
+campaign ladder, ruled 2026-10-25), so the money law lands as **E17** and the
+felt law as **E18**, appended to the spec as DRAFT sections. E17 codifies the
+money rework: inventory single-source-of-truth, six multiset slots with
+cage-exchange refills, no auto-bet, no house-fronting, the chip actions.
+E18 codifies the felt: the one-beat boot, the ceremony's busy-tail with
+skip-and-queue, the first-principles tray sort, reseat-on-composition-change,
+the border circle, and the count narration law.
+
+**The card-for-card battery.** Recon found the real blocker: the sim runner
+seeded shoes with raw `mulberry32(seed)` while the felt derives salted
+streams — headless could never match the felt. `deriveStream` moved to
+`core/rng.ts` (ui/session re-exports; zero churn at call sites), and
+`src/sim/replay.ts` mirrors the driver's exact lifecycle on the felt's own
+derivation: ceremony (shuffle-then-cut, E15) head and tail of every round,
+standard 50% cut, exhaustion reshuffles included. A `RecordingShoe` extends
+the real `Shoe` and narrates every mutation. `tests/replay.test.ts` runs the
+actual `RoundDriver` headless (stub port, SimPlayer both sides, fixed unit)
+against `runHeadlessSession` for seeds 7/42/2026 × 40 hands at pen 0.5 —
+**mutation-for-mutation equality, PASS on all three**, evidence in
+`results/replay-verdicts.txt`. The felt-side human leg: `?seed=N` + the
+existing `[replay]` console log.
+
+**The a11y pass.** The audit found the machinery largely in place — phraseFor
+speaks every round event, the Book and Options panels carry aria-labels and
+Esc, refusals caption. Two gaps filled, both per the ruled narration law:
+the **count now speaks at every settle** (`Count: running plus one, true even.` —
+the betting number, exactly when the bet decision opens) and the **play
+prompt speaks the hand, the upcard, and the index count** (`Your hand: soft
+eighteen, dealer shows six, true count minus one.`) as the bar opens. The
+count never speaks at shoe break — there it is 0/0 by definition. Pinned in
+the round-driver battery.
+
+### Addendum 55 — the total is the law, the cut learns chips, and speech finds its pace
+
+**The referee judged the card count, not the total (two dings, one root).**
+"Standing 16 v 10 (TC +1)" and "Standing 15 v 10 (TC +10)" were both dinged —
+both hands were *hit-to* hands (3+ cards), and the I18 deviation block was
+gated to 2-card hands, so multi-card totals fell to the base chart (15 v 10 H,
+16 v 10 Rh→H at Tony's no-surrender ruleset) and the stands read as mistakes.
+**The law is now canonical (Schlesinger): hard total-based indices govern the
+decision point at ANY card count** — a hit-to-16 v 10 stands at TC ≥ 0 exactly
+as the 2-card hand does; double/split entries keep their natural rule gates
+(canDouble is false on 3+ cards; pairs are 2-card by nature). Soft totals were
+verified correct as-built (no I18 soft entries exist; the soft chart's Ds
+else-stand fallback handles hit-to-soft hands) and pinned.
+
+**The 15 v 10 collision, resolved per the canon.** Both pasted tables contain
+15 v 10 — the I18 stand (+4) and the Fab 4 surrender (+0) — and the old
+precedence ("Fab 4 governs its four hands entirely") surrendered 15 v 10
+forever, even at TC +10. Canonical: surrender at 0 ≤ TC < +4, **stand at
+TC ≥ +4** (standing beats the half-unit giveup once hot). The SimsPlayer now
+encodes the override; felt and sims share it.
+
+**Harness law fixed along the way:** `makeView` defaulted `canDouble` to true
+at any card count — the engine's law is first-two-cards-only, so it now
+derives `canDouble` from `cardCount`. A test-only landmine (the production
+referee was right), now impossible to trip.
+
+**The cut learns chips (ruled).** While the cut prompt is live, every canvas
+pointerdown seated the cut — grabbing a rack chip mid-ceremony cut the shoe at
+the pointer. The renderer now consults a chip hit-test: a press on a chip is a
+chip gesture — it neither seats the cut nor skips an animation beat. And the
+carried cut card now **hovers above the pointer** (`CARD.hoverFrac`, half a
+card height) — the slot still reads the pointer's stripe exactly (the floater
+never determined the layer).
+
+**Speech finds its pace (the SR answer, ruled).** Live regions never queue —
+each update interrupts — so at game pace an SR player heard fragments with no
+skip control. The domshell announcer is now a **paced queue**: one line per
+600 ms beat, rapid bursts coalesce to their latest state, **important lines
+(prompts, counts, outcomes, the cut instruction) jump the queue**, **X flushes
+pending narration** (input-field safe), and a **verbosity dial** (full /
+concise: decision lines only) sits in Options ▸ Accessibility. Captions keep
+printing immediately — visual sinks are unaffected.
+
+**The game speed dial (ruled).** A volume-like meter, 1 (current max) down to
+1/100 on a quadratic curve — scaling all three of the felt's clocks
+(Phaser tweens, Phaser timers, the AnimRunner's new accumulated scaled clock,
+which stretches in-flight animations without jumps). Persisted; default max.
+
+**The Book and Options learned SR manners.** No auto-dump was ever possible
+(live content is the only auto-read), but opening the panels announced
+nothing and moved no focus — an SR player pressed B into silence. Both panels
+are now `role="dialog" aria-modal="true"`, the Book focuses its close button
+and announces its contents on open, the Options menu focuses the panel; the
+volume/verbosity/speed controls are all native labeled inputs.
+
+**Gate:** `npm run check` green at 302 tests (+7 referee pins, +1 narration
+law, +3 replay from last addendum's batch — all suites green); docstring
+audit (64 modules), a11y lint, `vite build` smoke. Wong battery re-run on the
+override: 7 PASS / 2 NEAR (the same wide-spread edge rows), EVs unmoved —
+`results/wong-verdicts.txt` refreshed.
+
+### Addendum 56 — the spendable bankroll: slots fund the hand, and slots remember
+
+**The report:** a 6,6→6 resplit and an 11 v 2 double both greyed with "enough
+bankroll." The core allowed both plays — the funds gate refused them. The
+diagnosis had two layers: the gate counted **rack money only**, so bankroll
+staged in a saved slot was invisible to it (the ruled law — but the law lost
+to intuition), and worse, **parked flipped coins mapped to HELD** in the
+inventory glue, vanishing from the gate's ledger entirely while still showing
+in the bankroll readout.
+
+**Ruled (Option A + memory):**
+1. **The gate draws on the rack AND the saved slots** — total bankroll is the
+   real limit. When the rack alone is short, the withdrawal composes across
+   rack and bays together (rack first, then bays; breaks as the composer
+   orders) and the chips **fly from the bay** — "The saved slot funds the
+   double/split/hedge," announced. The stale caption died; the referee's
+   effective-legality reads the same gate automatically.
+2. **Slots remember their worth.** Player edits (drop, drag-out, break,
+   color-up in a bay) rewrite the memory; drains (pressing the key, an
+   auto-draft) never do. The rack-change watcher gained a quiet chore: a slot
+   short of its memory restages by cage exchange when the rack can cover it —
+   one restage per change, re-entrancy guarded, never a guess (it refills
+   toward the player's own staging). The memory is the persisted truth;
+   boot fills toward it.
+3. **Parked coins are rack money.** `placeOf` maps the `free` zone to RACK
+   (mid-flight stays HELD) — and the cage scans (`pullValueLoose`, the
+   largest/under, smallest/over, `pullDenom`) now sweep parked piles too, so
+   a coin on the felt funds a double and restages a slot.
+
+**Gate:** `npm run check` green at 305 tests (+3 slot-memory pins in the
+inventory battery); docstring audit (64 modules), a11y law, `vite build`
+smoke — all green.
+
+### Addendum 57 — the ledger lag: the memory read tomorrow's money
+
+**The report:** slots saved wrong amounts — every reload staged something
+other than what was put in.
+
+**Root cause (mine, from Addendum 56):** `rememberSlot` read the *inventory*
+(`inv.multisetAt(slotPlace)`), but the inventory only follows the physical
+stacks when `syncStack` runs — and `absorbInto` (the flight helper every
+staging path uses) never ran it. So every memory was captured at a moment the
+ledger hadn't caught up: a staged green read as empty (the chips were still
+HELD in flight), a pulled green read as still-there (the grab's splice hadn't
+synced). The persisted truth was a snapshot of yesterday's money — reload
+staged exactly that.
+
+**The law now stated in code:** *the board's movers read physical stacks; the
+inventory is the bankroll ledger, kept current by the glue.* `rememberSlot`,
+`tryRefillSlots`, the `funds` gate, and both withdrawal composers all read the
+physical stack models (current at every instant), and `absorbInto` runs
+`syncStack` at call time so the ledger never lags a flight again. The grab
+path was already honest (it syncs both stacks) — the hole was everywhere a
+chip *arrived*.
+
+**Also: the bays stay on the felt.** The 2×3 grid was centered in the tray
+without checking it fit — on a narrow solve it spilled past the right rail.
+The bay width is now fit-aware: full configured size when the tray holds it,
+proportionally narrower (never under 1.4 chip-radii) when it doesn't, always
+inside the rails.
+
+**Gate:** `npm run check` green at 305 tests; docstring audit (64 modules),
+a11y law, `vite build` smoke — all green.
+
+### Addendum 58 — "this ain't Casino Verite": one chart, one I18, and RSA comes home
+
+**The research pass** (reported to the operator): no canonical single-deck I18
+exists online. Insurance is the one verified per-deck index — Wong's
+Professional Blackjack, corroborated five ways: **1.4 / 2.4 / 3.0 / 3.1** for
+1/2/6/8 decks (BlackjackInfo forums 2008+2010, Wizard of Vegas twice, Blackjack
+Review, and Ken Smith's own Blackjack School lesson 19: "in a single-deck game,
+the insurance bet becomes profitable at a True Count of 1.4 or higher"). Ken
+Smith's editorial on the canonical set: used essentially unchanged for double
+deck; single deck "tweaks a few"; and **"11 versus an ace: under H17, doubling
+there is already basic strategy, so the deviation disappears"** — the exact
+class of the felt's 11 v A misalignment. The GameMaster's famous single-deck
+variations matrix turned out to be Hi-Opt I (Smith's own comment) — wrong count
+for us. Wong's one-deck tables (PB ch. 3 + appendix A) exist only in the book.
+
+**Ruled:** **"In this game, I18 is law. F4 as well. Deck count related
+variations are out of scope for everything except insurance. This ain't Casino
+Verite."** And: **"We drop the per deck count basic strategy — the basic
+strategy for shoe games for all simulations and all gameplay purposes."**
+
+1. **One chart.** `chartFor(s17, das)` — the WoO shoe table is law for every
+   deck count; the per-deck oracle tables remain as data, never selected. The
+   surrender overlay loses its single-deck 7,7 quirks (out of scope). The
+   oracle battery inverted: the shoe table verified for decks 1/2/6/8 alike.
+2. **The 11 v A misalignment dies with it.** Shoe S17 basic says hit 11 v A
+   below +1 — the chart and the I18 entry now agree everywhere. (The
+   D-deviation low-side patch considered last round is superseded: the ruling
+   is the fix.)
+3. **Insurance alone is deck-counted**, on the **raw (unfloored) true count**:
+   `insuranceByI18(rawTc, decks)` against 1.4/2.4/3.0/3.1. At Tony's the
+   referee demands insurance at raw TC ≥ 1.4 — correct single-deck law, which
+   the multi-deck +3 got wrong. The Book's I18 row prints the live deck's
+   threshold.
+4. **RSA is a ruleset toggle, on at Tony's** (the easy-levels player bonus;
+   the resolver's rsa gate was already built and already pinned both ways in
+   the resolver battery). The felt's rule tags and the welcome speech say
+   "resplit aces allowed." Strategy never changes for RSA — the pair chart
+   already splits aces; legality is the only variable.
+
+**Gate:** `npm run check` green at 310 tests (+5: the one-chart law and the
+deck insurance pins); docstring audit (64 modules), a11y law, `vite build`
+smoke. Wong re-run on the ruling: **7 PASS / 2 NEAR**, identical rows to
+Addendum 45 — `results/wong-verdicts.txt` refreshed.
+
+**Follow-up, same session — the chore doubled its own work.** The user's
+repro ($1/$2.50/$5 staged → reload showed $2/$5/$10) traced to re-entrancy:
+every chip pull fires `notifyRack`, so `loadSlots`' boot exchange woke the
+refill chore mid-pull — seeing the slot still empty, the chore pulled a second
+copy, and the outer exchange added its own. Exactly 2× every boot-staged slot.
+(And slot 6's ghost $100 was stale memory from the previous save bug — purge
+it once with the operator's slot reset.) **The fix: an exchange lock** —
+`exchangeIntoSlot` holds it, `notifyRack` runs the chore only when no exchange
+is in flight. Boot restores, bet-press restages, and the chore's own refills
+are each invisible to the chore: every refill happens exactly once, from
+exactly one initiator.

@@ -9,7 +9,7 @@ import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
-import { phraseFor } from "../announcements.ts";
+import { countPhrase, phraseFor } from "../announcements.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -74,7 +74,18 @@ export interface DriverControls {
   setMode(mode: ControlMode, legal?: ControlLegality): void;
 }
 /** Injected speech + captions (domshell's announcer). */
-export type Announce = (text: string) => void;
+export type Announce = (text: string, opts?: { speaker?: string; important?: boolean }) => void;
+
+/** The events whose phrases are decision-relevant — they jump the SR queue in concise mode. */
+const IMPORTANT_EVENTS = new Set([
+  "line-settled",
+  "round-end",
+  "insurance-settled",
+  "dealer-busted",
+  "player-twenty-one",
+  "dealer-blackjack",
+  "insurance-offered",
+]);
 
 /**
  * Build the driver: bus, strategy, port, controls — and the felt comes alive.
@@ -193,7 +204,7 @@ export class RoundDriver {
       await this.runCutCeremony();
       this.state = "idle";
       this.deps.controls.setMode("idle");
-      this.deps.announce("The shoe is fresh — place your bet and deal.");
+      this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
       if (this.dealQueued) {
         this.dealQueued = false;
         void this.startRound();
@@ -244,9 +255,10 @@ export class RoundDriver {
   private async apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number): Promise<void> {
     if (!this.cutAnnounced && dealt >= cutAt) {
       this.cutAnnounced = true;
-      this.deps.announce("The cut card is out — last hand of the shoe.");
+      this.deps.announce("The cut card is out — last hand of the shoe.", { important: true });
     }
     this.announceEvent(e);
+    if (e.kind === "round-end") this.deps.announce(countPhrase(rc, tc));
     switch (e.kind) {
       case "round-start":
         break;
@@ -312,6 +324,6 @@ export class RoundDriver {
 
   /** Phrase one event through the a11y map — speech and captions, one string. */
   private announceEvent(e: RoundEvent): void {
-    this.deps.announce(phraseFor(e));
+    this.deps.announce(phraseFor(e), { important: IMPORTANT_EVENTS.has(e.kind) });
   }
 }

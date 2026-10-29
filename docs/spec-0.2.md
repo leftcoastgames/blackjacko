@@ -659,3 +659,79 @@ core gap** — the resolver doubles once, and the bonus level's 8D-redouble
 Walker indexes require it before 0.10.0; multi-spot play confirms the
 multi-hand engine feature on the roadmap.*
 
+## Erratum E17 — the money law (ruled 2026-10-27/28, the money rework — DRAFT, awaiting ratification)
+
+1. **The inventory is the single source of truth.** Every chip on the felt has
+   exactly one place (`rack | slot 1–6 | bet line | winnings | insurance |
+   held`); bankroll is *derived* — the sum over all places, money at risk
+   included — and game-over derives (bankroll below the table minimum while
+   idle). No other ledger exists; the driver owns no count. Minting happens
+   only on house payouts, burning only on losses; the house never fronts
+   money. Underfunded doubles, splits, and insurance are refused by a funds
+   gate — the rack **plus the saved slots** — before the core sees them,
+   captioned when it bites, and the gate is re-read live while a prompt is
+   open. A shortfall the rack can't cover is **auto-drafted from the saved
+   slots**: chips fly from the bay, announced.
+2. **Six saved bet slots.** Physical chip staging at the tray's floor (2×3). A
+   slot holds a chip **multiset**, never a dollar amount: drag-in adds,
+   drag-out returns to the rack, right-click break works everywhere. Keys 1–6
+   are **set-only** bets: the standing bet flies home, the slot's chips take
+   the circle, and the slot restages its exact multiset from the rack — by
+   **cage exchange** (fill-then-color-up) whenever the rack lacks the
+   denominations. A slot **remembers its worth**: player edits rewrite the
+   memory, drains never do — and when the rack recovers, the bay restages by
+   cage exchange, quietly. Slot contents persist between sessions (the
+   memory is the persisted truth) and refill after the buy-in by the same
+   exchange.
+3. **No auto-bet.** The game never assumes a wager: no repeat logic, no ramp
+   helpers. An empty circle refuses the deal, announced. Repeat is pressing
+   the same key. Table min/max enforce at the deal as ever.
+4. **Chip actions.** Right-click breaks a stack's top chip; double-click
+   color-ups a stack of two or more (a lone piece stays a fidget); clicking
+   the bankroll readout sorts the rack denomination-first, highest back to
+   lowest front. Coins flip true (`Math.random` — decoration RNG, outside the
+   seeded streams), park where they lie, and are found by the sort.
+
+## Erratum E18 — the felt law (ruled 2026-10-27/28, the nit sessions — DRAFT, awaiting ratification)
+
+1. **The boot ceremony is one beat.** Buy-in rain and saved-slot fills fly
+   together; slots fill by cage exchange; the rest of the rack keeps its dealt
+   shape — the rack never color-ups at boot.
+2. **The cut ceremony holds the felt.** The driver stays busy through the
+   whole ritual; Deal during it skips the animation and queues the hand, which
+   fires the moment the ritual lands. A fresh shoe opens **idle** — no
+   automatic first hand: the player bets, then deals.
+3. **The tray sort, from first principles.** Count the slots (the tray
+   lattice in reading order, extended downward a row at a time as needed);
+   count the stacks (every loose chip — parked coins included — grouped by
+   denomination descending, capped at twenty); assign stack *i* to slot *i*.
+   Cells are the bottom chip's footprint; tall stacks overlay upward freely.
+   No spill runs during a sort — overlap is impossible by construction.
+   Organic (non-sort) merges keep a collision-checked fallback.
+4. **Stacks re-seat on composition change.** Every merge, landing, or zone
+   adoption re-seats the pile denomination-descending, pieces crowning. The
+   riffle's deliberate interleave is exempt until the next real change.
+5. **The bet circle sits on the border.** Every betting circle centers on the
+   player/controls border line; chips center in it; the player's cards rest on
+   its top with a small felt margin.
+6. **Speech rides the count hand-by-hand.** The count speaks after each
+   settle (the betting number) and inside every play prompt (the index
+   number) — and never at shoe break, where it is 0/0 by definition. One
+   string, two sinks (E8 stands); the caption toggle silences only the band.
+
+## Erratum E19 — one chart, one I18, deck-counted insurance (ruled 2026-10-29 — DRAFT, awaiting ratification)
+
+1. **The shoe chart is law for every deck count.** Basic strategy (hard, soft,
+   pairs), the late-surrender overlay, the Illustrious 18, and the Fab 4 are
+   the canonical multi-deck (shoe) sets — used unchanged for gameplay, the
+   referee, the Book, and every simulation, at every deck count. Per-deck-count
+   strategy tables and index sets are out of scope. ("This ain't Casino
+   Verite.")
+2. **Insurance alone is deck-counted**, judged on the **raw (unfloored) true
+   count** against the Wong indices: **1.4** (one deck), **2.4** (two),
+   **3.0** (six), **3.1** (eight).
+3. **RSA (resplit aces) is a level ruleset toggle** — a pure player bonus for
+   the easy levels. Strategy never changes for it: resplitting aces is
+   legality only, and the pair chart already splits aces.
+
+

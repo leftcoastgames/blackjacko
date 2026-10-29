@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { DEBUG, FELT, SHOE_SALT, TONYS } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, registerObject, showLowerThird } from "../ui/domshell.ts";
+import { announce, getGameSpeed, onGameSpeed, registerObject, showLowerThird } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
@@ -107,7 +107,7 @@ export class FeltScene extends Phaser.Scene {
     this.controls.setMode("idle");
     // the live game: renderer, human strategy, driver — the felt comes alive
     if (this.deck && this.layout) {
-      const ruleset = blackjackRuleset({ decks: 1 });
+      const ruleset = blackjackRuleset({ decks: 1, rsa: true });
       const seed = sessionSeed();
       this.seed = seed;
       if (DEBUG.replay) console.log("[replay] session seed", seed);
@@ -121,8 +121,17 @@ export class FeltScene extends Phaser.Scene {
         announce,
         deriveStream(seed, CUTSEQ_SALT),
         (hands: number) => this.reflow(this.scale.gameSize.width, this.scale.gameSize.height, hands),
+        (x: number, y: number) => this.chips?.hitTest(x, y) ?? false,
       );
       this.render.setLayout(this.layout);
+      // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
+      const applySpeed = (v: number): void => {
+        this.tweens.timeScale = v;
+        this.time.timeScale = v;
+        this.render?.setSpeed(v);
+      };
+      applySpeed(getGameSpeed());
+      onGameSpeed(applySpeed);
       let driver: RoundDriver | undefined;
       const gated: ControlsHandle = {
         setMode: (mode: ControlMode, legal?: ControlLegality) => driver?.promptGate(mode, legal),
@@ -230,7 +239,7 @@ export class FeltScene extends Phaser.Scene {
       if (c.kind === "book") this.book?.toggle();
       if (c.kind === "deal") this.render?.requestCutSkip();
     });
-    announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2. Drag chips to the betting circle, then deal.");
+    announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2, and you may resplit aces. Drag chips to the betting circle, then deal.", { important: true });
     if (this.deck && this.layout) {
       showLowerThird(this.deck.creditLines().join("\n"), this.layout);
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);

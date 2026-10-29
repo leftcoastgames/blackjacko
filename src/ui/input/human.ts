@@ -5,9 +5,10 @@
  */
 import type { Action, InsuranceView, PlayerView, Strategy } from "../../core/strategy/view.ts";
 import { isNatural } from "../../core/hand.ts";
-import { caption } from "../domshell.ts";
+import { caption, announce } from "../domshell.ts";
 import type { CommandBus } from "./bus.ts";
 import { insurancePrompt, type ControlsHandle } from "./controls.ts";
+import { promptPhrase } from "../announcements.ts";
 
 const PLAY_ACTIONS: Partial<Record<string, Action>> = {
   hit: "H",
@@ -63,10 +64,11 @@ export class HumanStrategy implements Strategy {
   /** Await the player's action for the active line (legality drives the bar — funds included, captioned when the gate bites). */
   play(view: PlayerView): Promise<Action> {
     this.playView = view;
+    announce(promptPhrase(view), { important: true });
     const doubleBlocked = view.canDouble && !(this.funds?.double() ?? true);
     const splitBlocked = view.canSplit && !(this.funds?.split() ?? true);
-    if (doubleBlocked) caption("Not enough loose chips in the rack to double — staged slots don't count.");
-    if (splitBlocked) caption("Not enough loose chips in the rack to split — staged slots don't count.");
+    if (doubleBlocked) caption("Not enough chips to double — the rack and saved slots are short.");
+    if (splitBlocked) caption("Not enough chips to split — the rack and saved slots are short.");
     this.controls.setMode("play", {
       double: view.canDouble && !doubleBlocked,
       split: view.canSplit && !splitBlocked,

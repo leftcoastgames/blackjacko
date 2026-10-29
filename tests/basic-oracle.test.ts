@@ -1,9 +1,9 @@
 /**
- * The oracle battery: `chartFor` + `surrenderTableFor` must reproduce the
- * Wizard of Odds tables (`basic-woo.json`, transcribed from the calculator by
- * `scripts/parse-basic.ts`) for all twenty-four rule combinations. Surrender
- * cells compare as the underlying code plus overlay membership; Dh/Ds compare
- * as our D/Ds; Rp is a surrender that falls back to a split.
+ * The oracle battery: `chartFor` + `surrenderTableFor` serve the Wizard of Odds
+ * SHOE table (transcribed by `scripts/parse-basic.ts`) for EVERY deck count —
+ * one chart for all decks is the law (ruled 2026-10-29). The per-deck oracle
+ * tables remain as data; the law never selects them. Surrender cells compare
+ * as the underlying code plus overlay membership; Dh/Ds as D/Ds; Rp splits.
  */
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
@@ -27,19 +27,15 @@ const woo = JSON.parse(
   readFileSync(new URL("../src/core/strategy/basic-woo.json", import.meta.url), "utf8"),
 ) as WooOracle;
 
-const deckCount = (decks: string): number => (decks === "4-8" ? 8 : Number(decks));
-
-/** The pair row's face value: "2,2" → 2 ... "10,10" → 10, "A,A" → 11. */
 const pairValue = (label: string): number => (label === "A,A" ? 11 : Number(label.split(",")[0]));
 
-describe("the WoO oracle — every chart cell, every rule combination", () => {
-  for (const t of woo.tables) {
-    const decks = deckCount(t.decks);
-    const title = `decks ${t.decks} · ${t.s17 ? "S17" : "H17"} · DAS ${t.das ? "on" : "off"} · LS ${t.surrender ? "on" : "off"}`;
+describe("the WoO oracle — the shoe chart, every rule combination (one chart for all decks)", () => {
+  for (const t of woo.tables.filter((x) => x.decks === "4-8")) {
+    const title = `shoe · ${t.s17 ? "S17" : "H17"} · DAS ${t.das ? "on" : "off"} · LS ${t.surrender ? "on" : "off"}`;
 
     it(title, () => {
-      const chart = chartFor(decks, t.s17, t.das);
-      const overlay = surrenderTableFor(t.s17, t.das, decks);
+      const chart = chartFor(t.s17, t.das);
+      const overlay = surrenderTableFor(t.s17, t.das);
       const bad: string[] = [];
       const sections: [Record<string, string[]>, Record<string, string[]>, "hard" | "soft" | "pairs"][] = [
         [t.hard, chart.hard, "hard"],

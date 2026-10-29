@@ -21,8 +21,18 @@ const state = {
   captionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** whether the caption sink prints — the SR announcer always speaks */
   captionsOn: true as boolean,
+  /** the paced SR queue: pending lines and their importance, released one per beat */
+  queue: [] as { text: string; important: boolean }[],
+  /** a line is in its pacer beat — new arrivals coalesce or jump */
+  speaking: false,
+  pacerTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** the SR verbosity: full narrates everything, concise keeps decision-relevant lines */
+  verbose: true,
   creditShown: false,
 };
+
+/** The pacer's beat length — one spoken line per interval, bursts collapse. */
+const PACER_MS = 600;
 
 /** Grab the shell elements and create the captions band; safe to re-call. */
 export function mountDomShell(): void {
@@ -30,9 +40,23 @@ export function mountDomShell(): void {
   state.statePanel = document.getElementById("sr-state");
   try {
     state.captionsOn = localStorage.getItem(CAPTIONS_KEY) !== "0";
+    state.verbose = localStorage.getItem(VERBOSITY_KEY) !== "0";
+    const rawSpeed = localStorage.getItem(SPEED_KEY);
+    if (rawSpeed !== null) {
+      const v = Number(rawSpeed);
+      if (Number.isFinite(v) && v > 0) gameSpeed = Math.min(1, Math.max(0.01, v));
+    }
   } catch {
     // storage is a nicety — on is the default
   }
+  // the SR flush: X drops pending narration (never inside a form field)
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "x" && e.key !== "X") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+    flushAnnouncements();
+  });
   if (!state.captions) {
     state.captions = document.createElement("div");
     state.captions.id = "bj-captions";
@@ -113,6 +137,10 @@ export function caption(text: string): void {
 
 /** The caption sink's persistence key — on is the default. */
 const CAPTIONS_KEY = "blackjacko.captions";
+/** The SR verbosity persistence key — full narration is the default. */
+const VERBOSITY_KEY = "blackjacko.verbosity";
+/** The game speed persistence key — 1 (max) is the default. */
+const SPEED_KEY = "blackjacko.speed";
 
 /** Turn the caption sink on or off — the SR announcer keeps speaking either way. */
 export function setCaptionsEnabled(on: boolean): void {
@@ -143,11 +171,10 @@ export function unregisterObject(id: string): void {
   renderState();
 }
 
-/** Announce text to the SR layer and print it as a caption (one string, two sinks). */
-export function announce(text: string, opts: { speaker?: string } = {}): void {
+/** Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately. */
+export function announce(text: string, opts: { speaker?: string; important?: boolean } = {}): void {
   if (text.length === 0) return;
   const line = opts.speaker ? `${opts.speaker}: ${text}` : text;
-  if (state.announcer) state.announcer.textContent = line;
   if (state.captions && state.captionsOn) {
     state.captions.textContent = line;
     state.captions.style.display = "block";
@@ -156,6 +183,80 @@ export function announce(text: string, opts: { speaker?: string } = {}): void {
       if (state.captions) state.captions.style.display = "none";
     }, CAPTIONS.displayMs);
   }
+  if (!state.announcer) return;
+  if (!state.verbose && !opts.important) return; // concise: decision-relevant lines only
+  if (state.speaking) {
+    // a line is mid-beat: important jumps (dropping pending chatter), chatter coalesces
+    if (opts.important) {
+      state.queue = state.queue.filter((q) => q.important);
+      state.announcer.textContent = line;
+    } else {
+      const tail = state.queue.length ? state.queue[state.queue.length - 1]! : undefined;
+      if (tail && !tail.important) tail.text = line;
+      else state.queue.push({ text: line, important: false });
+    }
+    return;
+  }
+  state.announcer.textContent = line;
+  state.speaking = true;
+  armPacer();
+}
+
+/** The pace beat: after it fires, the next queued line (if any) speaks. */
+function armPacer(): void {
+  if (state.pacerTimer) clearTimeout(state.pacerTimer);
+  state.pacerTimer = setTimeout(() => {
+    state.speaking = false;
+    const next = state.queue.shift();
+    if (next) announce(next.text, { important: next.important });
+  }, PACER_MS);
+}
+
+/** The SR flush (the X key): drop everything pending — nothing speaks until the next line arrives. */
+export function flushAnnouncements(): void {
+  state.queue = [];
+  if (state.pacerTimer) clearTimeout(state.pacerTimer);
+  state.speaking = false;
+}
+
+/** The verbosity persistence: concise keeps only the decision-relevant narration. */
+export function setVerbose(full: boolean): void {
+  state.verbose = full;
+  try {
+    localStorage.setItem(VERBOSITY_KEY, full ? "1" : "0");
+  } catch {
+    // storage is a nicety, never a gate
+  }
+}
+
+/** Whether the SR layer narrates everything (true) or only decision-relevant lines. */
+export function isVerbose(): boolean {
+  return state.verbose;
+}
+
+/** The game speed's persistence and subscribers — 1 is max, 0.01 is the 1/100 crawl. */
+let gameSpeed = 1;
+const speedSubs: ((v: number) => void)[] = [];
+
+/** The current game speed multiplier. */
+export function getGameSpeed(): number {
+  return gameSpeed;
+}
+
+/** Set the game speed (clamped 0.01–1), persist it, and tell the felt's clocks. */
+export function setGameSpeed(v: number): void {
+  gameSpeed = Math.min(1, Math.max(0.01, v));
+  try {
+    localStorage.setItem(SPEED_KEY, String(gameSpeed));
+  } catch {
+    // storage is a nicety, never a gate
+  }
+  for (const fn of speedSubs) fn(gameSpeed);
+}
+
+/** Subscribe to game-speed changes; the felt applies them to its clocks. */
+export function onGameSpeed(fn: (v: number) => void): void {
+  speedSubs.push(fn);
 }
 
 /** Replace the SR state panel summary text. */

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SimPlayer } from '../src/core/player.ts';
 import { makeView } from './helpers.ts';
-import { makeCard, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, Q, K, SPADES, HEARTS, CLUBS } from '../src/core/card.ts';
+import { makeCard, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, Q, K, SPADES, HEARTS, CLUBS, DIAMONDS } from '../src/core/card.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
 import type { Ruleset } from '../src/core/rules.ts';
 
@@ -224,5 +224,72 @@ describe("the referee judges the I18 — the 12 v 5 law, pinned", () => {
 
   it("hard 12 v 5 still stands at TC -1 — inside the index", () => {
     expect(playerPlay(I18F4, [c(SEVEN, SPADES), c(FIVE, HEARTS)], 5, { tc: -1 })).toBe("S");
+  });
+});
+
+describe("the referee judges the total, not the card count — the I18 un-gating (ruled 2026-10-29)", () => {
+  const F4 = new SimPlayer({ play: "i18+fab4", insurance: "never", bet: "flat", baseUnits: 1 });
+
+  it("16 v 10 stands at TC +1 with two cards", () => {
+    expect(playerPlay(F4, [c(TEN, SPADES), c(SIX, HEARTS)], 10, { tc: 1 })).toBe("S");
+  });
+
+  it("16 v 10 stands at TC +1 after hitting — the index governs the decision point", () => {
+    expect(playerPlay(F4, [c(TEN, SPADES), c(TWO, HEARTS), c(FOUR, DIAMONDS)], 10, { tc: 1 })).toBe("S");
+  });
+
+  it("15 v 10 stands at TC +10 after hitting — no surrender on the felt", () => {
+    expect(playerPlay(F4, [c(SEVEN, SPADES), c(FIVE, HEARTS), c(THREE, DIAMONDS)], 10, { tc: 10 })).toBe("S");
+  });
+
+  it("15 v 10 surrenders at TC +1 when surrender is available", () => {
+    expect(
+      playerPlay(F4, [c(EIGHT, SPADES), c(SEVEN, HEARTS)], 10, { tc: 1, ruleset: LS_RULES, canSurrender: true }),
+    ).toBe("R");
+  });
+
+  it("15 v 10 STANDS over surrender at TC +5 — the I18 index beats the giveup", () => {
+    expect(
+      playerPlay(F4, [c(EIGHT, SPADES), c(SEVEN, HEARTS)], 10, { tc: 5, ruleset: LS_RULES, canSurrender: true }),
+    ).toBe("S");
+  });
+
+  it("soft totals keep their law: hit-to-soft-18 v 6 stands (Ds, else stand)", () => {
+    expect(playerPlay(F4, [c(A, SPADES), c(TWO, HEARTS), c(FIVE, DIAMONDS)], 6, { tc: 0 })).toBe("S");
+  });
+
+  it("soft totals keep their law: hit-to-soft-18 v 10 hits (basic)", () => {
+    expect(playerPlay(F4, [c(A, SPADES), c(TWO, HEARTS), c(FIVE, DIAMONDS)], 10, { tc: 0 })).toBe("H");
+  });
+});
+
+describe("the one-chart law (ruled 2026-10-29): shoe charts, deck-counted insurance", () => {
+  const F4LAW = new SimPlayer({ play: "i18+fab4", insurance: "index", bet: "flat", baseUnits: 1 });
+  const ONE_D = blackjackRuleset({ decks: 1 });
+
+  it("11 v A hits at TC 0 — shoe basic, the multi-deck low side agrees", () => {
+    expect(playerPlay(F4LAW, [c(NINE, SPADES), c(TWO, HEARTS)], 11, { tc: 0 })).toBe("H");
+  });
+
+  it("11 v A doubles at TC +2 — the I18 index speaks above its threshold", () => {
+    expect(playerPlay(F4LAW, [c(NINE, SPADES), c(TWO, HEARTS)], 11, { tc: 2 })).toBe("D");
+  });
+
+  it("insurance at one deck takes at raw TC 1.5 — Wong's 1.4 index", () => {
+    expect(
+      F4LAW.insurance({ ruleset: ONE_D, upcard: 11, betUnits: 1, tc: 1, rawTc: 1.5, playerCards: [c(TEN, SPADES), c(SIX, HEARTS)] }),
+    ).toBe(true);
+  });
+
+  it("insurance at one deck declines at raw TC 1.2", () => {
+    expect(
+      F4LAW.insurance({ ruleset: ONE_D, upcard: 11, betUnits: 1, tc: 1, rawTc: 1.2, playerCards: [c(TEN, SPADES), c(SIX, HEARTS)] }),
+    ).toBe(false);
+  });
+
+  it("insurance at six decks takes at raw TC 3.0 and declines at 2.9", () => {
+    const six = blackjackRuleset();
+    expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 3, rawTc: 3.0, playerCards: [] })).toBe(true);
+    expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 2, rawTc: 2.9, playerCards: [] })).toBe(false);
   });
 });

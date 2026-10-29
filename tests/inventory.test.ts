@@ -14,6 +14,7 @@ import {
   slotPlace,
   winningsPlace,
   placeKey,
+  slotShortfall,
 } from "../src/ui/chips/inventory.ts";
 
 describe("composeMultiset — the exact composer", () => {
@@ -170,5 +171,22 @@ describe("ChipInventory — breaking, composing, color-up", () => {
     const inv = new ChipInventory();
     inv.spawnMany([25, 5], RACK);
     expect(inv.normalize(RACK)).toBeNull();
+  });
+});
+
+describe("the slot memory law (ruled 2026-10-29): a slot remembers its worth", () => {
+  it("a fully drained slot still lacks its whole remembered value", () => {
+    expect(slotShortfall([25], [])).toBe(25);
+    expect(slotShortfall([10, 5], [])).toBe(15);
+  });
+
+  it("a partial drain lacks exactly the difference — the refill pulls only that", () => {
+    expect(slotShortfall([25], [5, 5])).toBe(15);
+    expect(slotShortfall([25], [25])).toBe(0);
+  });
+
+  it("overage is the player's business — the chore never tops down", () => {
+    expect(slotShortfall([25], [25, 5, 5])).toBe(0);
+    expect(slotShortfall([], [25])).toBe(0);
   });
 });

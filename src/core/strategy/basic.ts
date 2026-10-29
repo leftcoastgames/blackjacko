@@ -14,13 +14,6 @@ export interface Chart {
   pairs: Record<number, string[]>;
 }
 
-/** The decks key into the oracle tables. */
-function decksKey(decks: number): WooTable['decks'] {
-  if (decks === 1) return '1';
-  if (decks === 2) return '2';
-  return '4-8';
-}
-
 /** Our chart code for one WoO calculator code — the surrender half splits off to the overlay. */
 function ourCode(code: WooCode): 'H' | 'S' | 'D' | 'Ds' | 'P' {
   if (code === 'Dh') return 'D';
@@ -48,15 +41,13 @@ function wooChart(t: WooTable): Chart {
 
 const chartCache = new Map<string, Chart>();
 
-/** Select the chart for a ruleset — the surrender:false oracle table carries the base codes. */
-export function chartFor(decks: number, s17: boolean, das: boolean): Chart {
-  const key = `${decksKey(decks)}|${s17}|${das}`;
+/** The shoe chart is law for every deck count (ruled 2026-10-29) — one table, by dealer rule and DAS. */
+export function chartFor(s17: boolean, das: boolean): Chart {
+  const key = `${s17}|${das}`;
   const hit = chartCache.get(key);
   if (hit) return hit;
-  const t = WOO_TABLES.find(
-    (x) => x.decks === decksKey(decks) && x.s17 === s17 && x.das === das && !x.surrender,
-  );
-  if (!t) throw new Error(`no WoO chart for ${decks} decks, ${s17 ? 'S17' : 'H17'}, DAS ${das}`);
+  const t = WOO_TABLES.find((x) => x.decks === '4-8' && x.s17 === s17 && x.das === das && !x.surrender);
+  if (!t) throw new Error(`no WoO chart for ${s17 ? 'S17' : 'H17'}, DAS ${das}`);
   const chart = wooChart(t);
   chartCache.set(key, chart);
   return chart;
@@ -107,15 +98,13 @@ function pairFace(label: string): number {
 
 const overlayCache = new Map<string, SurrenderTable>();
 
-/** The deck-aware late-surrender overlay, derived from the LS oracle table (its Rh/Rs/Rp cells). */
-export function surrenderTableFor(s17: boolean, das: boolean, decks: number): SurrenderTable {
-  const key = `${decksKey(decks)}|${s17}|${das}`;
+/** The deck-aware late-surrender overlay, derived from the shoe LS oracle table (its Rh/Rs/Rp cells). */
+export function surrenderTableFor(s17: boolean, das: boolean): SurrenderTable {
+  const key = `${s17}|${das}`;
   const hit = overlayCache.get(key);
   if (hit) return hit;
-  const t = WOO_TABLES.find(
-    (x) => x.decks === decksKey(decks) && x.s17 === s17 && x.das === das && x.surrender,
-  );
-  if (!t) throw new Error(`no WoO LS table for ${decks} decks, ${s17 ? 'S17' : 'H17'}, DAS ${das}`);
+  const t = WOO_TABLES.find((x) => x.decks === '4-8' && x.s17 === s17 && x.das === das && x.surrender);
+  if (!t) throw new Error(`no WoO LS table for ${s17 ? 'S17' : 'H17'}, DAS ${das}`);
   const hands = new Set<string>();
   const pairs = new Set<string>();
   for (const [label, cells] of Object.entries(t.hard)) {
@@ -127,18 +116,6 @@ export function surrenderTableFor(s17: boolean, das: boolean, decks: number): Su
     cells.forEach((c, col) => {
       if (c === 'Rh' || c === 'Rs' || c === 'Rp') pairs.add(`${pairFace(label)}|${upOfCol(col)}`);
     });
-  }
-  // the single-deck 7,7 quirks live in the oracle's pair cells but not in its overlay
-  // (7,7 v 10 surrenders at one deck; v A joins under H17) — re-derive them from the cells
-  if (decks === 1) {
-    for (const [label, cells] of Object.entries(t.pairs)) {
-      if (pairFace(label) !== 7) continue;
-      cells.forEach((c, col) => {
-        const up = upOfCol(col);
-        if (c === 'Rs') pairs.add(`7|${up}`);
-        if (c === 'Rh' && !s17) pairs.add(`7|${up}`);
-      });
-    }
   }
   const out = { hands, pairs };
   overlayCache.set(key, out);

@@ -27,3 +27,8 @@ export function hashStringToSeed(s: string): number {
   }
   return h >>> 0;
 }
+
+/** Branch a child stream off a session seed — deterministic, shuffle-safe; the felt and the battery share it. */
+export function deriveStream(seed: number, salt: number): RngFn {
+  return mulberry32(((seed ^ salt) >>> 0) || 1);
+}

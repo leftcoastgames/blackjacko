@@ -1489,3 +1489,59 @@ sides). The exact Wong values remain the provenance in the docstring.
 
 **Gate:** `npm run check` green (310 tests); docstring audit (64 modules),
 a11y law, `vite build` smoke — all green.
+
+### Addendum 61 — P1, part one: the reconstruction law and the table switcher
+
+**The reconstruction law** (commit `5b0795d`). Selectable pen made mid-hand
+exhaustion a real case (at pen 100% it is routine), and the old exhaustion
+path was wrong twice: it reshuffled the whole shoe — dealing duplicates of
+live cards — and wiped the count of visible cards. New law, Vegas-standard:
+`shoe.reconstruct(live, seen, at)` rebuilds the queue from *full deck minus
+the live table cards* (seeded Fisher-Yates, then the player's cut rotation);
+the count re-derives to exactly the seen set (discards rewind, table cards
+stay observed). The resolver owns the moment (`onExhaustion` hook at every
+draw site, injected — core stays pure); the felt owns the show (the
+reconstruction ritual: shuffle arcs over the rebuilt count, the player cuts,
+D skips). RecordingShoe records it; the replay battery re-based to pen 1.0
+proves reconstruction card-for-card (4 rebuilds/seed).
+
+**The table switcher** (this commit). `src/ui/table/table.ts`: the
+`TableConfig` — game (BJ/Sp21), decks (1/2/6/8), S17/H17, DAS, RSA, LS,
+pen (10–100% in 5% steps; the ruled slider), min/max stakes — persisted
+(`blackjacko.table`), booting as **Corey's** 1D S17 DAS RSA $1–$25 (TONYS
+renamed COREYS, same numbers). The swap law: **changes apply between shoes
+only** — `requestTableChange()` while idle runs the ceremony immediately;
+mid-round it stages (`tableDirty`) and the round-end tail applies it with
+the shuffle check. The ceremony's swap head builds the next shoe ONLY on a
+change (unchanged tables keep the same-shoe reshuffle; the replay law is
+untouched). Furniture refresh on every swap: the deck stack + pen marker
+(`setCards`), the rule tags + stakes placard (repainted live), the Book
+(`setRuleset` rebuilds chart + I18, the insurance row follows the deck
+count), the board's stakes gates (live `stakes()` accessor), the marquee
+announce. Options grows the **Table** tab (the felt wires `table:
+{ get, set }` through `DebugMenuDeps`).
+
+**The shoe-stream law** (found while proving the switch): every new shoe
+must derive a *fresh* stream or every post-swap shoe would redeal the same
+order. Law: **makeShoe call #k builds shoe k = `deriveStream(seed, SHOE_SALT
++ k * 0x1000193)`** — deterministic per (seed, shoe index), no cross-shoe
+repeats, and the mirror reproduces it exactly.
+
+**The exit test, proven:** the replay battery gains the switch scenario —
+1D→6D at hand 20, driver vs mirror, mutation-for-mutation across the shoe
+boundary (`results/replay-verdicts.txt`: "switch 1D→6D @hand 20 … PASS").
+Two bugs found and fixed while landing it: the mirror's switch fired a hand
+early (moved to the shoe boundary after hand N — matching the felt's
+between-hands law), and the driver's idle path never set `tableDirty` (the
+ceremony reshuffled the old shoe — one line). Driver pins: idle change runs
+the ceremony now (the new ruleset's makeShoe observed); mid-round change
+stages — exactly one ceremony, at the tail.
+
+**Gate:** `npm run check` green (299 tests; the count moved as the replay
+battery re-based and consolidated); docstring audit (65 modules), a11y law,
+`vite build` smoke — all green. Working tree also carries the felt's
+applyTable/refresh methods and the options Table tab.
+
+**Next in P1:** the felt's marquee announce on swap is in; remaining polish
+is behavioral (hand-check the Table tab end-to-end on the felt), then P2
+(side bets) on `experimental`.

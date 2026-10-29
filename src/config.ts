@@ -122,13 +122,10 @@ export const ANIM = {
   cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 
-/** Tony's Backroom (spec S9 era 1): the pt4 table's stakes (max is a pt4 placeholder). */
-export const TONYS = {
+/** Corey's Backroom — the felt's identity: the buy-in bankroll and the base betting unit (the table's stakes live in the switchable TableConfig). */
+export const COREYS = {
   bankroll: 200,
   betUnits: 1,
-  min: 1,
-  max: 25,
-  ruleTags: ["S17", "Blackjacks Pay 3:2", "Resplit Aces Allowed"],
 } as const;
 
 /** The juice harness (effects-testing branch): depths, budgets, and default levels. */

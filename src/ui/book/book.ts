@@ -23,6 +23,8 @@ const CODE_INK: Record<string, string> = {
 export interface BookHandle {
   toggle(): void;
   layout(l: TableLayout): void;
+  /** The table switched rules: rebuild the chart and the count tables for the new ruleset. */
+  setRuleset(ruleset: Ruleset): void;
   destroy(): void;
 }
 
@@ -47,7 +49,7 @@ const BOOK_CSS = `
 /** Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus. */
 export function mountBook(ruleset: Ruleset): BookHandle {
   if (document.getElementById("bj-book")) {
-    return { toggle: () => undefined, layout: () => undefined, destroy: () => undefined };
+    return { toggle: () => undefined, layout: () => undefined, setRuleset: () => undefined, destroy: () => undefined };
   }
   const style = document.createElement("style");
   style.id = "bj-book-style";
@@ -67,6 +69,11 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   close.addEventListener("click", () => toggle());
   panel.appendChild(close);
   buildContent(panel, ruleset);
+  /** The table switched rules: clear everything but the close button and rebuild for the new ruleset. */
+  const rebuild = (rs: Ruleset): void => {
+    for (const child of Array.from(panel.children)) if (child !== close) child.remove();
+    buildContent(panel, rs);
+  };
   document.body.appendChild(panel);
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key === "Escape" && panel.dataset.open === "true") toggle();
@@ -90,6 +97,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   return {
     toggle,
     layout,
+    setRuleset: (rs: Ruleset) => rebuild(rs),
     destroy: () => {
       window.removeEventListener("keydown", onKey);
       panel.remove();

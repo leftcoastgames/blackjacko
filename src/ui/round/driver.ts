@@ -102,6 +102,10 @@ export type WagerProvider = () => number | null;
 /** The felt's state machine: Deal in, one full round through the core, bankroll out. */
 export class RoundDriver {
   private shoe: DriverShoe;
+  /** the live ruleset — rebuilt at every table change (the ceremony carries the swap) */
+  private ruleset: Ruleset;
+  /** the felt changed the table — applies at the next shoe boundary */
+  private tableDirty = false;
   private state: "idle" | "busy" = "idle";
   /** the cut ceremony is live — Deal presses defer and fire the moment it lands */
   private cutRunning = false;
@@ -120,6 +124,8 @@ export class RoundDriver {
       controls: DriverControls;
       announce: Announce;
       ruleset: Ruleset;
+      /** the felt's live table — consulted at every shoe boundary to rebuild the shoe */
+      rulesetOf: () => Ruleset;
       makeShoe: () => DriverShoe;
       /** the derived bankroll — the money layer's inventory answers, the driver never counts */
       bankrollProvider: () => number;
@@ -131,6 +137,7 @@ export class RoundDriver {
     },
   ) {
     this.shoe = deps.makeShoe();
+    this.ruleset = deps.ruleset;
     deps.bus.on((c) => {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
       // a Deal press during the cut ceremony: skip the ritual and deal the moment it lands
@@ -181,7 +188,7 @@ export class RoundDriver {
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
     await playRound({
-      ruleset: this.deps.ruleset,
+      ruleset: this.ruleset,
       shoe: this.shoe as unknown as Shoe,
       strategy: this.deps.strategy,
       betUnits: stake,
@@ -210,7 +217,7 @@ export class RoundDriver {
     this.deps.port.setBankroll(this.deps.bankrollProvider());
     // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
     // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
-    if (this.shoe.needsShuffle()) {
+    if (this.shoe.needsShuffle() || this.tableDirty) {
       await this.runCutCeremony();
       this.state = "idle";
       this.deps.controls.setMode("idle");
@@ -225,16 +232,37 @@ export class RoundDriver {
     this.deps.controls.setMode("idle");
   }
 
-  /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. */
+  /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. A dirty table stages the new shoe here: new ruleset, new deck, new count. */
   private async runCutCeremony(): Promise<void> {
     this.cutRunning = true;
     this.deps.controls.setMode("cut");
+    if (this.tableDirty) {
+      this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
+      this.ruleset = this.deps.rulesetOf();
+      this.tableDirty = false;
+    }
     const at = await this.deps.port.cutFlow(this.shoe.total);
     this.shoe.shuffle();
     this.shoe.cut(at);
     this.cutAnnounced = false;
     this.cutRunning = false;
     this.deps.controls.setMode("busy");
+  }
+
+  /** The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle. */
+  requestTableChange(): void {
+    this.tableDirty = true;
+    if (this.state === "idle") void this.refreshShoe();
+  }
+
+  /** Idle table refresh: the ceremony stages the new shoe, then the felt sits idle again. */
+  private async refreshShoe(): Promise<void> {
+    this.state = "busy";
+    this.deps.controls.setMode("busy");
+    await this.runCutCeremony();
+    this.state = "idle";
+    this.deps.controls.setMode("idle");
+    this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
   }
 
   /** The event sink: every event phrases itself, paces, and updates the counts. */

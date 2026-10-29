@@ -5,7 +5,7 @@
  */
 import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
-import { DEBUG, FELT, SHOE_SALT, TONYS } from "../config.ts";
+import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
 import { announce, getGameSpeed, onGameSpeed, registerObject, showLowerThird } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
@@ -28,9 +28,9 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
+import { loadTable, rulesetOf, saveTable, describeTable, type TableConfig } from "../ui/table/table.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { Shoe } from "../core/shoe.ts";
-import { blackjackRuleset } from "../core/rules.ts";
 import type { Deck } from "../ui/decks/deck.ts";
 
 /** Debug zone colors (canvas numbers) — readable ink on the felt, debug-only. */
@@ -54,6 +54,8 @@ export class FeltScene extends Phaser.Scene {
   private readout?: Phaser.GameObjects.Text;
   private overlay: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
   private readouts: { obj: Phaser.GameObjects.Text; id: string }[] = [];
+  /** the live table — the options tab stages changes; the shoe boundary applies them */
+  private table: TableConfig = loadTable();
   private wood?: Phaser.GameObjects.Image;
   private shadow?: Phaser.GameObjects.Graphics;
   private felt?: Phaser.GameObjects.Rectangle;
@@ -107,15 +109,16 @@ export class FeltScene extends Phaser.Scene {
     this.controls.setMode("idle");
     // the live game: renderer, human strategy, driver — the felt comes alive
     if (this.deck && this.layout) {
-      const ruleset = blackjackRuleset({ decks: 1, rsa: true });
+      const ruleset = rulesetOf(this.table);
       const seed = sessionSeed();
       this.seed = seed;
+      let shoesBuilt = 1; // the create-time shoe is index 0; each table swap builds the next
       if (DEBUG.replay) console.log("[replay] session seed", seed);
       this.render = new TableRenderer(
         this,
         this.deck,
         this.layout,
-        TONYS.bankroll,
+        COREYS.bankroll,
         ruleset.decks * 52,
         (key) => this.controls?.handles(key) ?? false,
         announce,
@@ -161,8 +164,9 @@ export class FeltScene extends Phaser.Scene {
         layout: () => this.layout as TableLayout,
         sfx,
         announce,
+        stakes: () => this.table,
       });
-      chips.boot(TONYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
+      chips.boot(COREYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
       this.chips = chips;
       this.bus.on((c) => {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
@@ -197,7 +201,7 @@ export class FeltScene extends Phaser.Scene {
         },
       });
       chips.onRackChange(() => this.human?.refreshMode());
-      const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
+      const fxPort = tapPort(this.render, (e) => fx.handle(e), COREYS.bankroll);
       const moneyPort = chipPort(fxPort, chips);
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
       const bookPort: RenderPort = {
@@ -216,7 +220,15 @@ export class FeltScene extends Phaser.Scene {
       };
       window.addEventListener("pointerdown", wake);
       window.addEventListener("keydown", wake);
-      mountDebugMenu({ fx, sfx, chips });
+      mountDebugMenu({
+        fx,
+        sfx,
+        chips,
+        table: {
+          get: () => this.table,
+          set: (cfg) => this.applyTable(cfg),
+        },
+      });
       this.controls?.setUiSounds((id: string) => sfx.play(id));
       driver = new RoundDriver({
         bus: this.bus,
@@ -225,15 +237,17 @@ export class FeltScene extends Phaser.Scene {
         controls: {
           setMode: (mode: ControlMode, legal?: ControlLegality) => this.controls?.setMode(mode, legal),
         },
-        announce,
-        ruleset,
-        makeShoe: () => new Shoe(ruleset, deriveStream(seed, SHOE_SALT)),
+      announce,
+      ruleset,
+      rulesetOf: () => rulesetOf(this.table),
+      makeShoe: () => new Shoe(rulesetOf(this.table), deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193)),
       bankrollProvider: () => chips.bankroll(),
-      betUnits: TONYS.betUnits,
+      betUnits: COREYS.betUnits,
       wager: () => chips.prepareDeal(),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
-        const cards = ruleset.decks * (ruleset.spanish ? 48 : 52) - live.length;
+        const rs = rulesetOf(this.table);
+        const cards = rs.decks * (rs.spanish ? 48 : 52) - live.length;
         announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
         return await this.render!.cutFlow(cards);
       },
@@ -247,7 +261,7 @@ export class FeltScene extends Phaser.Scene {
       if (c.kind === "book") this.book?.toggle();
       if (c.kind === "deal") this.render?.requestCutSkip();
     });
-    announce("Welcome to blackjacko. Tony's Backroom: one deck, dealer stands on all 17s, blackjack pays 3 to 2, and you may resplit aces. Drag chips to the betting circle, then deal.", { important: true });
+    announce(`Welcome to blackjacko. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Drag chips to the betting circle, then deal.`, { important: true });
     if (this.deck && this.layout) {
       showLowerThird(this.deck.creditLines().join("\n"), this.layout);
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
@@ -292,9 +306,9 @@ export class FeltScene extends Phaser.Scene {
   private paintTableReadouts(): void {
     const l = this.layout;
     if (!l) return;
-    const stakes = text(this, l.stakesPoint.x, l.stakesPoint.y, `Table ${TONYS.min} – ${TONYS.max}`, {
+    const stakes = text(this, l.stakesPoint.x, l.stakesPoint.y, `Table ${this.table.min} – ${this.table.max}`, {
       id: "table stakes",
-      sr: `Table minimum ${TONYS.min}, maximum ${TONYS.max}.`,
+      sr: `Table minimum ${this.table.min}, maximum ${this.table.max}.`,
       color: FELT.readout,
       size: l.metrics.textSize,
       stroke: "#000000",
@@ -303,9 +317,9 @@ export class FeltScene extends Phaser.Scene {
     stakes.setOrigin(0.5, 1);
     stakes.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     this.readouts.push({ obj: stakes, id: "table stakes" });
-    const rules = text(this, l.rulesPoint.x, l.rulesPoint.y, TONYS.ruleTags.join("\n"), {
+    const rules = text(this, l.rulesPoint.x, l.rulesPoint.y, this.tableRuleTags().join("\n"), {
       id: "table rules",
-      sr: `Table rules: ${TONYS.ruleTags.join("; ")}.`,
+      sr: `Table rules: ${this.tableRuleTags().join("; ")}.`,
       color: FELT.readout,
       size: l.metrics.textSize,
       align: "center",
@@ -324,6 +338,37 @@ export class FeltScene extends Phaser.Scene {
     this.readouts.push({ obj: rules, id: "table rules" });
   }
 
+  /** The live rule tags for the felt's rules readout — derived from the table, never a constant. */
+  private tableRuleTags(): string[] {
+    const t = this.table;
+    const tags = [t.s17 ? "S17" : "H17", "Blackjacks Pay 3:2"];
+    if (t.das) tags.push("DAS");
+    if (t.rsa) tags.push("Resplit Aces Allowed");
+    if (t.surrender) tags.push("Late Surrender");
+    tags.push(`Pen ${Math.round(t.pen * 100)}%`);
+    return tags;
+  }
+
+  /** The options tab changed the table: persist, refresh the furniture, and hand the swap to the driver. */
+  private applyTable(cfg: TableConfig): void {
+    this.table = cfg;
+    saveTable(cfg);
+    const ruleset = rulesetOf(cfg);
+    this.book?.setRuleset(ruleset);
+    this.render?.setCards(ruleset.decks * (ruleset.spanish ? 48 : 52));
+    this.refreshReadouts();
+    this.driver?.requestTableChange();
+    announce(`The table is now ${describeTable(cfg)} — fresh shoe, fresh cut.`, { important: true });
+  }
+
+  /** Clear and repaint the felt's standing readouts from the live table. */
+  private refreshReadouts(): void {
+    for (const r of this.readouts) destroy(this, r.obj, r.id);
+    this.readouts = [];
+    this.paintTableReadouts();
+  }
+
+  /** Update the size/axis readout (flips with the aspect, per goal 1). */
 
 
   /** Update the size/axis readout (flips with the aspect, per goal 1). */

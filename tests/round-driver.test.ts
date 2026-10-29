@@ -236,6 +236,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false, rs:
     controls,
     announce: (text) => spoken.push(text),
     ruleset: rs,
+    rulesetOf: () => rs,
     makeShoe: () => shoe,
     bankrollProvider: () => port.balance(),
     betUnits: 1,
@@ -309,6 +310,7 @@ describe("the wager door (the chip board's contract)", () => {
       bankrollProvider: () => port.balance(),
       betUnits: 1,
       wager: () => null,
+      rulesetOf: () => ruleset,
     });
     void driver;
     bus.emit({ kind: "deal" });
@@ -332,6 +334,7 @@ describe("the wager door (the chip board's contract)", () => {
       bankrollProvider: () => port.balance(),
       betUnits: 1,
       wager: () => 5,
+      rulesetOf: () => ruleset,
     });
     void driver;
     bus.emit({ kind: "deal" });
@@ -514,5 +517,75 @@ describe("the count narration law (E18.6)", () => {
     const line = t.spoken.find((s) => s.startsWith("Count: running"));
     expect(line).toBeDefined();
     expect(line).toMatch(/true (plus|minus|even)/);
+  });
+});
+
+describe("the table switcher (the Corey's sandbox)", () => {
+  it("an idle table change runs the swap ceremony now — the new ruleset's shoe is built", async () => {
+    const bus = new CommandBus();
+    const port = fakePort();
+    const controls = fakeControls();
+    let current: Ruleset = ruleset;
+    let shoesBuilt = 0;
+    const seen: Ruleset[] = [];
+    const driver = new RoundDriver({
+      bus,
+      strategy: new ScriptStrategy(["S"]),
+      port: port.port,
+      controls,
+      announce: () => {},
+      ruleset,
+      rulesetOf: () => current,
+      makeShoe: () => {
+        shoesBuilt++;
+        seen.push(current);
+        return new FakeShoe([S(9), S(5), S(8), S(9), S(12), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4)]);
+      },
+      bankrollProvider: () => port.balance(),
+      betUnits: 1,
+      wager: () => 5,
+    });
+    void driver;
+    bus.emit({ kind: "deal" });
+    await until(() => controls.modes.at(-1) === "idle"); // hand one settles
+    current = blackjackRuleset({ decks: 6 });
+    driver.requestTableChange(); // idle: the ceremony runs now — new shoe, new rules
+    await until(() => shoesBuilt === 2);
+    expect(controls.modes.slice(-3)).toContain("cut"); // the swap ceremony played
+    expect(seen[1]?.decks).toBe(6); // makeShoe read the live table — the new ruleset governs
+  });
+
+  it("a change requested mid-round stages — exactly one ceremony fires, at the round's tail", async () => {
+    const bus = new CommandBus();
+    const port = fakePort();
+    const controls = fakeControls();
+    let current: Ruleset = ruleset;
+    let shoesBuilt = 0;
+    const driver = new RoundDriver({
+      bus,
+      strategy: new ScriptStrategy(["S"]),
+      port: port.port,
+      controls,
+      announce: () => {},
+      ruleset,
+      rulesetOf: () => current,
+      makeShoe: () => {
+        shoesBuilt++;
+        return new FakeShoe([S(9), S(5), S(8), S(9), S(12), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4)]);
+      },
+      bankrollProvider: () => port.balance(),
+      betUnits: 1,
+      wager: () => 5,
+    });
+    void driver;
+    bus.emit({ kind: "deal" }); // the driver is busy for the whole round
+    const modesAtRequest = controls.modes.length;
+    current = blackjackRuleset({ decks: 6 });
+    driver.requestTableChange(); // mid-round: stages only
+    expect(shoesBuilt).toBe(1); // nothing built mid-hand
+    await until(() => shoesBuilt === 2); // the round-end tail runs the swap ceremony
+    expect(controls.modes.filter((m) => m === "cut").length).toBe(1); // exactly one ceremony — never mid-hand
+    expect(controls.modes.indexOf("cut")).toBeGreaterThanOrEqual(modesAtRequest); // it fired at/after the request, not before
+    expect(controls.modes.at(-1)).toBe("idle");
   });
 });

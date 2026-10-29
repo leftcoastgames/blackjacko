@@ -229,6 +229,9 @@ everything; the driver owns the game, the scene owns the table.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
+  - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the table, never a constant.
+  - `applyTable(cfg: TableConfig)` — The options tab changed the table: persist, refresh the furniture, and hand the swap to the driver.
+  - `refreshReadouts()` — Clear and repaint the felt's standing readouts from the live table.
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
   - `paintZones()` — Draw the debug zone overlay: one outlined, labeled rect per zone.
 
@@ -262,7 +265,7 @@ Records every shoe mutation so a fixed seed proves card-for-card against the dri
   - `shuffle()` — Fisher-Yates, recorded — ceremonies and deep-split exhaustion land here alike.
   - `cut(at: number)` — The player's rotation, recorded at the requested position (E15).
   - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — The mid-hand reconstruction, recorded: the law's rebuild minus the live cards, rotated by the cut.
-- `runHeadlessSession(…)` — Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut.
+- `runHeadlessSession(…)` — Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut — and, ruled, a mid-run table change (the new shoe derives the next shoe-index stream, as the felt's makeShoe does).
 
 ## src/sim/runner.ts
 
@@ -435,6 +438,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
   - `bankroll()` — The derived bankroll — every chip everywhere, money at risk included.
+  - `stakes()` — The table's live stakes — the felt injects them; the gate and the captions read them fresh.
   - `funds()` — The funds gate the strategy legs against: doubles, splits, and the hedge draw on the rack AND the saved slots.
   - `placeOf(stack: ChipStack)` — The inventory place a stack stands at — zones map one for one.
   - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
@@ -659,6 +663,7 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean)` — Arm or disarm one whole VFX family.
 - `setAllSfx(deps: DebugMenuDeps, cat: SfxCategory, on: boolean)` — Arm or disarm one whole SFX family.
 - `syncBoxes(deps: DebugMenuDeps)` — Re-sync every checkbox with the directors after a bulk change.
+- `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes; every change stages at the next shoe.
 
 ## src/ui/decks/deck.ts
 
@@ -920,7 +925,9 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
-  - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy.
+  - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. A dirty table stages the new shoe here: new ruleset, new deck, new count.
+  - `requestTableChange()` — The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle.
+  - `refreshShoe()` — Idle table refresh: the ceremony stages the new shoe, then the felt sits idle again.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
   - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
@@ -962,6 +969,7 @@ engine, and every animation through the skippable runner.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
   - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
+  - `setCards(n: number)` — The table switched deck sizes: re-derive the cut marker and rebuild the count-true stack.
   - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
@@ -1035,6 +1043,17 @@ The recipe book — every arcade sound in the game, composed from the synth
 engine's eight primitives. One shared pentatonic ladder keeps escalation
 cohesive; each side bet speaks a motif pun only synthesis can pull off.
 
+
+## src/ui/table/table.ts
+
+The table configuration — Corey's switchable sandbox (ruled 2026-10-29): game,
+decks, dealer rule, DAS/RSA/LS, pen, stakes — live between shoes, persisted,
+and consumed by the felt, the driver, and the options tab.
+
+- `loadTable()` — Load the persisted table, merged over the defaults; absent or malformed, the defaults stand.
+- `saveTable(cfg: TableConfig)` — Persist the table — applied at the next shoe boundary by the felt.
+- `rulesetOf(cfg: TableConfig)` — Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset.
+- `describeTable(cfg: TableConfig)` — The marquee line for a table config — the felt's announcement and the tab's summary.
 
 ## src/ui/wood.ts
 

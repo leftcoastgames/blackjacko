@@ -8,13 +8,23 @@ import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
 import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose } from "../domshell.ts";
+import type { TableConfig } from "../../ui/table/table.ts";
+import { describeTable } from "../../ui/table/table.ts";
 
-/** The menu's dependencies: the two directors it drives. */
+/** The menu's dependencies: the two directors it drives, plus the live table when the felt is mounted. */
 export interface DebugMenuDeps {
   fx: EffectDirector;
   sfx: SfxDirector;
   /** the chip board's operator surface, when the money layer is mounted */
   chips?: ChipMenuApi;
+  /** the switchable table sandbox, when the felt is mounted */
+  table?: TableMenuApi;
+}
+
+/** The options tab's surface over the live table: read the current config, stage a change. */
+export interface TableMenuApi {
+  get(): TableConfig;
+  set(cfg: TableConfig): void;
 }
 
 /** The VFX families in presentation order, with their menu headings. */
@@ -56,9 +66,11 @@ const MENU_CSS = `
 .bjfx-tab { font: 700 12px monospace; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .bjfx-tab[data-active="true"] { background: #14381f; }
 #bjfx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
-#bjfx-acc .row { display: flex; align-items: center; gap: 10px; }
-#bjfx-acc .row label { flex: 0 0 auto; cursor: pointer; }
-#bjfx-acc .row input[type="range"] { flex: 1 1 auto; }
+#bjfx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+#bjfx-acc .row, #bjfx-table .row { display: flex; align-items: center; gap: 10px; }
+#bjfx-acc .row label, #bjfx-table .row label { flex: 0 0 auto; cursor: pointer; }
+#bjfx-acc .row input[type="range"], #bjfx-table .row input[type="range"] { flex: 1 1 auto; }
+#bjfx-table .row input[type="number"] { width: 72px; }
 #bjfx-fx { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #bjfx-controls { padding: 8px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #bjfx-search { flex: 1 1 120px; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a;
@@ -131,6 +143,11 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   head.appendChild(title);
   const tabs = document.createElement("div");
   tabs.id = "bjfx-tabs";
+  const tableBtn = document.createElement("button");
+  tableBtn.type = "button";
+  tableBtn.className = "bjfx-tab";
+  tableBtn.textContent = "Table";
+  tableBtn.setAttribute("aria-label", "Table rules tab — game, decks, dealer rule, and stakes");
   const accBtn = document.createElement("button");
   accBtn.type = "button";
   accBtn.className = "bjfx-tab";
@@ -141,25 +158,32 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   fxBtn.className = "bjfx-tab";
   fxBtn.textContent = "FX";
   fxBtn.setAttribute("aria-label", "Effects test harness tab");
-  tabs.append(accBtn, fxBtn);
+  tabs.append(tableBtn, accBtn, fxBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
+  const tbl = document.createElement("div");
+  tbl.id = "bjfx-table";
   const acc = document.createElement("div");
   acc.id = "bjfx-acc";
   const fx = document.createElement("div");
   fx.id = "bjfx-fx";
   fx.style.display = "none";
-  panel.append(acc, fx);
-  const setTab = (tab: "acc" | "fx"): void => {
+  acc.style.display = "none";
+  panel.append(tbl, acc, fx);
+  const setTab = (tab: "table" | "acc" | "fx"): void => {
+    tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
     fx.style.display = tab === "fx" ? "flex" : "none";
+    tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
     fxBtn.dataset.active = tab === "fx" ? "true" : "false";
   };
+  tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
   fxBtn.addEventListener("click", () => setTab("fx"));
-  setTab("acc");
+  setTab("table");
+  if (deps.table) buildTableSection(tbl, deps.table);
 
   // the accessibility pane: volume, mute, captions — every row persisted
   const volumeRow = document.createElement("div");
@@ -511,4 +535,107 @@ function syncBoxes(deps: DebugMenuDeps): void {
     if (box.id.startsWith("bjfx-v-")) box.checked = deps.fx.isEnabled(box.id.slice(7));
     if (box.id.startsWith("bjfx-s-")) box.checked = deps.sfx.isEnabled(box.id.slice(7));
   }
+}
+
+/** The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes; every change stages at the next shoe. */
+function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
+  const cfg = api.get();
+  const summary = document.createElement("div");
+  summary.id = "bjfx-table-summary";
+  summary.textContent = `Now dealing: ${describeTable(cfg)}.`;
+  summary.setAttribute("aria-live", "polite");
+  list.appendChild(summary);
+
+  const row = (label: string, el: HTMLElement, id: string): HTMLDivElement => {
+    const r = document.createElement("div");
+    r.className = "row";
+    const l = document.createElement("label");
+    l.textContent = label;
+    l.htmlFor = id;
+    r.append(l, el);
+    list.appendChild(r);
+    return r;
+  };
+
+  const game = document.createElement("input");
+  game.type = "checkbox";
+  game.id = "bjfx-sp21";
+  game.checked = cfg.game === "sp21";
+  game.setAttribute("aria-label", "Deal Spanish 21 at the next shoe");
+  game.addEventListener("change", () => api.set({ ...cfg, game: game.checked ? "sp21" : "bj" }));
+  row("Spanish 21 (next shoe)", game, "bjfx-sp21");
+
+  const decks = document.createElement("select");
+  decks.id = "bjfx-decks";
+  decks.setAttribute("aria-label", "Deck count — applies at the next shoe");
+  for (const d of [1, 2, 6, 8]) {
+    const o = document.createElement("option");
+    o.value = String(d);
+    o.textContent = `${d} deck${d > 1 ? "s" : ""}`;
+    decks.appendChild(o);
+  }
+  decks.value = String(cfg.decks);
+  decks.addEventListener("change", () => api.set({ ...cfg, decks: Number(decks.value) as TableConfig["decks"] }));
+  row("Decks (next shoe)", decks, "bjfx-decks");
+
+  const s17 = document.createElement("input");
+  s17.type = "checkbox";
+  s17.id = "bjfx-s17";
+  s17.checked = cfg.s17;
+  s17.setAttribute("aria-label", "Dealer stands on soft 17 — applies at the next shoe");
+  s17.addEventListener("change", () => api.set({ ...cfg, s17: s17.checked }));
+  row("Dealer stands on soft 17", s17, "bjfx-s17");
+
+  const das = document.createElement("input");
+  das.type = "checkbox";
+  das.id = "bjfx-das";
+  das.checked = cfg.das;
+  das.setAttribute("aria-label", "Double after split — applies at the next shoe");
+  das.addEventListener("change", () => api.set({ ...cfg, das: das.checked }));
+  row("Double after split", das, "bjfx-das");
+
+  const rsa = document.createElement("input");
+  rsa.type = "checkbox";
+  rsa.id = "bjfx-rsa";
+  rsa.checked = cfg.rsa;
+  rsa.setAttribute("aria-label", "Resplit aces — applies at the next shoe");
+  rsa.addEventListener("change", () => api.set({ ...cfg, rsa: rsa.checked }));
+  row("Resplit aces", rsa, "bjfx-rsa");
+
+  const ls = document.createElement("input");
+  ls.type = "checkbox";
+  ls.id = "bjfx-ls";
+  ls.checked = cfg.surrender;
+  ls.setAttribute("aria-label", "Late surrender — applies at the next shoe");
+  ls.addEventListener("change", () => api.set({ ...cfg, surrender: ls.checked }));
+  row("Late surrender", ls, "bjfx-ls");
+
+  const pen = document.createElement("input");
+  pen.type = "range";
+  pen.id = "bjfx-pen";
+  pen.min = "10";
+  pen.max = "100";
+  pen.step = "5";
+  pen.value = String(Math.round(cfg.pen * 100));
+  pen.setAttribute("aria-label", "Penetration percent — applies at the next shoe");
+  pen.addEventListener("input", () => api.set({ ...cfg, pen: Number(pen.value) / 100 }));
+  row("Penetration % (next shoe)", pen, "bjfx-pen");
+
+  const min = document.createElement("input");
+  min.type = "number";
+  min.id = "bjfx-min";
+  min.min = "1";
+  min.value = String(cfg.min);
+  min.setAttribute("aria-label", "Table minimum bet");
+  min.addEventListener("change", () => api.set({ ...cfg, min: Math.max(1, Number(min.value) || cfg.min) }));
+  row("Table minimum", min, "bjfx-min");
+
+  const max = document.createElement("input");
+  max.type = "number";
+  max.id = "bjfx-max";
+  max.min = "1";
+  max.value = String(cfg.max);
+  max.setAttribute("aria-label", "Table maximum bet");
+  max.addEventListener("change", () => api.set({ ...cfg, max: Math.max(cfg.min, Number(max.value) || cfg.max) }));
+  row("Table maximum", max, "bjfx-max");
 }

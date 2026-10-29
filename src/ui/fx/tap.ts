@@ -52,6 +52,7 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       if (won) insuranceWon = true;
       emit({ type: "insurance", won, amount: payout });
     },
+    reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => {
       dealerBustFired = true;
       emit({ type: "dealer-busted", total });

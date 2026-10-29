@@ -167,7 +167,7 @@ describe("the player's cut (spec E15)", () => {
   const known = (): { shoe: Shoe; order: number[] } => {
     const shoe = new Shoe(r, mulberry32(7));
     const order = Array.from({ length: 52 }, (_, i) => i * 4);
-    shoe.cards.set(order);
+    shoe.cards = order.slice();
     return { shoe, order };
   };
 

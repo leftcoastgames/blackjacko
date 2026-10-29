@@ -15,7 +15,7 @@ import { deriveStream } from "../src/core/rng.ts";
 
 const HANDS = 40;
 const SEEDS = [7, 42, 2026];
-const ruleset = blackjackRuleset({ decks: 1, pen: 0.5, surrender: true });
+const ruleset = blackjackRuleset({ decks: 1, pen: 1.0, surrender: true });
 
 mkdirSync("results", { recursive: true });
 writeFileSync("results/replay-verdicts.txt", `# card-for-card battery — ${HANDS} hands/seed, standard 50% cut\n`);
@@ -42,6 +42,7 @@ function silentPort() {
     updateCounts: () => {},
     setBankroll: () => {},
     cutFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
+    reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     relayout: () => {},
   };
 }
@@ -86,14 +87,17 @@ describe("the card-for-card battery (a fixed-seed UI session matches the headles
         await until(() => modes.at(-1) === "idle");
       }
       expect(driverShoe.ops).toEqual(headless.ops);
-      // the boundary is actually exercised: at least one ceremony and one cut landed
-      expect(headless.ops.some((o) => o.op === "cut")).toBe(true);
-      expect(headless.shuffles).toBeGreaterThan(1);
+      // the pen-1.0 law: the shoe lives through reconstructions — mid-hand exhaustion fires the rebuild, the player's cut rotates it, and no round-boundary ceremony ever fires (the shoe is never "done")
+      const reconstructions = headless.ops.filter((o) => o.op === "reconstruct");
+      expect(reconstructions.length).toBeGreaterThanOrEqual(2);
+      for (const r of reconstructions) {
+        expect(r.at).toBeGreaterThanOrEqual(Math.ceil(52 * 0.1)); // the cut clamp: 10–90% of the shoe
+        expect(r.at).toBeLessThanOrEqual(Math.floor(52 * 0.9));
+      }
       const deals = headless.ops.filter((o) => o.op === "deal").length;
-      const cuts = headless.ops.filter((o) => o.op === "cut").length;
       writeFileSync(
         "results/replay-verdicts.txt",
-        `seed ${seed}: ${headless.ops.length} mutations (${deals} deals, ${headless.shuffles} shuffles, ${cuts} cuts) over ${headless.rounds} hands — PASS\n`,
+        `seed ${seed}: ${headless.ops.length} mutations (${deals} deals, ${reconstructions.length} reconstructions) over ${headless.rounds} hands — PASS\n`,
         { flag: "a" },
       );
     });

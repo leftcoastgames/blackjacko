@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
 import { playRound } from '../src/core/resolver.ts';
-import { makeCard, cardValue, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, J, Q, K, SPADES, HEARTS, DIAMONDS, CLUBS } from '../src/core/card.ts';
+import { CountEngine, tagTable } from '../src/core/count.ts';
+import { makeCard, cardValue, cardRankIdx, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, J, Q, K, SPADES, HEARTS, DIAMONDS, CLUBS } from '../src/core/card.ts';
 import { frontLoad, makeShoe } from './helpers.ts';
 import type { Action, InsuranceView, PlayerView, Strategy } from '../src/core/strategy/view.ts';
 
@@ -14,6 +15,10 @@ const strat = (fn: (v: PlayerView) => Action, ins = false): Strategy => ({
   insurance: () => ins,
   play: fn,
 });
+
+/** The Hi-Lo sum of a card set — the count law's arithmetic, straight from the tag table. */
+const rc = (cards: readonly number[]): number =>
+  cards.reduce((sum, c) => sum + tagTable('hilo')[cardRankIdx(c)], 0);
 const STAND = strat(() => 'S');
 
 const BJ = () => blackjackRuleset({ decks: 6 });
@@ -104,6 +109,93 @@ describe('naturals & payouts', () => {
   it('Sp21 deck has no tens but J/Q/K work', async () => {
     const { result } = await run(SP21(), [c(K, SPADES), c(FIVE, DIAMONDS), c(A, SPADES), c(NINE, HEARTS)], STAND);
     expect(result.net).toBe(1.5);
+  });
+});
+
+describe('the shoe reconstruction (Vegas mid-hand exhaustion)', () => {
+  /** A scripted four-card shoe: when it runs dry mid-hand, the law rebuilds from the full deck minus the live cards. */
+  class TinyShoe {
+    readonly count = new CountEngine('hilo', 52, false);
+    readonly cards = Array.from({ length: 52 }, (_, i) => i);
+    queue: number[] = [];
+    remaining(): number {
+      return this.queue.length;
+    }
+    deal(): number {
+      return this.queue.shift() as number;
+    }
+    /** CSM staging — the discarded cards can return on the next reconstruction. */
+    discard(c: number): void {
+      void c;
+    }
+    reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
+      const full = Array.from({ length: 52 }, (_, i) => i);
+      const used = new Map<number, number>();
+      for (const c of live) used.set(c, (used.get(c) ?? 0) + 1);
+      this.queue = full.filter((c) => {
+        const n = used.get(c) ?? 0;
+        if (n > 0) {
+          used.set(c, n - 1);
+          return false;
+        }
+        return true;
+      });
+      if (at > 0) this.queue.push(...this.queue.splice(0, at));
+      this.count.reset();
+      this.count.expose(...seen);
+    }
+  }
+
+  const CHASE = strat((v) => (v.soft ? (v.total < 18 ? 'H' : 'S') : v.total < 17 ? 'H' : 'S'));
+
+  it('mid-hand exhaustion rebuilds from the deck minus the live cards — no duplicates, the count is the seen set', async () => {
+    const rules = blackjackRuleset({ decks: 1 });
+    const shoe = new TinyShoe();
+    shoe.queue = [c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS), c(SEVEN, CLUBS)];
+    let hookLive: readonly number[] | undefined;
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({
+      ruleset: rules,
+      shoe: shoe as unknown as Parameters<typeof playRound>[0]['shoe'],
+      strategy: CHASE,
+      betUnits: 1,
+      unitDollars: 25,
+      events: (e) => events.push(e),
+      onExhaustion: async (live) => {
+        hookLive = live;
+        return 0; // no rotation — the rebuilt queue reads in byte order
+      },
+    });
+    // the hook saw exactly the seen set: the table's cards minus the unrevealed hole
+    expect(hookLive).toEqual([c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS)]);
+    // every dealt card of the round is unique — the reconstruction can never duplicate a live card
+    const dealt = events.filter((e): e is Extract<typeof e, { kind: 'card' }> => e.kind === 'card').map((e) => e.card as number);
+    expect(new Set(dealt).size).toBe(dealt.length);
+    // the first post-reconstruction card is the rebuilt queue's head: the ace of spades (byte 0)
+    expect(dealt[4]).toBe(c(A, SPADES));
+    // the count law: the final RC is the Hi-Lo sum of the seen set plus every post-reconstruction card
+    const post = dealt.slice(4);
+    expect(shoe.count.runningCount()).toBe(rc(hookLive ?? []) + rc(post));
+    // the rebuilt queue holds none of the reconstructed hand's cards
+    for (const cc of [c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS), c(SEVEN, CLUBS)]) {
+      expect(shoe.queue).not.toContain(cc);
+    }
+  });
+
+  it('without a hook, the standard cut applies — the rebuilt queue rotates to its midpoint', async () => {
+    const rules = blackjackRuleset({ decks: 1 });
+    const shoe = new TinyShoe();
+    shoe.queue = [c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS), c(SEVEN, CLUBS)];
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: rules, shoe: shoe as unknown as Parameters<typeof playRound>[0]['shoe'], strategy: CHASE, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    const dealt = events.filter((e): e is Extract<typeof e, { kind: 'card' }> => e.kind === 'card').map((e) => e.card as number);
+    // the rebuilt queue: bytes 0..51 minus the four live; the standard cut rotates floor(52/2) = 26 — first post card = EIGHT♥
+    const rebuilt = Array.from({ length: 52 }, (_, i) => i).filter((b) => ![16, 23, 27, 33].includes(b));
+    expect(dealt[4]).toBe(rebuilt[26]);
+    // the count law: the seen sum plus every post-reconstruction exposure
+    const seen = [c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS)];
+    const post = dealt.slice(4);
+    expect(shoe.count.runningCount()).toBe(rc(seen) + rc(post));
   });
 });
 

@@ -26,6 +26,7 @@ function recordingInner(): { port: RenderPort; calls: string[] } {
       calls.push("settle");
     },
     insuranceSettled: () => calls.push("insurance"),
+    reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     insuranceTaken: () => calls.push("insurance taken"),
     dealerBusted: () => calls.push("bust"),
     peek: () => calls.push("peek"),

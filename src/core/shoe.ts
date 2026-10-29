@@ -10,7 +10,7 @@ import type { Ruleset } from './rules.ts';
 
 /** The dealt shoe: Fisher-Yates queue, cut card, count engine, CSM recycle; testing helpers included. */
 export class Shoe {
-  readonly cards: Uint8Array;
+  cards: number[];
   readonly total: number;
   private pos = 0;
   private readonly rng: RngFn;
@@ -25,7 +25,7 @@ export class Shoe {
     this.ruleset = ruleset;
     this.rng = rng;
     const deck = buildDeck(ruleset.decks, ruleset.spanish);
-    this.cards = Uint8Array.from(deck);
+    this.cards = deck.slice();
     this.total = deck.length;
     const system: CountSystem =
       ruleset.countSystem === 'monkey' ? 'monkey' : ruleset.countSystem === 'hilo' ? 'hilo' : 'none';
@@ -52,17 +52,16 @@ export class Shoe {
   /** The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%. */
   cut(at: number): void {
     if (this.pos !== 0) throw new Error('cut is a fresh-shoe act');
-    const lo = Math.floor(this.total * 0.1);
-    const hi = Math.ceil(this.total * 0.9);
+    const lo = Math.floor(this.cards.length * 0.1);
+    const hi = Math.ceil(this.cards.length * 0.9);
     const a = Math.min(hi, Math.max(lo, Math.round(at)));
-    const front = this.cards.slice(0, a);
-    this.cards.copyWithin(0, a);
-    this.cards.set(front, this.total - a);
+    const front = this.cards.splice(0, a);
+    this.cards.push(...front);
   }
 
   /** Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round). */
   deal(): number {
-    if (this.pos >= this.total - this.deadCards) {
+    if (this.pos >= this.cards.length - this.deadCards) {
       // freak deep-split round exhausted the shoe: reshuffle and continue.
       // Expected ~1e-8/round; counted so sims can report it.
       this.exhaustionEvents++;
@@ -75,9 +74,29 @@ export class Shoe {
 
   exhaustionEvents = 0;
 
+  /** Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set. */
+  reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
+    this.exhaustionEvents++;
+    const liveCount = new Map<number, number>();
+    for (const c of live) liveCount.set(c, (liveCount.get(c) ?? 0) + 1);
+    const rebuilt: number[] = [];
+    for (const c of buildDeck(this.ruleset.decks, this.ruleset.spanish)) {
+      const n = liveCount.get(c) ?? 0;
+      if (n > 0) liveCount.set(c, n - 1);
+      else rebuilt.push(c);
+    }
+    this.cards = rebuilt;
+    this.pos = 0;
+    this.deadCards = 0;
+    this.discards.length = 0;
+    this.count.reset();
+    if (seen.length > 0) this.count.expose(...seen);
+    this.cut(at); // the player's rotation — clamped to 10–90% per E15
+  }
+
   /** Deal a specific card (testing): swaps the wanted card to the front. */
   dealSpecific(card: number): number {
-    for (let i = this.pos; i < this.total - this.deadCards; i++) {
+    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
       if (this.cards[i] === card) {
         const tmp = this.cards[this.pos] as number;
         this.cards[this.pos] = card;
@@ -90,7 +109,7 @@ export class Shoe {
 
   /** Deal the next card of a given rank (testing only). */
   dealRank(rankIdx: number): number {
-    for (let i = this.pos; i < this.total - this.deadCards; i++) {
+    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
       if (cardRankIdx(this.cards[i] as number) === rankIdx) {
         const tmp = this.cards[this.pos] as number;
         this.cards[this.pos] = this.cards[i] as number;
@@ -103,7 +122,7 @@ export class Shoe {
 
   /** Deal the next ten-value card (testing only). */
   dealTenValue(): number {
-    for (let i = this.pos; i < this.total - this.deadCards; i++) {
+    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
       if (isTenValue(this.cards[i] as number)) {
         const tmp = this.cards[this.pos] as number;
         this.cards[this.pos] = this.cards[i] as number;
@@ -116,7 +135,7 @@ export class Shoe {
 
   /** Cards left in the live queue (total minus dead minus dealt). */
   remaining(): number {
-    return this.total - this.deadCards - this.pos;
+    return this.cards.length - this.deadCards - this.pos;
   }
 
   /** Cards dealt so far (penetration diagnostics). */
@@ -138,7 +157,7 @@ export class Shoe {
   removeKnown(n: number, klass: 'low' | 'high', windowSize = 20): number[] {
     const removed: number[] = [];
     let i = this.pos;
-    while (i < this.pos + windowSize && i < this.total - this.deadCards && removed.length < n) {
+    while (i < this.pos + windowSize && i < this.cards.length - this.deadCards && removed.length < n) {
       const c = this.cards[i] as number;
       const r = cardRankIdx(c);
       // Hi-Lo / Monkey share rank classes: lows 2-6, highs = 10-value + ace
@@ -147,7 +166,7 @@ export class Shoe {
       if ((klass === 'low' && isLow) || (klass === 'high' && isHigh)) {
         removed.push(c);
         // shift the live queue left over the removed card
-        for (let j = i; j < this.total - this.deadCards - 1; j++) {
+        for (let j = i; j < this.cards.length - this.deadCards - 1; j++) {
           this.cards[j] = this.cards[j + 1] as number;
         }
         this.deadCards++;
@@ -164,7 +183,7 @@ export class Shoe {
     if (this.discards.length === 0) return;
     for (const c of this.discards) this.count.recycle(c);
     const queue: number[] = [];
-    for (let i = this.pos; i < this.total - this.deadCards; i++) queue.push(this.cards[i] as number);
+    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) queue.push(this.cards[i] as number);
     for (const c of this.discards) queue.push(c);
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(this.rng() * (i + 1));

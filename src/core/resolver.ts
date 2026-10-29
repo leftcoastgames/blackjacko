@@ -111,6 +111,8 @@ export interface RoundEnv {
   events?: (e: RoundEvent) => void;
   /** optional diagnostics collector */
   tally?: RoundTally;
+  /** mid-hand shoe exhaustion: receives the live table cards, resolves with the player's cut position (the felt's ceremony); absent, the standard cut applies */
+  onExhaustion?: (live: readonly number[]) => Promise<number>;
 }
 
 /** A fresh play-phase line carrying one stake. */
@@ -120,7 +122,7 @@ function newLine(stake: number): Line {
 
 /** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. */
 export async function playRound(env: RoundEnv): Promise<RoundResult> {
-  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events } = env;
+  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion } = env;
   const emit = (e: RoundEvent): void => {
     events?.(e);
   };
@@ -134,18 +136,37 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
   // PROMO: dispatch(PRE_DEAL) — Hot Hand removals / Deep Pen live here in stage 3
 
+  // --- the shoe guard: mid-hand exhaustion reconstructs the shoe Vegas-style —
+  // discards return to the queue, the table's live cards stay out, the player cuts ---
+  const roundCards: number[] = [];
+  let holeByte = -1;
+  let holeExposed = false;
+  const ensureCards = async (): Promise<void> => {
+    if (shoe.remaining() > 0) return;
+    const seen = holeExposed ? roundCards : roundCards.filter((c) => c !== holeByte);
+    const at = onExhaustion ? await onExhaustion(seen) : Math.floor(shoe.cards.length / 2);
+    shoe.reconstruct(roundCards, seen, at);
+  };
+  const drawOne = async (): Promise<number> => {
+    await ensureCards();
+    const c = shoe.deal();
+    roundCards.push(c);
+    return c;
+  };
+
   // --- the burn: one face-down card before the deal when the house burns (uncounted — never exposed) ---
   if (rules.burn) {
+    await ensureCards();
     shoe.deal();
     emit({ kind: 'burn' });
   }
 
   // --- deal: player, up, player, hole ---
-  const p1 = shoe.deal();
-  const up = shoe.deal();
-  const p2 = shoe.deal();
-  const hole = shoe.deal();
-  const roundCards: number[] = [p1, up, p2, hole];
+  const p1 = await drawOne();
+  const up = await drawOne();
+  const p2 = await drawOne();
+  const hole = await drawOne();
+  holeByte = hole;
   const dealerCards: number[] = [up, hole];
 
   // exposure rides each emit: every card is counted as it becomes visible
@@ -181,7 +202,6 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     }
   }
 
-  let holeExposed = false;
   const exposeHole = (): void => {
     if (!holeExposed) {
       shoe.count.expose(hole);
@@ -292,6 +312,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
     // split lines take their second card when played
     if (line.cards.length === 1) {
+      await ensureCards();
       const c = shoe.deal();
       roundCards.push(c);
       line.cards.push(c);
@@ -338,6 +359,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
     switch (action) {
       case 'H': {
+        await ensureCards();
         const c = shoe.deal();
         roundCards.push(c);
         line.cards.push(c);
@@ -362,6 +384,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         line.phase = 'standing';
         break;
       case 'D': {
+        await ensureCards();
         const c = shoe.deal();
         roundCards.push(c);
         line.cards.push(c);
@@ -423,6 +446,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   if (anyStanding) {
     let dt = handTotal(dealerCards);
     while (dt.total < 17 || (dt.total === 17 && dt.soft && !rules.s17)) {
+      await ensureCards();
       const c = shoe.deal();
       roundCards.push(c);
       dealerCards.push(c);

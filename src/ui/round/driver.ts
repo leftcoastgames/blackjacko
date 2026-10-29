@@ -14,6 +14,8 @@ import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
 export interface DriverShoe {
+  /** the current queue — the reconstruction count derives from its length */
+  readonly cards: readonly number[];
   deal(): number;
   remaining(): number;
   dealtCount(): number;
@@ -65,6 +67,8 @@ export interface RenderPort {
   setBankroll(units: number): void;
   /** The end-of-shoe flow (spec E15): shuffle arcs, the player's cut, the felt sequence. Resolves with the cut position. */
   cutFlow(cards: number): Promise<number>;
+  /** The mid-hand reconstruction ritual: the shuffle arcs over the rebuilt count, the player's cut. Resolves with the cut position. */
+  reconstructFlow(cards: number): Promise<number>;
   /** Re-place every live sprite from a fresh solve (resize, split). */
   relayout(): void;
 }
@@ -122,6 +126,8 @@ export class RoundDriver {
       betUnits: number;
       /** the live wager door (the chip board); absent means the fixed unit bet */
       wager?: WagerProvider;
+      /** mid-hand shoe exhaustion: the felt's reconstruction ceremony over the rebuilt count */
+      onExhaustion?: (live: readonly number[]) => Promise<number>;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -176,11 +182,15 @@ export class RoundDriver {
     this.announceEvent({ kind: "round-start" });
     await playRound({
       ruleset: this.deps.ruleset,
-      // the driver's contract is structural; the env's concrete type is wider
       shoe: this.shoe as unknown as Shoe,
       strategy: this.deps.strategy,
       betUnits: stake,
       unitDollars: 1,
+      onExhaustion: async (live: readonly number[]) => {
+        const cards = this.shoe.cards.length - live.length;
+        this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
+        return await this.deps.port.reconstructFlow(cards);
+      },
       events: (e) => {
         // snapshot at enqueue: the resolver runs ahead; the HUD must not
         this.queue.push({

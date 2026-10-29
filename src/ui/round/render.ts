@@ -506,6 +506,11 @@ export class TableRenderer implements RenderPort {
     this.runner.timeScale = v;
   }
 
+  /** The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count. */
+  async reconstructFlow(cards: number): Promise<number> {
+    return this.cutFlow(cards);
+  }
+
   /** The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut. */
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;

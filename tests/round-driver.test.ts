@@ -23,6 +23,10 @@ class FakeShoe implements DriverShoe {
   readonly total: number;
   cutIndex: number;
   cuts: number[] = [];
+  /** the current queue — the reconstruction law reads its length */
+  get cards(): readonly number[] {
+    return this.queue;
+  }
   count = {
     runningCount: () => 0,
     decksRemaining: () => 1,
@@ -53,6 +57,24 @@ class FakeShoe implements DriverShoe {
     if (this.queue.length === 0) throw new Error("the fake shoe ran dry — size the scenario so its rounds finish");
     this.dealtN++;
     return this.queue.shift() as number;
+  }
+
+  /** Vegas reconstruction: the queue rebuilds from a synthetic full deck minus the live cards, rotated by the cut (the scenarios never exhaust — this is the type contract's law). */
+  reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
+    void seen;
+    const want = new Map<number, number>();
+    for (const c of live) want.set(c, (want.get(c) ?? 0) + 1);
+    const rebuilt: number[] = [];
+    let b = 0;
+    while (rebuilt.length < this.total - live.length) {
+      const card = b % 52;
+      const n = want.get(card) ?? 0;
+      if (n === 0) rebuilt.push(card);
+      else want.set(card, n - 1);
+      b++;
+    }
+    this.queue = rebuilt;
+    this.dealtN = 0;
   }
 
   remaining(): number {
@@ -181,6 +203,7 @@ function fakePort() {
       log.push(`cutflow ${cards}`);
       return Promise.resolve(cutAt ?? Math.floor(cards / 2));
     },
+    reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     relayout: () => log.push("relayout"),
   };
   return { port, log, settled, bankroll, insurances, busts, countCutAts, setCut: (n: number) => (cutAt = n), balance: () => bal };

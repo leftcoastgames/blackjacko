@@ -12,6 +12,7 @@ import { RecordingShoe, runHeadlessSession } from "../src/sim/replay.ts";
 import { blackjackRuleset } from "../src/core/rules.ts";
 import { SimPlayer } from "../src/core/player.ts";
 import { deriveStream } from "../src/core/rng.ts";
+import { SHOE_SALT } from "../src/config.ts";
 
 const HANDS = 40;
 const SEEDS = [7, 42, 2026];
@@ -61,7 +62,7 @@ describe("the card-for-card battery (a fixed-seed UI session matches the headles
       const bus = new CommandBus();
       const port = silentPort();
       const modes: string[] = [];
-      const driverShoe = new RecordingShoe(ruleset, deriveStream(seed, 0x5bcd0e5));
+      const driverShoe = new RecordingShoe(ruleset, deriveStream(seed, SHOE_SALT + 0x1000193));
       // the driver registers its own bus handler in the constructor — the emit loop below drives it
       new RoundDriver({
         bus,
@@ -70,6 +71,7 @@ describe("the card-for-card battery (a fixed-seed UI session matches the headles
         controls: { setMode: (m: string) => modes.push(m) },
         announce: () => {},
         ruleset,
+        rulesetOf: () => ruleset,
         makeShoe: () => driverShoe,
         bankrollProvider: () => 100000,
         betUnits: 1,
@@ -102,4 +104,68 @@ describe("the card-for-card battery (a fixed-seed UI session matches the headles
       );
     });
   }
+});
+
+describe("the table switch (a mid-flight rules change replays card-for-card — the Corey's exit test)", () => {
+  const SWITCH_AT = 20;
+  const rs2 = blackjackRuleset({ decks: 6, pen: 1.0, surrender: true });
+
+  it("a 1D→6D switch at hand 20: the driver and the mirror land the same cards on the same ops", async () => {
+    const seed = SEEDS[1];
+    // the UI leg: makeShoe derives the next shoe-index stream per swap, exactly as the felt does
+    const bus = new CommandBus();
+    const port = silentPort();
+    const modes: string[] = [];
+    const shoes: InstanceType<typeof RecordingShoe>[] = [];
+    let shoeIndex = 0;
+    let current = ruleset;
+    const driver = new RoundDriver({
+      bus,
+      strategy: new SimPlayer({ bet: "flat" }),
+      port,
+      controls: { setMode: (m: string) => modes.push(m) },
+      announce: () => {},
+      ruleset,
+      rulesetOf: () => current,
+      makeShoe: () => {
+        const k = ++shoeIndex; // makeShoe call #k builds shoe k — the felt's exact law
+        const s = new RecordingShoe(current, deriveStream(seed, SHOE_SALT + k * 0x1000193));
+        shoes.push(s);
+        return s;
+      },
+      bankrollProvider: () => 100000,
+      betUnits: 1,
+    });
+    void driver;
+    const headless = await runHeadlessSession({
+      seed,
+      hands: HANDS,
+      ruleset,
+      strategy: new SimPlayer({ bet: "flat" }),
+      betUnits: 1,
+      switchAt: { hand: SWITCH_AT, ruleset: rs2 },
+    });
+    for (let i = 0; i < HANDS; i++) {
+      bus.emit({ kind: "deal" });
+      await until(() => modes.at(-1) === "idle");
+      if (i === SWITCH_AT) {
+        current = rs2;
+        driver.requestTableChange(); // idle: the ceremony stages the new shoe now
+        await until(() => modes.includes("cut"));
+        await until(() => modes.at(-1) === "idle");
+      }
+    }
+    const driverOps = shoes.flatMap((s) => s.ops);
+    expect(driverOps).toEqual(headless.ops);
+    // the swap is visible: exactly one new shoe was built, and its ceremony shuffle + cut are in the transcript
+    expect(shoes.length).toBe(2);
+    expect(headless.ops.filter((o) => o.op === "shuffle").length).toBeGreaterThanOrEqual(1);
+    expect(headless.ops.filter((o) => o.op === "cut").length).toBeGreaterThanOrEqual(1);
+    const reconstructions = headless.ops.filter((o) => o.op === "reconstruct");
+    writeFileSync(
+      "results/replay-verdicts.txt",
+      `switch 1D→6D @hand ${SWITCH_AT} (seed ${seed}): ${headless.ops.length} mutations across ${shoes.length} shoes (${reconstructions.length} reconstructions) — PASS\n`,
+      { flag: "a" },
+    );
+  });
 });

@@ -1,4 +1,5 @@
 # card-for-card battery — 40 hands/seed, standard 50% cut
-seed 7: 227 mutations (219 deals, 4 reconstructions) over 40 hands — PASS
-seed 42: 221 mutations (213 deals, 4 reconstructions) over 40 hands — PASS
-seed 2026: 229 mutations (221 deals, 4 reconstructions) over 40 hands — PASS
+seed 7: 220 mutations (212 deals, 4 reconstructions) over 40 hands — PASS
+seed 42: 230 mutations (222 deals, 3 reconstructions) over 40 hands — PASS
+seed 2026: 227 mutations (219 deals, 4 reconstructions) over 40 hands — PASS
+switch 1D→6D @hand 20 (seed 42): 224 mutations across 2 shoes (1 reconstructions) — PASS

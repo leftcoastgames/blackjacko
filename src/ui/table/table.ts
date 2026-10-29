@@ -1,0 +1,77 @@
+/**
+ * The table configuration — Corey's switchable sandbox (ruled 2026-10-29): game,
+ * decks, dealer rule, DAS/RSA/LS, pen, stakes — live between shoes, persisted,
+ * and consumed by the felt, the driver, and the options tab.
+ */
+import { blackjackRuleset, spanish21Ruleset, type Ruleset } from "../../core/rules.ts";
+
+export type GameKind = "bj" | "sp21";
+
+/** The live table: every field the felt, the driver, and the referee need to re-derive a shoe. */
+export interface TableConfig {
+  game: GameKind;
+  decks: 1 | 2 | 6 | 8;
+  s17: boolean;
+  das: boolean;
+  rsa: boolean;
+  surrender: boolean;
+  pen: number;
+  min: number;
+  max: number;
+}
+
+/** Corey's defaults: 1D S17 DAS RSA, no LS, 75% pen, $1–$25 (the felt's opening identity). */
+export const COREYS_DEFAULT: TableConfig = {
+  game: "bj",
+  decks: 1,
+  s17: true,
+  das: true,
+  rsa: true,
+  surrender: false,
+  pen: 0.75,
+  min: 1,
+  max: 25,
+};
+
+const TABLE_KEY = "blackjacko.table";
+
+/** Load the persisted table, merged over the defaults; absent or malformed, the defaults stand. */
+export function loadTable(): TableConfig {
+  try {
+    const raw = localStorage.getItem(TABLE_KEY);
+    if (raw === null) return { ...COREYS_DEFAULT };
+    const stored = JSON.parse(raw) as Partial<TableConfig>;
+    return { ...COREYS_DEFAULT, ...stored } as TableConfig;
+  } catch {
+    return { ...COREYS_DEFAULT };
+  }
+}
+
+/** Persist the table — applied at the next shoe boundary by the felt. */
+export function saveTable(cfg: TableConfig): void {
+  try {
+    localStorage.setItem(TABLE_KEY, JSON.stringify(cfg));
+  } catch {
+    // storage is a nicety, never a gate
+  }
+}
+
+/** Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset. */
+export function rulesetOf(cfg: TableConfig): Ruleset {
+  const overrides = {
+    decks: cfg.decks,
+    s17: cfg.s17,
+    das: cfg.das,
+    rsa: cfg.rsa,
+    surrender: cfg.surrender,
+    pen: cfg.pen,
+  };
+  return cfg.game === "sp21" ? spanish21Ruleset(overrides) : blackjackRuleset(overrides);
+}
+
+/** The marquee line for a table config — the felt's announcement and the tab's summary. */
+export function describeTable(cfg: TableConfig): string {
+  const game = cfg.game === "sp21" ? "Spanish 21" : "Blackjack";
+  const dealer = cfg.s17 ? "S17" : "H17";
+  return `${game}, ${cfg.decks} deck${cfg.decks > 1 ? "s" : ""}, ${dealer}, $${cfg.min}–$${cfg.max}`;
+}

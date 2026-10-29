@@ -4,7 +4,7 @@
  * center, losses flying off, the deal-time color-up, and make-change.
  */
 import type Phaser from "phaser";
-import { CHIPS, TONYS } from "../../config.ts";
+import { CHIPS } from "../../config.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
@@ -21,12 +21,14 @@ import { ChipDragger, type DragHandle } from "./drag.ts";
 /** The saved slots' storage key — the six multisets persist between sessions. */
 const SLOT_STORE_KEY = "blackjacko.chips.slots";
 
-/** The board's injected dependencies: scene, live layout, sound, and the announcer. */
+/** The board's injected dependencies: scene, live layout, sound, the announcer, and the table's live stakes. */
 export interface ChipBoardDeps {
   scene: Phaser.Scene;
   layout: () => TableLayout;
   sfx: SfxDirectorLike;
   announce: (text: string) => void;
+  /** the table's live stakes — the gate, the trim, and the captions read them at every use */
+  stakes: () => { min: number; max: number };
 }
 
 /** The debug menu's chip-system surface: triggers and operator dials. */
@@ -227,6 +229,11 @@ export class ChipBoard implements ChipMenuApi {
   /** The derived bankroll — every chip everywhere, money at risk included. */
   bankroll(): number {
     return this.inv.bankroll();
+  }
+
+  /** The table's live stakes — the felt injects them; the gate and the captions read them fresh. */
+  private stakes(): { min: number; max: number } {
+    return this.deps.stakes();
   }
 
   /** The funds gate the strategy legs against: doubles, splits, and the hedge draw on the rack AND the saved slots. */
@@ -776,7 +783,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The driver's wager provider: the derived game-over gate, color up, and hand back the stake. */
   prepareDeal(): number | null {
-    if (this.inv.gameOver(TONYS.min)) {
+    if (this.inv.gameOver(this.stakes().min)) {
       this.deps.announce("Your bank is under the table minimum — the night ends here.");
       return null;
     }
@@ -802,10 +809,10 @@ export class ChipBoard implements ChipMenuApi {
       this.deps.announce("Drag chips into the betting circle, then deal.");
       return null;
     }
-    if (main.value > TONYS.max) this.trimBetTo(TONYS.max);
+    if (main.value > this.stakes().max) this.trimBetTo(this.stakes().max);
     const wager = main.value;
-    if (wager < TONYS.min) {
-      this.deps.announce(`Table minimum is ${formatMoney(TONYS.min)}.`);
+    if (wager < this.stakes().min) {
+      this.deps.announce(`Table minimum is ${formatMoney(this.stakes().min)}.`);
       return null;
     }
     void this.colorUpBets();

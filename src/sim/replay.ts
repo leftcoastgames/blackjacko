@@ -59,15 +59,21 @@ export interface HeadlessSession {
   shuffles: number;
 }
 
-/** Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut. */
+/** Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut — and, ruled, a mid-run table change (the new shoe derives the next shoe-index stream, as the felt's makeShoe does). */
 export async function runHeadlessSession(opts: {
   seed: number;
   hands: number;
   ruleset: Ruleset;
   strategy: Strategy;
   betUnits: number;
+  /** the felt's mid-flight table change: at `hand`, the next shoe builds under the new ruleset */
+  switchAt?: { hand: number; ruleset: Ruleset };
 }): Promise<HeadlessSession> {
-  const shoe = new RecordingShoe(opts.ruleset, deriveStream(opts.seed, SHOE_SALT));
+  const step = 0x1000193; // the felt's per-shoe stream step: makeShoe call #k builds shoe k = SHOE_SALT + k * step
+  let current = opts.ruleset;
+  let shoeIndex = 1;
+  const shoes: RecordingShoe[] = [new RecordingShoe(current, deriveStream(opts.seed, SHOE_SALT + shoeIndex * step))];
+  let shoe = shoes[0];
   // the ceremony's law (E15 + the driver's runCutCeremony): shuffle first, then the player's rotation
   const ceremony = (): void => {
     shoe.shuffle();
@@ -76,7 +82,7 @@ export async function runHeadlessSession(opts: {
   for (let i = 0; i < opts.hands; i++) {
     if (shoe.needsShuffle()) ceremony();
     await playRound({
-      ruleset: opts.ruleset,
+      ruleset: current,
       shoe,
       strategy: opts.strategy,
       betUnits: opts.betUnits,
@@ -85,10 +91,17 @@ export async function runHeadlessSession(opts: {
       onExhaustion: async (live) => Math.floor((shoe.cards.length - live.length) / 2),
     });
     if (shoe.needsShuffle()) ceremony();
+    // the table change lands after a hand completes (the shoe boundary) — hand N finishes on the old shoe
+    if (opts.switchAt && i === opts.switchAt.hand) {
+      current = opts.switchAt.ruleset;
+      shoe = new RecordingShoe(current, deriveStream(opts.seed, SHOE_SALT + ++shoeIndex * step));
+      shoes.push(shoe);
+      ceremony(); // the swap always ceremony-shuffles, as the driver's refreshShoe does
+    }
   }
   return {
-    ops: shoe.ops,
+    ops: shoes.flatMap((s) => s.ops),
     rounds: opts.hands,
-    shuffles: shoe.ops.filter((o) => o.op === "shuffle").length,
+    shuffles: shoes.flatMap((s) => s.ops).filter((o) => o.op === "shuffle").length,
   };
 }

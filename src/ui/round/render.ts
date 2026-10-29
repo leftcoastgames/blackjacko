@@ -90,7 +90,7 @@ export class TableRenderer implements RenderPort {
     layout: TableLayout,
     bankroll: number,
     /** the table's true card count — the stack, cut, and exhaustion all derive from it */
-    private readonly cards: number,
+    private cards: number,
     /** when a key IS a command, it is not a skip (spec E14's skip law, refined) */
     private readonly isCommand?: (key: string) => boolean,
     /** the a11y bridge for the cut flow's own announcements (spec E8) */
@@ -504,6 +504,14 @@ export class TableRenderer implements RenderPort {
   /** The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl). */
   setSpeed(v: number): void {
     this.runner.timeScale = v;
+  }
+
+  /** The table switched deck sizes: re-derive the cut marker and rebuild the count-true stack. */
+  setCards(n: number): void {
+    this.cards = n;
+    this.cutAt = Math.round(CARD_STACK.pen * n);
+    this.dealt = 0;
+    this.rebuildStack();
   }
 
   /** The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count. */

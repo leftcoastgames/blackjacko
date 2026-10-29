@@ -1382,7 +1382,7 @@ inside the rails.
 **Gate:** `npm run check` green at 305 tests; docstring audit (64 modules),
 a11y law, `vite build` smoke — all green.
 
-### Addendum 58 — "this ain't Casino Verite": one chart, one I18, and RSA comes home
+### Addendum 58 — "this ain't Casino Verite": one chart, one I18, deck-counted insurance, and RSA comes home
 
 **The research pass** (reported to the operator): no canonical single-deck I18
 exists online. Insurance is the one verified per-deck index — Wong's
@@ -1437,3 +1437,36 @@ it once with the operator's slot reset.) **The fix: an exchange lock** —
 is in flight. Boot restores, bet-press restages, and the chore's own refills
 are each invisible to the chore: every refill happens exactly once, from
 exactly one initiator.
+
+### Addendum 59 — the 0.1.0 amendment: Corey's, and the roadmap preserved
+
+**Ruled:** **0.1.0's property is Corey's** — replacing Tony's — a fully
+featured blackjack **and** Spanish 21 table: deck sizes, dealer rules, table
+stakes, and the game itself switchable **between shoes, mid-flight**; RSA a
+toggle; any two side bets enabled at a time; the full visuals, soundscape, and
+accessibility suite in this release; and the deploy target is **corey's home
+lab** (the reachable shape to be posted when we get there). Future milestones
+target the levels, progression, promo chips, and the heat system (operator's
+rewrite pending). **Sp21 redoubling is in scope** — the resolver's
+double-once gap fills during the side-bet/Sp21 merge. **RSA is on at 0.1.0**
+(the easy-levels bonus; the resolver gate was already built and pinned).
+**The staged card art lives at `./card images/`** (kenney tilemaps,
+openclipartvectors, wikimediaimages, tjfree, license reference) — the deck
+pipeline grows per-source manifests and the options tab grows an art picker.
+**Two payloads to merge, staged on `experimental`:** `numero-sp21-sidebets-
+branch.zip` (the ten-bet E16 roster, EV checker, ruled paytables doc, the
+table-switcher prototype, 21+4 tests) and `blackjack-soundscape.zip` (the
+Phaser 4.2.1 engine: 18 music tracks, 9 ambience beds, 45 one-shots, the
+escalation ladder, license-clean with per-file attribution). **Errata E17,
+E18, and E19 are RATIFIED** (the DRAFT marks dropped).
+
+**The docs duty:** the **full current roadmap is preserved verbatim in
+`docs/current_plan.md`** — no feature is ever lost to a milestone amendment;
+the roadmap file stays the authority and gets the 0.1.0 amendment noted in
+place.
+
+**The phase pipeline (each lands on `experimental`, merges to main green):**
+P0 paperwork + branch → P1 the table switcher → P2 the side-bet port →
+P3 Sp21 + redoubling → P4 the soundscape → P5 lower third v2 + card art →
+P6 the gate (anchor + wong batteries, the replay law across a mid-flight
+switch, the 50-hand run, the home-lab deploy, the tag).

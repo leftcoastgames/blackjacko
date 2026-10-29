@@ -139,6 +139,12 @@ export class ChipStack {
     this.chips.sort((a, b) => b.denom - a.denom);
   }
 
+  /** The auto-fix law: on any composition change, re-seat the pile big-below-small — pieces crown. */
+  reseat(): void {
+    this.sortLaw();
+    this.sync();
+  }
+
   /** Insert one pre-made chip at an arbitrary index (the riffle's interleave). */
   insertAt(index: number, chip: Chip): void {
     this.chips.splice(index, 0, chip);

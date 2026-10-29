@@ -88,6 +88,9 @@ export type WagerProvider = () => number | null;
 export class RoundDriver {
   private shoe: DriverShoe;
   private state: "idle" | "busy" = "idle";
+  /** the cut ceremony is live — Deal presses defer and fire the moment it lands */
+  private cutRunning = false;
+  private dealQueued = false;
   private hands = 1;
   private queue: { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number }[] = [];
   private draining = false;
@@ -113,6 +116,8 @@ export class RoundDriver {
     this.shoe = deps.makeShoe();
     deps.bus.on((c) => {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
+      // a Deal press during the cut ceremony: skip the ritual and deal the moment it lands
+      else if (c.kind === "deal" && this.cutRunning) this.dealQueued = true;
     });
   }
 
@@ -141,14 +146,10 @@ export class RoundDriver {
     this.state = "busy";
     this.deps.controls.setMode("busy");
     this.hands = 1;
-    // the shoe's maintenance runs first — the wager is read fresh once the felt is truly open,
+    // the shoe's maintenance runs first when it's due — the wager is read fresh once the felt is truly open,
     // so the player can stage bets straight through the cut ceremony (ruled 2026-10-28)
     if (this.shoe.needsShuffle()) {
-      this.deps.controls.setMode("cut");
-      const at = await this.deps.port.cutFlow(this.shoe.total);
-      this.shoe.shuffle();
-      this.shoe.cut(at);
-      this.cutAnnounced = false;
+      await this.runCutCeremony();
       this.deps.controls.setMode("busy");
     }
     const stake = this.resolveStake();
@@ -186,14 +187,33 @@ export class RoundDriver {
     });
     await this.pumpIdle();
     this.deps.port.setBankroll(this.deps.bankrollProvider());
-    this.state = "idle";
-    // E15: the shoe's end flows straight into the ritual — no extra deal press;
-    // a rejected chain (an over-dry scenario) stops dealing and says so
+    // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
+    // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
     if (this.shoe.needsShuffle()) {
-      void this.startRound().catch(() => this.deps.announce("The shoe stalled — dealing stopped."));
+      await this.runCutCeremony();
+      this.state = "idle";
+      this.deps.controls.setMode("idle");
+      this.deps.announce("The shoe is fresh — place your bet and deal.");
+      if (this.dealQueued) {
+        this.dealQueued = false;
+        void this.startRound();
+      }
       return;
     }
+    this.state = "idle";
     this.deps.controls.setMode("idle");
+  }
+
+  /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. */
+  private async runCutCeremony(): Promise<void> {
+    this.cutRunning = true;
+    this.deps.controls.setMode("cut");
+    const at = await this.deps.port.cutFlow(this.shoe.total);
+    this.shoe.shuffle();
+    this.shoe.cut(at);
+    this.cutAnnounced = false;
+    this.cutRunning = false;
+    this.deps.controls.setMode("busy");
   }
 
   /** The event sink: every event phrases itself, paces, and updates the counts. */

@@ -13,11 +13,11 @@ import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, text } from "../kit.ts";
+import { cutCard, interactive, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
-/** Settlement tints: the flash the line's cards pulse through. */
+/** The settlement tints: the flash the line's cards pulse through. */
 const OUTCOME_TINT: Record<LineOutcome, number> = {
   blackjack: 0xffd700,
   "twenty-one": 0xffd700,
@@ -52,6 +52,13 @@ export class TableRenderer implements RenderPort {
   private dealt = 0;
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
+  /** the rack-sort tap — the feltscene bridges it to the chip board */
+  private bankrollCb?: () => void;
+
+  /** The bankroll readout doubles as the rack-sort button — the board answers the tap. */
+  onBankrollTap(cb: () => void): void {
+    this.bankrollCb = cb;
+  }
   private hole?: Phaser.GameObjects.Image;
   private bankroll: number;
   private cutOut = false;
@@ -128,6 +135,9 @@ export class TableRenderer implements RenderPort {
       size: l.metrics.textSize,
       ...meta,
     });
+    // the readout doubles as the rack-sort button — the board answers the tap
+    interactive(this.bankrollText);
+    this.bankrollText.on("pointerdown", () => this.bankrollCb?.());
     this.bankrollText.setOrigin(0.5, 1);
     this.bankrollText.setDepth(100);
     // the standing bet spot's caption: centered in the chip-hugging circle the chip board paints (ruled 2c.1)

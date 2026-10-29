@@ -350,13 +350,15 @@ describe("the end-of-shoe flow (spec E15)", () => {
     expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // the round played, once, after the flow
   });
 
-  it("the shoe's end flows straight into the ritual — no extra deal press", async () => {
-    // cutIndex 3: round one crosses it, settle chains into the flow, and round two deals itself
+  it("the shoe's end flows straight into the ritual — then the felt opens for bets (ruled 2026-10-28)", async () => {
+    // cutIndex 3: round one crosses it, settle chains into the flow, and the felt opens idle —
+    // the ritual auto-plays, the first hand never does: the player adjusts and deals
     const t = build(["S"], twelveTens(), false, ruleset, 0.25);
     t.bus.emit({ kind: "deal" });
-    await until(() => t.port.log.filter((l) => l === "begin").length >= 2);
-    expect(t.port.log).toContain("cutflow 12");
+    await until(() => t.port.log.includes("cutflow 12"));
     expect(t.controls.modes).toContain("cut");
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // no automatic first hand
   });
 
   it("the cut card surfacing announces the last hand", async () => {

@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import type { FxDef } from "../types.ts";
 import type { LineOutcome } from "../../../core/resolver.ts";
-import { betSpot, burst, dealerTargets, desaturate, floatText, fxId, glowSpot, outcomeWord, ripple, settleTargets, spotOf, stampText } from "../helpers.ts";
+import { betSpot, burst, dealerTargets, desaturate, floatText, fxId, glowSpot, outcomeWord, ripple, settleTargets, spotOf, stampText, starArcPair } from "../helpers.ts";
 import { image, text } from "../../kit.ts";
 import { coinTexture, flameTexture, shardTexture, sparkTexture } from "../textures.ts";
 
@@ -338,9 +338,9 @@ export const SETTLE_EFFECTS: FxDef[] = [
   },
   {
     id: "player-21-shield",
-    label: "Player 21 golden sheen",
+    label: "Player 21 golden stars",
     category: "settle",
-    desc: "A 21 — drawn the hard way or automatic — gets the gold sheen sweep and a shield ting.",
+    desc: "A 21 — drawn the hard way or automatic — throws a pair of golden stars up in little arcs, with a shield ting.",
     defaultEnabled: true,
     events: ["settle", "player-21"],
     play: (ctx, e) => {
@@ -357,8 +357,9 @@ export const SETTLE_EFFECTS: FxDef[] = [
           yoyo: true,
           ease: "Sine.easeInOut",
         });
-        glowSpot(ctx, c.x, c.y, 1.1, 0xffd700, 600);
       }
+      const last = cards[cards.length - 1];
+      if (last) starArcPair(ctx, last.x, last.y);
       ctx.sfx.play("21-ting");
     },
   },

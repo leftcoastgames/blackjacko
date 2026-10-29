@@ -1125,3 +1125,99 @@ The dealer's cards floated mid-band, unanchored — unbalanced against the playe
 **The Wong battery:** nine new scenarios reproduce Stanford Wong's High-Low table (via Wizard of Odds, CVCX) — liberal Vegas shoe (6D S17 LS DAS RSA-4), I18+F4 play, the red-flag betting protocol (up after a win, down after a loss, frozen on a push, min after shuffle). `SimPlayer` gains the `wong` bet mode (the floored-TC+1 target across the spread, walked only in the outcome's direction; the runner feeds outcomes and shuffle resets). At 2M hands/row: **all nine player-advantage verdicts PASS** (deltas −0.35%..+0.18% absolute; one NEAR at the 1-15/pen-4 edge), average bets within window on 8/9 rows (the 1-15/pen-4 row still under — the wide-spread ramp interpretation differs from CVCX's by a fraction of a unit), variance flags informational. The "All index numbers" rows are out of scope by ruling. Evidence: `results/wong-verdicts.txt`; suites: `npm run sim -- --suite wong --hands 2e6`.
 
 **Gate:** `npm run check` green at 263 tests (4 new: the tally law); `vite build` smoke green; core purity holds (the adjudicator *reads* the core, the felt writes nothing back).
+
+### Addendum 46 — the oracle, the referee's mercy, and the boot ceremony
+
+**The boot ceremony (nit 1):** the buy-in rain, the boot color-up, and the saved-slot fill ran simultaneously — the blacks minted while the reds were still airborne. `ChipBoard.boot(bankroll)` now chains the three with timed beats (rain lands → color-up → slots fill), and the feltscene calls it instead of the three separate calls.
+
+**The Book fits the felt, two columns (nit 2):** the panel takes a `layout(l)` from the solve — positioned inside `l.safe`, clamped, one-column under ~700 px — and the content re-grids: charts left, I18/Fab 4/legend/surrender/citation right.
+
+**The soft-18 ruling (nit 3, data):** the user's stand on a 3+-card soft 18 v 5 was **correct** — soft doubles are double-else-**stand** (Ds), not else-hit. Root cause: the chart encoded plain `D`. The fix went the no-hallucination route (below) and surfaced more: single-deck soft 18 v A stands (we hit), 1D hard 12 v 4/5 stands in NODAS charts, the H17 soft-19-v-6 double is Ds, 2-deck tables are their own chart (we approximated with the shoe), and the single-deck 7,7 surrender quirks (v 10 Rs; v A Rh under H17) needed a deck-aware overlay.
+
+**The oracle pipeline (A):** `scripts/parse-basic.ts` transcribes the pulled WoO calculator tables (`docs/basic strategy BJ.md`, 24 combinations) into `basic-woo.json` + the typed `basic-woo.ts` — validated ruthlessly (24 combos, exact rows, known codes; `Rp` = surrender-else-split discovered in the data). `basic.ts` now **derives** `chartFor` from the oracle (Dh→D, Ds→Ds; cached — the naive derivation was a 9× sim slowdown) and `surrenderTableFor(s17, das, decks)` derives deck-aware from the LS tables. `tests/basic-oracle.test.ts` compares all 24 combinations cell-for-cell — the transcription cannot hallucinate.
+
+**The referee judges the possible (B):** a funds-blocked double/split now adjudicates as unavailable — the book's Ds/Dh fallbacks rule the hand, so standing on an unfundable soft 18 reads Correct. The felt captions teach the gate ("Not enough loose chips in the rack to double — staged slots don't count"), and **live legality**: the board notifies rack changes and `refreshMode` re-reads the funds gate while a prompt is open — racking staged chips mid-decision wakes the buttons, and drains dim them.
+
+**Mid-hand staging (C):** bay drops lost their lock guard — staging follows the tray's freedoms any time chips move. The bay tap (betting a slot) stays gated to between rounds.
+
+**The stamp (D):** the verdict overlays the stats block as a settle-family rubber stamp (back-ease scale, random angle, fade) in green/red — and the stats lines left-align flush with the Book button's margin, no longer running off the felt.
+
+**Gate:** `npm run check` green at 287 tests (24 oracle + 4 tally); `vite build` smoke green; Wong re-verified on the corrected charts (9/9 EV PASS, two NEAR at the wide-spread edges; `results/wong-verdicts.txt` refreshed); core purity holds.
+
+### Addendum 47 — the follow-up nit pass: the cage decrement, the exact-fit Book, and the pinned stamp
+
+**The cage decrement (nit 1):** the boot exchange's pull loop pulled chips without ever reducing its remainder — the fill never completed, and for any saved value under $5 the break path fired every iteration, smashing the whole red rack into $2.50s and $1s before dumping the wreckage back into the tray with nothing staged. The loop now reduces its remainder per pull; whole-value fills pull reds cleanly, fractional remainders break exactly one chip, and the saved multiset mints into its bay.
+
+**The Book, exactly the felt (nit 2):** the panel's edges are the felt's edges — left/width/bottom/maxHeight set from `l.safe` with no slack of the UI's own; the `one-col` fallback and its threshold arithmetic are deleted (both columns always; the panel scrolls if a narrow window can't fit them).
+
+**The referee's mercy judged the possible (carried):** a funds-blocked double/split adjudicates as unavailable (the Ds fallback rules), and a rules-legal-but-unfunded double/split captions the gate.
+
+**Live legality (carried):** the board notifies rack changes; `refreshMode` re-reads the funds gate while a prompt is open — and its views are cleared the moment their prompts close, so the stale-view race that once flipped the bar to play mode mid-deal (the unplayable second hand) cannot recur.
+
+**Mid-hand staging (carried):** bay drops follow the tray's freedoms any time chips move; the bay tap stays between-rounds.
+
+**The stamp, pinned (nit 3):** the verdict's left edge pins to the felt's left edge over the stats block (origin 0,0.5), and only the vertical axis clamps — no more re-centering shoving it under the player's hand.
+
+**Gate:** `npm run check` green at 287 tests; `vite build` smoke green; Wong re-verified (9/9 EV PASS, two NEAR; `results/wong-verdicts.txt` refreshed).
+
+### Addendum 48 — the fourth nit pass: the true coin, the rack-sort button, and the auto-fix law
+
+**The coin flip is a real flip (nit 1):** the landing face was a deterministic toggle — always the opposite of the start. Now it lands on `Math.random() < 0.5` (both faces bake before the swap; the flight is unchanged). Decoration-only RNG, outside the seeded content streams.
+
+**The bankroll readout is a button (nit 2):** clicking "Bankroll $X" runs `ChipBoard.sortRack()` — every rack chip re-seats through the denomination law (largest-first, staggered flights, the 20-cap spill law) into tidy grid stacks. Saved slots and denominations untouched — tidying, not exchanging. The renderer exposes `onBankrollTap` and the feltscene bridges it to the board.
+
+**Stacks auto-fix on composition change (nit 3):** the re-seat law (big below, small on top, pieces crowning) now fires at every composition event, not just merges — each absorb flight's landing re-seats its host stack, and tray adoption (`clampToTray`) re-seats on zone adoption. The riffle's deliberate interleave stays exempt (reordering is a fidget; recomposing re-seats).
+
+**Gate:** `npm run check` green at 287 tests; `vite build` smoke green.
+
+### Addendum 49 — the fifth nit pass: the Book's birth position, the boot law amended, and the no-auto-first-hand ruling
+
+**The Book opens on the first B (nit 1):** the panel mounted *after* the boot reflow — its only `layout()` caller — so it was born unpositioned and unseeable until the first resize. `layout` now runs at mount. And the single-column fallback was self-defeating arithmetic (the width cap 680 sat under its own 720 threshold — always one column): the fallback and its threshold are deleted, the width cap rises to 880, both columns always, the panel scrolls when a window can't fit them.
+
+**The boot law, amended (nit 2):** the rack color-up at boot is **gone** — the rack keeps its dealt shape, period. The saved slots still reach their saved denominations, by cage exchange: the board pulls the slot's value loosely from the rack (any denominations, breaking as needed — `pullValueLoose`), burns the pulled chips, and mints the saved multiset into the bay. A $25 slot from an all-red rack: five reds leave, one green arrives, the other thirty-five reds stay exactly as dealt. The deal-gate normalize law keeps every slot minimal thereafter.
+
+**The stamp, pinned (nit 3):** the verdict's left edge pins to the felt's left edge over the stats block (origin 0,0.5); only the vertical axis clamps — the old horizontal re-centering is what shoved it under the player's hand.
+
+**No automatic first hand (nit 4, ruling):** the end-of-shoe chain dealt the ritual *and* the first hand; now the ceremony plays at the shoe's end and the felt opens **idle** — "The shoe is fresh — place your bet and deal." E15's straight-into-the-ritual flow is preserved for the ritual; the first hand waits for Deal. The ceremony block was extracted (`runCutCeremony`) and the first implementation dropped its `needsShuffle` guard — every deal reshuffled the scripted shoes (caught by the round-driver battery: `reveal 32` vs 16) — restored, and the end-of-shoe test re-encoded to the new law.
+
+**Gate:** `npm run check` green at 287 tests; `vite build` smoke green; the round-driver battery re-encoded to the new shoe law (18/18).
+
+### Addendum 50 — the sixth nit pass: the coin's residency, the ceremony's deal door, and the spill lattice
+
+**The coin parks where it lies (nit 1 + 2, reverted-and-redirected):** the round-8 re-home (the coin flying back to its bay or the rack after the flip) overcorrected — it put the flipped coin straight back on top of the coin beneath it (the grab law always takes the outermost chip, so the buried coin became unreachable: "frozen, can't be clicked"), and `sortRack` ignored its `free`-zone limbo. Reverted: the coin **parks where it lies** at chip depth. The laws that make it live there happily: `sortRack` sweeps `free`-zone stacks into the denomination grid alongside tray stacks, and the mid-hand fidget gate admits `free` (grab + right-click break) — a parked coin is loose rack money, never at-risk, and is never frozen again.
+
+**Deal during the cut ceremony (nit A/B, one root):** the round-end tail set the driver's state to **idle before the ceremony ran** — through the multi-second animation the bus still accepted Deal presses, each spawning a second concurrent `startRound` on a shoe that hadn't shuffled yet: interleaved ceremonies, a reshuffled scripted sequence, and a bar left showing **Deal while a hand was live** ("can't hit, can't stand, can't deal"). The tail now holds **busy** through the ritual — idle lands only after. And the requested behavior is honored properly: a Deal press during the ceremony is **recorded** and fires the round the moment the (skipped — `requestCutSkip` already wired on every Deal command) ritual lands. The ceremony's cut interaction is untouched.
+
+**The spill lattice (carried from the tightened grid):** `freeSpotBeside` walks the tray grid's own lattice points — right along the rails (clamped), then down — declaring a spot clear only when no non-empty stack sits within 2.4 radii (the lattice's own 2.6r spacing guarantees occupied slots always block). A denomination with more than 20 chips founds its overflow on a lattice point, never mid-cell atop the next denomination.
+
+**Gate:** `npm run check` green at 287 tests; `vite build` smoke green; the round-driver battery re-encoded (18/18).
+
+### Addendum 51 — resumption: the sort from first principles, the per-stack flight guard, and the state hole *actually* closed
+
+**The audit correction, first:** Addendum 50 claimed "the tail now holds busy through the ritual" — the edit added only the deferred-deal chain; `this.state = "idle"` still landed *before* the ceremony, and every finding in that addendum's ceremony paragraph was diagnosed through the still-open hole. Corrected this round (below); the miss is recorded because the diff-vs-claim audit exists to catch exactly this.
+
+**The sort, from first principles (ruled):** count the slots (the tray lattice in reading order, extended downward a row at a time when needed), count the stacks (every loose chip — tray plus parked `free` coins — grouped by denomination descending, chunked at the 20 cap), **assign stack *i* to slot *i***. No measurements, no clearance walks, no spill path — overlap is impossible by construction. `freeSpotBeside` survives only for organic (non-sort) merges.
+
+**The second-coin corruption (per-stack flight guard):** flipping coin B while coin A flew stranded B's stack in the `drag` zone forever — `flipPiece`'s global guard returned early *after* the drag stack was founded, and `pickStack` skips `drag`-zone stacks, so B was ungrabbable. The guard is now **per-stack** (`flippingStacks`), and a click on a mid-flight stack resolves as a **normal drop** instead of the flip branch — no stranded stacks, two coins can fly concurrently, and the airborne coin is ungrabbable only while airborne (`pickStack` skips `drag` zones).
+
+**Gate:** `npm run check` green at 287 tests; `vite build` smoke green.
+
+**Follow-ups, same round:** the Book panel takes `box-sizing: border-box` — the exact-fit ruling was being defeated by the default content-box adding the panel's padding and border past the declared felt-fit dimensions (the top/right overrun). The double-click color-up detector narrows its piece exemption to **single-chip** stacks — a lone flipped coin keeps its fast double-flip fidget, while a multi-piece pile colors up on double-click. And the 20-cap spill founding a sibling no longer uses a fixed offset: `freeSpotBeside` walks right along the tray rails (clamped) then down — footprint step, overlap-checked against every non-empty stack — so a denomination with more than 20 chips never lands atop a neighbor on the tightened grid.
+
+## Addendum 52 — the compressed buy-in, the mistake log, and the 12 v 5 ruling
+
+**Boot compression (ruled):** the seed rain and the saved-slot fill fly in the **same wave** — `boot()` calls `seed()` and `loadSlots()` back to back. The exchange pulls its value from the just-founded stacks (spent sprites burn near their spawn point, which reads naturally), so the two beats are one ceremony with no dead air. The rack still keeps its dealt shape.
+
+**The mistake log:** the accuracy block gains a top line — `Last Mistake: <verb> <hand> v <upcard>` — the most recent incorrect decision, persisting through correct plays and shoe resets until the next mistake. `mistakePhrase` renders the action verb, the hand (pairs as "10,10", soft as "S18", else the hard total), the upcard, and — when the count isn't neutral — the true count in parentheses (`Standing 12 v 5 (TC -4)`), so index-driven verdicts explain themselves. Insurance mistakes phrase as taken/declined with the count. The line is warm-tinted, SR-registered, and sits above "This shoe".
+
+**The 12 v 5 "incorrect" — the referee was right, and now says so:** hard 12 v 5 is an Illustrious 18 entry (*stand at TC ≥ −2, hit below*), and the accuracy referee judges basic + I18 + Fab 4 by founding ruling. At Tony's single-deck table, true counts swing hard — standing on 12 v 5 at TC ≤ −3 **is** the mistake. The checker didn't fail; it was silent about why. The mistake line now carries the count, and the referee's exact law is pinned in `tests/strategy.test.ts`: 12 v 5 stands at TC 0 and TC −1, hits at TC −4. If the tutorial referee should ever judge basic-only (no indexes), that is a one-line config change — ruled against for now; the game teaches the I18.
+
+**Gate:** `npm run check` green at 291 tests (+4: the mistake tally, three judge-law pins); docstring audit (63 modules), a11y law, `vite build` smoke — all green.
+
+## Addendum 53 — the 21 celebration fires golden stars
+
+**Ruled:** the player-21 effect's per-card gold glow (`glowSpot`) is replaced by **`starArcPair`** — two golden stars launching from the card that made the 21, one arcing up-left, one up-right: an ignition pop (scale 0.3 → 1 in 90 ms), a rise to a randomized apex (~1.6–2.1 card heights) with Quad-ease-out **yoyo** whose reversed traversal is the accelerating gravity fall (the coin-flight law), linear sideways drift (~1.5–2 card widths), mirrored constant spin (left CCW, right CW, ~1–1.5 turns), and an alpha fade over the last third before reaping. The card scale-pulse and the `21-ting` stay; both triggers stay (the drawn `player-21` beat and the settle's twenty-one/super-bonus outcomes). The effect's **id is unchanged** (`player-21-shield` — the persistence key); label/desc now read "Player 21 golden stars".
+
+**Craft note:** the bakery already had a white five-point `starTexture` (`fx-star` — the wishing-well/jackpot twinkle); the celebration **tints it gold at use** (`setTint(0xffd700)`) rather than baking a duplicate texture — one star shape, two palettes. Apex/drift/spin jitter is `Math.random` — decoration RNG, outside the seeded streams per the coin-flight ruling.
+
+**Gate:** `npm run check` green at 291 tests; docstring audit (63 modules), a11y law, `vite build` smoke — all green.

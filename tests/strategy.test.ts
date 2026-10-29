@@ -210,3 +210,19 @@ describe('betting', () => {
     expect(p.betUnits(3)).toBe(25); // capped
   });
 });
+
+describe("the referee judges the I18 — the 12 v 5 law, pinned", () => {
+  const I18F4 = new SimPlayer({ play: "i18+fab4", insurance: "never", bet: "flat", baseUnits: 1 });
+
+  it("hard 12 v 5 stands at a neutral count — basic strategy", () => {
+    expect(playerPlay(I18F4, [c(SEVEN, SPADES), c(FIVE, HEARTS)], 5)).toBe("S");
+  });
+
+  it("hard 12 v 5 hits at TC -4 — the Illustrious 18's index (-2) is breached", () => {
+    expect(playerPlay(I18F4, [c(SEVEN, SPADES), c(FIVE, HEARTS)], 5, { tc: -4 })).toBe("H");
+  });
+
+  it("hard 12 v 5 still stands at TC -1 — inside the index", () => {
+    expect(playerPlay(I18F4, [c(SEVEN, SPADES), c(FIVE, HEARTS)], 5, { tc: -1 })).toBe("S");
+  });
+});

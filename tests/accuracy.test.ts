@@ -45,5 +45,18 @@ describe("AccuracyTally — the referee's books", () => {
     expect(s.shoe).toBe("—");
     expect(s.last).toBe("—");
     expect(s.session).toBe("—");
+    expect(s.mistake).toBe("—");
+  });
+
+  it("the most recent mistake persists — through correct plays and across the shoe reset", () => {
+    const t = new AccuracyTally();
+    t.record(false, "Hitting 12 v 5");
+    expect(t.snapshot().mistake).toBe("Hitting 12 v 5");
+    t.record(true);
+    expect(t.snapshot().mistake).toBe("Hitting 12 v 5");
+    t.endShoe();
+    expect(t.snapshot().mistake).toBe("Hitting 12 v 5");
+    t.record(false, "Standing 12 v 5 (TC -4)");
+    expect(t.snapshot().mistake).toBe("Standing 12 v 5 (TC -4)");
   });
 });

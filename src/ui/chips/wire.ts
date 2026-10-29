@@ -38,6 +38,7 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
       inner.insuranceSettled(won, payout);
       board.onInsurance(won, payout);
     },
+    reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => inner.dealerBusted(total),
     playerTwentyOne: (line) => inner.playerTwentyOne(line),
     dealerBlackjack: () => inner.dealerBlackjack(),

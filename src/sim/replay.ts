@@ -11,7 +11,7 @@ import type { Strategy } from "../core/strategy/view.ts";
 import { SHOE_SALT } from "../config.ts";
 
 /** One recorded shoe mutation: a dealt card, a shuffle, or the player's cut. */
-export type ShoeOp = { op: "deal"; card: number } | { op: "shuffle" } | { op: "cut"; at: number };
+export type ShoeOp = { op: "deal"; card: number } | { op: "shuffle" } | { op: "cut"; at: number } | { op: "reconstruct"; at: number };
 
 /** A real Shoe that narrates every mutation — the transcript both sides of the battery record. */
 export class RecordingShoe extends Shoe {
@@ -41,6 +41,12 @@ export class RecordingShoe extends Shoe {
     super.cut(at);
     this.ops?.push({ op: "cut", at });
   }
+
+  /** The mid-hand reconstruction, recorded: the law's rebuild minus the live cards, rotated by the cut. */
+  override reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
+    super.reconstruct(live, seen, at);
+    this.ops?.push({ op: "reconstruct", at });
+  }
 }
 
 /** The headless session's result: the transcript, the round count, and how many shuffles fired. */
@@ -69,7 +75,15 @@ export async function runHeadlessSession(opts: {
   };
   for (let i = 0; i < opts.hands; i++) {
     if (shoe.needsShuffle()) ceremony();
-    await playRound({ ruleset: opts.ruleset, shoe, strategy: opts.strategy, betUnits: opts.betUnits, unitDollars: 1 });
+    await playRound({
+      ruleset: opts.ruleset,
+      shoe,
+      strategy: opts.strategy,
+      betUnits: opts.betUnits,
+      unitDollars: 1,
+      // the mirror's reconstruction law: the same standard cut the felt's ceremony resolves
+      onExhaustion: async (live) => Math.floor((shoe.cards.length - live.length) / 2),
+    });
     if (shoe.needsShuffle()) ceremony();
   }
   return {

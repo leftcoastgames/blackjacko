@@ -139,6 +139,7 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `shuffle()` — Fisher-Yates over the full shoe; resets count to fresh-shoe state.
   - `cut(at: number)` — The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%.
   - `deal()` — Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round).
+  - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set.
   - `dealSpecific(card: number)` — Deal a specific card (testing): swaps the wanted card to the front.
   - `dealRank(rankIdx: number)` — Deal the next card of a given rank (testing only).
   - `dealTenValue()` — Deal the next ten-value card (testing only).
@@ -260,6 +261,7 @@ Records every shoe mutation so a fixed seed proves card-for-card against the dri
   - `deal()` — Pop the next card, recorded.
   - `shuffle()` — Fisher-Yates, recorded — ceremonies and deep-split exhaustion land here alike.
   - `cut(at: number)` — The player's rotation, recorded at the requested position (E15).
+  - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — The mid-hand reconstruction, recorded: the law's rebuild minus the live cards, rotated by the cut.
 - `runHeadlessSession(…)` — Run a headless session exactly as the felt would: salted shoe, ceremony when the cut card is due, standard 50% cut.
 
 ## src/sim/runner.ts
@@ -960,6 +962,7 @@ engine, and every animation through the skippable runner.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
   - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
+  - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.

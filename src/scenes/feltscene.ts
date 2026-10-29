@@ -206,6 +206,8 @@ export class FeltScene extends Phaser.Scene {
           accuracy.endShoe();
           return moneyPort.cutFlow(cards);
         },
+        // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
+        reconstructFlow: async (cards: number) => moneyPort.cutFlow(cards),
       };
       const wake = (): void => {
         sfx.resume();
@@ -226,10 +228,16 @@ export class FeltScene extends Phaser.Scene {
         announce,
         ruleset,
         makeShoe: () => new Shoe(ruleset, deriveStream(seed, SHOE_SALT)),
-        bankrollProvider: () => chips.bankroll(),
-        betUnits: TONYS.betUnits,
-        wager: () => chips.prepareDeal(),
-      });
+      bankrollProvider: () => chips.bankroll(),
+      betUnits: TONYS.betUnits,
+      wager: () => chips.prepareDeal(),
+      /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
+      onExhaustion: async (live: readonly number[]) => {
+        const cards = ruleset.decks * (ruleset.spanish ? 48 : 52) - live.length;
+        announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
+        return await this.render!.cutFlow(cards);
+      },
+    });
       this.driver = driver;
       this.book = mountBook(ruleset);
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it

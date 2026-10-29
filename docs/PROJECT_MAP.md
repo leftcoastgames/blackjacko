@@ -178,8 +178,8 @@ Hard indices govern the decision point at ANY card count; the 15 v 10 stand
 overrides its Fab 4 surrender above +4; pairs are 2-card. Canonical MD set (±1 SD caveat).
 
 - `idxFor(entry: { idxH17: number; idxS17: number }, s17: boolean)` — The index for this entry under the dealer rule (S17/H17).
-- `insuranceIndexFor(decks: number)` — The Hi-Lo insurance index by deck count (Wong, Professional Blackjack): 1.4 / 2.4 / 3.0 / 3.1.
-- `insuranceByI18(rawTc: number | null, decks: number)` — Insurance decision: the raw (unfloored) true count at or above the deck's index (ruled 2026-10-29).
+- `insuranceIndexFor(decks: number)` — The Hi-Lo insurance index by deck count — the ruled integers (Wong's 1.4 / 2.4 / 3.0 / 3.1, rounded down): 1 / 2 / 3 / 3.
+- `insuranceByI18(tc: number | null, decks: number)` — Insurance decision: the floored true count at or above the deck's ruled index — the same number the mistake line prints.
 
 ## src/core/strategy/spanish21.ts
 

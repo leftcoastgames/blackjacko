@@ -1470,3 +1470,22 @@ P0 paperwork + branch → P1 the table switcher → P2 the side-bet port →
 P3 Sp21 + redoubling → P4 the soundscape → P5 lower third v2 + card art →
 P6 the gate (anchor + wong batteries, the replay law across a mid-flight
 switch, the 50-hand run, the home-lab deploy, the tag).
+
+### Addendum 60 — insurance rounds to integers: the judge and the line speak one count
+
+**The report:** "Insurance taken (TC +1)" dinged at single deck — and the
+question was fair: the mistake line printed the **floored** count (+1) while
+the judgment ran on the **raw** count against Wong's exact 1.4 — a raw of 1.2
+is a real mistake the floored annotation can't explain, and a raw of 1.5 would
+have been cleared invisibly. Two truths, one number shown.
+
+**Ruled:** **insurance rounds to integers — 1 deck: TC 1, 2 decks: TC 2, six
+and eight: TC 3** (Wong's 1.4 / 2.4 / 3.0 / 3.1 floored — the practical
+integer-counter set). The judgment runs on the floored TC, the same number
+the mistake line prints: judged and annotated in one voice. `insuranceIndexFor`
+returns the integers; `insuranceByI18(tc, decks)` reads the floored view count;
+the Book prints "≥ +1" at Tony's. Pinned at 1/2/6 decks (take and decline
+sides). The exact Wong values remain the provenance in the docstring.
+
+**Gate:** `npm run check` green (310 tests); docstring audit (64 modules),
+a11y law, `vite build` smoke — all green.

@@ -106,7 +106,7 @@ export class SimPlayer implements Strategy {
   /** Insurance decision: the deck-counted Hi-Lo index on the raw (unfloored) true count (ruled 2026-10-29). */
   insurance(v: InsuranceView): boolean {
     if (v.ruleset.spanish) return false; // E4: Sp21 insurance indices deferred
-    return this.cfg.insurance === 'index' && insuranceByI18(v.rawTc, v.ruleset.decks);
+    return this.cfg.insurance === 'index' && insuranceByI18(v.tc, v.ruleset.decks);
   }
 
   /** The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart. */

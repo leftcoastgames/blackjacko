@@ -70,15 +70,14 @@ export function idxFor(entry: { idxH17: number; idxS17: number }, s17: boolean):
   return s17 ? entry.idxS17 : entry.idxH17;
 }
 
-/** The Hi-Lo insurance index by deck count (Wong, Professional Blackjack): 1.4 / 2.4 / 3.0 / 3.1. */
+/** The Hi-Lo insurance index by deck count — the ruled integers (Wong's 1.4 / 2.4 / 3.0 / 3.1, rounded down): 1 / 2 / 3 / 3. */
 export function insuranceIndexFor(decks: number): number {
-  if (decks <= 1) return 1.4;
-  if (decks === 2) return 2.4;
-  if (decks >= 8) return 3.1;
-  return 3.0;
+  if (decks <= 1) return 1;
+  if (decks === 2) return 2;
+  return 3;
 }
 
-/** Insurance decision: the raw (unfloored) true count at or above the deck's index (ruled 2026-10-29). */
-export function insuranceByI18(rawTc: number | null, decks: number): boolean {
-  return rawTc !== null && rawTc + 1e-9 >= insuranceIndexFor(decks);
+/** Insurance decision: the floored true count at or above the deck's ruled index — the same number the mistake line prints. */
+export function insuranceByI18(tc: number | null, decks: number): boolean {
+  return tc !== null && tc + 1e-9 >= insuranceIndexFor(decks);
 }

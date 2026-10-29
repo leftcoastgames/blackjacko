@@ -727,9 +727,11 @@ multi-hand engine feature on the roadmap.*
    referee, the Book, and every simulation, at every deck count. Per-deck-count
    strategy tables and index sets are out of scope. ("This ain't Casino
    Verite.")
-2. **Insurance alone is deck-counted**, judged on the **raw (unfloored) true
-   count** against the Wong indices: **1.4** (one deck), **2.4** (two),
-   **3.0** (six), **3.1** (eight).
+2. **Insurance alone is deck-counted**, judged on the **floored true count**
+   against the **ruled integer indices — 1 (one deck), 2 (two), 3 (six and
+   eight)** — the practical rounding of Wong's exact indices (1.4 / 2.4 /
+   3.0 / 3.1), so the judgment and the mistake line print the same number.
+   (Amended by ruling 2026-10-29; the exact values are the provenance.)
 3. **RSA (resplit aces) is a level ruleset toggle** — a pure player bonus for
    the easy levels. Strategy never changes for it: resplitting aces is
    legality only, and the pair chart already splits aces.

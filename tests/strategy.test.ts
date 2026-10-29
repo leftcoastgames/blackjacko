@@ -275,21 +275,24 @@ describe("the one-chart law (ruled 2026-10-29): shoe charts, deck-counted insura
     expect(playerPlay(F4LAW, [c(NINE, SPADES), c(TWO, HEARTS)], 11, { tc: 2 })).toBe("D");
   });
 
-  it("insurance at one deck takes at raw TC 1.5 — Wong's 1.4 index", () => {
-    expect(
-      F4LAW.insurance({ ruleset: ONE_D, upcard: 11, betUnits: 1, tc: 1, rawTc: 1.5, playerCards: [c(TEN, SPADES), c(SIX, HEARTS)] }),
-    ).toBe(true);
-  });
-
-  it("insurance at one deck declines at raw TC 1.2", () => {
+  it("insurance at one deck takes at TC +1 and declines at TC 0 — the ruled integer index", () => {
     expect(
       F4LAW.insurance({ ruleset: ONE_D, upcard: 11, betUnits: 1, tc: 1, rawTc: 1.2, playerCards: [c(TEN, SPADES), c(SIX, HEARTS)] }),
+    ).toBe(true);
+    expect(
+      F4LAW.insurance({ ruleset: ONE_D, upcard: 11, betUnits: 1, tc: 0, rawTc: 0.9, playerCards: [c(TEN, SPADES), c(SIX, HEARTS)] }),
     ).toBe(false);
   });
 
-  it("insurance at six decks takes at raw TC 3.0 and declines at 2.9", () => {
+  it("insurance at two decks takes at TC +2 and declines at TC +1", () => {
+    const two = blackjackRuleset({ decks: 2 });
+    expect(F4LAW.insurance({ ruleset: two, upcard: 11, betUnits: 1, tc: 2, rawTc: 2.4, playerCards: [] })).toBe(true);
+    expect(F4LAW.insurance({ ruleset: two, upcard: 11, betUnits: 1, tc: 1, rawTc: 1.9, playerCards: [] })).toBe(false);
+  });
+
+  it("insurance at six decks takes at TC +3 and declines at TC +2", () => {
     const six = blackjackRuleset();
-    expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 3, rawTc: 3.0, playerCards: [] })).toBe(true);
+    expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 3, rawTc: 3.8, playerCards: [] })).toBe(true);
     expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 2, rawTc: 2.9, playerCards: [] })).toBe(false);
   });
 });

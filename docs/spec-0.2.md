@@ -659,7 +659,7 @@ core gap** — the resolver doubles once, and the bonus level's 8D-redouble
 Walker indexes require it before 0.10.0; multi-spot play confirms the
 multi-hand engine feature on the roadmap.*
 
-## Erratum E17 — the money law (ruled 2026-10-27/28, the money rework — DRAFT, awaiting ratification)
+## Erratum E17 — the money law (ruled 2026-10-27/28, the money rework — RATIFIED 2026-10-29)
 
 1. **The inventory is the single source of truth.** Every chip on the felt has
    exactly one place (`rack | slot 1–6 | bet line | winnings | insurance |
@@ -692,7 +692,7 @@ multi-hand engine feature on the roadmap.*
    lowest front. Coins flip true (`Math.random` — decoration RNG, outside the
    seeded streams), park where they lie, and are found by the sort.
 
-## Erratum E18 — the felt law (ruled 2026-10-27/28, the nit sessions — DRAFT, awaiting ratification)
+## Erratum E18 — the felt law (ruled 2026-10-27/28, the nit sessions — RATIFIED 2026-10-29)
 
 1. **The boot ceremony is one beat.** Buy-in rain and saved-slot fills fly
    together; slots fill by cage exchange; the rest of the rack keeps its dealt
@@ -719,7 +719,7 @@ multi-hand engine feature on the roadmap.*
    number) — and never at shoe break, where it is 0/0 by definition. One
    string, two sinks (E8 stands); the caption toggle silences only the band.
 
-## Erratum E19 — one chart, one I18, deck-counted insurance (ruled 2026-10-29 — DRAFT, awaiting ratification)
+## Erratum E19 — one chart, one I18, deck-counted insurance (ruled 2026-10-29 — RATIFIED 2026-10-29)
 
 1. **The shoe chart is law for every deck count.** Basic strategy (hard, soft,
    pairs), the late-surrender overlay, the Illustrious 18, and the Fab 4 are

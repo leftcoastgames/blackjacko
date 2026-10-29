@@ -84,19 +84,28 @@ A failed box blocks the tag. No exceptions, including for corey.
 
 ### v0.1.0 — THE FELT
 **Question:** Can you play a hand of blackjack on screen?
-**Scope:** Phaser scaffold (Vite + strict TS + exact pins; Phaser version
-pinned here ✎). One static property — Tony's Backroom (1D, 100% pen, S17,
-3:2, DAS, no PB). The full resolver on the felt: bet circle, deal, hit /
-stand / double / split / surrender, insurance, peek, settlement, splits to
-resplitMax. Count HUD: RC, floored TC, penetration bar with cut-card marker
-(S3 display). Static strategy-card overlay for the active ruleset. `?seed=`
-URL param drives the shoe deterministically. Bankroll is a bare number —
-THE RACK is next.
+**Amended 2026-10-29 (Addendum 59):** the 0.1.0 property is **Corey's** — a
+switchable table sandbox, not one static game: blackjack and Spanish 21, deck
+counts and dealer rules and table stakes changeable **between shoes,
+mid-flight**, RSA a toggle, any two side bets enabled at a time, the full
+soundscape and accessibility suite shipped here, and the money system (the
+rack, stakes, payouts — originally 0.2.0's scope) landed inside 0.1.0 under
+the money law. The exit tests grow the switcher law: **a seeded run that
+crosses a mid-flight rules change replays card-for-card.** Future milestones
+target the levels, progression, promo chips, and the heat system.
+**Scope (original, preserved):** Phaser scaffold (Vite + strict TS + exact
+pins; Phaser version pinned here ✎). One static property — Tony's Backroom
+(1D, 100% pen, S17, 3:2, DAS, no PB). The full resolver on the felt: bet
+circle, deal, hit / stand / double / split / surrender, insurance, peek,
+settlement, splits to resplitMax. Count HUD: RC, floored TC, penetration bar
+with cut-card marker (S3 display). Static strategy-card overlay for the active
+ruleset. `?seed=` URL param drives the shoe deterministically.
 **Exit tests:** ☐ 50 hands by hand, zero desyncs, no dead buttons ☐ a
-fixed-seed UI session matches a headless replay card-for-card ☐ HUD RC/TC
-equals the engine's at every step ☐ strict TS holds; `grep -rni phaser
-src/core/` returns nothing ☐ deploy target ruled ✎ and this build is
-reachable at it.
+fixed-seed UI session matches a headless replay card-for-card ☐ a seeded run
+crossing a mid-flight rules change replays card-for-card ☐ HUD RC/TC equals
+the engine's at every step ☐ strict TS holds; `grep -rni phaser src/core/`
+returns nothing ☐ deploy target ruled (✎ home lab — the reachable shape
+pending) and this build is reachable at it.
 
 ### v0.2.0 — THE RACK
 **Question:** Do chips, stakes and payouts behave like a casino?

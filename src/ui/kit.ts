@@ -219,6 +219,11 @@ export function particles(
   return em;
 }
 
+/** Make a kit-created object tappable — the one interactivity door. */
+export function interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image, useHandCursor = true): void {
+  obj.setInteractive(useHandCursor ? { useHandCursor: true } : undefined);
+}
+
 /** Destroy a kit-created object and drop its registry entries. */
 export function destroy(
   scene: Phaser.Scene,

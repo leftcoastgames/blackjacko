@@ -19,7 +19,7 @@ import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import type { RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
-import { AccuracyTally, AccuracyView } from "../ui/book/accuracy.ts";
+import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
 import { TableRenderer } from "../ui/round/render.ts";
 import { ChipBoard } from "../ui/chips/board.ts";
@@ -153,10 +153,8 @@ export class FeltScene extends Phaser.Scene {
         sfx,
         announce,
       });
-      chips.seed(TONYS.bankroll);
-      chips.colorUpNow(); // the boot color-up: the rack arms its big denominations so saved slots stage exactly (ruled 2026-10-28)
+      chips.boot(TONYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
       this.chips = chips;
-      chips.loadSlots();
       this.bus.on((c) => {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
       });
@@ -168,20 +166,28 @@ export class FeltScene extends Phaser.Scene {
       const accuracyView = new AccuracyView(this);
       this.accuracy = accuracy;
       this.accuracyView = accuracyView;
+      // the referee judges the possible: a funds-blocked double/split reads as unavailable,
+      // so the book's Ds/Dh fallbacks rule the hand instead of demanding the impossible
       this.human = new HumanStrategy(this.bus, gated, chips.funds(), {
         play: (view, action) => {
-          const correct = judge.play(view) === action;
-          accuracy.record(correct);
+          const judged = {
+            ...view,
+            canDouble: view.canDouble && chips.funds().double(),
+            canSplit: view.canSplit && chips.funds().split(),
+          };
+          const correct = judge.play(judged) === action;
+          accuracy.record(correct, correct ? undefined : mistakePhrase(view, action));
           accuracyView.flash(correct);
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
         insurance: (view, took) => {
           const correct = judge.insurance(view) === took;
-          accuracy.record(correct);
+          accuracy.record(correct, correct ? undefined : insuranceMistakePhrase(view, took));
           accuracyView.flash(correct);
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
       });
+      chips.onRackChange(() => this.human?.refreshMode());
       const fxPort = tapPort(this.render, (e) => fx.handle(e), TONYS.bankroll);
       const moneyPort = chipPort(fxPort, chips);
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
@@ -217,6 +223,8 @@ export class FeltScene extends Phaser.Scene {
       });
       this.driver = driver;
       this.book = mountBook(ruleset);
+      this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
+      this.render.onBankrollTap(() => chips.sortRack());
     }
     this.bus.on((c) => {
       if (c.kind === "book") this.book?.toggle();
@@ -259,7 +267,8 @@ export class FeltScene extends Phaser.Scene {
       this.driver?.relayout();
       this.chips?.relayout();
     }
-    this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { shoe: "—", last: "—", session: "—" });
+    this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { mistake: "—", shoe: "—", last: "—", session: "—" });
+    this.book?.layout(this.layout);
   }
 
   /** The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14). */

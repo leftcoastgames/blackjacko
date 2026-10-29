@@ -60,18 +60,42 @@ export class HumanStrategy implements Strategy {
     });
   }
 
-  /** Await the player's action for the active line (legality drives the bar — funds included). */
+  /** Await the player's action for the active line (legality drives the bar — funds included, captioned when the gate bites). */
   play(view: PlayerView): Promise<Action> {
     this.playView = view;
+    const doubleBlocked = view.canDouble && !(this.funds?.double() ?? true);
+    const splitBlocked = view.canSplit && !(this.funds?.split() ?? true);
+    if (doubleBlocked) caption("Not enough loose chips in the rack to double — staged slots don't count.");
+    if (splitBlocked) caption("Not enough loose chips in the rack to split — staged slots don't count.");
     this.controls.setMode("play", {
-      double: view.canDouble && (this.funds?.double() ?? true),
-      split: view.canSplit && (this.funds?.split() ?? true),
+      double: view.canDouble && !doubleBlocked,
+      split: view.canSplit && !splitBlocked,
       surrender: view.canSurrender,
       rescue: view.canRescue,
     });
     return new Promise((resolve) => {
       this.resolvePlay = resolve;
     });
+  }
+
+  /** Re-read the funds gate while a prompt is open — racking staged chips wakes the buttons live. */
+  refreshMode(): void {
+    if (this.playView) {
+      const view = this.playView;
+      const doubleBlocked = view.canDouble && !(this.funds?.double() ?? true);
+      const splitBlocked = view.canSplit && !(this.funds?.split() ?? true);
+      this.controls.setMode("play", {
+        double: view.canDouble && !doubleBlocked,
+        split: view.canSplit && !splitBlocked,
+        surrender: view.canSurrender,
+        rescue: view.canRescue,
+      });
+    } else if (this.insuranceView) {
+      this.controls.setMode("insurance", {
+        evenMoney: isNatural(this.insuranceView.playerCards),
+        afford: this.funds?.insurance() ?? true,
+      });
+    }
   }
 
   /** Stop listening (teardown). */
@@ -85,6 +109,7 @@ export class HumanStrategy implements Strategy {
       const resolve = this.resolveInsurance;
       this.resolveInsurance = undefined;
       const view = this.insuranceView;
+      this.insuranceView = undefined; // the prompt closed — refreshMode sleeps until the next one
       if (view) this.adjudicate?.insurance(view, c.take ?? false);
       resolve(c.take ?? false);
       return;
@@ -95,6 +120,7 @@ export class HumanStrategy implements Strategy {
         const resolve = this.resolvePlay;
         this.resolvePlay = undefined;
         const view = this.playView;
+        this.playView = undefined; // the prompt closed — refreshMode sleeps until the next one
         if (view) this.adjudicate?.play(view, action);
         resolve(action);
       }

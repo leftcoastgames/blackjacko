@@ -4,7 +4,8 @@
  * citation. DOM tables over the same core charts the sims and the referee read.
  */
 import type { Ruleset } from "../../core/rules.ts";
-import { chartFor } from "../../core/strategy/basic.ts";
+import type { TableLayout } from "../../layout/table.ts";
+import { chartFor, surrenderTableFor } from "../../core/strategy/basic.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor } from "../../core/strategy/i18.ts";
 
 /** The cell code's display ink — the book reads at a glance, not by squinting. */
@@ -17,18 +18,19 @@ const CODE_INK: Record<string, string> = {
   R: "#e05a5a",
 };
 
-/** The Book handle: toggle from the bus, destroy on teardown. */
+/** The Book handle: toggle from the bus, position from the solve, destroy on teardown. */
 export interface BookHandle {
   toggle(): void;
+  layout(l: TableLayout): void;
   destroy(): void;
 }
 
 /** The panel's one stylesheet, injected once. */
 const BOOK_CSS = `
-#bj-book { position: fixed; left: 8px; bottom: 8px; z-index: 80; width: min(560px, 94vw); max-height: 78vh;
-  overflow-y: auto; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
+#bj-book { position: fixed; z-index: 80; overflow: auto; box-sizing: border-box; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
   border-radius: 8px; font: 12px/1.45 monospace; padding: 10px 14px 14px; display: none; }
 #bj-book[data-open="true"] { display: block; }
+#bj-book .cols { display: grid; grid-template-columns: min-content min-content; justify-content: space-between; gap: 0 26px; align-items: start; }
 #bj-book h2 { font: 700 13px monospace; margin: 0 0 6px; color: #8fd8b0; letter-spacing: 0.05em; }
 #bj-book h3 { font: 700 11px monospace; margin: 12px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
 #bj-book table { border-collapse: collapse; margin: 4px 0; }
@@ -43,7 +45,9 @@ const BOOK_CSS = `
 
 /** Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus. */
 export function mountBook(ruleset: Ruleset): BookHandle {
-  if (document.getElementById("bj-book")) return { toggle: () => undefined, destroy: () => undefined };
+  if (document.getElementById("bj-book")) {
+    return { toggle: () => undefined, layout: () => undefined, destroy: () => undefined };
+  }
   const style = document.createElement("style");
   style.id = "bj-book-style";
   style.textContent = BOOK_CSS;
@@ -66,11 +70,19 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     if (ev.key === "Escape" && panel.dataset.open === "true") toggle();
   };
   window.addEventListener("keydown", onKey);
+  const layout = (l: TableLayout): void => {
+    const s = l.safe; // the felt — the panel's edges are the felt's edges, exactly (ruled 2026-10-28)
+    panel.style.left = `${s.x}px`;
+    panel.style.width = `${s.w}px`;
+    panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
+    panel.style.maxHeight = `${s.h}px`;
+  };
   const toggle = (): void => {
     panel.dataset.open = panel.dataset.open === "true" ? "false" : "true";
   };
   return {
     toggle,
+    layout,
     destroy: () => {
       window.removeEventListener("keydown", onKey);
       panel.remove();
@@ -82,21 +94,27 @@ export function mountBook(ruleset: Ruleset): BookHandle {
 /** The upcard column heads: 2..9, 10, A. */
 const UP_HEADS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"];
 
-/** Build the panel's body: the chart, the surrender overlay, the I18, the Fab 4, the citation. */
+/** Build the panel's body: charts on the left, the count tables and citation on the right. */
 function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const dealer = ruleset.s17 ? "S17" : "H17";
   const title = document.createElement("h2");
   title.textContent = `BASIC STRATEGY — ${ruleset.decks} DECK · ${dealer} · DAS ${ruleset.das ? "ON" : "OFF"} · LS ${ruleset.surrender ? "ON" : "OFF"}`;
   panel.appendChild(title);
 
+  const cols = document.createElement("div");
+  cols.className = "cols";
+  const left = document.createElement("div");
+  const right = document.createElement("div");
+  cols.append(left, right);
+  panel.appendChild(cols);
+
   const chart = chartFor(ruleset.decks, ruleset.s17, ruleset.das);
-  const section = (t: string): HTMLElement => {
+  const section = (target: HTMLElement, t: string): void => {
     const h = document.createElement("h3");
     h.textContent = t;
-    panel.appendChild(h);
-    return h;
+    target.appendChild(h);
   };
-  const chartTable = (rows: [string, string[]][]): void => {
+  const chartTable = (target: HTMLElement, rows: [string, string[]][]): void => {
     const table = document.createElement("table");
     const head = table.insertRow();
     head.appendChild(document.createElement("th"));
@@ -116,25 +134,36 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
         td.style.color = CODE_INK[code] ?? "#e8f5ee";
       }
     }
-    panel.appendChild(table);
+    target.appendChild(table);
   };
-  section("HARD TOTALS");
-  chartTable(Object.entries(chart.hard).map(([k, v]) => [k, v as string[]]));
-  section("SOFT TOTALS");
-  chartTable(Object.entries(chart.soft).map(([k, v]) => [`A,${Number(k) - 11}`, v as string[]]));
-  section("PAIRS");
-  chartTable(Object.entries(chart.pairs).map(([k, v]) => [Number(k) === 11 ? "A,A" : `${k},${k}`, v as string[]]));
+  section(left, "HARD TOTALS");
+  chartTable(left, Object.entries(chart.hard).map(([k, v]) => [k, v as string[]]));
+  section(left, "SOFT TOTALS");
+  chartTable(left, Object.entries(chart.soft).map(([k, v]) => [`A,${Number(k) - 11}`, v as string[]]));
+  section(left, "PAIRS");
+  chartTable(left, Object.entries(chart.pairs).map(([k, v]) => [Number(k) === 11 ? "A,A" : `${k},${k}`, v as string[]]));
 
   const legend = document.createElement("p");
   legend.className = "legend";
   legend.textContent = "H hit · S stand · D double · Ds double (else stand) · P split";
-  panel.appendChild(legend);
+  right.appendChild(legend);
 
   if (ruleset.surrender) {
-    section("LATE SURRENDER (basic)");
+    section(right, "LATE SURRENDER (basic)");
+    const overlay = surrenderTableFor(ruleset.s17, ruleset.das, ruleset.decks);
+    const upName = (up: number): string => (up === 11 ? "A" : String(up));
+    const parts: string[] = [];
+    for (const key of overlay.hands) {
+      const [total, up] = key.split("|");
+      parts.push(`${total} v ${upName(Number(up))}`);
+    }
+    for (const key of overlay.pairs) {
+      const [face, up] = key.split("|");
+      parts.push(`${face},${face} v ${upName(Number(up))}`);
+    }
     const surr = document.createElement("p");
-    surr.textContent = "Surrender 16 v 9/10/A · 15 v 10" + (ruleset.s17 ? "" : " · 15 v A · 17 v A · 8,8 v A");
-    panel.appendChild(surr);
+    surr.textContent = `Surrender ${parts.join(" · ")}`;
+    right.appendChild(surr);
   }
 
   const s17 = ruleset.s17;
@@ -142,7 +171,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
     const n = idxFor(e, s17);
     return n > 0 ? `+${n}` : `${n}`;
   };
-  section("ILLUSTRIOUS 18 — STAND/DOUBLE/SPLIT AT OR ABOVE THE INDEX, ELSE HIT");
+  section(right, "ILLUSTRIOUS 18 — STAND/DOUBLE/SPLIT AT OR ABOVE THE INDEX, ELSE HIT");
   const i18Table = document.createElement("table");
   const i18Head = i18Table.insertRow();
   for (const h of ["#", "PLAY", "INDEX"]) {
@@ -156,9 +185,9 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
     row.insertCell().textContent = e.label;
     row.insertCell().textContent = e.kind === "insurance" ? "≥ +3" : idx(e);
   });
-  panel.appendChild(i18Table);
+  right.appendChild(i18Table);
 
-  section("FAB 4 — SURRENDER AT OR ABOVE THE INDEX");
+  section(right, "FAB 4 — SURRENDER AT OR ABOVE THE INDEX");
   const f4Table = document.createElement("table");
   const f4Head = f4Table.insertRow();
   for (const h of ["#", "PLAY", "INDEX"]) {
@@ -172,11 +201,11 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
     row.insertCell().textContent = e.label;
     row.insertCell().textContent = idx(e);
   });
-  panel.appendChild(f4Table);
+  right.appendChild(f4Table);
 
   const cite = document.createElement("p");
   cite.className = "cite";
   cite.textContent =
     "Illustrious 18 & Fab 4 — Don Schlesinger, Blackjack Attack (reproduced via Wizard of Odds). Charts encoded from the Wizard of Odds basic-strategy pages.";
-  panel.appendChild(cite);
+  right.appendChild(cite);
 }

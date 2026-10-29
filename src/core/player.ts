@@ -170,7 +170,7 @@ export class SimPlayer implements Strategy {
 
     // --- unconditional late-surrender overlay ---
     if (v.canSurrender && v.cardCount === 2 && !v.fromSplit) {
-      const tbl = surrenderTableFor(s17);
+      const tbl = surrenderTableFor(s17, v.ruleset.das, v.ruleset.decks);
       const pairKey = `${pairValue}|${v.up}`;
       const handKey = `${v.total}|${v.up}`;
       if ((isPairHand && tbl.pairs.has(pairKey)) || (!isPairHand && !v.soft && tbl.hands.has(handKey))) {

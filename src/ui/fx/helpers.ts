@@ -5,8 +5,8 @@
  */
 import Phaser from "phaser";
 import type { FxContext, FxEvent } from "./types.ts";
-import { image, particles, text } from "../kit.ts";
-import { glowTexture, ringTexture, whiteTexture } from "./textures.ts";
+import { image, destroy, particles, text } from "../kit.ts";
+import { glowTexture, ringTexture, starTexture, whiteTexture } from "./textures.ts";
 import { cardSprite } from "../cardart.ts";
 import type { LineOutcome } from "../../core/resolver.ts";
 
@@ -162,6 +162,33 @@ export function floatText(ctx: FxContext, x: number, y: number, word: string, co
     ease: dy < 0 ? "Cubic.easeOut" : "Quad.easeIn",
     onComplete: () => ctx.reap(t, id, 0),
   });
+}
+
+/** A pair of golden stars firing up-left and up-right in little gravity arcs — the 21 celebration. */
+export function starArcPair(ctx: FxContext, x: number, y: number, ms = 950): void {
+  const m = ctx.layout().metrics;
+  const key = starTexture(ctx.scene);
+  for (const dir of [-1, 1]) {
+    const id = fxId("star");
+    const t = image(ctx.scene, key, x, y, { id, sr: "Effect: a golden star arcs away." });
+    t.setTint(0xffd700); // the bakery's star is white — the celebration tints it gold
+    t.setDepth(ctx.layer + 40);
+    t.setScale(0.3);
+    t.setAlpha(0.95);
+    const apex = y - (1.6 + Math.random() * 0.5) * m.cardH;
+    const drift = dir * (1.5 + Math.random() * 0.5) * m.cardW;
+    ctx.scene.tweens.add({ targets: t, scale: 1, duration: 90, ease: "Quad.easeOut" });
+    ctx.scene.tweens.add({ targets: t, x: x + drift, duration: ms, ease: "Sine.easeOut" });
+    ctx.scene.tweens.add({ targets: t, y: apex, duration: ms / 2, ease: "Quad.easeOut", yoyo: true });
+    ctx.scene.tweens.add({ targets: t, angle: dir * (360 + Math.random() * 180), duration: ms });
+    ctx.scene.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: ms * 0.7,
+      duration: ms * 0.3,
+      onComplete: () => destroy(ctx.scene, t, id),
+    });
+  }
 }
 
 /** One particle explosion at a point; the emitter destroys itself after. */

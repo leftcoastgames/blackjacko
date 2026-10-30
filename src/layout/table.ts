@@ -77,7 +77,7 @@ export interface TableLayout {
   chipTray: Rect;
   /** centered on the border between the player band and the control panel */
   captionPoint: Point;
-  /** the chip column's floor, centered — the bankroll readout's home */
+  /** the chip column's floor at the felt border — the bankroll readout grows inward from it */
   bankrollPoint: Point;
   /** the pit's floor, centered — the table min/max readout's home */
   stakesPoint: Point;
@@ -246,7 +246,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     controls,
     chipTray,
     captionPoint: { x: safe.x + safe.w / 2, y: b4Y },
-    bankrollPoint: { x: chipTray.x + chipTray.w / 2, y: chipTray.y + chipTray.h },
+    bankrollPoint: { x: axisFlip ? safe.x + 4 : safe.x + safe.w - 4, y: chipTray.y + chipTray.h },
     stakesPoint: { x: pit.x + pit.w / 2, y: pit.y + pit.h },
     rulesPoint: { x: deckExtra.x + deckExtra.w / 2, y: deckExtra.y + deckExtra.h },
     metrics,

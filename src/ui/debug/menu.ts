@@ -8,7 +8,7 @@ import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
 import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose } from "../domshell.ts";
-import type { TableConfig } from "../../ui/table/table.ts";
+import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
 
 /** The menu's dependencies: the two directors it drives, plus the live table when the felt is mounted. */
@@ -69,6 +69,8 @@ const MENU_CSS = `
 #bjfx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
 #bjfx-acc .row, #bjfx-table .row { display: flex; align-items: center; gap: 10px; }
 #bjfx-acc .row label, #bjfx-table .row label { flex: 0 0 auto; cursor: pointer; }
+#bjfx-game { display: flex; gap: 6px; }
+#bjfx-sp21-note { color: #9fb8a8; font-size: 11px; margin-top: -8px; }
 #bjfx-acc .row input[type="range"], #bjfx-table .row input[type="range"] { flex: 1 1 auto; }
 #bjfx-table .row input[type="number"] { width: 72px; }
 #bjfx-fx { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -557,13 +559,39 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
     return r;
   };
 
-  const game = document.createElement("input");
-  game.type = "checkbox";
-  game.id = "bjfx-sp21";
-  game.checked = cfg.game === "sp21";
-  game.setAttribute("aria-label", "Deal Spanish 21 at the next shoe");
-  game.addEventListener("change", () => api.set({ ...cfg, game: game.checked ? "sp21" : "bj" }));
-  row("Spanish 21 (next shoe)", game, "bjfx-sp21");
+  // the game selector: a two-button control — the rule rows show only for the selected game
+  const gameRow = document.createElement("div");
+  gameRow.className = "row";
+  const gameLabel = document.createElement("label");
+  gameLabel.textContent = "Game";
+  const seg = document.createElement("div");
+  seg.id = "bjfx-game";
+  const buttons: { kind: GameKind; b: HTMLButtonElement }[] = [];
+  for (const [kind, label] of [
+    ["bj", "Blackjack"],
+    ["sp21", "Spanish 21"],
+  ] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bjfx-tab";
+    b.textContent = label;
+    b.setAttribute("aria-label", `${label} at the next shoe`);
+    b.addEventListener("click", () => {
+      if (api.get().game === kind) return;
+      api.set({ ...api.get(), game: kind });
+      syncGame();
+    });
+    seg.appendChild(b);
+    buttons.push({ kind, b });
+  }
+  gameRow.append(gameLabel, seg);
+  list.appendChild(gameRow);
+
+  const sp21Note = document.createElement("div");
+  sp21Note.id = "bjfx-sp21-note";
+  sp21Note.textContent =
+    "Spanish 21 deals by its fixed law: DAS, RSA, late surrender, double-down rescue, double on any count, player 21 always wins, Monkey count.";
+  list.appendChild(sp21Note);
 
   const decks = document.createElement("select");
   decks.id = "bjfx-decks";
@@ -575,7 +603,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
     decks.appendChild(o);
   }
   decks.value = String(cfg.decks);
-  decks.addEventListener("change", () => api.set({ ...cfg, decks: Number(decks.value) as TableConfig["decks"] }));
+  decks.addEventListener("change", () => api.set({ ...api.get(), decks: Number(decks.value) as TableConfig["decks"] }));
   row("Decks (next shoe)", decks, "bjfx-decks");
 
   const s17 = document.createElement("input");
@@ -583,7 +611,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   s17.id = "bjfx-s17";
   s17.checked = cfg.s17;
   s17.setAttribute("aria-label", "Dealer stands on soft 17 — applies at the next shoe");
-  s17.addEventListener("change", () => api.set({ ...cfg, s17: s17.checked }));
+  s17.addEventListener("change", () => api.set({ ...api.get(), s17: s17.checked }));
   row("Dealer stands on soft 17", s17, "bjfx-s17");
 
   const das = document.createElement("input");
@@ -591,24 +619,24 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   das.id = "bjfx-das";
   das.checked = cfg.das;
   das.setAttribute("aria-label", "Double after split — applies at the next shoe");
-  das.addEventListener("change", () => api.set({ ...cfg, das: das.checked }));
-  row("Double after split", das, "bjfx-das");
+  das.addEventListener("change", () => api.set({ ...api.get(), das: das.checked }));
+  const dasRow = row("Double after split", das, "bjfx-das");
 
   const rsa = document.createElement("input");
   rsa.type = "checkbox";
   rsa.id = "bjfx-rsa";
   rsa.checked = cfg.rsa;
   rsa.setAttribute("aria-label", "Resplit aces — applies at the next shoe");
-  rsa.addEventListener("change", () => api.set({ ...cfg, rsa: rsa.checked }));
-  row("Resplit aces", rsa, "bjfx-rsa");
+  rsa.addEventListener("change", () => api.set({ ...api.get(), rsa: rsa.checked }));
+  const rsaRow = row("Resplit aces", rsa, "bjfx-rsa");
 
   const ls = document.createElement("input");
   ls.type = "checkbox";
   ls.id = "bjfx-ls";
   ls.checked = cfg.surrender;
   ls.setAttribute("aria-label", "Late surrender — applies at the next shoe");
-  ls.addEventListener("change", () => api.set({ ...cfg, surrender: ls.checked }));
-  row("Late surrender", ls, "bjfx-ls");
+  ls.addEventListener("change", () => api.set({ ...api.get(), surrender: ls.checked }));
+  const lsRow = row("Late surrender", ls, "bjfx-ls");
 
   const pen = document.createElement("input");
   pen.type = "range";
@@ -618,7 +646,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   pen.step = "5";
   pen.value = String(Math.round(cfg.pen * 100));
   pen.setAttribute("aria-label", "Penetration percent — applies at the next shoe");
-  pen.addEventListener("input", () => api.set({ ...cfg, pen: Number(pen.value) / 100 }));
+  pen.addEventListener("input", () => api.set({ ...api.get(), pen: Number(pen.value) / 100 }));
   row("Penetration % (next shoe)", pen, "bjfx-pen");
 
   const min = document.createElement("input");
@@ -627,7 +655,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   min.min = "1";
   min.value = String(cfg.min);
   min.setAttribute("aria-label", "Table minimum bet");
-  min.addEventListener("change", () => api.set({ ...cfg, min: Math.max(1, Number(min.value) || cfg.min) }));
+  min.addEventListener("change", () => api.set({ ...api.get(), min: Math.max(1, Number(min.value) || cfg.min) }));
   row("Table minimum", min, "bjfx-min");
 
   const max = document.createElement("input");
@@ -636,6 +664,17 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   max.min = "1";
   max.value = String(cfg.max);
   max.setAttribute("aria-label", "Table maximum bet");
-  max.addEventListener("change", () => api.set({ ...cfg, max: Math.max(cfg.min, Number(max.value) || cfg.max) }));
+  max.addEventListener("change", () => api.set({ ...api.get(), max: Math.max(cfg.min, Number(max.value) || cfg.max) }));
   row("Table maximum", max, "bjfx-max");
+
+  // the game law: the fixed-rule rows live only under Blackjack — Spanish 21's rules never vary
+  const bjRows = [dasRow, rsaRow, lsRow];
+  const syncGame = (): void => {
+    const g = api.get().game;
+    summary.textContent = `Now dealing: ${describeTable(api.get())}.`;
+    for (const { kind, b } of buttons) b.dataset.active = kind === g ? "true" : "false";
+    for (const r of bjRows) r.style.display = g === "bj" ? "flex" : "none";
+    sp21Note.style.display = g === "sp21" ? "block" : "none";
+  };
+  syncGame();
 }

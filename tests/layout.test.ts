@@ -120,7 +120,8 @@ describe("layout: the ratio sweep", () => {
           // the solver's points
           expect(l.captionPoint.x, where).toBeCloseTo(l.safe.x + l.safe.w / 2);
           expect(l.captionPoint.y, where).toBeCloseTo(l.safe.y + bandH * 4);
-          expect(l.bankrollPoint.x, where).toBeCloseTo(l.chipTray.x + l.chipTray.w / 2);
+          // the bankroll anchors at the felt border on the chip column's side, growing inward
+          expect(l.bankrollPoint.x, where).toBeCloseTo(axisFlip ? l.safe.x + 4 : l.safe.x + l.safe.w - 4);
           expect(l.bankrollPoint.y, where).toBeCloseTo(l.chipTray.y + l.chipTray.h);
           expect(l.stakesPoint.x, where).toBeCloseTo(l.pit.x + l.pit.w / 2);
           expect(l.stakesPoint.y, where).toBeCloseTo(l.pit.y + l.pit.h);

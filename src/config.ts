@@ -60,6 +60,8 @@ export const CARD_STACK = {
   group: 4,
   maxDeck: 104,
   maxShoe: 416,
+  /** shoe-style handling begins past three decks (ruled 2026-10-29): a row in the pit, not a deck under the shoe */
+  shoeMinDecks: 4,
   /** the visual pen — matches the felt ruleset's pen (Tony's: 0.75) */
   pen: 0.75,
 } as const;
@@ -119,6 +121,8 @@ export const ANIM = {
   flash: 450,
   /** the waterfall shuffle (E15): cycles of cascade + strip-out chunks — orthogonal everywhere but the fall */
   shuffle: { cycles: 2, pulls: 5, chunkMin: 5, chunkMax: 20, fall: 260, stagger: 14, pull: 50, fan: 120 },
+  /** the shoe-table ceremony (ruled 2026-10-29): the shuffler presents the shoe — rise, park, discards in, to the cut column */
+  asm: { rise: 620, shift: 420, in: 420, toCenter: 520 },
   cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 

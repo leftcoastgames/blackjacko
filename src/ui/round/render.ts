@@ -6,14 +6,14 @@
 import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { Action } from "../../core/strategy/view.ts";
-import { dealerPitch, type TableLayout } from "../../layout/table.ts";
+import { dealerPitch, type Rect, type TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { formatMoney } from "../chips/defs.ts";
 import { AnimRunner, curveTo, delay, flash, flip, place, resize } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
-import { deckStack, hiddenSprites, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, interactive, text } from "../kit.ts";
+import { deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
+import { cutCard, destroy, interactive, rect, text } from "../kit.ts";
 import { caption, registerObject } from "../domshell.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -50,6 +50,8 @@ export class TableRenderer implements RenderPort {
   private dealerHits: Phaser.GameObjects.Image[] = [];
   private stack?: StackHandle;
   private dealt = 0;
+  /** the table's deck count — deck-stack vs shoe-row derives from it (ruled 2026-10-29) */
+  private decks = 1;
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
   /** the rack-sort tap — the feltscene bridges it to the chip board */
@@ -73,6 +75,8 @@ export class TableRenderer implements RenderPort {
   private cutActive = false;
   private cutSkipAll = false;
   private cutFloat?: Phaser.GameObjects.Image;
+  /** the shuffler's painted lip, alive only during the shoe ceremony (ruled 2026-10-29) */
+  private asmMachine?: Phaser.GameObjects.Rectangle;
   private cutDebugText?: Phaser.GameObjects.Text;
   private promptSeat?: () => void;
   /** the discard pile: settled cards, face down, count-true (spec E15) */
@@ -141,7 +145,8 @@ export class TableRenderer implements RenderPort {
     // the readout doubles as the rack-sort button — the board answers the tap
     interactive(this.bankrollText);
     this.bankrollText.on("pointerdown", () => this.bankrollCb?.());
-    this.bankrollText.setOrigin(0.5, 1);
+    // anchored at the felt border on the chip column's side — long numbers grow inward, never off the felt
+    this.bankrollText.setOrigin(l.axisFlip ? 0 : 1, 1);
     this.bankrollText.setDepth(100);
     // the standing bet spot's caption: centered in the chip-hugging circle the chip board paints (ruled 2c.1)
     const bc = this.betCircle();
@@ -158,25 +163,44 @@ export class TableRenderer implements RenderPort {
     this.rebuildStack();
   }
 
-  /** The count-true deck stack: rebuilt at any size change, eroded per deal. */
+  /** The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29). */
   private rebuildStack(): void {
     // the escaped cut card survives rebuilds while it waits on the floor (spec E15)
     if (this.stack) for (const s of this.stack.sprites) if (s !== this.cutFloor) s.destroy();
-    const extent = { x: this.layout.shoe.x, y: this.layout.shoe.y, w: this.layout.shoe.w, h: this.layout.shoe.h + this.layout.deckExtra.h };
-    this.stack = deckStack(this.scene, this.deck, extent, {
-      id: "live deck stack",
+    const base = {
       debug: false,
       cell: this.layout.shoe,
       want: { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
       remaining: this.cutAt - this.dealt,
       pen: this.cutAt / this.cards,
       max: this.cards,
-      perCard: CARD_STACK.deckPx,
       back: this.backIdx,
-    });
+    };
+    this.stack = isShoeStyle(this.decks)
+      ? shoeStack(
+          this.scene,
+          this.deck,
+          this.shoeExtent(),
+          { ...base, id: "live shoe stack", perCard: CARD_STACK.shoePx },
+          this.layout.axisFlip ? "right" : "left",
+        )
+      : deckStack(
+          this.scene,
+          this.deck,
+          { x: this.layout.shoe.x, y: this.layout.shoe.y, w: this.layout.shoe.w, h: this.layout.shoe.h + this.layout.deckExtra.h },
+          { ...base, id: "live deck stack", perCard: CARD_STACK.deckPx },
+        );
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
     for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * zStep(this.stack.sprites.length));
     this.applyCutGate(this.dealt); // the gate rides the live dealt count — a rebuild matches the live stack (spec E15)
+  }
+
+  /** The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29). */
+  private shoeExtent(): Rect {
+    const l = this.layout;
+    const x = l.axisFlip ? l.shoe.x : l.pit.x;
+    const right = l.axisFlip ? l.pit.x + l.pit.w : l.shoe.x + l.shoe.w;
+    return { x, y: l.shoe.y, w: right - x, h: l.shoe.h };
   }
 
   /** The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15). */
@@ -286,7 +310,8 @@ export class TableRenderer implements RenderPort {
     }
     if (role === "hole") {
       const to = this.dealerPoint(0);
-      const back = backSprite(this.scene, this.deck, 0, box, { id: "dealer hole", debug: false });
+      // the hole wears the shoe's one back — never the deck's default index (spec E15)
+      const back = backSprite(this.scene, this.deck, this.backIdx, box, { id: "dealer hole", debug: false });
       this.hole = back;
       await place(this.runner, back, from, to, ANIM.place);
       return;
@@ -506,9 +531,10 @@ export class TableRenderer implements RenderPort {
     this.runner.timeScale = v;
   }
 
-  /** The table switched deck sizes: re-derive the cut marker and rebuild the count-true stack. */
-  setCards(n: number): void {
+  /** The table switched deck sizes: re-derive the cut marker, the deck/shoe form, and rebuild the count-true stack. */
+  setCards(n: number, decks: number): void {
     this.cards = n;
+    this.decks = decks;
     this.cutAt = Math.round(CARD_STACK.pen * n);
     this.dealt = 0;
     this.rebuildStack();
@@ -519,10 +545,11 @@ export class TableRenderer implements RenderPort {
     return this.cutFlow(cards);
   }
 
-  /** The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut. */
+  /** The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29). */
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;
     try {
+      if (isShoeStyle(this.decks)) return await this.asmFlow(cards);
       await this.mergeDiscards(); // the discards land behind the undealt pile — one deck again (E15)
       this.retireStack();
       // the floor card goes with the shoe it belonged to — off the table before the ceremony (ruled 2c.10)
@@ -562,8 +589,160 @@ export class TableRenderer implements RenderPort {
       this.dealt = 0;
       this.cutFloor?.destroy(); // the safety net: no exit path leaves the floor card behind (spec E15)
       this.cutFloor = undefined;
+      if (this.asmMachine) destroy(this.scene, this.asmMachine, "asm machine"); // the lip lives only for the ceremony
+      this.asmMachine = undefined;
       this.rebuildStack();
     }
+  }
+
+  /** The shoe-table ceremony (ruled 2026-10-29): the new shoe rises from the shuffler, the discards go in, then the cut. */
+  private async asmFlow(cards: number): Promise<number> {
+    this.announce?.("The shuffler presents a fresh shoe.", { important: true });
+    // the floor card goes with the shoe it belonged to — off the table before the ceremony (ruled 2c.10)
+    this.cutFloor?.destroy();
+    this.cutFloor = undefined;
+    this.backIdx = this.nextBack(); // the new shoe's back appears as it rises from the machine (spec E15)
+    const safe = this.layout.safe;
+    this.asmMachine = rect(this.scene, this.machineRect(), {
+      id: "asm machine",
+      sr: "The automatic shuffler, presenting the new shoe.",
+      color: 0x14100c,
+      alpha: 1,
+    });
+    this.asmMachine.setDepth(6); // the mouth occludes what emerges, under the cut floater and the meta UI
+    const deck = this.spawnAsmShoe(cards);
+    const mouth = this.machineMouth();
+    const parkY = safe.y + safe.h - deck.h / 2 - 8; // risen: the column's bottom edge rests just inside the felt
+    const parkX = Math.min(mouth.x + deck.w * 1.5, safe.x + safe.w - deck.w - 16); // parked clear of the mouth
+    // (1) rise: the whole shoe climbs out of the machine's mouth
+    let s0 = this.runner.skipCount;
+    await Promise.all(
+      deck.sprites.map((sp, i) =>
+        place(this.runner, sp, { x: sp.x, y: sp.y }, { x: mouth.x, y: parkY - i * deck.step }, ANIM.asm.rise),
+      ),
+    );
+    if (this.runner.skipCount > s0 || this.cutSkipAll) this.placeAsm(deck, mouth.x, parkY);
+    // (2) shift right: the shoe parks clear of the mouth
+    s0 = this.runner.skipCount;
+    await Promise.all(
+      deck.sprites.map((sp) => place(this.runner, sp, { x: sp.x, y: sp.y }, { x: parkX, y: sp.y }, ANIM.asm.shift)),
+    );
+    if (this.runner.skipCount > s0 || this.cutSkipAll) this.placeAsm(deck, parkX, parkY);
+    if (this.cutSkipAll) {
+      this.teardownCenterDeck(deck);
+      return this.finishCut(cards);
+    }
+    // (3) the discards and the spent shoe go in — one gulp, gone
+    this.announce?.("The discards go into the shuffler.");
+    s0 = this.runner.skipCount;
+    await this.discardsIn();
+    if (this.runner.skipCount > s0 || this.cutSkipAll) this.discards = [];
+    if (this.cutSkipAll) {
+      this.teardownCenterDeck(deck);
+      return this.finishCut(cards);
+    }
+    // (4) the shoe takes the center — the cut column
+    s0 = this.runner.skipCount;
+    await Promise.all(
+      deck.sprites.map((sp, i) =>
+        place(
+          this.runner,
+          sp,
+          { x: sp.x, y: sp.y },
+          { x: deck.x + deck.w / 2, y: deck.y + deck.h / 2 + (deck.n - 1 - i) * deck.step },
+          ANIM.asm.toCenter,
+        ),
+      ),
+    );
+    if (this.runner.skipCount > s0 || this.cutSkipAll) {
+      this.placeAsm(deck, deck.x + deck.w / 2, deck.y + deck.h / 2 + (deck.n - 1) * deck.step);
+    }
+    if (this.cutSkipAll) {
+      this.teardownCenterDeck(deck);
+      return this.finishCut(cards);
+    }
+    this.announce?.(
+      "Cut the shoe. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.",
+      { important: true },
+    );
+    caption("Cut the shoe.");
+    const at = await this.cutPrompt(deck, cards);
+    if (this.cutSkipAll) {
+      this.teardownCenterDeck(deck);
+      return this.finishCut(cards);
+    }
+    await this.seatCut(deck, at);
+    await this.playCut(deck, at);
+    this.announce?.(`Cut set. ${cards - at} cards before the shuffle.`);
+    return at;
+  }
+
+  /** The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge. */
+  private machineRect(): Rect {
+    const safe = this.layout.safe;
+    const m = this.layout.metrics;
+    const w = m.cardW * 3.5;
+    const h = m.cardH * 0.5;
+    return { x: safe.x + safe.w / 2 - w / 2, y: safe.y + safe.h - h * 0.55, w, h };
+  }
+
+  /** The shuffler's mouth: bottom-center of the felt. */
+  private machineMouth(): { x: number; y: number } {
+    const safe = this.layout.safe;
+    return { x: safe.x + safe.w / 2, y: safe.y + safe.h };
+  }
+
+  /** The new shoe: one sprite per card with the shoe's one back, spawned at the mouth below the screen. */
+  private spawnAsmShoe(n: number): CenterDeck {
+    const g = this.ceremonyGeom(n);
+    const mouth = this.machineMouth();
+    const sprites: Phaser.GameObjects.Image[] = [];
+    for (let i = 0; i < n; i++) {
+      const b = backSprite(this.scene, this.deck, this.backIdx, { x: 0, y: 0, w: g.w, h: g.h }, {
+        id: `asm shoe card ${i + 1} of ${n}`,
+        debug: false,
+      });
+      b.setPosition(mouth.x, mouth.y + g.h + (n - 1 - i) * g.step); // below the screen, shoe order: card 0 at the bottom
+      b.setDepth(-1 - i * zStep(n));
+      sprites.push(b);
+    }
+    registerObject(`asm shoe card 1 of ${n}`, "deck", "The fresh shoe, rising from the shuffler.");
+    return { sprites, x: g.x, y: g.y, w: g.w, h: g.h, step: g.step, n };
+  }
+
+  /** The ceremony column's geometry: true card size, centered, one row per card (spec E15). */
+  private ceremonyGeom(n: number): { x: number; y: number; w: number; h: number; step: number } {
+    const m = this.layout.metrics;
+    const w = m.cardW * CEREMONY.scale;
+    const h = m.cardH * CEREMONY.scale;
+    const step = Math.max(2, (h * CEREMONY.runFrac) / (n - 1));
+    return {
+      x: this.layout.safe.x + (this.layout.safe.w - w) / 2,
+      y: this.layout.safe.y + (this.layout.safe.h - (h + (n - 1) * step)) / 2,
+      w,
+      h,
+      step,
+    };
+  }
+
+  /** Snap the whole ceremony shoe to a column position — the skip path's landing (spec E15). */
+  private placeAsm(deck: CenterDeck, cx: number, y0: number): void {
+    for (const [i, sp] of deck.sprites.entries()) sp.setPosition(cx, y0 - i * deck.step);
+  }
+
+  /** The discards and the spent shoe fly into the machine's mouth, then everything is gone (ruled 2026-10-29). */
+  private async discardsIn(): Promise<void> {
+    const mouth = this.machineMouth();
+    const to = { x: mouth.x, y: mouth.y + 60 };
+    const spent = this.stack?.sprites ?? [];
+    await Promise.all([
+      ...this.discards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.asm.in)),
+      ...spent.map((img) => place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.asm.in)),
+    ]);
+    for (const img of this.discards) img.destroy();
+    for (const img of spent) img.destroy();
+    this.discards = [];
+    this.stack = undefined;
   }
 
   /** The home stack stands down — the ceremony deck owns the table until the rebuild. */
@@ -1004,6 +1183,7 @@ export class TableRenderer implements RenderPort {
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);
     this.countText?.setFontSize(ts);
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
+    this.bankrollText?.setOrigin(this.layout.axisFlip ? 0 : 1, 1);
     this.bankrollText?.setFontSize(ts);
     const bc = this.betCircle();
     this.betSpotText?.setPosition(bc.x, bc.y);

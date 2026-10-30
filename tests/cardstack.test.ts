@@ -12,6 +12,7 @@ import {
   dealtOrder,
   stackPlan,
   hiddenSprites,
+  isShoeStyle,
   zStep,
   dealtFrom,
   fitFootprint,
@@ -194,6 +195,20 @@ describe("fitFootprint — the card-size-first footprint law", () => {
     expect(f.clamped).toBe(true);
     expect(f.box.h).toBeLessThanOrEqual(120);
     expect(f.start + f.box.h / 2 + 140).toBeLessThanOrEqual(120 + 0.01);
+  });
+});
+
+describe("isShoeStyle — the deck/shoe threshold (ruled 2026-10-29)", () => {
+  it("one and two decks stay deck-style", () => {
+    expect(isShoeStyle(1)).toBe(false);
+    expect(isShoeStyle(2)).toBe(false);
+  });
+
+  it("three decks is the deck ceiling; four and up run the row", () => {
+    expect(isShoeStyle(3)).toBe(false);
+    expect(isShoeStyle(4)).toBe(true);
+    expect(isShoeStyle(6)).toBe(true);
+    expect(isShoeStyle(8)).toBe(true);
   });
 });
 

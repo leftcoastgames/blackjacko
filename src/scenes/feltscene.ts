@@ -28,7 +28,7 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
-import { loadTable, rulesetOf, saveTable, describeTable, type TableConfig } from "../ui/table/table.ts";
+import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { Shoe } from "../core/shoe.ts";
 import type { Deck } from "../ui/decks/deck.ts";
@@ -119,7 +119,7 @@ export class FeltScene extends Phaser.Scene {
         this.deck,
         this.layout,
         COREYS.bankroll,
-        ruleset.decks * 52,
+        cardCountOf(this.table),
         (key) => this.controls?.handles(key) ?? false,
         announce,
         deriveStream(seed, CUTSEQ_SALT),
@@ -127,6 +127,7 @@ export class FeltScene extends Phaser.Scene {
         (x: number, y: number) => this.chips?.hitTest(x, y) ?? false,
       );
       this.render.setLayout(this.layout);
+      this.render.setCards(cardCountOf(this.table), this.table.decks); // the deck/shoe form is a boot fact, not a swap fact
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
         this.tweens.timeScale = v;
@@ -338,14 +339,14 @@ export class FeltScene extends Phaser.Scene {
     this.readouts.push({ obj: rules, id: "table rules" });
   }
 
-  /** The live rule tags for the felt's rules readout — derived from the table, never a constant. */
+  /** The live rule tags for the felt's rules readout — derived from the ruleset, never a constant. */
   private tableRuleTags(): string[] {
-    const t = this.table;
-    const tags = [t.s17 ? "S17" : "H17", "Blackjacks Pay 3:2"];
-    if (t.das) tags.push("DAS");
-    if (t.rsa) tags.push("Resplit Aces Allowed");
-    if (t.surrender) tags.push("Late Surrender");
-    tags.push(`Pen ${Math.round(t.pen * 100)}%`);
+    const rs = rulesetOf(this.table);
+    const dealer = `${rs.s17 ? "S17" : "H17"}${rs.rsa ? " • RSA" : " • No RSA"}`;
+    const tags = [dealer, "Blackjacks Pay 3:2"];
+    if (rs.das) tags.push("DAS");
+    if (rs.surrender) tags.push("Late Surrender");
+    tags.push(`Pen ${Math.round(rs.pen * 100)}%`);
     return tags;
   }
 
@@ -355,7 +356,7 @@ export class FeltScene extends Phaser.Scene {
     saveTable(cfg);
     const ruleset = rulesetOf(cfg);
     this.book?.setRuleset(ruleset);
-    this.render?.setCards(ruleset.decks * (ruleset.spanish ? 48 : 52));
+    this.render?.setCards(cardCountOf(cfg), cfg.decks);
     this.refreshReadouts();
     this.driver?.requestTableChange();
     announce(`The table is now ${describeTable(cfg)} — fresh shoe, fresh cut.`, { important: true });

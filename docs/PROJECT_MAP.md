@@ -229,7 +229,7 @@ everything; the driver owns the game, the scene owns the table.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
-  - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the table, never a constant.
+  - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
   - `applyTable(cfg: TableConfig)` — The options tab changed the table: persist, refresh the furniture, and hand the swap to the driver.
   - `refreshReadouts()` — Clear and repaint the felt's standing readouts from the live table.
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
@@ -360,9 +360,9 @@ button, and the Correct!/Incorrect. flash. Felt depth — under cards/chips.
 
 ## src/ui/book/book.ts
 
-The strategy card — the Book button's overlay: the basic-strategy chart for
-the live ruleset, the Illustrious 18 and the Fab 4 in value order, and the
-citation. DOM tables over the same core charts the sims and the referee read.
+The strategy card — the Book button's overlay: the chart for the live
+ruleset (basic or derived Spanish 21), the Illustrious 18 and the Fab 4,
+and the citation. DOM tables over the core charts the sims and referee read.
 
 - `mountBook(ruleset: Ruleset)` — Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus.
 - `buildContent(panel: HTMLDivElement, ruleset: Ruleset)` — Build the panel's body: charts on the left, the count tables and citation on the right.
@@ -395,7 +395,8 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `buildStack(…)` — Build the stack: the full deck drawn once at fixed positions, dealt sprites hidden from the dealt end.
 - `zStep(n: number)` — The stack z-band's per-sprite step: any deck size fits the band above the felt (spec E14).
 - `deckStack(…)` — Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top.
-- `shoeRow(…)` — Create the horizontal shoe row: planted at the window-side edge, running toward the pit, the tail planted.
+- `isShoeStyle(decks: number)` — Shoe-style handling at more than three decks (ruled 2026-10-29): a row in the pit, not a deck under the shoe.
+- `shoeStack(…)` — Create the horizontal shoe stack: planted at the window-side edge, running toward the pit, live erosion and the cut.
 
 ## src/ui/chips/art.ts
 
@@ -942,7 +943,8 @@ engine, and every animation through the skippable runner.
 
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
-  - `rebuildStack()` — The count-true deck stack: rebuilt at any size change, eroded per deal.
+  - `rebuildStack()` — The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29).
+  - `shoeExtent()` — The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29).
   - `applyCutGate(dealt: number)` — The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15).
   - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
@@ -969,9 +971,16 @@ engine, and every animation through the skippable runner.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
   - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
-  - `setCards(n: number)` — The table switched deck sizes: re-derive the cut marker and rebuild the count-true stack.
+  - `setCards(n: number, decks: number)` — The table switched deck sizes: re-derive the cut marker, the deck/shoe form, and rebuild the count-true stack.
   - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.
-  - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): the ceremony deck spawns center-screen, shuffles there, takes the cut.
+  - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29).
+  - `asmFlow(cards: number)` — The shoe-table ceremony (ruled 2026-10-29): the new shoe rises from the shuffler, the discards go in, then the cut.
+  - `machineRect()` — The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge.
+  - `machineMouth()` — The shuffler's mouth: bottom-center of the felt.
+  - `spawnAsmShoe(n: number)` — The new shoe: one sprite per card with the shoe's one back, spawned at the mouth below the screen.
+  - `ceremonyGeom(n: number)` — The ceremony column's geometry: true card size, centered, one row per card (spec E15).
+  - `placeAsm(deck: CenterDeck, cx: number, y0: number)` — Snap the whole ceremony shoe to a column position — the skip path's landing (spec E15).
+  - `discardsIn()` — The discards and the spent shoe fly into the machine's mouth, then everything is gone (ruled 2026-10-29).
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
   - `growToCenter(deck: CenterDeck)` — The entrance: the merged deck glides from the shoe to the center — true card size throughout (spec E15).
@@ -1053,6 +1062,7 @@ and consumed by the felt, the driver, and the options tab.
 - `loadTable()` — Load the persisted table, merged over the defaults; absent or malformed, the defaults stand.
 - `saveTable(cfg: TableConfig)` — Persist the table — applied at the next shoe boundary by the felt.
 - `rulesetOf(cfg: TableConfig)` — Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset.
+- `cardCountOf(cfg: TableConfig)` — The table's true card count — deck count times deck size (52, or 48 Spanish).
 - `describeTable(cfg: TableConfig)` — The marquee line for a table config — the felt's announcement and the tab's summary.
 
 ## src/ui/wood.ts

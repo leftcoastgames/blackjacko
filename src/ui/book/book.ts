@@ -1,11 +1,12 @@
 /**
- * The strategy card — the Book button's overlay: the basic-strategy chart for
- * the live ruleset, the Illustrious 18 and the Fab 4 in value order, and the
- * citation. DOM tables over the same core charts the sims and the referee read.
+ * The strategy card — the Book button's overlay: the chart for the live
+ * ruleset (basic or derived Spanish 21), the Illustrious 18 and the Fab 4,
+ * and the citation. DOM tables over the core charts the sims and referee read.
  */
 import type { Ruleset } from "../../core/rules.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { chartFor, surrenderTableFor } from "../../core/strategy/basic.ts";
+import { sp21ChartFor } from "../../core/strategy/spanish21.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
 import { announce } from "../domshell.ts";
 
@@ -17,6 +18,15 @@ const CODE_INK: Record<string, string> = {
   Ds: "#f2a35b",
   P: "#7fb3f2",
   R: "#e05a5a",
+  "D2": "#f2d06b",
+  "D3": "#f2d06b",
+  "D4": "#f2d06b",
+  "S3": "#7ddb9f",
+  "S4": "#7ddb9f",
+  "S5": "#7ddb9f",
+  "S*": "#7ddb9f",
+  "S3*": "#7ddb9f",
+  "P*": "#7fb3f2",
 };
 
 /** The Book handle: toggle from the bus, position from the solve, destroy on teardown. */
@@ -73,6 +83,10 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   const rebuild = (rs: Ruleset): void => {
     for (const child of Array.from(panel.children)) if (child !== close) child.remove();
     buildContent(panel, rs);
+    panel.setAttribute(
+      "aria-label",
+      rs.spanish ? "Strategy card — Spanish 21 chart" : "Strategy card — basic strategy, Illustrious 18, and Fab 4",
+    );
   };
   document.body.appendChild(panel);
   const onKey = (ev: KeyboardEvent): void => {
@@ -113,8 +127,16 @@ const UP_HEADS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"];
 function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const dealer = ruleset.s17 ? "S17" : "H17";
   const title = document.createElement("h2");
-  title.textContent = `BASIC STRATEGY — ${ruleset.decks} DECK · ${dealer} · DAS ${ruleset.das ? "ON" : "OFF"} · LS ${ruleset.surrender ? "ON" : "OFF"}`;
+  title.textContent = ruleset.spanish
+    ? `SPANISH 21 — DERIVED CHART · ${dealer} · DAS · RSA · LS · RESCUE`
+    : `BASIC STRATEGY — SHOE CHART · ${dealer} · DAS ${ruleset.das ? "ON" : "OFF"} · LS ${ruleset.surrender ? "ON" : "OFF"}`;
   panel.appendChild(title);
+  const note = document.createElement("p");
+  note.className = "cite";
+  note.textContent = ruleset.spanish
+    ? "Charts derived from exact finite-deck EV — no public transcription exists; cells may change with redoubling (P3)."
+    : "One chart at every deck count (ruled 2026-10-29) — only Insurance is deck-counted.";
+  panel.appendChild(note);
 
   const cols = document.createElement("div");
   cols.className = "cols";
@@ -123,7 +145,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   cols.append(left, right);
   panel.appendChild(cols);
 
-  const chart = chartFor(ruleset.s17, ruleset.das);
+  const chart = ruleset.spanish ? sp21ChartFor(ruleset.s17) : chartFor(ruleset.s17, ruleset.das);
   const section = (target: HTMLElement, t: string): void => {
     const h = document.createElement("h3");
     h.textContent = t;
@@ -160,10 +182,12 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
 
   const legend = document.createElement("p");
   legend.className = "legend";
-  legend.textContent = "H hit · S stand · D double · Ds double (else stand) · P split";
+  legend.textContent = ruleset.spanish
+    ? "H hit · S stand · D double · D# double at ≤# cards · S# stand at ≤# cards · S#* stand unless a bonus 21 is live · P split · P* split unsuited only · R surrender (hit at 3+ cards)"
+    : "H hit · S stand · D double · Ds double (else stand) · P split";
   right.appendChild(legend);
 
-  if (ruleset.surrender) {
+  if (ruleset.surrender && !ruleset.spanish) {
     section(right, "LATE SURRENDER (basic)");
     const overlay = surrenderTableFor(ruleset.s17, ruleset.das);
     const upName = (up: number): string => (up === 11 ? "A" : String(up));
@@ -182,6 +206,14 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   }
 
   const s17 = ruleset.s17;
+  if (ruleset.spanish) {
+    const dev = document.createElement("p");
+    dev.className = "cite";
+    dev.textContent =
+      "Illustrious 18 / Fab 4 are Hi-Lo blackjack sets — Spanish 21 count deviations arrive with the Spanish tables (spec E7).";
+    right.appendChild(dev);
+    return;
+  }
   const idx = (e: { idxH17: number; idxS17: number }): string => {
     const n = idxFor(e, s17);
     return n > 0 ? `+${n}` : `${n}`;
@@ -197,7 +229,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   ILLUSTRIOUS_18.forEach((e, i) => {
     const row = i18Table.insertRow();
     row.insertCell().textContent = String(i + 1);
-    row.insertCell().textContent = e.label;
+    row.insertCell().textContent = e.kind === "insurance" ? "Insurance" : e.label;
     row.insertCell().textContent = e.kind === "insurance" ? `≥ +${insuranceIndexFor(ruleset.decks)}` : idx(e);
   });
   right.appendChild(i18Table);

@@ -58,15 +58,21 @@ export function saveTable(cfg: TableConfig): void {
 
 /** Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset. */
 export function rulesetOf(cfg: TableConfig): Ruleset {
-  const overrides = {
+  // the Spanish law is fixed (spec S10): only the shared dials pass through
+  if (cfg.game === "sp21") return spanish21Ruleset({ decks: cfg.decks, s17: cfg.s17, pen: cfg.pen });
+  return blackjackRuleset({
     decks: cfg.decks,
     s17: cfg.s17,
     das: cfg.das,
     rsa: cfg.rsa,
     surrender: cfg.surrender,
     pen: cfg.pen,
-  };
-  return cfg.game === "sp21" ? spanish21Ruleset(overrides) : blackjackRuleset(overrides);
+  });
+}
+
+/** The table's true card count — deck count times deck size (52, or 48 Spanish). */
+export function cardCountOf(cfg: TableConfig): number {
+  return cfg.decks * (cfg.game === "sp21" ? 48 : 52);
 }
 
 /** The marquee line for a table config — the felt's announcement and the tab's summary. */

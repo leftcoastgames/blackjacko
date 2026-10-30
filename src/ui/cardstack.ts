@@ -272,13 +272,36 @@ export function deckStack(
   };
 }
 
-/** Create the horizontal shoe row: planted at the window-side edge, running toward the pit, the tail planted. */
-export function shoeRow(
+/** Shoe-style handling at more than three decks (ruled 2026-10-29): a row in the pit, not a deck under the shoe. */
+export function isShoeStyle(decks: number): boolean {
+  return decks >= CARD_STACK.shoeMinDecks;
+}
+
+/** Create the horizontal shoe stack: planted at the window-side edge, running toward the pit, live erosion and the cut. */
+export function shoeStack(
   scene: Phaser.Scene,
   deck: Deck,
   extent: Rect,
   opts: StackOpts,
   axis: "right" | "left" = "left",
-): Phaser.GameObjects.Image[] {
-  return buildStack(scene, deck, extent, axis, opts.perCard, opts).sprites;
+): StackHandle {
+  const plan = stackPlan(opts.pen, opts.max, CARD_STACK.group);
+  const built = buildStack(scene, deck, extent, axis, opts.perCard, opts);
+  const sprites = built.sprites;
+  return {
+    sprites,
+    setDealt(dealt: number): void {
+      const hidden = hiddenSprites(dealt, CARD_STACK.group);
+      for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder(axis, plan.total, i) >= hidden);
+    },
+    cut(): Phaser.GameObjects.Image | null {
+      return sprites[cutSpriteIdx(axis, plan.total, plan.cut)] ?? null;
+    },
+    cutIdx(): number {
+      return cutSpriteIdx(axis, plan.total, plan.cut);
+    },
+    cutBox(): Rect {
+      return { ...built.fitted };
+    },
+  };
 }

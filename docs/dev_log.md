@@ -1545,3 +1545,53 @@ applyTable/refresh methods and the options Table tab.
 **Next in P1:** the felt's marquee announce on swap is in; remaining polish
 is behavioral (hand-check the Table tab end-to-end on the felt), then P2
 (side bets) on `experimental`.
+
+### Addendum 62 — the seven nits: honest readouts, the shoe row, and the shuffler
+
+**The nit sweep (ruled 2026-10-29, seven items, eight landings).** (1) The
+Book's title no longer claims the live deck count — the header reads SHOE
+CHART with the E19 note ("one chart at every deck count — only Insurance is
+deck-counted"), and the I18 insurance row prints the deck-counted index cell
+it always computed instead of the constant "+3" baked into the core label.
+(2) The bankroll readout anchors at the felt border on the chip column's side
+(`bankrollPoint` re-lawed, mirrored under axisFlip, origin 1/0; the layout
+pin re-based) — long numbers grow inward, never off the felt. (3) The rule
+tags fold RSA into the dealer line — `S17 • RSA` / `H17 • No RSA` — and
+derive from `rulesetOf` now, not the raw config. (4) The dealt hole card wore
+hardcoded back 0 — it wears `backIdx` like every other back; one back per
+shoe, everywhere (found while landing the nit: a real desync, two sprite
+classes disagreeing about the same shoe). (5) The Book learns Spanish 21:
+`sp21ChartFor` renders for a Spanish ruleset with the D#/S#/S#*/P*/R legend
+and the exact-EV provenance note; the Hi-Lo I18/Fab 4 sections are replaced
+by the E7 deferral note; the panel's aria-label follows the game. (6) The
+Table tab's Spanish checkbox is a two-button game selector; DAS/RSA/LS rows
+show only under Blackjack (Sp21's law is fixed, S10), with a fixed-rules
+note; `rulesetOf` clamps Sp21 overrides to `{decks, s17, pen}` so stale
+checkboxes can't corrupt the canonical ruleset. Also fixed in passing: the
+tab's handlers all spread a capture-time config — two staged changes in one
+session silently lost the first; every handler re-reads `api.get()` now.
+
+**Shoe-style handling (the >3-deck ruling).** `isShoeStyle` (≥4 decks) is the
+law; `shoeRow` grew into `shoeStack` — a full handle (erosion, cut sprite,
+cut box) over the same planted-row builder — and `rebuildStack` branches:
+a deck hangs under the shoe cell at 1–2 decks; 6/8 plant a row at the shoe
+cell's window-side edge bleeding into the pit (never the discard; mirrored
+under axisFlip). `setCards(n, decks)` carries the count; the surfaced cut
+card still rests at the deckExtra floor, free real estate in shoe mode.
+Found while wiring: the boot passed `decks * 52` hardcoded — a Spanish boot
+miscounted its own shoe until the first table swap; `cardCountOf` is the one
+home now, called at boot and on swap alike.
+
+**The shuffler (ruled: shoe tables only).** The end-of-shoe ceremony branches
+on the same threshold: 1–2 deck tables keep the waterfall hand-shuffle
+untouched; 6/8-deck tables get the automatic shuffler — a painted lip at the
+felt's bottom-center, the new shoe rises from below it, parks right, the
+discards and the spent shoe fly into the mouth and are gone, the shoe takes
+the ceremony column, and the player cuts exactly as before (same prompt, same
+seat/insert ritual, same D skip law and standard-cut fallback, same
+reconstructFlow path). `ANIM.asm` is the tuning home; every beat announces
+and captions. The machine lip lives only for the ceremony.
+
+**Gate:** `npm run check` green (301 tests; +2 isShoeStyle pins, the
+bankroll pin re-based); docstring audit (65 modules), a11y law, `vite build`
+smoke — all green.

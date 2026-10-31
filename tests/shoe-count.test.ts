@@ -162,6 +162,55 @@ describe('CountEngine', () => {
   });
 });
 
+describe("Shoe.forceTc — the forced opening true count (ruled 2026-10-30)", () => {
+  const rankCounts = (cards: number[]): Map<number, number> => {
+    const m = new Map<number, number>();
+    for (const c of cards) m.set(cardRankIdx(c), (m.get(cardRankIdx(c)) ?? 0) + 1);
+    return m;
+  };
+
+  it("zero is a no-op", () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 6 }), mulberry32(11));
+    shoe.forceTc(0);
+    expect(shoe.total).toBe(312);
+    expect(shoe.count.trueCount()).toBe(0);
+  });
+
+  it("+10 on 6D Hi-Lo removes only low cards and opens at the forced floor", () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 6 }), mulberry32(3));
+    shoe.forceTc(10);
+    expect(shoe.count.trueCount()).toBe(10);
+    expect(shoe.count.cardsSeen()).toBe(312 - shoe.total);
+    const left = rankCounts(shoe.cards);
+    for (let r = 0; r < 13; r++) {
+      const removed = 24 - (left.get(r) ?? 0);
+      if (r >= 1 && r <= 5) expect(removed).toBeGreaterThanOrEqual(0); // the lows may go
+      else expect(removed).toBe(0); // aces, mids, and highs never leave a forced-positive shoe
+    }
+  });
+
+  it("negative Monkey counts remove high cards only — aces carry −2 (ruled 2026-10-30)", () => {
+    const shoe = new Shoe(spanish21Ruleset({ decks: 6 }), mulberry32(5));
+    shoe.forceTc(-10);
+    expect(shoe.count.trueCount()).toBeLessThanOrEqual(-10);
+    const full = rankCounts(buildDeck(6, true)); // a fresh Spanish shoe's rank census
+    const left = rankCounts(shoe.cards);
+    const highs: number[] = [RANK_IDX.ace, RANK_IDX.ten, RANK_IDX.jack, RANK_IDX.queen, RANK_IDX.king];
+    for (let r = 0; r < 13; r++) {
+      const removed = (full.get(r) ?? 0) - (left.get(r) ?? 0);
+      if (highs.includes(r)) expect(removed).toBeGreaterThanOrEqual(0);
+      else expect(removed).toBe(0); // no low card ever leaves a forced-negative shoe
+    }
+  });
+
+  it("the availability cap holds: an extreme target stops when eligible cards run out", () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 1 }), mulberry32(9));
+    shoe.forceTc(24);
+    expect(shoe.count.trueCount()).toBeGreaterThanOrEqual(24);
+    expect(shoe.cards.length).toBeGreaterThan(0);
+  });
+});
+
 describe("the player's cut (spec E15)", () => {
   const r = blackjackRuleset({ decks: 1 });
   const known = (): { shoe: Shoe; order: number[] } => {

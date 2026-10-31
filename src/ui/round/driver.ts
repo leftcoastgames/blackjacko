@@ -9,7 +9,7 @@ import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
-import { countPhrase, phraseFor } from "../announcements.ts";
+import { countPhrase, phraseFor, splitSettlePhrase } from "../announcements.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -99,6 +99,11 @@ const IMPORTANT_EVENTS = new Set([
 /** The wager door: the board answers the deal with a stake, or null to refuse. */
 export type WagerProvider = () => number | null;
 
+/** One queued event with its count snapshot. */
+type QueueItem = { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number };
+/** A queued line-settled event — the coalesced payout run's element. */
+type SettledItem = QueueItem & { e: Extract<RoundEvent, { kind: "line-settled" }> };
+
 /** The felt's state machine: Deal in, one full round through the core, bankroll out. */
 export class RoundDriver {
   private shoe: DriverShoe;
@@ -134,6 +139,8 @@ export class RoundDriver {
       wager?: WagerProvider;
       /** mid-hand shoe exhaustion: the felt's reconstruction ceremony over the rebuilt count */
       onExhaustion?: (live: readonly number[]) => Promise<number>;
+      /** the furniture commit: the felt adopts its staged table the moment the swap lands, before the new shoe is built (ruled 2026-10-29) */
+      onTableApplied?: () => void;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -236,23 +243,38 @@ export class RoundDriver {
   private async runCutCeremony(): Promise<void> {
     this.cutRunning = true;
     this.deps.controls.setMode("cut");
-    if (this.tableDirty) {
-      this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
-      this.ruleset = this.deps.rulesetOf();
-      this.tableDirty = false;
+    try {
+      if (this.tableDirty) {
+        this.deps.onTableApplied?.(); // the staged table commits here — one state, one swap, never mid-round (ruled 2026-10-29)
+        this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
+        this.ruleset = this.deps.rulesetOf();
+        this.tableDirty = false;
+      }
+      const at = await this.deps.port.cutFlow(this.shoe.total);
+      this.shoe.shuffle();
+      this.shoe.cut(at);
+      this.cutAnnounced = false;
+    } finally {
+      // the controls always come back — a failed ceremony degrades to the standing cut, never a bricked table (ruled 2026-10-30)
+      this.cutRunning = false;
+      this.deps.controls.setMode("busy");
     }
-    const at = await this.deps.port.cutFlow(this.shoe.total);
-    this.shoe.shuffle();
-    this.shoe.cut(at);
-    this.cutAnnounced = false;
-    this.cutRunning = false;
-    this.deps.controls.setMode("busy");
   }
 
   /** The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle. */
   requestTableChange(): void {
     this.tableDirty = true;
     if (this.state === "idle") void this.refreshShoe();
+  }
+
+  /** Stage the boot shoe for its opening ceremony — the felt calls once at create (ruled 2026-10-30). */
+  stageTableForBoot(): void {
+    this.tableDirty = true;
+  }
+
+  /** The opening ceremony: the boot shoe becomes official only once it has been cut; resolves with the felt idle. */
+  async runOpening(): Promise<void> {
+    await this.refreshShoe();
   }
 
   /** Idle table refresh: the ceremony stages the new shoe, then the felt sits idle again. */
@@ -263,6 +285,10 @@ export class RoundDriver {
     this.state = "idle";
     this.deps.controls.setMode("idle");
     this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
+    if (this.dealQueued) {
+      this.dealQueued = false; // a Deal pressed during the swap fires the moment it lands
+      void this.startRound();
+    }
   }
 
   /** The event sink: every event phrases itself, paces, and updates the counts. */
@@ -273,7 +299,23 @@ export class RoundDriver {
       while (this.queue.length > 0) {
         const item = this.queue.shift();
         if (!item) break;
-        await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+        if (item.e.kind !== "line-settled") {
+          await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+          continue;
+        }
+        // a run of settlements pays in one beat: the split hands land together, narrated as one line (ruled 2026-10-29)
+        const run: SettledItem[] = [item as SettledItem];
+        for (;;) {
+          const next = this.queue[0];
+          if (!next || next.e.kind !== "line-settled") break;
+          run.push(this.queue.shift() as SettledItem);
+        }
+        if (run.length === 1) {
+          await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+          continue;
+        }
+        this.deps.announce(splitSettlePhrase(run.map((r) => r.e)), { important: true });
+        await Promise.all(run.map((r) => this.deps.port.settleLine(r.e.line, r.e.outcome, r.e.net)));
       }
     } finally {
       this.draining = false;

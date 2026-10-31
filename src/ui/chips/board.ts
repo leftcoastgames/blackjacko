@@ -5,7 +5,7 @@
  */
 import type Phaser from "phaser";
 import { CHIPS } from "../../config.ts";
-import type { TableLayout } from "../../layout/table.ts";
+import { insuranceLineY, type TableLayout } from "../../layout/table.ts";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, image as kitImage, rect, text, circle } from "../kit.ts";
@@ -491,22 +491,17 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The insurance hedge's home: one stack-width to the circle's right. */
+  /** The hedge's home: on the insurance line's curve, above the hand it insures. */
   private insuranceAnchor(): { x: number; y: number } {
-    const a = this.betAnchor(0);
-    const g = this.geom();
-    return { x: a.x + g.r * 2.6, y: a.y };
+    const l = this.deps.layout();
+    const slot = l.lineSlots[0];
+    const x = slot ? slot.x + slot.w / 2 : l.insuranceLine.x + l.insuranceLine.w / 2;
+    return { x, y: insuranceLineY(l.insuranceLine, x) };
   }
 
   /** Every hedge stack standing at the insurance anchor. */
   private insuranceStacks(): ChipStack[] {
     return this.stacks.filter((s) => s.zone === "insurance");
-  }
-
-  /** The double-down duplicate's home: one stack-width to the circle's left. */
-  private doubleAnchor(line: number): { x: number; y: number } {
-    const a = this.betAnchor(line);
-    const g = this.geom();
-    return { x: a.x - g.r * 2.6, y: a.y };
   }
 
   /** The screen's top-center doorway — payouts arrive, losses leave. */
@@ -519,6 +514,8 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The double-click window: a second stack hit nearby inside 400ms is a color-up, not a grab. */
   private lastClick?: { x: number; y: number; t: number };
+  /** doubles per line this round — the wager block's width driver (ruled 2026-10-30) */
+  private lineDoubles = new Map<number, number>();
 
   /** Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets. */
   private tryGrab(px: number, py: number): DragHandle | null {
@@ -788,16 +785,6 @@ export class ChipBoard implements ChipMenuApi {
       return null;
     }
     this.releaseDrag();
-    for (const stack of this.insuranceStacks()) {
-      const chips = stack.takeAll();
-      this.retire(stack);
-      this.absorbChipsIntoTray(chips);
-    }
-    for (const stack of this.winningsStacks()) {
-      const chips = stack.takeAll();
-      this.retire(stack);
-      this.absorbChipsIntoTray(chips);
-    }
     const main = this.betStack(0);
     for (const stack of this.betStacks()) {
       if (stack === main) continue;
@@ -1049,14 +1036,38 @@ export class ChipBoard implements ChipMenuApi {
   /** A round begins: the money locks as the cards start flying. */
   beginRound(): void {
     this.roundLocked = true;
+    this.lineDoubles.clear();
+    for (let line = 0; line < 4; line++) this.consolidateHalves(line); // the half-pairing runs at the next hand's start (ruled 2026-10-30)
+    // the board clears at the next hand's START — the paid money and the split bets hold through the bet door (ruled 2026-10-30)
+    for (const stack of this.insuranceStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    for (const stack of this.winningsStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    const main = this.betStack(0);
+    for (const stack of this.betStacks()) {
+      if (stack === main) continue;
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
   }
 
-  /** The player doubles: the stake duplicates to the circle's left. */
+  /** The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30). */
   onDouble(line: number): void {
     const main = this.betStack(line) ?? this.betStack(0);
     if (!main) return;
-    const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
-    this.buildSideStack(main.value, this.doubleAnchor(line), line);
+    const doubles = (this.lineDoubles.get(line) ?? 0) + 1;
+    this.lineDoubles.set(line, doubles);
+    const added = main.value * 2 ** (doubles - 1);
+    const drafted = this.inv.totalAt(RACK) + 1e-9 < added;
+    this.mintClones(main, added, line);
+    this.layoutWagerBlock(line);
     if (drafted) this.deps.announce("The saved slot funds the double.");
     this.deps.sfx.play("act-double-echo");
   }
@@ -1066,13 +1077,13 @@ export class ChipBoard implements ChipMenuApi {
     const main = this.betStack(0);
     if (!main) return;
     const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
-    this.buildSideStack(main.value, this.betAnchor(line), line);
+    this.buildSideStack(main.value, this.betAnchor(line), line, true);
     if (drafted) this.deps.announce("The saved slot funds the split.");
     this.deps.sfx.play("act-split-zip");
   }
 
-  /** Withdraw a stake and stand it — the funds gate guarantees the rack covers it. */
-  private buildSideStack(stake: number, anchor: { x: number; y: number }, line: number): void {
+  /** Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. */
+  private buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean): void {
     const stack = this.newStack("bet", anchor.x, anchor.y);
     stack.line = line;
     const pulled = this.withdraw(stake);
@@ -1083,9 +1094,108 @@ export class ChipBoard implements ChipMenuApi {
       chip.oy = pos.y - chip.img.y;
     }
     this.syncStack(stack);
-    this.seatBet(stack);
+    if (seat) this.seatBet(stack);
     stack.sync();
     for (const [i, chip] of stack.chips.entries()) void this.absorbChip(stack, chip, i * CHIPS.stagger);
+  }
+
+  /** Mint the double's clones: `added` worth of chips, each stack an exact composition copy of the bet (ruled 2026-10-30). */
+  private mintClones(donor: ChipStack, added: number, line: number): void {
+    const unit = donor.chips.map((c) => c.denom);
+    const chipCount = unit.length;
+    const units = Math.max(1, Math.round(added / sumChips(unit)));
+    const target: number[] = [];
+    for (let i = 0; i < units; i++) target.push(...unit);
+    const combined = this.moneyStacks().flatMap((s) => s.chips.map((c) => c.denom));
+    for (const s of this.slotStacks()) combined.push(...s.chips.map((c) => c.denom));
+    const plan = composeMultiset(target, combined);
+    let chips: Chip[] = [];
+    if (plan) {
+      for (const v of plan.breaks) {
+        const big = this.findSpendable(v);
+        if (big) this.breakSpendable(big); // color up/down: the rack re-mints the bet's exact chips
+      }
+      chips = plan.picks
+        .map((d) => this.pullDenom(d) ?? this.pullSlotDenom(d))
+        .filter((x): x is Chip => Boolean(x));
+    }
+    if (chips.length < target.length) chips = this.withdraw(added) ?? []; // the drained-pool fallback
+    for (let u = 0; u < units; u++) {
+      const stack = this.newStack("bet", 0, 0);
+      stack.line = line;
+      stack.addChips(chips.slice(u * chipCount, (u + 1) * chipCount));
+      this.syncStack(stack);
+      stack.sync();
+      for (const [i, chip] of stack.chips.entries()) void this.absorbChip(stack, chip, i * CHIPS.stagger);
+    }
+  }
+
+  /** The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30). */
+  private layoutWagerBlock(line: number): void {
+    const mains = this.betStacks().filter((s) => s.line === line);
+    if (mains.length === 0) return;
+    const a = this.betAnchor(line);
+    const g = this.geom();
+    const pitch = g.r * 2; // sides touching: one chip diameter between stack centers
+    const rows = mains.length > 2 ? 2 : 1;
+    mains.forEach((s, i) => {
+      s.baseX = a.x - Math.floor(i / rows) * pitch;
+      s.baseY = a.y - (i % rows) * pitch + s.height() / 2; // the midpoint law — the pile's center rides the spot (ruled 2026-10-30)
+      s.sync();
+    });
+  }
+
+  /** The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30). */
+  private layoutPayoutBlock(line: number): void {
+    const mains = this.betStacks().filter((s) => s.line === line);
+    const wins = this.winningsStacks().filter((s) => s.line === line);
+    if (wins.length === 0) return;
+    const a = this.betAnchor(line);
+    const g = this.geom();
+    const pitch = g.r * 2; // sides touching
+    const rows = mains.length > 2 ? 2 : 1;
+    const cols = Math.ceil(Math.max(1, mains.length) / rows);
+    wins.forEach((s, i) => {
+      s.setBase(a.x - (cols + Math.floor(i / rows)) * pitch, a.y - (i % rows) * pitch + s.height() / 2); // the midpoint law
+      s.sync();
+    });
+  }
+
+  /** The payout mirror: one clone of each wager stack beside it — same row, one column further left; value-true chips (ruled 2026-10-30). */
+  private payoutMirror(line: number, mains: ChipStack[], net: number): Promise<void> {
+    const g = this.geom();
+    const pitch = g.r * 2;
+    const a = this.betAnchor(line);
+    const rows = mains.length > 2 ? 2 : 1;
+    const cols = Math.ceil(mains.length / rows);
+    const totalStake = sumChips(mains.flatMap((s) => s.chips.map((c) => c.denom)));
+    const ratio = net / Math.max(1e-9, totalStake);
+    this.deps.sfx.play("payout-cascade");
+    const jobs: Promise<void>[] = [];
+    mains.forEach((s, i) => {
+      const amount = Math.round(s.value * ratio * 2) / 2;
+      if (amount < 0.5) return; // sub-piece winnings are the house's dust
+      const col = cols + Math.floor(i / rows);
+      const row = i % rows;
+      const x = a.x - col * pitch;
+      const y = a.y - row * pitch;
+      const target = breakdown(amount); // value-true: a 3:2 natural pays 1.5× its stack, composed and counted (ruled 2026-10-30)
+      const stack = this.newStack("winnings", x, y);
+      stack.line = line;
+      const top = this.topCenter();
+      for (const [k, denom] of target.entries()) {
+        const chip = this.factory(denom);
+        stack.addChips([chip]);
+        chip.ox = top.x - x;
+        chip.oy = top.y - k * g.band - (y + slotRel(k, g));
+        jobs.push(this.absorbChip(stack, chip, k * CHIPS.stagger));
+        this.deps.scene.time.delayedCall(k * CHIPS.stagger, () => this.deps.sfx.play("chip-place"));
+      }
+      this.syncStack(stack);
+      stack.sync();
+    });
+    this.layoutPayoutBlock(line); // one payout-block law — the mint and every relayout share it (ruled 2026-10-30)
+    return Promise.all(jobs).then(() => undefined); // the half-pairing waits for beginRound — nothing moves after settlement
   }
 
   /** One line settles: payout lands, losses fly, pushes breathe. */
@@ -1105,16 +1215,9 @@ export class ChipBoard implements ChipMenuApi {
       return;
     }
     if (net > 0) {
-      // per-stake payouts at the round's true ratio: a natural pays 1.5× its stake as chips
-      const totalStake = sumChips(mains.flatMap((s) => s.chips.map((c) => c.denom)));
-      const ratio = net / totalStake;
-      for (const s of mains) {
-        const amount = Math.round(s.value * ratio * 2) / 2;
-        if (amount < 0.5) continue; // sub-piece winnings are the house's dust
-        await this.flyInPayoutAt(line, amount);
-      }
-      this.consolidateHalves(line);
-      return;
+      // the payout mirrors the wager block: same stacks, same makeup, block for block (ruled 2026-10-30)
+      // the half-pairing waits for the next hand — nothing moves after settlement (ruled 2026-10-30)
+      return this.payoutMirror(line, mains, net);
     }
     if (net < 0) {
       await Promise.all(mains.map((s) => this.flyOffTop(s)));
@@ -1308,13 +1411,8 @@ export class ChipBoard implements ChipMenuApi {
       const a = this.slotAnchor(stack.slot);
       stack.setBase(a.x, a.y);
     }
-    for (const stack of this.betStacks()) {
-      this.seatBet(stack);
-    }
-    for (const stack of this.winningsStacks()) {
-      const a = this.payoutSlot(stack.line);
-      stack.setBase(a.x, a.y);
-    }
+    for (const line of Array.from(new Set(this.betStacks().map((s) => s.line)))) this.layoutWagerBlock(line); // the block law, not per-stack re-seats
+    for (const line of Array.from(new Set(this.winningsStacks().map((s) => s.line)))) this.layoutPayoutBlock(line); // winnings re-lay where they landed
     for (const stack of this.insuranceStacks()) {
       const a = this.insuranceAnchor();
       stack.setBase(a.x, a.y);

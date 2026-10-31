@@ -3,6 +3,7 @@ import { SimPlayer } from '../src/core/player.ts';
 import { makeView } from './helpers.ts';
 import { makeCard, A, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, Q, K, SPADES, HEARTS, CLUBS, DIAMONDS } from '../src/core/card.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
+import { rulesetOf, COREYS_DEFAULT } from '../src/ui/table/table.ts';
 import type { Ruleset } from '../src/core/rules.ts';
 
 const c = (r: number, s: number): number => makeCard(r, s);
@@ -294,5 +295,85 @@ describe("the one-chart law (ruled 2026-10-29): shoe charts, deck-counted insura
     const six = blackjackRuleset();
     expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 3, rawTc: 3.8, playerCards: [] })).toBe(true);
     expect(F4LAW.insurance({ ruleset: six, upcard: 11, betUnits: 1, tc: 2, rawTc: 2.9, playerCards: [] })).toBe(false);
+  });
+});
+
+describe("the canonical Spanish 21 charts (ruled 2026-10-30)", () => {
+  const RS = spanish21Ruleset({ decks: 6, s17: false, redoubleMax: 3 });
+  const RS_S17 = spanish21Ruleset({ decks: 6, s17: true, redoubleMax: 0 });
+  const basic = new SimPlayer({ play: 'sp21', insurance: 'never', bet: 'flat', baseUnits: 1 });
+  const counted = new SimPlayer({ play: 'sp21-i18', insurance: 'never', bet: 'flat', baseUnits: 1 });
+  const ace = (s: number): number => makeCard(A, s);
+
+  it("soft 18 v 5 doubles through 4 cards and hits at 5 — the ruled nit", () => {
+    expect(basic.play(makeView({ ruleset: RS, cards: [ace(HEARTS), makeCard(SEVEN, SPADES)], up: 5, canDouble: true }))).toBe("D");
+    const five = [ace(SPADES), ace(HEARTS), makeCard(TWO, SPADES), makeCard(TWO, HEARTS), makeCard(TWO, CLUBS)];
+    expect(basic.play(makeView({ ruleset: RS, cards: five, up: 5, canDouble: true }))).toBe("H");
+  });
+
+  it("hard 9 v 6 doubles at up to 3 cards (the S17 D4 cell)", () => {
+    expect(basic.play(makeView({ ruleset: RS_S17, cards: [makeCard(FIVE, SPADES), makeCard(FOUR, HEARTS)], up: 6, canDouble: true }))).toBe("D");
+    expect(basic.play(makeView({ ruleset: RS_S17, cards: [makeCard(TWO, SPADES), makeCard(TWO, HEARTS), makeCard(TWO, CLUBS), makeCard(THREE, DIAMONDS)], up: 6, canDouble: true }))).toBe("H");
+  });
+
+  it("17 v A surrenders at 2 cards and hits after drawing (RH + the Walker post-hit rule)", () => {
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(TEN, SPADES), makeCard(SEVEN, HEARTS)], up: 11, canSurrender: true }))).toBe("R");
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(TEN, SPADES), makeCard(FOUR, HEARTS), makeCard(THREE, CLUBS)], up: 11 }))).toBe("H");
+  });
+
+  it("8,8 vs A surrenders under H17; suited 7-7 vs 7 hits the super-bonus chase instead of splitting", () => {
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(EIGHT, SPADES), makeCard(EIGHT, HEARTS)], up: 11, canSplit: true, canSurrender: true }))).toBe("R");
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(SEVEN, SPADES), makeCard(SEVEN, SPADES)], up: 7, canSplit: true }))).toBe("H");
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(SEVEN, SPADES), makeCard(SEVEN, HEARTS)], up: 7, canSplit: true }))).toBe("P");
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(SEVEN, SPADES), makeCard(SEVEN, HEARTS)], up: 5, canSplit: true }))).toBe("P");
+  });
+
+  it("the I18 tier stands 13 v 3 at its index and leaves the chart below it; the basic tier ignores indices", () => {
+    const cards = [makeCard(SEVEN, SPADES), makeCard(SIX, HEARTS)];
+    expect(counted.play(makeView({ ruleset: RS, cards, up: 3, tc: 5 }))).toBe("S");
+    expect(counted.play(makeView({ ruleset: RS, cards, up: 3, tc: 4 }))).toBe("H");
+    expect(basic.play(makeView({ ruleset: RS, cards, up: 3, tc: 9 }))).toBe("H");
+  });
+
+  it("the I18 double rows keep their legality gate", () => {
+    const ten = [makeCard(SIX, SPADES), makeCard(FOUR, HEARTS)];
+    expect(counted.play(makeView({ ruleset: RS, cards: ten, up: 8, tc: 0, canDouble: true }))).toBe("D");
+    expect(counted.play(makeView({ ruleset: RS, cards: ten, up: 8, tc: 0, canDouble: false }))).toBe("H");
+  });
+
+  it("chart 4: the doubled 12 v 8 redoubles, the doubled 17 v A rescues, no-redouble stands", () => {
+    const twelve = [makeCard(FOUR, SPADES), makeCard(FOUR, HEARTS), makeCard(FOUR, CLUBS)];
+    expect(basic.play(makeView({ ruleset: RS, cards: twelve, up: 8, doubled: true, canRescue: true, canRedouble: true }))).toBe("REDOUBLE");
+    expect(basic.play(makeView({ ruleset: RS, cards: twelve, up: 8, doubled: true, canRescue: true, canRedouble: false }))).toBe("S");
+    expect(basic.play(makeView({ ruleset: RS, cards: [makeCard(TEN, SPADES), makeCard(SEVEN, HEARTS)], up: 11, doubled: true, canRescue: true, canRedouble: true }))).toBe("RESCUE");
+  });
+
+  it("the Spanish toggles pass through separately — LS and double-down rescue are independent rules (ruled 2026-10-30)", () => {
+    const both = rulesetOf({ ...COREYS_DEFAULT, game: "sp21", decks: 6 });
+    expect(both.surrender).toBe(true);
+    expect(both.rescue).toBe(true);
+    const noRescue = rulesetOf({ ...COREYS_DEFAULT, game: "sp21", decks: 6, sp21Rescue: false });
+    expect(noRescue.surrender).toBe(true);
+    expect(noRescue.rescue).toBe(false);
+    const noLs = rulesetOf({ ...COREYS_DEFAULT, game: "sp21", decks: 6, sp21Surrender: false });
+    expect(noLs.surrender).toBe(false);
+    expect(noLs.rescue).toBe(true);
+  });
+
+  it("the Book's chart selection follows the redouble flag — soft A,2 v 3 doubles only with redoubling on", () => {
+    const two = [ace(HEARTS), makeCard(TWO, SPADES)];
+    expect(basic.play(makeView({ ruleset: spanish21Ruleset({ decks: 6, s17: false, redoubleMax: 0 }), cards: two, up: 3, canDouble: true }))).toBe("H");
+    expect(basic.play(makeView({ ruleset: spanish21Ruleset({ decks: 6, s17: false, redoubleMax: 3 }), cards: two, up: 3, canDouble: true }))).toBe("D");
+  });
+
+  it("the composed S17+RD chart is sim-REJECTED — S17+RD plays the plain S17 pre-double chart (oracle FAIL 2026-10-30)", () => {
+    const s17rd = spanish21Ruleset({ decks: 6, s17: true, redoubleMax: 3 });
+    const s17plain = spanish21Ruleset({ decks: 6, s17: true, redoubleMax: 0 });
+    // the oracle: the composite (naive and double-class-only) lost to plain S17 despite +31% more doubles — the RD cells are H17-context plays
+    expect(basic.play(makeView({ ruleset: s17rd, cards: [makeCard(FIVE, SPADES), makeCard(FOUR, HEARTS)], up: 4, canDouble: true }))).toBe("H");
+    expect(basic.play(makeView({ ruleset: s17rd, cards: [ace(SPADES), makeCard(THREE, HEARTS)], up: 3, canDouble: true }))).toBe("H");
+    // and identical to the no-redouble S17 chart in every pre-double spot
+    expect(basic.play(makeView({ ruleset: s17rd, cards: [makeCard(FIVE, SPADES), makeCard(FOUR, HEARTS)], up: 6, canDouble: true }))).toBe("D");
+    expect(basic.play(makeView({ ruleset: s17plain, cards: [makeCard(FIVE, SPADES), makeCard(FOUR, HEARTS)], up: 6, canDouble: true }))).toBe("D");
   });
 });

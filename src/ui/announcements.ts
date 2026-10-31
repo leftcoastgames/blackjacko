@@ -15,6 +15,7 @@ const ACTION_WORDS: Record<Action, string> = {
   P: "split",
   R: "surrender",
   RESCUE: "rescue the doubled hand",
+  REDOUBLE: "redouble",
 };
 const OUTCOME_WORDS: Record<LineOutcome, string> = {
   blackjack: "blackjack",
@@ -31,6 +32,23 @@ const OUTCOME_WORDS: Record<LineOutcome, string> = {
 /** Speak a card byte as words: "ace of spades". */
 export function speakCard(card: number): string {
   return `${RANK_WORDS[card >> 2]} of ${SUIT_WORDS[card & 3]}`;
+}
+
+/** The aggregate split-settlement line — the run's hands pay in one beat and speak as one sentence (ruled 2026-10-29). */
+export function splitSettlePhrase(events: Extract<RoundEvent, { kind: "line-settled" }>[]): string {
+  const won = events.filter((e) => e.net > 0).length;
+  const lost = events.filter((e) => e.net < 0).length;
+  const pushed = events.length - won - lost;
+  const word = (n: number): string => (["zero", "one", "two", "three", "four"] as const)[n] ?? String(n);
+  if (lost === 0 && pushed === 0) {
+    const hands = events.length === 2 ? "both split hands" : `${word(events.length)} split hands`;
+    return `You won ${hands}.`;
+  }
+  if (won === 0 && pushed === 0) return "You lost all your split hands.";
+  let line = `You won ${word(won)} split hand${won === 1 ? "" : "s"}`;
+  if (lost > 0) line += ` and lost ${word(lost)}`;
+  if (pushed > 0) line += `, ${word(pushed)} pushed`;
+  return `${line}.`;
 }
 
 /** Phrase a RoundEvent for speech and captions; never empty for a known kind. */

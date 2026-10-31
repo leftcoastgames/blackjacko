@@ -41,6 +41,18 @@ export function rect(scene: Phaser.Scene, r: Rect, opts: KitRectOptions): Phaser
   return g;
 }
 
+/** Create a described container — grouped children move and rotate as one (the shuffler's rising shoe). */
+export function container(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  opts: { id: string; sr: string; debug?: boolean },
+): Phaser.GameObjects.Container {
+  const c = scene.add.container(x, y);
+  registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
+  return c;
+}
+
 /** Create a described text object: readouts, labels, zone tags. */
 export function text(
   scene: Phaser.Scene,

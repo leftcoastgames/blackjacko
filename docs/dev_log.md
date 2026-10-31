@@ -1595,3 +1595,383 @@ and captions. The machine lip lives only for the ceremony.
 **Gate:** `npm run check` green (301 tests; +2 isShoeStyle pins, the
 bankroll pin re-based); docstring audit (65 modules), a11y law, `vite build`
 smoke — all green.
+
+### Addendum 63 — the canonical SP21: one oracle, redoubling, and the totalizing handoff
+
+**The seven nits, part two (ruled 2026-10-29/30).** (1) **The table handoff
+is totalizing**: the options tab only persists and stages — the driver commits
+the swap at the ceremony (`onTableApplied` fires before the new shoe is
+built), so the Book, the stack, the readouts, the referee's tier, and the
+marquee all adopt the new game in one state transition, never mid-round; a
+Deal pressed during a swap ceremony fires when it lands. (2) **The ceremony
+compresses screen-reactively**: `ceremonyGroup` finds the fewest cards per
+sprite whose column — one full card plus a sliver per additional row — fits
+the felt; 1D decks stay 1:1, 6D/8D compress as far as they must, and the cut
+prompt's arrows/pointer work in card units at the group's granularity.
+(3) **Split settlements pay in one beat**: the pump coalesces contiguous
+line-settled runs into a parallel `Promise.all`, narrated as one line —
+"You won both split hands" / "You won one split hand and lost one" / "You
+lost all your split hands" — with the per-hand effects unchanged.
+(4) **The post-double bar tells the truth**: Hit is disabled in the rescue
+context (it used to show enabled and silently clamp to stand), and illegal
+presses are refused with a caption instead of graded as phantom mistakes.
+
+**The canonical SP21 oracle (ruled: canonical replaces derived everywhere;
+derived is only for the indices).** The human transcribed the four Wizard of
+Odds charts into `docs/spanish21_basic_strategy.md`; the OCR pipeline
+(magick 500% + sharpen → tesseract) validated the symbols but the human's
+transcription is the source of record. `spanish21-woo.ts` encodes all four
+tables — S17, H17, H17-with-redoubling (chart 3), and the post-double
+decision (chart 4) — in the charts' own code grammar (S4/S6/D5, Ps/P$,
+RH, and the 6-7-8/super-bonus chase modifiers, tiered in
+`sp21BonusChase`). The derived charts are deleted; `sp21Decision` plays
+canonical. The Book renders the canonical tables plus the SP21 I18 and Fab 4
+in the exact blackjack `#/PLAY/INDEX` layout, sources cited at the foot.
+The referee follows the table: `SimPlayer.setPlay` flips the felt's judge to
+`sp21-i18` (Walker rows at their Monkey indices) for Spanish and back to
+`i18+fab4` for blackjack.
+
+**Redoubling (ruled: a togglable Spanish rule).** `ruleset.redoubleMax`
+(factory default 3, table toggle in the Spanish lane), `Line.doubles`, the
+`REDOUBLE` action, and the resolver's post-double loop — one card per
+double, the chart-4 decision after each (redouble / rescue / stand; rescue
+forfeits the original stake), busts settling at 2^doubles. The D button's
+third identity is Redouble; the funds gate and the `sp21-redouble` SFX ride
+along; the Book shows the after-doubling table.
+
+**The verification (the ruled protocol).** Anchors are flat basic, no I18,
+against the WoO numbers: H17 no-redouble **-0.667%** (WoO 0.76%, PASS
+Δ+0.093% — the canonical chart beat the derived set's Δ-0.138%), H17 +
+redoubling **-0.553%** (WoO 0.42%, PASS Δ-0.133%), S17 **-0.352%** (WoO
+0.40%, PASS Δ+0.048%). The count tiers: flat basic -0.581% → Monkey betting
++0.483% → Monkey + I18/Fab 4 **+0.549%** — the indices add +0.066% over
+count alone, positive at 1M hands; the definitive separation belongs to the
+deliberate battery. Evidence: `results/sp21-canonical-verdicts.txt`.
+
+**Bugs found and fixed while landing:** the dealt hole card wore hardcoded
+back 0; the boot passed `decks * 52` for Spanish; the menu handlers spread a
+capture-time config (two staged changes lost the first); the rescue-context
+bar enabled Hit on doubled hands; the referee graded the raw pre-clamp
+action; `sp21PostDoubleChart` read the pre-double chart instead of chart 4;
+bare `R` was missing from the canonical cell grammar (8,8 v A under H17).
+
+**Gate:** `npm run check` green (319 tests, 67 modules); `npm run sim` green
+with the new SP21 anchors and count tiers; `vite build` smoke green.
+
+### Addendum 64 — five more nits: the honest cut card, the insurance line, forced counts, the intro, and the redoubling Book
+
+**The shoe row read backwards (nit 1, ruled 2026-10-30).** `cutSpriteIdx` for
+rows placed the cut card `cut − 1` from the plant — the 25% mark for a 75% pen
+— while the deck placed it `total − cut`, 75% down. One law now: every axis
+puts the cut card `total − cut` from the planted end, and every stack sheds
+from its planted end — the mouth the cards fly from (`shoePoint`). The row's
+stub recedes pitward as it deals, exactly like the deck recedes downward. The
+row pins re-based (77-from-plant, shed-from-plant).
+
+**The Book's redoubling variant (the S14 v 3 mystery, ruled).** The Book
+rendered the no-redouble chart while the referee judged the redoubling chart —
+the felt player was graded against a table they were never shown. The Book
+now passes `redoubleMax > 0` to `sp21ChartFor` (chart 3's extra doubles
+render: hard 5–8 v 5/6, 9 v 3, soft A,2–A,6, 10 v 7, 11 v 7…), the title
+grows `· REDOUBLING` when it's on, and the after-doubling tables moved to the
+chart column beside the main tables. The S14 v 3 ding itself was CORRECT:
+chart 3's A,3 v 3 is `D3` — double at ≤2 cards; hard 14 v 3 at TC +4 is the
+displayed I18 row. The display owed the player that chart; now it pays.
+
+**The insurance line (ruled 2026-10-30).** The layout gains
+`insuranceLine` — a band just under the dealer zone across the player's
+width — and retires the per-line insurance spots (one home per number). The
+renderer paints the curved gold bar (the layout's own `insuranceLineY`
+parabola, sampled — chips stand on exactly the drawn curve) with INSURANCE
+along it; the board's `insuranceAnchor` moves the hedge from the bet circle's
+side onto the curve above the insured hand. Kit grew a `graphics` creator for
+the drawn furniture.
+
+**Starting true count (ruled 2026-10-30).** `TableConfig.startTc` (−24…+24,
+slider in the shared lane) and `Shoe.forceTc`: after the shuffle, eligible
+cards leave the shuffled queue deterministically — positive tags (2–6) for
+forced-positive, negative tags (10/J/Q/K at −1, **Monkey aces at −2**) for
+forced-negative — each removal through `knownRemoval` (S12), until the
+opening floored TC matches (availability-capped). `cutIndex` recomputes; the
+felt's makeShoe applies it inside the ceremony commit and re-sizes the
+renderer to the shrunken shoe. Pins: composition class purity both
+directions, the forced floor, the no-op, the availability cap.
+
+**The Spanish 21 intro (ruled 2026-10-30).** Once per session, before the
+first Spanish cut ceremony: the full 52-card deck face-up in a grid, the four
+tens turn red and fall off the bottom, SPANISH 21 in large gold letters, the
+48 collect into a center stack — then the normal ceremony. Every beat rides
+the skippable runner; the flag is a runtime field (page lifetime).
+
+**Verification re-run after the batches:** anchors and count tiers unchanged
+(H17 −0.667% / H17+redouble −0.553% / S17 −0.352%, all PASS; Monkey
++0.483% → +0.549% with the indices). Evidence appended to
+`results/sp21-canonical-verdicts.txt`.
+
+**Gate:** `npm run check` green (324 tests, 67 modules); `npm run sim` green;
+`vite build` smoke green.
+
+### Addendum 65 — immediate SP21 21s, no Spanish insurance, the drawn insurance line, and the double's seat
+
+**The five nits + one (ruled 2026-10-30).** (1) The SP21 intro plays at boot
+too — a direct load into Spanish sees it before the first bet, not only at
+the first shuffle. (2) The insurance line is now **conditional and animated**:
+hidden by default; on the offer it draws itself left-to-right (the layout's
+parabola extended segment-by-segment through the skippable runner) with
+INSURANCE typing in sync; **3× thicker, white, no fill**, letters sized
+inside the bar; after the resolution it fades out — and a declined offer is
+covered by the round-boundary backstop (begin/end round hide and reset).
+(3) **Spanish 21 resolves every player 21 immediately** — naturals pay 3:2
+before insurance would even be asked and before the dealer peek; the
+pre-paid line is guarded against double settlement in both peek branches.
+(4) **Spanish never offers insurance** (`upIsAce && !rules.spanish`) — real
+tables don't have the spot. The two rulings are EV-neutral, confirmed on the
+battery: H17 −0.666% / H17+redouble −0.553% / S17 −0.352%, all PASS; the
+count tiers hold with the indices still beating count-alone (+0.587% vs
++0.496%).
+(5) **The rules readout**: line one is `S17 • RSA • DAS` (with the No-
+variants), and the penetration line is gone. (6) **The double's duplicate
+keeps its seat** — `buildSideStack` re-seated every side stack on its line's
+circle, which buried the double's dup under the main stack; splits still
+seat (their circle is the target), doubles keep the side anchor.
+
+**Gate:** `npm run check` green (326 tests, 67 modules); `npm run sim` green
+(anchors + tiers re-verified); `vite build` smoke green.
+
+### Addendum 66 — six more: the intro on top, the drawn insurance line, immediate SP21 21s, the Spanish ask restored, honest rule tags, the double's seat, and the turning shoe
+
+**The nit sweep (ruled 2026-10-30).** (1) **The intro plays over everything** —
+the grid cards and the SPANISH 21 title ride the 250/260 depth band, above
+chips, meta UI, and FX. (2) **The insurance line is conditional and drawn**:
+hidden by default; on the offer it draws itself left-to-right (the layout's
+parabola sampled through the skippable runner) with INSURANCE typing in sync;
+3× thicker, white, no fill, letters inside the bar; after the resolution it
+fades out — and a declined offer is covered by the round-boundary backstop.
+(3) **Spanish 21 resolves every player 21 immediately** — naturals pay 3:2
+before the insurance question and the peek, guarded against double
+settlement in both peek branches. (4) **The Spanish ask is restored** — the
+2026-10-30 reversal: Spanish tables ask like any table; only a pre-paid 21
+skips it (the settle-first ruling stands). The referee still grades a
+Spanish insurance take as a decline-situation (E4 indices deferred) — the
+ask is the table's, the decline is the book's. (5) **The rules readout**:
+line one is `S17 • RSA • DAS` (No- variants included), the penetration line
+gone. (6) **The double's duplicate keeps its side anchor** — `buildSideStack`
+was re-seating every side stack onto its line's circle, burying the double's
+dup under the main stack.
+
+**The turning shoe (ruled 2026-10-30).** The ASM ceremony's rise now rotates
+the column into the horizontal shoe: the sprites spawn into a kit container
+at the shuffler's mouth, rise while a new `turn` tween (anim.ts, runner-law,
+unit-pinned) carries the wrapper 0→90° — cards and their sitting line rotate
+as one rigid body — then the container bakes its children out to world spots
+and dissolves. The slide-right beat is deleted: the shoe parks directly above
+the mouth, the spent shoe and the discards **exit off the top of the screen**,
+and the shoe takes the center for the cut. `ANIM.asm` loses `shift`, gains
+`turn`.
+
+**The S14 v 3 mystery, closed.** The ding was correct (chart 3's A,3 v 3 is
+`D3` at ≤2 cards); the Book was showing the no-redouble chart. The Book now
+renders the redoubling variant whenever `redoubleMax > 0` — `· REDOUBLING` in
+the title — with a regression pin on soft A,2 v 3 (H without, D with).
+
+**The Spanish ask, re-verified:** the resolver pins cover both directions
+(natural v ace → paid first, no ask; non-natural v ace → asked), and the
+SP21 battery re-ran clean after the resolver change.
+
+**Gate:** `npm run check` green (328 tests, 67 modules); `vite build` smoke
+green.
+
+### Addendum 67 — the staged menu, the anchored block, the held payout, and the value-true mirror
+
+**The nits (ruled 2026-10-30).** (1) The to-center gather **turns the ASM
+sprites upright as they move** — the batch-N bake left them sideways in the
+cut column, which is why the cut card looked wrong among them; the cut card
+was the honest one. (2) **The menu stages; closing applies.** The Table pane
+edits a local draft (the summary flips to "Staged for the next shoe"), and
+`setOpen(false)` fires the commit once — `api.set(draft)` applies the whole
+batch at once: one stage, one ceremony at the shoe boundary. (3) **The
+original bet is the anchor**: `layoutWagerBlock` places mains[0] at the
+circle's center, never moving, with the doubles filling leftward in rows
+(`OO` → `OO/OO` → `OOOO/OOOO`); `payoutMirror` keys off the same anchor —
+the payout block mirrors the wager's rows one column past the leftmost
+stack. (4) **Nothing moves after settlement**: `consolidateHalves` — the
+half-pairing that pulled a chip off a bet the instant the payout landed —
+moved to `beginRound`; the felt holds until the next hand's deal.
+(5) **Payouts are value-true**: the mirror mints `breakdown(amount)` instead
+of cloning the source chips — a 3:2 natural on a $5 bet now lands $7.50
+(composed 5 + 2.5), which is the "blackjack not paying 3:2" nit at root, and
+the "3 stacks of 13.5" nit was its redouble cousin: the board minted every
+redouble dup at the original stake while the resolver wagered the doubled
+amount, so `totalStake` read 30 against a net of 40.
+
+**Bugs found and fixed while landing:** the batch-N bake left the to-center
+column sideways; the menu draft work exposed that `buildPanel` never
+returned the table commit (the wiring is `buildTableSection` → commit
+closure → `buildPanel` return → `setOpen(false)` fires it).
+
+**Gate:** `npm run check` green (328 tests, 67 modules); `vite build` smoke
+green; the SP21 anchors and count tiers re-ran clean after the resolver
+gate change.
+
+## Addendum 68 — 2026-10-30 (later): the S17+RD composition, the tap law, the ASM turn, the hold law, Rescue, the Spanish toggles
+
+**The S17+RD oracle (ruled): compose, then verify — and the verification
+KILLED it.** The composer (`spanish21-woo.ts`) derives the diff between
+WoO's H17±RD charts and stamps the delta onto the S17 base — never
+hand-transcribed. The oracle (`scripts/sp21-s17rd.ts`): three arms (plain
+S17, mismatched H17+RD, composite) on real S17+RD rules, paired chunk
+seeds, 1M hands. **Naive 41-cell composite: FAIL** (−0.222% vs plain S17's
+−0.200%; it dragged along H17-context surrender cells `16vA→RH`,
+`8,8vA→R`, stand-tier variants `S5*→S5'`, and `soft 20 v 10 S6→S`, which
+destroys S17's six-card-bonus play). **Pre-authorized fallback —
+double-class deltas only (26 cells): FAIL again** (−0.231%), and the
+action-count probe proved the plumbing honest: the composite executed
++31% doubles and 5× redoubles and still lost. **Verdict: WoO's RD deltas
+are H17-context plays — doubling into a standing dealer is not worth what
+it is into a hitting one.** Ruling: S17+RD tables play the plain S17
+pre-double chart + chart 4 after doubling; H17+RD keeps canonical chart
+3; `sp21WooChart(true, true)` returns chart 1 (the composer stays
+exported for the oracle's reproducibility). Book title truth: `·
+REDOUBLING` only when the pre-double chart actually varies (H17); the
+S17+RD note records the rejection. Evidence:
+`results/sp21-s17rd-verdicts.txt`. Pins: the composed chart is
+sim-rejected (S17+RD plays chart 1 at 9v4/A,4v3).
+
+**The tap forwards everything (Q1).** `fx/tap.ts` emitted FX for
+`insuranceOffered`, `insuranceSettled`, `peek`, `peekClean`,
+`dealerBlackjack`, `dealerBusted`, `playerTwentyOne`, `insuranceTaken`,
+and `decision` without calling `inner.*` — starving the renderer's own
+beats (the invisible insurance line was this). The tap's docblock law
+("forwards every call untouched") is restored across the board.
+
+**The ASM rotation moved to the fly-home (Q2).** The shoe emerges from
+the shuffler already upright (no turn on the rise; parks vertical above
+the lip), cuts upright at the center, and the 90° turn happens as the cut
+column flies home as one rigid body (`flyAsmHome`: container place+turn,
+bake-out to the horizontal row, `ANIM.asm.home`), where `cutFlow`'s
+finally plants the standing row in the same spot. Skip paths land
+canonically.
+
+**The money holds until the next hand starts (Q4).** `prepareDeal`'s
+three sweeps (insurance, winnings, non-main bets → tray) moved to
+`board.beginRound` — the board now clears at the hand's true start, not
+at the Deal gate; the paid money and the split bets stand through the
+whole bet-door phase. Stacks anchor by the midpoint law everywhere
+(`layoutWagerBlock`, `payoutMirror` re-seat by `height()/2` — the pile's
+center rides the spot, no half-height drift on double/payout).
+
+**Rescue, not Forfeit (Q5).** The rescue-context binding is
+`{ label: "Rescue", key: "R", kind: "rescue" }` (spec id
+`surrender-rescue`); the doubled-hand refusal phrase reads "stand or
+rescue". Pins updated.
+
+**LS and double-down rescue are separate Spanish toggles (Q6).**
+`TableConfig.sp21Surrender` / `sp21Rescue` (both default on, the
+canonical law), separate checkboxes in the menu's Spanish lane,
+`rulesetOf` passing `surrender`/`rescue` through independently; the
+fixed-law note no longer claims them. Pin: all four combinations.
+
+**Gate:** `npm run check` green (330 tests, 67 modules, a11y lint);
+`vite build` smoke green. The oracle verdict file carries the fresh run
+plus the ruling. Nothing committed.
+
+## Addendum 69 — 2026-10-30 (evening): the cut-hang fix, the opening ceremony, the fan-home, the Book cleanup
+
+**The manual-cut hang (root + resilience).** The container-based
+fly-home destroyed its children twice (the container's destroy cascades,
+then the explicit sprite loop) — the rejection bricked the driver and
+Deal never returned. Fix: the fly-home is rebuilt as `fanHome` with **no
+container at all** (see below), and `runCutCeremony` now wraps the whole
+ceremony in try/finally — `cutRunning` clears and the controls return to
+"busy" even when an animation throws; a failed ceremony degrades to the
+standing cut, never a bricked table.
+
+**The rotation re-lawed (Q-nit 3).** `fanHome`: the stack's **offsets**
+tween — vertical → 45° → horizontal — over two runner stages
+(`ANIM.asm.home/2` each, `easeInOutSine`), with every card's own angle
+turning in lockstep (0° → 45° → 90°) and card 0's origin gliding from the
+column's foot to the resting row's pit end. Card i rides
+`origin + (i·step·sinθ, −i·step·cosθ)`. No pivot sweep, no destroy
+cascade; skip snaps canonically; the sprites die detached and
+`cutFlow`'s finally plants the standing row.
+
+**The opening ceremony (ruled).** Boot no longer silently cuts the shoe:
+the felt stages the boot table and runs the ceremony before the first
+bet (`driver.stageTableForBoot()` + `runOpening()` → the existing
+`refreshShoe` path), and the shoe becomes official only once it has been
+cut. The SP21 intro rides `bookPort.cutFlow`'s once-per-session gate, so
+a Spanish boot sees intro → ceremony with no double-play; the direct
+boot-intro call is gone. Ceremony form follows the table (1–2 deck
+waterfall, 6/8 ASM).
+
+**The Book cleanup (ruled).** The provenance notes are gone (the E19
+deck-count note, both redouble-chart notes), the cell grammars render as
+two-column legend tables (symbol | meaning, `legendTable`), and the
+credits collapse to one line per game: Blackjack — "taken directly from
+Don Schlesinger's work"; Spanish 21 — "taken from / derived from
+Katarina Walker's work."
+
+**Gate:** `npm run check` green (330 tests, 67 modules, a11y lint);
+`vite build` smoke green. Nothing committed.
+
+## Addendum 70 — 2026-10-30 (night): the ASM animation refactor, per the sprite law
+
+**The law, restated:** the shoe is a series of sprites; each has a Z
+level and a position, and cards slide between positions. Z changes only
+in `playCut` when the cut halves cross. The first pair of attempts (a
+scaleY mirror; a rigid θ sweep) read wrong — replaced from the top:
+
+**The emergence (one clock, a chase):** two positions per card are
+computed up front — **P1** (the emergence orientation: top-Z card at the
+top of the column, the "looking up at the deck" formation, spawned whole
+below the screen) and **P2** (the flipped orientation: the canonical cut
+column — that plumbing unchanged). One `runner.add`:
+`posᵢ(k) = lerp(spawnᵢ, lerp(P1ᵢ, P2ᵢ, k²), easeInOutSine(k))` — the
+shoe emerges into P1 while the flip lerp (slow, then fast) inverts every
+card's target, landing at the ceremony column. The park beat and the
+to-center beat are deleted; `spentExitTop` runs before the emergence
+(the discards go in, then the shoe comes out). `spawnAsmShoe` now
+spawns loose sprites (no container); `bakeAsmShoe`, `placeAsm`, and
+`machineMouth` are gone.
+
+**The fan (one clock, a moving midpoint):** per card, a row target
+computed **by Z** (top-Z rightmost, deepest leftmost) and a midpoint
+**above the start and left of the target**. One `runner.add`:
+`posᵢ(k) = lerp(Sᵢ, lerp(Mᵢ, Bᵢ, k²), easeInOutSine(k))` — the cards
+launch toward the midpoint, which gives way to the target, curving each
+card into the shoe; angles ride 0→90 in lockstep; depths never move.
+
+**The insurance line (ruled):** the draw is one fast tween (~240 ms,
+twice the old speed), the typewriter is retired — INSURANCE pops in with
+a scale-up and a run of seven gold sparks along its width (`sparkleInsurance`,
+kit-made sprites, skippable) — and the stroke is halved
+(`h × 0.21`, floor 2px) so the felt reads beneath.
+
+**Gate:** `npm run check` green (330 tests, 67 modules, a11y lint —
+one kit-law catch on the spark sprites, fixed via the kit's `image`);
+`vite build` smoke green. Nothing committed.
+
+## Addendum 71 — 2026-10-30 (late): the zero-pop handoff, the block-aware relayout
+
+**The fan lands on the real row (W1).** The fan's hand-computed landing
+(span, pitch, anchor) differed from `buildStack`'s fitted row — the
+standing row's rebuild snapped in one frame later, reading as a
+backwards-then-front flip. Now `asmFlow` builds the true standing row
+**before** the fan (`rebuildStack` + `retireStack` stand-down), and
+`fanHome` flies the ceremony sprites onto **the hidden row's exact built
+spots** — ceremony sprites evenly covering the row's span, ranked by Z.
+At landing the fan's sprites are destroyed and the real row steps back
+in, pixel-identical in the same spots: zero pop by construction, at any
+window size or clamping. `cutFlow`'s finally rebuild is idempotent.
+
+**The payout/bet teleport (W2).** `board.relayout` re-seated winnings to
+the raw `payoutSlot` and bets per-stack via `seatBet` — any re-solve
+teleported the paid money back to the pre-block geometry and collapsed
+the wager blocks. Both loops are now block-aware: bets re-lay through
+`layoutWagerBlock(line)`, winnings through a new `layoutPayoutBlock(line)`
+— the mirror's own geometry (cols + ⌊i/rows⌋, row = i%rows, midpoint-
+seated) extracted from `payoutMirror` and shared, so mint time and every
+relayout use the one law.
+
+**Gate:** `npm run check` green (330 tests, 67 modules, a11y lint);
+`vite build` smoke green. Nothing committed.

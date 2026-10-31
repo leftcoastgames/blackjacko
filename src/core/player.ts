@@ -6,10 +6,10 @@
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 import { chartFor, lookupBasic, surrenderTableFor, upCol } from './strategy/basic.ts';
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceByI18 } from './strategy/i18.ts';
-import { sp21Decision, sp21RescueDecision } from './strategy/spanish21.ts';
+import { sp21Decision, sp21Play, sp21RescueDecision } from './strategy/spanish21.ts';
 import { cardValue } from './card.ts';
 
-export type PlayMode = 'basic' | 'i18' | 'i18+fab4' | 'sp21';
+export type PlayMode = 'basic' | 'i18' | 'i18+fab4' | 'sp21' | 'sp21-i18';
 export type BetMode = 'flat' | 'ramp' | 'kelly' | 'wong';
 export type InsuranceMode = 'never' | 'index';
 
@@ -71,6 +71,11 @@ export class SimPlayer implements Strategy {
     this.wongLast = net > 0 ? 'win' : net < 0 ? 'loss' : 'push';
   }
 
+  /** The felt's table swap: the referee's play tier follows the game (Spanish judges with its I18). */
+  setPlay(play: PlayMode): void {
+    this.cfg.play = play;
+  }
+
   /** The wong protocol's shuffle beat: back to the minimum, direction forgotten. */
   resetWong(): void {
     this.wongBet = this.cfg.baseUnits;
@@ -109,14 +114,14 @@ export class SimPlayer implements Strategy {
     return this.cfg.insurance === 'index' && insuranceByI18(v.tc, v.ruleset.decks);
   }
 
-  /** The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart. */
+  /** The action for the active line: rescue → Sp21 (canonical ± I18 by tier) → Fab 4 → I18 → LS overlay → base chart. */
   play(v: PlayerView): Action {
-    // Doubled hands: Sp21 rescue decision (stand or rescue)
+    // Doubled hands: Sp21 chart-4 decision (redouble / rescue / stand)
     if (v.doubled) {
-      return v.ruleset.rescue ? sp21RescueDecision(v) : 'S';
+      return v.ruleset.rescue || v.ruleset.redoubleMax > 0 ? sp21RescueDecision(v) : 'S';
     }
 
-    if (v.ruleset.spanish) return sp21Decision(v);
+    if (v.ruleset.spanish) return this.cfg.play === 'sp21-i18' ? sp21Play(v) : sp21Decision(v);
 
     const s17 = v.ruleset.s17;
     const isPairHand =

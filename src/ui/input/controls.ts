@@ -17,6 +17,8 @@ export interface ControlLegality {
   split?: boolean;
   surrender?: boolean;
   rescue?: boolean;
+  /** Spanish 21 redoubling is available on this doubled hand */
+  redouble?: boolean;
   /** the player holds a natural — the insurance pair speaks even money (ruled 2c.6) */
   evenMoney?: boolean;
   /** the rack cannot cover the hedge — the Yes button sits out (the inventory law) */
@@ -40,7 +42,7 @@ interface Spec {
   bindings: Partial<Record<ControlMode | "rescue", Binding>>;
 }
 
-/** The five-button law table: D dual Deal/Double, H dual Hit/Take, S dual Stand/Pass, R dual Surrender/Forfeit. */
+/** The five-button law table: D dual Deal/Double, H dual Hit/Take, S dual Stand/Pass, R dual Surrender/Rescue. */
 export const CONTROL_SPECS: Spec[] = [
   {
     id: "deal-double",
@@ -49,6 +51,7 @@ export const CONTROL_SPECS: Spec[] = [
       idle: { label: "Deal", key: "D", kind: "deal" },
       play: { label: "Double", key: "D", kind: "double" },
       cut: { label: "Standard Cut", key: "D", kind: "deal" },
+      rescue: { label: "Redouble", key: "D", kind: "redouble" },
     },
   },
   {
@@ -73,11 +76,11 @@ export const CONTROL_SPECS: Spec[] = [
     bindings: { play: { label: "Split", key: "P", kind: "split" } },
   },
   {
-    id: "surrender-forfeit",
+    id: "surrender-rescue",
     base: { label: "Surrender", key: "R" },
     bindings: {
       play: { label: "Surrender", key: "R", kind: "surrender" },
-      rescue: { label: "Forfeit", key: "F", kind: "rescue" },
+      rescue: { label: "Rescue", key: "R", kind: "rescue" },
     },
   },
 ];
@@ -117,13 +120,17 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
     let enabled = false;
     if (binding) {
       if (mode === "play") {
+        // a doubled hand's bar: Redouble (when the table allows), Stand, Rescue — no more cards after the double (ruled 2026-10-29/30)
         enabled =
-          ctx === "rescue" ||
-          binding.kind === "hit" ||
-          binding.kind === "stand" ||
-          (binding.kind === "double" && legal.double === true) ||
-          (binding.kind === "split" && legal.split === true) ||
-          (binding.kind === "surrender" && legal.surrender === true);
+          legal.rescue === true
+            ? binding.kind === "stand" ||
+              binding.kind === "rescue" ||
+              (binding.kind === "redouble" && legal.redouble === true)
+            : binding.kind === "hit" ||
+              binding.kind === "stand" ||
+              (binding.kind === "double" && legal.double === true) ||
+              (binding.kind === "split" && legal.split === true) ||
+              (binding.kind === "surrender" && legal.surrender === true);
       } else {
         enabled = binding.kind !== "insurance" || binding.take !== true || legal.afford !== false;
       }

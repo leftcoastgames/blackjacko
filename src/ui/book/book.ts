@@ -7,6 +7,8 @@ import type { Ruleset } from "../../core/rules.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { chartFor, surrenderTableFor } from "../../core/strategy/basic.ts";
 import { sp21ChartFor } from "../../core/strategy/spanish21.ts";
+import { SP21_REDOUBLE } from "../../core/strategy/spanish21-woo.ts";
+import { SP21_I18, SP21_FAB4 } from "../../core/strategy/sp21-i18.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
 import { announce } from "../domshell.ts";
 
@@ -21,12 +23,18 @@ const CODE_INK: Record<string, string> = {
   "D2": "#f2d06b",
   "D3": "#f2d06b",
   "D4": "#f2d06b",
+  "D5": "#f2d06b",
+  "D6": "#f2d06b",
   "S3": "#7ddb9f",
   "S4": "#7ddb9f",
   "S5": "#7ddb9f",
+  "S6": "#7ddb9f",
   "S*": "#7ddb9f",
   "S3*": "#7ddb9f",
   "P*": "#7fb3f2",
+  "Ps": "#7fb3f2",
+  "P$": "#7fb3f2",
+  "RH": "#e05a5a",
 };
 
 /** The Book handle: toggle from the bus, position from the solve, destroy on teardown. */
@@ -51,6 +59,7 @@ const BOOK_CSS = `
 #bj-book th { color: #8fd8b0; font-weight: 700; }
 #bj-book td.row-label { text-align: left; color: #cfe8d8; white-space: nowrap; }
 #bj-book .legend, #bj-book .cite { color: #9fb8a8; margin: 6px 0 0; }
+#bj-book .legend-tbl td:last-child { text-align: left; color: #cfe8d8; }
 #bj-book .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; background: #0b5d3b;
   color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 #bj-book button:focus-visible, #bj-book:focus-visible { outline: 2px solid #ffd700; }
@@ -123,20 +132,29 @@ export function mountBook(ruleset: Ruleset): BookHandle {
 /** The upcard column heads: 2..9, 10, A. */
 const UP_HEADS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"];
 
+/** The cell grammar as a two-column table — symbol | meaning (ruled 2026-10-30). */
+function legendTable(pairs: readonly (readonly [string, string])[]): HTMLTableElement {
+  const t = document.createElement("table");
+  t.className = "legend-tbl";
+  for (const [sym, meaning] of pairs) {
+    const row = t.insertRow();
+    const cell = row.insertCell();
+    cell.className = "row-label";
+    cell.textContent = sym;
+    row.insertCell().textContent = meaning;
+  }
+  return t;
+}
+
 /** Build the panel's body: charts on the left, the count tables and citation on the right. */
 function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const dealer = ruleset.s17 ? "S17" : "H17";
   const title = document.createElement("h2");
+  const rd = (ruleset.redoubleMax ?? 0) > 0;
   title.textContent = ruleset.spanish
-    ? `SPANISH 21 — DERIVED CHART · ${dealer} · DAS · RSA · LS · RESCUE`
+    ? `SPANISH 21 — CANONICAL CHART · ${dealer} · DAS · RSA · LS · RESCUE${rd && !ruleset.s17 ? " · REDOUBLING" : ""}`
     : `BASIC STRATEGY — SHOE CHART · ${dealer} · DAS ${ruleset.das ? "ON" : "OFF"} · LS ${ruleset.surrender ? "ON" : "OFF"}`;
   panel.appendChild(title);
-  const note = document.createElement("p");
-  note.className = "cite";
-  note.textContent = ruleset.spanish
-    ? "Charts derived from exact finite-deck EV — no public transcription exists; cells may change with redoubling (P3)."
-    : "One chart at every deck count (ruled 2026-10-29) — only Insurance is deck-counted.";
-  panel.appendChild(note);
 
   const cols = document.createElement("div");
   cols.className = "cols";
@@ -145,7 +163,9 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   cols.append(left, right);
   panel.appendChild(cols);
 
-  const chart = ruleset.spanish ? sp21ChartFor(ruleset.s17) : chartFor(ruleset.s17, ruleset.das);
+  const chart = ruleset.spanish
+    ? sp21ChartFor(ruleset.s17, (ruleset.redoubleMax ?? 0) > 0)
+    : chartFor(ruleset.s17, ruleset.das);
   const section = (target: HTMLElement, t: string): void => {
     const h = document.createElement("h3");
     h.textContent = t;
@@ -179,13 +199,41 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   chartTable(left, Object.entries(chart.soft).map(([k, v]) => [`A,${Number(k) - 11}`, v as string[]]));
   section(left, "PAIRS");
   chartTable(left, Object.entries(chart.pairs).map(([k, v]) => [Number(k) === 11 ? "A,A" : `${k},${k}`, v as string[]]));
+  if (ruleset.spanish) {
+    // the after-doubling table rides the chart column — it reads alongside the main tables (ruled 2026-10-30)
+    section(left, "AFTER DOUBLING (S STAND · D REDOUBLE · R FORFEIT)");
+    chartTable(
+      left,
+      Object.entries(SP21_REDOUBLE.hard).map(([k, v]) => [k, v as string[]]),
+    );
+    chartTable(
+      left,
+      Object.entries(SP21_REDOUBLE.soft).map(([k, v]) => [`A,${Number(k) - 11}`, v as string[]]),
+    );
+  }
 
-  const legend = document.createElement("p");
-  legend.className = "legend";
-  legend.textContent = ruleset.spanish
-    ? "H hit · S stand · D double · D# double at ≤# cards · S# stand at ≤# cards · S#* stand unless a bonus 21 is live · P split · P* split unsuited only · R surrender (hit at 3+ cards)"
-    : "H hit · S stand · D double · Ds double (else stand) · P split";
-  right.appendChild(legend);
+  right.appendChild(legendTable(ruleset.spanish
+    ? [
+        ["H", "hit"],
+        ["S", "stand"],
+        ["S#", "stand at ≤# cards"],
+        ["D", "double"],
+        ["D#", "double at ≤# cards"],
+        ["P", "split"],
+        ["Ps", "split unless suited sevens"],
+        ["P$", "split unless a super bonus is live"],
+        ["R", "surrender"],
+        ["RH", "surrender (else hit)"],
+        ["* ' \"", "hit the 6-7-8 chase"],
+        ["$", "hit the super-bonus chase"],
+      ]
+    : [
+        ["H", "hit"],
+        ["S", "stand"],
+        ["D", "double"],
+        ["Ds", "double (else stand)"],
+        ["P", "split"],
+      ]));
 
   if (ruleset.surrender && !ruleset.spanish) {
     section(right, "LATE SURRENDER (basic)");
@@ -207,11 +255,41 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
 
   const s17 = ruleset.s17;
   if (ruleset.spanish) {
-    const dev = document.createElement("p");
-    dev.className = "cite";
-    dev.textContent =
-      "Illustrious 18 / Fab 4 are Hi-Lo blackjack sets — Spanish 21 count deviations arrive with the Spanish tables (spec E7).";
-    right.appendChild(dev);
+    // the Spanish I18 and Fab 4 — the same #/PLAY/INDEX form the blackjack tables use, sources at the foot (ruled 2026-10-30)
+    section(right, "SPANISH 21 I18 — STAND/DOUBLE AT OR ABOVE THE MONKEY INDEX, ELSE THE CHART");
+    const i18 = document.createElement("table");
+    const i18Head = i18.insertRow();
+    for (const h of ["#", "PLAY", "INDEX"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      i18Head.appendChild(th);
+    }
+    SP21_I18.forEach((e, i) => {
+      const row = i18.insertRow();
+      row.insertCell().textContent = String(i + 1);
+      row.insertCell().textContent = e.label;
+      row.insertCell().textContent = e.idx > 0 ? `≥ +${e.idx}` : `≥ ${e.idx}`;
+    });
+    right.appendChild(i18);
+    section(right, "SPANISH 21 FAB 4 — SURRENDER AND RESCUE AT OR ABOVE THE MONKEY INDEX");
+    const f4 = document.createElement("table");
+    const f4Head = f4.insertRow();
+    for (const h of ["#", "PLAY", "INDEX"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      f4Head.appendChild(th);
+    }
+    SP21_FAB4.forEach((e, i) => {
+      const row = f4.insertRow();
+      row.insertCell().textContent = String(i + 1);
+      row.insertCell().textContent = e.label;
+      row.insertCell().textContent = e.idx > 0 ? `≥ +${e.idx}` : `≥ ${e.idx}`;
+    });
+    right.appendChild(f4);
+    const cite = document.createElement("p");
+    cite.className = "cite";
+    cite.textContent = "Spanish 21 tables and deviations taken from / derived from Katarina Walker's work.";
+    right.appendChild(cite);
     return;
   }
   const idx = (e: { idxH17: number; idxS17: number }): string => {
@@ -252,7 +330,6 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
 
   const cite = document.createElement("p");
   cite.className = "cite";
-  cite.textContent =
-    "Illustrious 18 & Fab 4 — Don Schlesinger, Blackjack Attack (reproduced via Wizard of Odds). Charts encoded from the Wizard of Odds basic-strategy pages.";
+  cite.textContent = "Blackjack tables and deviations taken directly from Don Schlesinger's work.";
   right.appendChild(cite);
 }

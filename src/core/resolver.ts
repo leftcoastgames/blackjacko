@@ -21,6 +21,8 @@ interface Line {
   cards: number[];
   stake: number; // original main-bet for this line, units
   doubled: boolean;
+  /** total doubles on the line — 1 after the double, up to 1 + redoubleMax with redoubling (Sp21) */
+  doubles: number;
   fromSplit: boolean;
   splitAces: boolean;
   phase: Phase;
@@ -117,7 +119,12 @@ export interface RoundEnv {
 
 /** A fresh play-phase line carrying one stake. */
 function newLine(stake: number): Line {
-  return { cards: [], stake, doubled: false, fromSplit: false, splitAces: false, phase: 'play', net: 0, natural: false };
+  return { cards: [], stake, doubled: false, doubles: 0, fromSplit: false, splitAces: false, phase: 'play', net: 0, natural: false };
+}
+
+/** The line's live wager: the stake doubled once per double/redouble. */
+function wagerOf(line: Line): number {
+  return line.stake * 2 ** line.doubles;
 }
 
 /** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. */
@@ -182,9 +189,21 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const upIsAce = isAce(up);
   const dealerHasNatural = isNatural(dealerCards);
 
-  // --- insurance (ace up), then peek ---
+  // --- Spanish 21: every player 21 pays immediately, before insurance or the peek (ruled 2026-10-30) ---
+  let preSettled = false;
+  if (rules.player21AlwaysWins && isNatural([p1, p2])) {
+    preSettled = true;
+    const win = betUnits * rules.bjPayout;
+    net += win;
+    naturals++;
+    atRisk += betUnits;
+    if (tally) tally.naturals++;
+    emit({ kind: 'line-settled', line: 0, net: win, outcome: 'blackjack' });
+  }
+
+  // --- insurance (ace up; skipped when the player's 21 already paid), then peek ---
   let insuranceBet = 0;
-  if (upIsAce) {
+  if (upIsAce && !preSettled) {
     const insView: InsuranceView = {
       ruleset: rules,
       upcard: up,
@@ -227,20 +246,22 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       if (insuranceBet > 0) emit({ kind: 'insurance-settled', won: true, payout: insuranceBet * 2 });
       if (tally) tally.dealerNaturals++;
       if (tally && insuranceBet > 0) tally.insuranceWon++;
-      if (isNatural([p1, p2])) {
-        naturals++;
-        if (rules.playerBjBeatsDealerBj) {
-          net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
-          emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
+      if (!preSettled) {
+        if (isNatural([p1, p2])) {
+          naturals++;
+          if (rules.playerBjBeatsDealerBj) {
+            net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
+            emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
+          } else {
+            // standard: natural pushes against dealer natural
+            emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
+          }
         } else {
-          // standard: natural pushes against dealer natural
-          emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
+          net -= betUnits;
+          emit({ kind: 'line-settled', line: 0, net: -betUnits, outcome: 'lose' });
         }
-      } else {
-        net -= betUnits;
-        emit({ kind: 'line-settled', line: 0, net: -betUnits, outcome: 'lose' });
+        atRisk += betUnits;
       }
-      atRisk += betUnits;
       return finish(1);
     }
     // no dealer natural: taken insurance is lost; the hole card stays unknown
@@ -258,6 +279,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const lines: Line[] = [main];
 
   // PROMO: dispatch(DEAL) — Perfect Prediction swaps the hole card in stage 3
+
+  if (preSettled) {
+    main.phase = 'done'; // already paid before the peek (ruled 2026-10-30)
+    return finish(1);
+  }
 
   if (main.natural) {
     main.phase = 'done';
@@ -367,7 +393,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
         const t2 = handTotal(line.cards);
         if (t2.total > 21) {
-          line.net = -line.stake * (line.doubled ? 2 : 1);
+          line.net = -wagerOf(line);
           line.phase = 'done';
           net += line.net;
           if (tally) tally.busts++;
@@ -384,39 +410,48 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         line.phase = 'standing';
         break;
       case 'D': {
-        await ensureCards();
-        const c = shoe.deal();
-        roundCards.push(c);
-        line.cards.push(c);
-        shoe.count.expose(c);
-        emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
-        line.doubled = true;
-        atRisk += line.stake;
-        if (tally) tally.doubles++;
-        const t2 = handTotal(line.cards);
-        if (t2.total > 21) {
-          line.net = -line.stake * 2;
-          line.phase = 'done';
-          net += line.net;
-          if (tally) tally.busts++;
-          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
-        } else if (rules.player21AlwaysWins && t2.total === 21) {
-          settleSp21Win(line, idx); // bonus void after double: even money on 2x
-        } else if (rules.rescue) {
-          // double-down rescue: decision after seeing the doubled card
-          const v = buildView(line, lines, up, upVal, rules, shoe);
-          if (clampAction(await strategy.play(v), v) === 'RESCUE') {
-            line.net = -line.stake; // forfeit original, retrieve doubled portion
+        // the double, and any redoubles: one card per double, the post-double decision after each (ruled 2026-10-30)
+        for (;;) {
+          await ensureCards();
+          const c = shoe.deal();
+          roundCards.push(c);
+          line.cards.push(c);
+          shoe.count.expose(c);
+          emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
+          line.doubles += 1;
+          line.doubled = true;
+          atRisk += line.stake;
+          if (tally) tally.doubles++;
+          const t2 = handTotal(line.cards);
+          if (t2.total > 21) {
+            line.net = -wagerOf(line);
             line.phase = 'done';
             net += line.net;
-            if (tally) tally.rescues++;
-            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'rescue' });
-          } else {
-            line.phase = 'standing';
+            if (tally) tally.busts++;
+            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
+            break;
           }
-        } else {
+          if (rules.player21AlwaysWins && t2.total === 21) {
+            settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
+            break;
+          }
+          if (rules.rescue || canRedouble(line, rules)) {
+            // the post-double decision: redouble again, rescue, or stand
+            const v = buildView(line, lines, up, upVal, rules, shoe);
+            const post = clampAction(await strategy.play(v), v);
+            if (post === 'REDOUBLE') continue; // another card at twice the wager
+            if (post === 'RESCUE') {
+              line.net = -line.stake; // forfeit the original bet, retrieve everything doubled past it
+              line.phase = 'done';
+              net += line.net;
+              if (tally) tally.rescues++;
+              emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'rescue' });
+              break;
+            }
+          }
           line.phase = 'standing';
-          if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx });
+          if (rules.player21AlwaysWins && t2.total === 21) emit({ kind: 'player-twenty-one', line: idx });
+          break;
         }
         break;
       }
@@ -462,7 +497,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     for (const [lineIdx, line] of lines.entries()) {
       if (line.phase !== 'standing') continue;
       const pt = handTotal(line.cards).total;
-      const wager = line.stake * (line.doubled ? 2 : 1);
+      const wager = wagerOf(line);
       let outcome: LineOutcome;
       if (dealerTotal > 21 || pt > dealerTotal) {
         line.net = wager;
@@ -521,6 +556,11 @@ function doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean }): boole
   return ht.total >= 10 && ht.total <= 11; // '10-11'
 }
 
+/** Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap. */
+function canRedouble(line: Line, rules: Ruleset): boolean {
+  return rules.redoubleMax > 0 && line.doubles >= 1 && line.doubles < 1 + rules.redoubleMax;
+}
+
 /** Assemble the PlayerView for a line, computing every legality flag and the live count values. */
 function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe): PlayerView {
   const ht = handTotal(line.cards);
@@ -538,11 +578,13 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     soft: ht.soft,
     cardCount,
     doubled: line.doubled,
+    doubles: line.doubles,
     fromSplit: line.fromSplit,
     splitOf: line.splitAces ? 11 : 0,
     upcard: up,
     up: upVal,
     canDouble: canDbl,
+    canRedouble: canRedouble(line, rules),
     canSplit: canSplit(line, lines, rules),
     canSurrender: rules.surrender && !line.fromSplit && cardCount === 2 && !line.doubled,
     canRescue: rules.rescue && line.doubled,
@@ -553,10 +595,12 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
   };
 }
 
-/** Force an illegal action to its standard fallback (D→H, P→S, R→H, RESCUE→S). */
+/** Force an illegal action to its standard fallback (D→H, P→S, R→H, doubled hands → RESCUE/REDOUBLE/S). */
 function clampAction(action: Action, view: PlayerView): Action {
   if (view.doubled) {
-    return action === 'RESCUE' && view.canRescue ? 'RESCUE' : 'S';
+    if (action === 'RESCUE' && view.canRescue) return 'RESCUE';
+    if (action === 'REDOUBLE' && view.canRedouble) return 'REDOUBLE';
+    return 'S';
   }
   if (action === 'D' && !view.canDouble) return 'H';
   if (action === 'P' && !view.canSplit) return 'S';

@@ -17,6 +17,7 @@ const PLAY_ACTIONS: Partial<Record<string, Action>> = {
   split: "P",
   surrender: "R",
   rescue: "RESCUE",
+  redouble: "REDOUBLE",
 };
 
 /** The money gate the strategy legs against — the felt's board answers it. */
@@ -30,6 +31,30 @@ export interface FundsGate {
 export interface PlayAdjudicator {
   play(view: PlayerView, action: Action): void;
   insurance(view: InsuranceView, took: boolean): void;
+}
+
+/** The open prompt's legality for one action — the bar's law and the refusal's law, one home (ruled 2026-10-29). */
+export function playLegality(view: PlayerView, action: Action, funds?: FundsGate): boolean {
+  if (view.doubled) {
+    return (
+      action === "S" ||
+      (action === "RESCUE" && view.canRescue) ||
+      (action === "REDOUBLE" && view.canRedouble && (funds?.double() ?? true))
+    );
+  }
+  if (action === "D") return view.canDouble && (funds?.double() ?? true);
+  if (action === "P") return view.canSplit && (funds?.split() ?? true);
+  if (action === "R") return view.canSurrender;
+  if (action === "RESCUE") return view.canRescue;
+  return true; // hit and stand are always legal on an undoubled hand
+}
+
+/** Why a refused press was refused — the caption's one line (ruled 2026-10-29). */
+export function refusalPhrase(view: PlayerView, action: Action, funds?: FundsGate): string {
+  if (view.doubled && action === "H") return "A doubled hand can only stand or rescue.";
+  if (action === "D" && view.canDouble && !(funds?.double() ?? true)) return "Not enough chips to double.";
+  if (action === "P" && view.canSplit && !(funds?.split() ?? true)) return "Not enough chips to split.";
+  return "That play isn't legal on this hand.";
 }
 
 /** The human at the felt: bus commands in, core decisions out. */
@@ -74,6 +99,7 @@ export class HumanStrategy implements Strategy {
       split: view.canSplit && !splitBlocked,
       surrender: view.canSurrender,
       rescue: view.canRescue,
+      redouble: view.canRedouble && (this.funds?.double() ?? true),
     });
     return new Promise((resolve) => {
       this.resolvePlay = resolve;
@@ -91,6 +117,7 @@ export class HumanStrategy implements Strategy {
         split: view.canSplit && !splitBlocked,
         surrender: view.canSurrender,
         rescue: view.canRescue,
+        redouble: view.canRedouble && (this.funds?.double() ?? true),
       });
     } else if (this.insuranceView) {
       this.controls.setMode("insurance", {
@@ -119,9 +146,13 @@ export class HumanStrategy implements Strategy {
     if (this.resolvePlay) {
       const action = PLAY_ACTIONS[c.kind];
       if (action) {
+        const view = this.playView;
+        if (view && !playLegality(view, action, this.funds)) {
+          caption(refusalPhrase(view, action, this.funds)); // an illegal press is refused, never silently clamped (ruled 2026-10-29)
+          return;
+        }
         const resolve = this.resolvePlay;
         this.resolvePlay = undefined;
-        const view = this.playView;
         this.playView = undefined; // the prompt closed — refreshMode sleeps until the next one
         if (view) this.adjudicate?.play(view, action);
         resolve(action);

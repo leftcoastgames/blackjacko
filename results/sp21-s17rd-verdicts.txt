@@ -1,0 +1,15 @@
+nohup: ignoring input
+=== S17+RD composite verification — 1000000 hands/seed 42, 6D S17 redoubleMax=3, flat 1u ===
+RD delta cells composed onto S17 (26): hard 5 v 6: H→D, hard 6 v 6: H→D, hard 7 v 6: H→D, hard 8 v 6: H→D, hard 8 v 7: H→D, hard 9 v 3: H→D4, hard 9 v 4: H→D, hard 9 v 5: H→D, hard 10 v 7: D4→D, hard 10 v 8: D3→D5, hard A v 7: D4→D5, hard A v 8: D4→D5, soft 13 v 3: H→D3, soft 13 v 4: H→D, soft 13 v 5: H→D, soft 13 v 6: H→D, soft 14 v 3: H→D3, soft 14 v 4: H→D4, soft 14 v 5: H→D, soft 14 v 6: H→D, soft 15 v 4: H→D4, soft 15 v 5: H→D4, soft 15 v 6: H→D5, soft 16 v 4: H→D3, soft 16 v 5: H→D4, soft 16 v 6: D4→D5
+S17 (plain chart)            n=1000000  EV=-0.200%  ±0.106%
+H17+RD (mismatched chart)    n=1000000  EV=-0.259%  ±0.109%
+S17+RD (composed, rejected)  n=1000000  EV=-0.231%  ±0.110%
+composite vs plain S17:  -0.030%  (must be > 0)
+composite vs H17+RD:     0.029%  (must be > 0)
+VERDICT: FAIL — the composite does not dominate
+
+RULING (2026-10-30): the composition is REJECTED — both the naive diff (41 cells)
+and the double-class-only diff (26 cells) lost to the plain S17 chart despite the
+composite arm executing +31% doubles and 5x redoubles (action-count probe). WoO's
+RD deltas are H17-context plays. S17+RD tables play the plain S17 pre-double chart
++ WoO chart 4 after doubling; H17+RD keeps canonical chart 3.

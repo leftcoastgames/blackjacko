@@ -462,3 +462,53 @@ describe('spanish 21 rules', () => {
     expect(shoe.dealtCount()).toBe(7);
   });
 });
+
+describe('Spanish 21 immediacy (ruled 2026-10-30)', () => {
+  const S21 = () => spanish21Ruleset({ decks: 6 });
+  const spy = () => {
+    let asked = 0;
+    return {
+      asked: (): number => asked,
+      strategy: {
+        insurance: (): boolean => {
+          asked++;
+          return false;
+        },
+        play: (): Action => 'S',
+      } as Strategy,
+    };
+  };
+
+  it('a natural pays before the insurance question and the peek — the settled hand skips the ask', async () => {
+    const rules = S21();
+    const shoe = makeShoe(rules, 7);
+    frontLoad(shoe, [c(A, SPADES), c(A, HEARTS), c(K, HEARTS), c(NINE, CLUBS)]); // player A-K natural, dealer ace up
+    const s = spy();
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: rules, shoe, strategy: s.strategy, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    expect(s.asked()).toBe(0); // no spot, no question
+    const kinds = events.map((e) => e.kind);
+    expect(kinds.indexOf('line-settled')).toBeLessThan(kinds.indexOf('peek')); // paid, then the peek
+    expect(result.net).toBe(1.5);
+  });
+
+  it('a dealer natural against the pre-paid natural adds nothing more', async () => {
+    const rules = S21();
+    const shoe = makeShoe(rules, 7);
+    frontLoad(shoe, [c(A, SPADES), c(A, HEARTS), c(K, HEARTS), c(K, CLUBS)]); // both naturals
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: rules, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    expect(result.net).toBe(1.5); // player BJ beats dealer BJ — paid up front
+    expect(events.filter((e) => e.kind === 'line-settled')).toHaveLength(1);
+  });
+
+  it('a Spanish non-natural vs an ace asks for insurance like any table (ruled 2026-10-30)', async () => {
+    const rules = S21();
+    const shoe = makeShoe(rules, 7);
+    frontLoad(shoe, [c(FIVE, SPADES), c(A, HEARTS), c(SIX, HEARTS), c(NINE, CLUBS)]); // player 5+6 v dealer ace, no natural
+    const s = spy();
+    const result = await playRound({ ruleset: rules, shoe, strategy: s.strategy, betUnits: 1, unitDollars: 25 });
+    expect(s.asked()).toBe(1); // the ask is the table's; the decline is the book's (E4)
+    void result;
+  });
+});

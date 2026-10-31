@@ -49,6 +49,8 @@ export function makeView(over: Partial<PlayerView> & { cards: number[]; up: numb
     soft: ht.soft,
     cardCount: over.cards.length,
     doubled: over.doubled ?? false,
+    doubles: over.doubles ?? 0,
+    canRedouble: over.canRedouble ?? false,
     fromSplit: over.fromSplit ?? false,
     splitOf: over.splitOf ?? 0,
     upcard: over.upcard ?? over.up,

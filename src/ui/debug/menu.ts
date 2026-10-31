@@ -112,7 +112,7 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   panel.setAttribute("aria-label", "Options menu");
   document.body.appendChild(btn);
   document.body.appendChild(panel);
-  const setOpen = (open: boolean): void => {
+  let setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";
     deps.sfx.play(open ? "ui-menu-open" : "ui-menu-close");
     if (open) {
@@ -133,11 +133,18 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
     }
     if (ev.key === "Escape") setOpen(false);
   });
-  buildPanel(panel, deps);
+  const commitMenu = buildPanel(panel, deps);
+  if (commitMenu) {
+    const prev = setOpen;
+    setOpen = (open: boolean): void => {
+      prev(open);
+      if (!open) commitMenu(); // closing the menu applies the staged table batch at once (ruled 2026-10-30)
+    };
+  }
 }
 
-/** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. */
-function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
+/** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit. */
+function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | undefined {
   const head = document.createElement("div");
   head.id = "bjfx-head";
   const title = document.createElement("h2");
@@ -185,7 +192,8 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
   accBtn.addEventListener("click", () => setTab("acc"));
   fxBtn.addEventListener("click", () => setTab("fx"));
   setTab("table");
-  if (deps.table) buildTableSection(tbl, deps.table);
+  let commitTable: (() => void) | undefined;
+  if (deps.table) commitTable = buildTableSection(tbl, deps.table);
 
   // the accessibility pane: volume, mute, captions — every row persisted
   const volumeRow = document.createElement("div");
@@ -313,6 +321,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): void {
     const q = search.value.trim().toLowerCase();
     for (const row of rows) row.el.dataset.hit = row.label.toLowerCase().includes(q) ? "true" : "false";
   });
+  return commitTable;
 }
 
 /** One section header with its all-on / all-off pair. */
@@ -539,14 +548,22 @@ function syncBoxes(deps: DebugMenuDeps): void {
   }
 }
 
-/** The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes; every change stages at the next shoe. */
-function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
-  const cfg = api.get();
+/** The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30). */
+function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void) | undefined {
+  const draft: TableConfig = { ...api.get() };
+  let dirty = false;
   const summary = document.createElement("div");
   summary.id = "bjfx-table-summary";
-  summary.textContent = `Now dealing: ${describeTable(cfg)}.`;
+  summary.textContent = `Now dealing: ${describeTable(draft)}.`;
   summary.setAttribute("aria-live", "polite");
   list.appendChild(summary);
+
+  /** One field staged: the batch applies when the menu closes — one ceremony, once (ruled 2026-10-30). */
+  const stage = (): void => {
+    dirty = true;
+    summary.textContent = `Staged for the next shoe: ${describeTable(draft)}.`;
+    syncGame();
+  };
 
   const row = (label: string, el: HTMLElement, id: string): HTMLDivElement => {
     const r = document.createElement("div");
@@ -577,9 +594,9 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
     b.textContent = label;
     b.setAttribute("aria-label", `${label} at the next shoe`);
     b.addEventListener("click", () => {
-      if (api.get().game === kind) return;
-      api.set({ ...api.get(), game: kind });
-      syncGame();
+      if (draft.game === kind) return;
+      draft.game = kind;
+      stage();
     });
     seg.appendChild(b);
     buttons.push({ kind, b });
@@ -590,7 +607,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   const sp21Note = document.createElement("div");
   sp21Note.id = "bjfx-sp21-note";
   sp21Note.textContent =
-    "Spanish 21 deals by its fixed law: DAS, RSA, late surrender, double-down rescue, double on any count, player 21 always wins, Monkey count.";
+    "Spanish 21's law is fixed: DAS, RSA, double on any count, player 21 always wins, Monkey count — the variable rules toggle below.";
   list.appendChild(sp21Note);
 
   const decks = document.createElement("select");
@@ -602,40 +619,40 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
     o.textContent = `${d} deck${d > 1 ? "s" : ""}`;
     decks.appendChild(o);
   }
-  decks.value = String(cfg.decks);
-  decks.addEventListener("change", () => api.set({ ...api.get(), decks: Number(decks.value) as TableConfig["decks"] }));
+  decks.value = String(draft.decks);
+  decks.addEventListener("change", () => { draft.decks = Number(decks.value) as TableConfig["decks"]; stage(); });
   row("Decks (next shoe)", decks, "bjfx-decks");
 
   const s17 = document.createElement("input");
   s17.type = "checkbox";
   s17.id = "bjfx-s17";
-  s17.checked = cfg.s17;
+  s17.checked = draft.s17;
   s17.setAttribute("aria-label", "Dealer stands on soft 17 — applies at the next shoe");
-  s17.addEventListener("change", () => api.set({ ...api.get(), s17: s17.checked }));
+  s17.addEventListener("change", () => { draft.s17 = s17.checked; stage(); });
   row("Dealer stands on soft 17", s17, "bjfx-s17");
 
   const das = document.createElement("input");
   das.type = "checkbox";
   das.id = "bjfx-das";
-  das.checked = cfg.das;
+  das.checked = draft.das;
   das.setAttribute("aria-label", "Double after split — applies at the next shoe");
-  das.addEventListener("change", () => api.set({ ...api.get(), das: das.checked }));
+  das.addEventListener("change", () => { draft.das = das.checked; stage(); });
   const dasRow = row("Double after split", das, "bjfx-das");
 
   const rsa = document.createElement("input");
   rsa.type = "checkbox";
   rsa.id = "bjfx-rsa";
-  rsa.checked = cfg.rsa;
+  rsa.checked = draft.rsa;
   rsa.setAttribute("aria-label", "Resplit aces — applies at the next shoe");
-  rsa.addEventListener("change", () => api.set({ ...api.get(), rsa: rsa.checked }));
+  rsa.addEventListener("change", () => { draft.rsa = rsa.checked; stage(); });
   const rsaRow = row("Resplit aces", rsa, "bjfx-rsa");
 
   const ls = document.createElement("input");
   ls.type = "checkbox";
   ls.id = "bjfx-ls";
-  ls.checked = cfg.surrender;
+  ls.checked = draft.surrender;
   ls.setAttribute("aria-label", "Late surrender — applies at the next shoe");
-  ls.addEventListener("change", () => api.set({ ...api.get(), surrender: ls.checked }));
+  ls.addEventListener("change", () => { draft.surrender = ls.checked; stage(); });
   const lsRow = row("Late surrender", ls, "bjfx-ls");
 
   const pen = document.createElement("input");
@@ -644,37 +661,81 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): void {
   pen.min = "10";
   pen.max = "100";
   pen.step = "5";
-  pen.value = String(Math.round(cfg.pen * 100));
+  pen.value = String(Math.round(draft.pen * 100));
   pen.setAttribute("aria-label", "Penetration percent — applies at the next shoe");
-  pen.addEventListener("input", () => api.set({ ...api.get(), pen: Number(pen.value) / 100 }));
+  pen.addEventListener("input", () => { draft.pen = Number(pen.value) / 100; stage(); });
   row("Penetration % (next shoe)", pen, "bjfx-pen");
+
+  // the variable Spanish rules live in the Spanish lane only (ruled 2026-10-30)
+  const rd = document.createElement("input");
+  rd.type = "checkbox";
+  rd.id = "bjfx-redouble";
+  rd.checked = draft.sp21Redoubles;
+  rd.setAttribute("aria-label", "Spanish 21 redoubling, up to three times — applies at the next shoe");
+  rd.addEventListener("change", () => { draft.sp21Redoubles = rd.checked; stage(); });
+  const rdRow = row("Redoubling, up to 3× (next shoe)", rd, "bjfx-redouble");
+
+  const spLs = document.createElement("input");
+  spLs.type = "checkbox";
+  spLs.id = "bjfx-sp-ls";
+  spLs.checked = draft.sp21Surrender;
+  spLs.setAttribute("aria-label", "Spanish 21 late surrender — applies at the next shoe");
+  spLs.addEventListener("change", () => { draft.sp21Surrender = spLs.checked; stage(); });
+  const spLsRow = row("Late surrender (Spanish)", spLs, "bjfx-sp-ls");
+
+  const spRescue = document.createElement("input");
+  spRescue.type = "checkbox";
+  spRescue.id = "bjfx-sp-rescue";
+  spRescue.checked = draft.sp21Rescue;
+  spRescue.setAttribute("aria-label", "Spanish 21 double-down rescue — applies at the next shoe");
+  spRescue.addEventListener("change", () => { draft.sp21Rescue = spRescue.checked; stage(); });
+  const spRescueRow = row("Double-down rescue (Spanish)", spRescue, "bjfx-sp-rescue");
+
+  const stc = document.createElement("input");
+  stc.type = "range";
+  stc.id = "bjfx-starttc";
+  stc.min = "-24";
+  stc.max = "24";
+  stc.step = "1";
+  stc.value = String(draft.startTc);
+  stc.setAttribute("aria-label", "Starting true count — the next shuffle removes cards to force it");
+  stc.addEventListener("input", () => { draft.startTc = Number(stc.value); stage(); });
+  row("Starting true count (next shuffle)", stc, "bjfx-starttc");
 
   const min = document.createElement("input");
   min.type = "number";
   min.id = "bjfx-min";
   min.min = "1";
-  min.value = String(cfg.min);
+  min.value = String(draft.min);
   min.setAttribute("aria-label", "Table minimum bet");
-  min.addEventListener("change", () => api.set({ ...api.get(), min: Math.max(1, Number(min.value) || cfg.min) }));
+  min.addEventListener("change", () => { draft.min = Math.max(1, Number(min.value) || draft.min); stage(); });
   row("Table minimum", min, "bjfx-min");
 
   const max = document.createElement("input");
   max.type = "number";
   max.id = "bjfx-max";
   max.min = "1";
-  max.value = String(cfg.max);
+  max.value = String(draft.max);
   max.setAttribute("aria-label", "Table maximum bet");
-  max.addEventListener("change", () => api.set({ ...api.get(), max: Math.max(cfg.min, Number(max.value) || cfg.max) }));
+  max.addEventListener("change", () => { draft.max = Math.max(draft.min, Number(max.value) || draft.max); stage(); });
   row("Table maximum", max, "bjfx-max");
 
-  // the game law: the fixed-rule rows live only under Blackjack — Spanish 21's rules never vary
+  // the game law: the fixed-rule rows live only under Blackjack, the variable Spanish rules only under Spanish 21
   const bjRows = [dasRow, rsaRow, lsRow];
+  const sp21Rows = [rdRow, spLsRow, spRescueRow];
   const syncGame = (): void => {
-    const g = api.get().game;
-    summary.textContent = `Now dealing: ${describeTable(api.get())}.`;
+    const g = draft.game;
     for (const { kind, b } of buttons) b.dataset.active = kind === g ? "true" : "false";
     for (const r of bjRows) r.style.display = g === "bj" ? "flex" : "none";
+    for (const r of sp21Rows) r.style.display = g === "sp21" ? "flex" : "none";
     sp21Note.style.display = g === "sp21" ? "block" : "none";
   };
   syncGame();
+  /** Closing the menu applies the whole staged batch at once — one ceremony at the shoe boundary (ruled 2026-10-30). */
+  return () => {
+    if (!dirty) return;
+    dirty = false;
+    api.set(draft);
+    summary.textContent = `Now dealing: ${describeTable(draft)}.`;
+  };
 }

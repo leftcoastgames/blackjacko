@@ -204,3 +204,23 @@ export function delay(runner: AnimRunner, ms: number): Promise<void> {
 export function fade(runner: AnimRunner, d: { setAlpha(n: number): void }, ms: number): Promise<void> {
   return runner.add(ms, (k) => d.setAlpha(1 - k), (t) => t);
 }
+
+/** A rotatable: anything with a settable angle (degrees, clockwise). */
+export interface Rotatable {
+  setAngle(a: number): void;
+  angle: number;
+}
+
+/** Tween a rotatable's angle from one orientation to another — the shuffler's shoe turning horizontal (ruled 2026-10-30). */
+export function turn(
+  runner: AnimRunner,
+  d: Rotatable,
+  from: number,
+  to: number,
+  ms: number,
+): Promise<void> {
+  d.setAngle(from);
+  return runner.add(ms, (k) => {
+    d.setAngle(from + (to - from) * k);
+  }, easeInOutSine);
+}

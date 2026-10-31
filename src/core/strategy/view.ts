@@ -5,7 +5,7 @@
  */
 import type { Ruleset } from '../rules.ts';
 
-export type Action = 'H' | 'S' | 'D' | 'P' | 'R' | 'RESCUE';
+export type Action = 'H' | 'S' | 'D' | 'P' | 'R' | 'RESCUE' | 'REDOUBLE';
 
 export interface PlayerView {
   ruleset: Ruleset;
@@ -15,6 +15,8 @@ export interface PlayerView {
   soft: boolean;
   cardCount: number;
   doubled: boolean;
+  /** total doubles on the line (1 after the double, more with Sp21 redoubling) */
+  doubles: number;
   fromSplit: boolean;
   /** the pair rank being played when fromSplit (face value), else 0 */
   splitOf: number;
@@ -22,6 +24,8 @@ export interface PlayerView {
   /** face value of dealer upcard: 2..9, 10, 11 (ace) */
   up: number;
   canDouble: boolean;
+  /** Spanish 21 redoubling available on this doubled hand */
+  canRedouble: boolean;
   canSplit: boolean;
   canSurrender: boolean;
   /** Spanish 21 double-down rescue available on this doubled hand */

@@ -44,7 +44,7 @@ const ZONE_COLORS = {
   chipTray: 0xa855f7,
   controls: 0xf59e0b,
   countHud: 0xeab308,
-  insuranceSpot: 0xec4899,
+  insuranceLine: 0xffd700,
   lineSlot: 0xffffff,
   betSpot: 0x22d3ee,
 } as const;
@@ -56,6 +56,8 @@ export class FeltScene extends Phaser.Scene {
   private readouts: { obj: Phaser.GameObjects.Text; id: string }[] = [];
   /** the live table — the options tab stages changes; the shoe boundary applies them */
   private table: TableConfig = loadTable();
+  /** the options tab's staged config — the felt adopts it only when the driver commits the swap */
+  private pendingTable?: TableConfig;
   private wood?: Phaser.GameObjects.Image;
   private shadow?: Phaser.GameObjects.Graphics;
   private felt?: Phaser.GameObjects.Rectangle;
@@ -73,6 +75,10 @@ export class FeltScene extends Phaser.Scene {
   private book?: ReturnType<typeof mountBook>;
   private accuracy?: AccuracyTally;
   private accuracyView?: AccuracyView;
+  /** the decision referee — its play tier follows the live table (Spanish judges with its I18) */
+  private judge?: SimPlayer;
+  /** the SP21 intro flag — once per session (ruled 2026-10-30) */
+  private sp21IntroSeen = false;
 
   constructor() {
     super("felt");
@@ -174,8 +180,9 @@ export class FeltScene extends Phaser.Scene {
       });
       // the human legs against the board's funds gate — doubles, splits, and
       // the hedge must come off the rack; the house never fronts a dry tray.
-      // the referee is the same decision layer the sims run — I18+F4, insurance by index
-      const judge = new SimPlayer({ play: "i18+fab4", insurance: "index" });
+      // the referee is the same decision layer the sims run — the live table picks the tier (Spanish judges with its I18)
+      const judge = new SimPlayer({ play: this.table.game === "sp21" ? "sp21-i18" : "i18+fab4", insurance: "index" });
+      this.judge = judge;
       const accuracy = new AccuracyTally();
       const accuracyView = new AccuracyView(this);
       this.accuracy = accuracy;
@@ -209,6 +216,11 @@ export class FeltScene extends Phaser.Scene {
         ...moneyPort,
         cutFlow: async (cards: number) => {
           accuracy.endShoe();
+          // the Spanish 21 intro plays once per session, before the first Spanish cut ceremony (ruled 2026-10-30)
+          if (rulesetOf(this.table).spanish && !this.sp21IntroSeen) {
+            this.sp21IntroSeen = true;
+            await this.render!.spanishIntro();
+          }
           return moneyPort.cutFlow(cards);
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
@@ -241,7 +253,15 @@ export class FeltScene extends Phaser.Scene {
       announce,
       ruleset,
       rulesetOf: () => rulesetOf(this.table),
-      makeShoe: () => new Shoe(rulesetOf(this.table), deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193)),
+      makeShoe: () => {
+        const shoe = new Shoe(rulesetOf(this.table), deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193));
+        if (this.table.startTc !== 0) {
+          shoe.forceTc(this.table.startTc); // the forced count: removals counted as seen, before the ceremony
+          this.render?.setCards(shoe.total, this.table.decks);
+        }
+        return shoe;
+      },
+      onTableApplied: () => this.commitTable(),
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
       wager: () => chips.prepareDeal(),
@@ -254,6 +274,10 @@ export class FeltScene extends Phaser.Scene {
       },
     });
       this.driver = driver;
+      // the opening ceremony: the boot shoe is only official once it has been cut —
+      // the SP21 intro rides the ceremony wrapper's once-per-session gate (ruled 2026-10-30)
+      driver.stageTableForBoot();
+      void driver.runOpening();
       this.book = mountBook(ruleset);
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
       this.render.onBankrollTap(() => chips.sortRack());
@@ -342,24 +366,29 @@ export class FeltScene extends Phaser.Scene {
   /** The live rule tags for the felt's rules readout — derived from the ruleset, never a constant. */
   private tableRuleTags(): string[] {
     const rs = rulesetOf(this.table);
-    const dealer = `${rs.s17 ? "S17" : "H17"}${rs.rsa ? " • RSA" : " • No RSA"}`;
+    const dealer = `${rs.s17 ? "S17" : "H17"}${rs.rsa ? " • RSA" : " • No RSA"}${rs.das ? " • DAS" : " • No DAS"}`;
     const tags = [dealer, "Blackjacks Pay 3:2"];
-    if (rs.das) tags.push("DAS");
     if (rs.surrender) tags.push("Late Surrender");
-    tags.push(`Pen ${Math.round(rs.pen * 100)}%`);
     return tags;
   }
 
-  /** The options tab changed the table: persist, refresh the furniture, and hand the swap to the driver. */
+  /** The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round. */
   private applyTable(cfg: TableConfig): void {
-    this.table = cfg;
+    this.pendingTable = cfg;
     saveTable(cfg);
-    const ruleset = rulesetOf(cfg);
-    this.book?.setRuleset(ruleset);
-    this.render?.setCards(cardCountOf(cfg), cfg.decks);
-    this.refreshReadouts();
     this.driver?.requestTableChange();
-    announce(`The table is now ${describeTable(cfg)} — fresh shoe, fresh cut.`, { important: true });
+  }
+
+  /** The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat. */
+  private commitTable(): void {
+    if (!this.pendingTable) return;
+    this.table = this.pendingTable;
+    this.pendingTable = undefined;
+    this.book?.setRuleset(rulesetOf(this.table));
+    this.render?.setCards(cardCountOf(this.table), this.table.decks);
+    this.judge?.setPlay(this.table.game === "sp21" ? "sp21-i18" : "i18+fab4");
+    this.refreshReadouts();
+    announce(`The table is now ${describeTable(this.table)} — fresh shoe, fresh cut.`, { important: true });
   }
 
   /** Clear and repaint the felt's standing readouts from the live table. */
@@ -412,8 +441,6 @@ export class FeltScene extends Phaser.Scene {
     for (const [i, b] of l.betSpots.entries()) {
       add(b, ZONE_COLORS.betSpot, `bet${i + 1}`, `Bet spot ${i + 1}.`);
     }
-    for (const [i, s] of l.insuranceSpots.entries()) {
-      add(s, ZONE_COLORS.insuranceSpot, `insurance${i + 1}`, `Insurance spot ${i + 1}.`);
-    }
+    add(l.insuranceLine, ZONE_COLORS.insuranceLine, "insuranceLine", "The insurance line.");
   }
 }

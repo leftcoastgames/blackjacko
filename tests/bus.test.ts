@@ -5,6 +5,9 @@
 import { describe, it, expect } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";
 import { BOOK, resolveButtons } from "../src/ui/input/controls.ts";
+import { blackjackRuleset } from "../src/core/rules.ts";
+import type { PlayerView } from "../src/core/strategy/view.ts";
+import { playLegality, refusalPhrase, type FundsGate } from "../src/ui/input/human.ts";
 
 describe("command bus", () => {
   it("delivers a command to every registered handler", () => {
@@ -71,10 +74,10 @@ describe("the five-button law table (always visible)", () => {
     expect(r[1].sr).toBe("Yes — take even money");
   });
 
-  it("a rescue-legal doubled hand rebinds R to F Forfeit", () => {
+  it("a rescue-legal doubled hand rebinds R to Rescue (ruled 2026-10-30)", () => {
     const r = resolveButtons("play", { rescue: true });
-    const fifth = r.find((b) => b.id === "surrender-forfeit");
-    expect(fifth).toMatchObject({ label: "Forfeit", key: "F", kind: "rescue", enabled: true });
+    const fifth = r.find((b) => b.id === "surrender-rescue");
+    expect(fifth).toMatchObject({ label: "Rescue", key: "R", kind: "rescue", enabled: true });
   });
 
   it("busy: everything at base labels, nothing enabled — a round is in flight", () => {
@@ -83,10 +86,71 @@ describe("the five-button law table (always visible)", () => {
     expect(r.filter((b) => b.enabled)).toHaveLength(0);
   });
 
-  it("rescue legality alone does not enable double/split/surrender", () => {
+  it("a rescue-legal doubled hand offers Stand and Rescue only — no hit after the double (ruled 2026-10-29)", () => {
     const r = resolveButtons("play", { rescue: true });
-    expect(r.find((b) => b.kind === "double")?.enabled).toBe(false);
-    expect(r.filter((b) => b.enabled).map((b) => b.kind)).toEqual(["hit", "stand", "rescue"]);
+    expect(r.find((b) => b.kind === "hit")?.enabled).toBe(false);
+    expect(r.find((b) => b.kind === "redouble")?.enabled).toBe(false); // no redouble legality — the D sits out
+    expect(r.filter((b) => b.enabled).map((b) => b.kind)).toEqual(["stand", "rescue"]);
+  });
+
+  it("a redouble-legal doubled hand lights the D as Redouble (ruled 2026-10-30)", () => {
+    const r = resolveButtons("play", { rescue: true, redouble: true });
+    expect(r.find((b) => b.id === "deal-double")).toMatchObject({ label: "Redouble", key: "D", kind: "redouble", enabled: true });
+    expect(r.filter((b) => b.enabled).map((b) => b.kind)).toEqual(["redouble", "stand", "rescue"]);
+  });
+});
+
+describe("the prompt's legality law (ruled 2026-10-29)", () => {
+  const base = {
+    ruleset: blackjackRuleset(),
+    cards: [],
+    total: 12,
+    soft: false,
+    cardCount: 2,
+    doubled: false,
+    fromSplit: false,
+    splitOf: 0,
+    upcard: 0,
+    up: 6,
+    canDouble: false,
+    canRedouble: false,
+    canSplit: false,
+    canSurrender: false,
+    canRescue: false,
+    tc: null,
+    rawTc: null,
+    runningCount: null,
+    decksRemaining: null,
+  };
+  const view = (over: Partial<typeof base>): PlayerView => ({ ...base, ...over }) as unknown as PlayerView;
+  const broke: FundsGate = { double: () => false, split: () => true, insurance: () => true };
+
+  it("hit and stand are always legal on an undoubled hand", () => {
+    expect(playLegality(view({}), "H")).toBe(true);
+    expect(playLegality(view({}), "S")).toBe(true);
+  });
+
+  it("a doubled hand stands, or rescues only when rescue is legal — never hits", () => {
+    const doubled = view({ doubled: true, canRescue: true });
+    expect(playLegality(doubled, "H")).toBe(false);
+    expect(playLegality(doubled, "S")).toBe(true);
+    expect(playLegality(doubled, "RESCUE")).toBe(true);
+    expect(playLegality(view({ doubled: true }), "RESCUE")).toBe(false);
+  });
+
+  it("flag actions honor their flags and the funds gate", () => {
+    expect(playLegality(view({ canDouble: true }), "D")).toBe(true);
+    expect(playLegality(view({ canDouble: true }), "D", broke)).toBe(false);
+    expect(playLegality(view({ canSplit: true }), "P")).toBe(true);
+    expect(playLegality(view({}), "P")).toBe(false);
+    expect(playLegality(view({ canSurrender: true }), "R")).toBe(true);
+    expect(playLegality(view({}), "R")).toBe(false);
+  });
+
+  it("the refusal speaks the reason", () => {
+    expect(refusalPhrase(view({ doubled: true, canRescue: true }), "H")).toBe("A doubled hand can only stand or rescue.");
+    expect(refusalPhrase(view({ canDouble: true }), "D", broke)).toBe("Not enough chips to double.");
+    expect(refusalPhrase(view({}), "P")).toBe("That play isn't legal on this hand.");
   });
 });
 

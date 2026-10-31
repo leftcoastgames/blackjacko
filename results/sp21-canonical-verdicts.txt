@@ -1,0 +1,43 @@
+results/sp21-canonical-verdicts.txt — the canonical-chart + redoubling
+verification (2026-10-30). Rules per the ruled protocol: anchors are flat
+basic (no I18) against the WoO house-edge numbers; the count tiers are the
+two-step swing thesis. 1M hands, seed 42, via src/sim/cli.ts.
+
+## anchors (WoO targets: H17 no-redouble 0.76% · H17+redouble 0.42% · S17 0.40%)
+anchor-sp21-6d-h17          6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.667%  ±0.116  -0.67  1.352  41.1  PASS Δ+0.093%
+anchor-sp21-6d-h17-redoub…  6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.553%  ±0.127  -0.55  1.617  41.1  PASS Δ-0.133%
+anchor-sp21-6d-s17          6D Sp21 S17 DAS RSA LS pen 80%   1000000  1.00  -0.352%  ±0.118  -0.35  1.387  41.1  PASS Δ+0.048%
+
+Reading: the canonical charts land all three WoO windows. Redoubling recovers
+~0.11% of the no-redouble edge in our engine vs the ~0.34% WoO's 0.42% implies
+— inside tolerance, worth a bigger battery (the 20M run is the deliberate act).
+
+## the count tiers (Sp21 6D H17 DAS RSA LS redouble pen 75%)
+count-sp21-flat-basic   flat basic            1000000  1.00  -0.581%  ±0.127  —     1.618  38.6  —
+count-sp21-monkey-1-12  Monkey ramp 1-12      1000000  1.70  +0.483%  ±0.205  0.82  12.152 38.6  PASS EV +0.483% > 0
+count-sp21-monkey-i18       Monkey + I18/Fab 4               1000000  1.71  +0.549%  ±0.208  0.94  12.564 38.7  PASS EV +0.549% > 0
+
+## re-verified after the SP21 immediacy + no-insurance ruling (2026-10-30, same day):
+## player naturals pay before the peek, and Spanish never offers insurance —
+## EV-neutral as expected (the same 3:2, paid earlier); the count tiers hold.
+anchor-sp21-6d-h17          6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.666%  ±0.116  -0.67  1.352  41.1  PASS Δ+0.094%
+anchor-sp21-6d-h17-redoub…  6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.553%  ±0.127  -0.55  1.617  41.1  PASS Δ-0.133%
+anchor-sp21-6d-s17          6D Sp21 S17 DAS RSA LS pen 80%   1000000  1.00  -0.352%  ±0.118  -0.35  1.387  41.1  PASS Δ+0.048%
+count-sp21-flat-basic       flat basic                       1000000  1.00  -0.580%  ±0.127  —     1.618  38.6  —
+count-sp21-monkey-1-12      Monkey ramp 1-12                 1000000  1.68  +0.496%  ±0.204  0.84  11.863 38.6  PASS EV +0.496% > 0
+count-sp21-monkey-i18       Monkey + I18/Fab 4               1000000  1.69  +0.587%  ±0.207  0.99  12.235 38.7  PASS EV +0.587% > 0
+
+Reading: tier 1 (count betting) lifts +1.06% over flat basic; tier 2 (the
+indices) adds a further +0.066% over count alone — positive, directionally
+the Casino Verite expectation. 1M hands cannot separate +0.066% from noise
+(±0.2% SE); the definitive tier-2 measurement belongs to the deliberate
+battery.
+
+## re-verified after batches A–F (2026-10-30, same day): the shoe-row mirror,
+## the insurance line, forceTc, the intro, and the Book's redouble variant
+## touched no money math — the anchors and count tiers land unchanged.
+anchor-sp21-6d-h17          6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.667%  ±0.116  -0.67  1.352  41.1  PASS Δ+0.093%
+anchor-sp21-6d-h17-redoub…  6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0.553%  ±0.127  -0.55  1.617  41.1  PASS Δ-0.133%
+anchor-sp21-6d-s17          6D Sp21 S17 DAS RSA LS pen 80%   1000000  1.00  -0.352%  ±0.118  -0.35  1.387  41.1  PASS Δ+0.048%
+count-sp21-monkey-1-12      Monkey ramp 1-12                 1000000  1.70  +0.483%  ±0.205  0.82  12.152 38.6  PASS EV +0.483% > 0
+count-sp21-monkey-i18       Monkey + I18/Fab 4               1000000  1.71  +0.549%  ±0.208  0.94  12.564 38.7  PASS EV +0.549% > 0

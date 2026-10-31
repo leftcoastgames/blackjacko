@@ -13,6 +13,9 @@ import {
   stackPlan,
   hiddenSprites,
   isShoeStyle,
+  ceremonyStep,
+  ceremonyHeight,
+  ceremonyGroup,
   zStep,
   dealtFrom,
   fitFootprint,
@@ -114,25 +117,25 @@ describe("stackPlan — the full-shoe accounting, and the erosion law", () => {
 describe("cutSpriteIdx and dealtOrder — the horizontal reflection laws", () => {
   const plan = stackPlan(0.75, 416, 4); // cut 27, total 104
 
-  it("both horizontal rows put the cut sprite 26 from the plant — 75% down the length", () => {
-    expect(cutSpriteIdx("right", plan.total, plan.cut)).toBe(26);
-    expect(cutSpriteIdx("left", plan.total, plan.cut)).toBe(26);
+  it("every axis puts the cut sprite 77 from the plant — 75% along toward the pit", () => {
+    expect(cutSpriteIdx("right", plan.total, plan.cut)).toBe(77);
+    expect(cutSpriteIdx("left", plan.total, plan.cut)).toBe(77);
     expect(cutSpriteIdx("down", plan.total, plan.cut)).toBe(77);
   });
 
-  it("horizontal rows erode from the far end; the deck sheds from its top", () => {
-    expect(dealtOrder("right", 104, 0)).toBe(103);
-    expect(dealtOrder("left", 104, 0)).toBe(103);
-    expect(dealtOrder("left", 104, 103)).toBe(0);
+  it("every stack sheds from its planted end — rows from the mouth, the deck from its top", () => {
+    expect(dealtOrder("right", 104, 0)).toBe(0);
+    expect(dealtOrder("left", 104, 0)).toBe(0);
+    expect(dealtOrder("left", 104, 103)).toBe(103);
     expect(dealtOrder("down", 104, 0)).toBe(0);
     expect(dealtOrder("down", 104, 103)).toBe(103);
   });
 
   it("the pen mark position reads correctly from the planted end", () => {
-    // the tail (26 sprites) rides the plant; the cut card is its boundary
+    // the dealt run (77 sprites) rides the plant; the cut card is the pit-side boundary
     const idx = cutSpriteIdx("left", plan.total, plan.cut);
-    expect((idx) * 2).toBeCloseTo(52); // 52px of a 206px run from the plant
-    expect(206 - idx * 2).toBeCloseTo(154); // 75% down the length, reading left to right
+    expect(idx * 2).toBeCloseTo(154); // 154px of a 206px run from the plant — 75% toward the pit
+    expect(206 - idx * 2).toBeCloseTo(52); // the tail's 26 sprites never deal
   });
 });
 
@@ -195,6 +198,34 @@ describe("fitFootprint — the card-size-first footprint law", () => {
     expect(f.clamped).toBe(true);
     expect(f.box.h).toBeLessThanOrEqual(120);
     expect(f.start + f.box.h / 2 + 140).toBeLessThanOrEqual(120 + 0.01);
+  });
+});
+
+describe("ceremonyStep / ceremonyHeight / ceremonyGroup — the screen-reactive compression (ruled 2026-10-29)", () => {
+  const MH = 100; // ceremony card height
+  const MIN = 2;
+  const FRAC = 0.8;
+
+  it("the sliver law: the run caps at runFrac of the card, floored at minStep", () => {
+    expect(ceremonyStep(13, MH, MIN, FRAC)).toBeCloseTo(80 / 12); // the runFrac regime
+    expect(ceremonyStep(416, MH, MIN, FRAC)).toBe(2); // the floor regime
+    expect(ceremonyStep(1, MH, MIN, FRAC)).toBe(2);
+  });
+
+  it("the height law: one full card plus one sliver per additional row", () => {
+    expect(ceremonyHeight(13, MH, MIN, FRAC)).toBeCloseTo(100 + 12 * (80 / 12)); // 180 — a deck fits anywhere
+    expect(ceremonyHeight(1, MH, MIN, FRAC)).toBe(100);
+  });
+
+  it("a deck compresses at g=1; a shoe finds its group; a short window compresses harder", () => {
+    expect(ceremonyGroup(52, 135, 700, MIN, FRAC)).toBe(1); // 1D: 243px — fits as-is
+    expect(ceremonyGroup(312, 135, 690, MIN, FRAC)).toBe(2); // 6D: g=1 is 759px, g=2 is 445px
+    expect(ceremonyGroup(416, 135, 500, MIN, FRAC)).toBe(3); // 8D on a short window: g=2 is 549px, g=3 is 411px
+  });
+
+  it("monotone: more cards never lowers the group, more room never raises it", () => {
+    expect(ceremonyGroup(416, 135, 700, MIN, FRAC)).toBeGreaterThanOrEqual(ceremonyGroup(312, 135, 700, MIN, FRAC));
+    expect(ceremonyGroup(312, 135, 900, MIN, FRAC)).toBeLessThanOrEqual(ceremonyGroup(312, 135, 700, MIN, FRAC));
   });
 });
 

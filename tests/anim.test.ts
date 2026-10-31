@@ -4,7 +4,7 @@
  * end state — one input, everything landed.
  */
 import { describe, it, expect } from "vitest";
-import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize, curveTo, delay } from "../src/ui/anim.ts";
+import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize, curveTo, delay, turn } from "../src/ui/anim.ts";
 
 /** A runner on a manual clock. */
 function makeRunner(t: { now: number }): { runner: AnimRunner; advance: (ms: number) => void } {
@@ -61,6 +61,20 @@ describe("the builders", () => {
     await done;
     expect(img.x).toBe(100);
     expect(img.y).toBe(50);
+  });
+
+  it("turn rotates from one orientation to another and skips to the end", async () => {
+    const t = { now: 0 };
+    const { runner } = makeRunner(t);
+    const img = { angle: 0, setAngle(a: number): void { this.angle = a; } };
+    const done = turn(runner, img, 0, 90, 100);
+    t.now += 50;
+    runner.update();
+    expect(img.angle).toBeCloseTo(45);
+    t.now += 100;
+    runner.update();
+    await done;
+    expect(img.angle).toBe(90);
   });
 
   it("flip swaps the texture exactly once at the halfway line and lands face-out", async () => {

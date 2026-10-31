@@ -117,6 +117,11 @@ describe("layout: the ratio sweep", () => {
           expect(l.metrics.cardH, where).toBeCloseTo(l.metrics.cardW * 1.4);
           expect(l.metrics.buttonGap, where).toBeCloseTo(l.metrics.cardW * 0.06);
 
+          // the insurance line rides just under the dealer zone, across the player's width
+          expect(l.insuranceLine.y, where).toBeGreaterThanOrEqual(l.dealer.y + l.dealer.h - 0.01);
+          expect(l.insuranceLine.x, where).toBeGreaterThanOrEqual(l.player.x - 0.01);
+          expect(l.insuranceLine.x + l.insuranceLine.w, where).toBeLessThanOrEqual(l.player.x + l.player.w + 0.01);
+
           // the solver's points
           expect(l.captionPoint.x, where).toBeCloseTo(l.safe.x + l.safe.w / 2);
           expect(l.captionPoint.y, where).toBeCloseTo(l.safe.y + bandH * 4);

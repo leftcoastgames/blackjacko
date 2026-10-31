@@ -76,6 +76,7 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 - `isBust(cards: number[])` — True when the best total exceeds 21.
 - `isSplitPair(cards: number[])` — True when two cards share the same face value (split eligibility, 10s mix allowed).
 - `sameRank(a: number, b: number)` — True when two cards share the same rank (used for Sp21 suited-7 checks and stats).
+- `sp21BonusChase(cards: number[], tier: BonusChaseTier)` — Can this 2-card hand still complete the tier's 3-card 6-7-8 (or 7-7-7) bonus? The chart modifiers' one check.
 - `sp21TripleBonusPossible(cards: number[])` — Can this 2-card hand still complete a 3-card 6-7-8 or 7-7-7 bonus? (Sp21 chart '*' modifier)
 - `sp21BonusMultiplier(cards: number[])` — Sp21 bonus multiplier on a 21 (3c 678/777: 1.5 mixed / 2 suited / 3 spades; 5c 1.5, 6c 2, 7c+ 3), else 0.
 - `isSuitedTripleSeven(cards: number[])` — Suited 7-7-7 in exactly 3 cards (super bonus precondition).
@@ -88,10 +89,11 @@ Sp21: count chart + rescue (E4). Bets flat/ramp/Kelly/wong; insurance by I18 #1.
 
 - **class SimPlayer** — The Strategy implementation driving the sims: bet sizing, insurance, and per-line play decisions.
   - `noteOutcome(net: number)` — The wong protocol's outcome memory: the direction the bet may move next hand.
+  - `setPlay(play: PlayMode)` — The felt's table swap: the referee's play tier follows the game (Spanish judges with its I18).
   - `resetWong()` — The wong protocol's shuffle beat: back to the minimum, direction forgotten.
   - `betUnits(tc: number | null)` — Bet size for the next round, decided pre-deal from the current TC.
   - `insurance(v: InsuranceView)` — Insurance decision: the deck-counted Hi-Lo index on the raw (unfloored) true count (ruled 2026-10-29).
-  - `play(v: PlayerView)` — The action for the active line: rescue → Sp21 → Fab 4 → I18 → LS overlay → base chart.
+  - `play(v: PlayerView)` — The action for the active line: rescue → Sp21 (canonical ± I18 by tier) → Fab 4 → I18 → LS overlay → base chart.
   - `chartAction(…)` — Base-chart lookup with legality fallbacks (resplit cap, canDouble, treatAsHard).
 
 ## src/core/resolver.ts
@@ -102,12 +104,14 @@ LS/rescue, resplitMax, aces per ruleset) → dealer turn → settle; the hole co
 
 - `newTally()` — A zeroed RoundTally for optional diagnostics collection.
 - `newLine(stake: number)` — A fresh play-phase line carrying one stake.
+- `wagerOf(line: Line)` — The line's live wager: the stake doubled once per double/redouble.
 - `playRound(env: RoundEnv)` — Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point.
 - `canSplit(line: Line, lines: Line[], rules: Ruleset)` — Split legality: pair, not doubled, under resplitMax, aces honor rsa on a resplit.
 - `splitLine(line: Line, lines: Line[], betUnits: number)` — Pop the pair's second card into a child line; both lines carry fromSplit/splitAces.
 - `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11'; restricted ranges are hard totals only).
+- `canRedouble(line: Line, rules: Ruleset)` — Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap.
 - `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
-- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, RESCUE→S).
+- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, doubled hands → RESCUE/REDOUBLE/S).
 
 ## src/core/rng.ts
 
@@ -138,6 +142,7 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
 - **class Shoe** — The dealt shoe: Fisher-Yates queue, cut card, count engine, CSM recycle; testing helpers included.
   - `shuffle()` — Fisher-Yates over the full shoe; resets count to fresh-shoe state.
   - `cut(at: number)` — The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%.
+  - `forceTc(tc: number)` — Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30).
   - `deal()` — Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round).
   - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set.
   - `dealSpecific(card: number)` — Deal a specific card (testing): swaps the wanted card to the front.
@@ -182,16 +187,44 @@ overrides its Fab 4 surrender above +4; pairs are 2-card. Canonical MD set (±1 
 - `insuranceIndexFor(decks: number)` — The Hi-Lo insurance index by deck count — the ruled integers (Wong's 1.4 / 2.4 / 3.0 / 3.1, rounded down): 1 / 2 / 3 / 3.
 - `insuranceByI18(tc: number | null, decks: number)` — Insurance decision: the floored true count at or above the deck's ruled index — the same number the mistake line prints.
 
+## src/core/strategy/sp21-i18.ts
+
+The Spanish 21 Illustrious 18 and Fab 4 — the human's transcription
+(docs/sp21-i18.md): Walker's set adjusted +4 to the balanced Monkey count
+for 8-deck redoubling games; hard-total indices govern at any card count.
+
+
+## src/core/strategy/spanish21-woo.ts
+
+The canonical Spanish 21 basic strategy — the Wizard of Odds transcription
+(docs/spanish21_basic_strategy.md, 2026-10-30): S17, H17, H17+redouble,
+and the post-double decision; cells carry the charts' own count codes.
+
+- `sp21WooChart(s17: boolean, redouble: boolean)` — The canonical pre-double chart for the dealer rule and the redouble flag. S17+RD plays plain S17 pre-double — the composed chart was sim-rejected (oracle FAIL 2026-10-30, results/sp21-s17rd-verdicts.txt).
+- `redoubleDiffCells()` — Human-readable list of the cells the composer actually transplants onto S17 (verdict files, footnotes).
+- `composeS17Redouble()` — Compose the S17+RD chart: the H17 diff between ±redouble isolates the RD-driven cells — double-class deltas only (the sim-rejected composition, kept for the oracle's reproducibility).
+- `diffPositions(a: Sp21WooChart, b: Sp21WooChart)` — The positions where the two charts disagree — the RD delta (table:total:col keys).
+- `stamped(base: Record<number, Sp21WooCell[]>, delta: Set<string>, table: string)` — The base chart with the delta positions re-stamped from the RD chart.
+- `col(up: number)` — The upcard column for a face value (A = 11 -> column 9).
+- `rowFor(chart: Sp21WooChart, view: PlayerView)` — The row for the live total — the canonical tables cover every playable total; a miss falls to hit.
+- `pairCell(chart: Sp21WooChart, view: PlayerView)` — The pair row's cell for the upcard — undefined when the pair isn't tabled (4s, 5s, 10s never split).
+- `chaseOn(mod: string, view: PlayerView)` — True when the hand's two cards could still complete the modifier's bonus chase.
+- `interpretWoo(cell: Sp21WooCell, view: PlayerView)` — Expand one canonical cell for the live view: count cutoffs, chase modifiers, surrender gates.
+- `sp21WooDecision(view: PlayerView)` — The canonical Spanish 21 play for a not-yet-doubled hand (21s auto-win upstream).
+- `playWoo(chart: Sp21WooChart, view: PlayerView)` — The woo decision on an explicit chart — the injectable form the oracle scripts pin.
+
 ## src/core/strategy/spanish21.ts
 
-Spanish 21 basic strategy (S10, S13): card-count-in-hand dependent charts.
-Hard/soft tables DERIVED from exact finite-deck EV (scripts/sp21-probe.ts policy iteration) —
-no public no-redouble transcription exists; pairs carried over pending a split-exact audit.
+Spanish 21 play decisions — the canonical Wizard of Odds charts
+(spanish21-woo.ts) plus the Walker I18/Fab 4 Monkey rows (sp21-i18.ts);
+the exact-EV engine's remaining job is verifying those indices (E4).
 
-- `sp21ChartFor(s17: boolean)` — The Sp21 chart for a dealer rule (S17/H17).
-- `sp21RescueDecision(view: PlayerView)` — Double-down rescue (after doubling): forfeit original, retrieve the doubled portion; exact-probe cells.
-- `sp21Decision(view: PlayerView)` — Sp21 chart decision for a not-yet-doubled hand (21s auto-win upstream).
-- `interpretCell(cell: Sp21Cell, view: PlayerView)` — Expand a chart cell (D#, S#, S3*-style stars, S*, P*, R — "#": act only at # cards or fewer) into a legal Action.
+- `sp21Play(view: PlayerView)` — The counted Spanish play: the I18 rows at or above their Monkey index, else the canonical chart.
+- `sp21PostDouble(view: PlayerView)` — The counted Spanish post-double decision: the Fab 4 rescue/surrender rows, else the canonical chart-4 line.
+- `sp21PostDoubleChart(view: PlayerView)` — Chart 4's line for a doubled hand: R rescues, D doubles again (redoubling off reads D as stand).
+- `sp21RescueDecision(view: PlayerView)` — Back-compat alias: the post-double decision the resolver and referee consume.
+- `sp21Decision(view: PlayerView)` — The Spanish decision for a not-yet-doubled hand — the canonical chart alone (the anchors' basic tier).
+- `sp21ChartFor(s17: boolean, redouble = false)` — The canonical chart for display — the Book renders these rows verbatim.
 
 ## src/core/strategy/view.ts
 
@@ -207,6 +240,7 @@ One quartered grid serves every aspect (spec E14): dealer top, player
 bottom, and one calculated card size shared by buttons and every card.
 
 - `dealerPitch(hits: number, spanW: number, cardW: number, gap: number)` — The dealer row's pitch: full to the natural limit, then inverse-linear compression, floored for corner visibility (ruled 2c.7).
+- `insuranceLineY(line: Rect, x: number)` — The insurance line's arc height at x — the quadratic sag the chips stand on (ruled 2026-10-30).
 - `clamp(v: number, lo: number, hi: number)` — Clamp a value into [lo, hi].
 - `unionRects(a: Rect, b: Rect)` — The bounding rectangle of two rects — the stack bleed extents live here too.
 - `solveTable(width: number, height: number, opts: TableOptions = {})` — Solve the table for a viewport — pure: identical inputs, identical layout.
@@ -230,7 +264,8 @@ everything; the driver owns the game, the scene owns the table.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
-  - `applyTable(cfg: TableConfig)` — The options tab changed the table: persist, refresh the furniture, and hand the swap to the driver.
+  - `applyTable(cfg: TableConfig)` — The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round.
+  - `commitTable()` — The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat.
   - `refreshReadouts()` — Clear and repaint the felt's standing readouts from the live table.
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
   - `paintZones()` — Draw the debug zone overlay: one outlined, labeled rect per zone.
@@ -326,6 +361,7 @@ Builders compose: place, flip, flash, slide — mixed and matched anywhere.
 - `curveTo(…)` — Tween along a quadratic Bézier — from, bent through the control, to the end: the waterfall's arc (skip snaps to the end).
 - `delay(runner: AnimRunner, ms: number)` — Stand still for ms — the stagger between a cascade's cards (skips fast, like every builder).
 - `fade(runner: AnimRunner, d: { setAlpha(n: number)` — Fade a drawable out in place.
+- `turn(…)` — Tween a rotatable's angle from one orientation to another — the shuffler's shoe turning horizontal (ruled 2026-10-30).
 
 ## src/ui/announcements.ts
 
@@ -334,6 +370,7 @@ captions (spec E8: one string, two sinks). The Record types over the event
 and outcome unions make a missed kind a compile error.
 
 - `speakCard(card: number)` — Speak a card byte as words: "ace of spades".
+- `splitSettlePhrase(events: Extract<RoundEvent, { kind: "line-settled" }>[])` — The aggregate split-settlement line — the run's hands pay in one beat and speak as one sentence (ruled 2026-10-29).
 - `phraseFor(e: RoundEvent)` — Phrase a RoundEvent for speech and captions; never empty for a known kind.
 - `signedCount(n: number)` — Speak a signed number the way a dealer would: "plus two", "minus one", "even".
 - `countPhrase(rc: number, tc: number)` — The count line, spoken after each settle — the betting number for the next hand.
@@ -365,6 +402,7 @@ ruleset (basic or derived Spanish 21), the Illustrious 18 and the Fab 4,
 and the citation. DOM tables over the core charts the sims and referee read.
 
 - `mountBook(ruleset: Ruleset)` — Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus.
+- `legendTable(pairs: readonly (readonly [string, string])` — The cell grammar as a two-column table — symbol | meaning (ruled 2026-10-30).
 - `buildContent(panel: HTMLDivElement, ruleset: Ruleset)` — Build the panel's body: charts on the left, the count tables and citation on the right.
 
 ## src/ui/cardart.ts
@@ -386,8 +424,8 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `placeStripes(…)` — Place a stripe run stepping in the + direction from the anchor; overflow shifts the run inward, never shrinks it.
 - `placeStripesLeft(…)` — The mirrored run: stepping in the − direction from the anchor, clamped by a minimum.
 - `cutSpriteIndex(pen: number, max: number, group: number)` — The ruled cut-card law: the sprite containing the pen card goes red — one sprite per `group` cards of pen.
-- `cutSpriteIdx(axis: "down" | "right" | "left", total: number, cut: number)` — The cut sprite's index: the cut-th sprite counting from the planted end — every axis.
-- `dealtOrder(axis: "down" | "right" | "left", total: number, i: number)` — The dealt order: 0 hides first; the deck sheds from its top, rows from the far end.
+- `cutSpriteIdx(axis: "down" | "right" | "left", total: number, cut: number)` — The cut sprite's index: the cut-th sprite counting from the planted end — the deck and the rows agree (ruled 2026-10-30).
+- `dealtOrder(axis: "down" | "right" | "left", total: number, i: number)` — The dealt order: 0 hides first — every stack sheds from its planted end, the mouth the cards fly from (ruled 2026-10-30).
 - `stackPlan(pen: number, max: number, group: number)` — Plan the full stack: every sprite of the deck, the cut riding the pen mark from the planted end.
 - `hiddenSprites(dealt: number, group: number)` — Sprites fully dealt from the dealt end — the sticks-in-place erosion law.
 - `dealtFrom(pen: number, max: number, remaining: number)` — Cards already dealt, derived from the dealable remaining count.
@@ -396,6 +434,9 @@ edge and runs toward the pit — stuck in place, dealt sprites vanishing.
 - `zStep(n: number)` — The stack z-band's per-sprite step: any deck size fits the band above the felt (spec E14).
 - `deckStack(…)` — Create the vertical deck stack: card-sized in its shoe cell, bleeding down, the top card on top.
 - `isShoeStyle(decks: number)` — Shoe-style handling at more than three decks (ruled 2026-10-29): a row in the pit, not a deck under the shoe.
+- `ceremonyStep(rows: number, cardH: number, minStep: number, runFrac: number)` — The ceremony stripe's step: the sliver run capped at runFrac of the card, floored at minStep (spec E15).
+- `ceremonyHeight(rows: number, cardH: number, minStep: number, runFrac: number)` — The ceremony column's height: the top card at full length, one sliver per additional row (ruled 2026-10-29).
+- `ceremonyGroup(cards: number, cardH: number, availH: number, minStep: number, runFrac: number)` — The screen-reactive compression: the fewest cards per sprite whose column fits the felt's height (ruled 2026-10-29).
 - `shoeStack(…)` — Create the horizontal shoe stack: planted at the window-side edge, running toward the pit, live erosion and the cut.
 
 ## src/ui/chips/art.ts
@@ -456,9 +497,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `restackTray()` — Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails.
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
   - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
-  - `insuranceAnchor()` — The insurance hedge's home: one stack-width to the circle's right.
+  - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
-  - `doubleAnchor(line: number)` — The double-down duplicate's home: one stack-width to the circle's left.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
   - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
@@ -483,9 +523,13 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
   - `beginRound()` — A round begins: the money locks as the cards start flying.
-  - `onDouble(line: number)` — The player doubles: the stake duplicates to the circle's left.
+  - `onDouble(line: number)` — The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30).
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
-  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number)` — Withdraw a stake and stand it — the funds gate guarantees the rack covers it.
+  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean)` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor.
+  - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of chips, each stack an exact composition copy of the bet (ruled 2026-10-30).
+  - `layoutWagerBlock(line: number)` — The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30).
+  - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
+  - `payoutMirror(line: number, mains: ChipStack[], net: number)` — The payout mirror: one clone of each wager stack beside it — same row, one column further left; value-true chips (ruled 2026-10-30).
   - `onSettle(line: number, outcome: LineOutcome, net: number)` — One line settles: payout lands, losses fly, pushes breathe.
   - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
@@ -655,7 +699,7 @@ and sound listed by family, each with an arm/disarm toggle and an immediate
 isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 
 - `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the panel, the keyboard hook.
-- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar.
+- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit.
 - `sectionHead(title: string, onAll: ()` — One section header with its all-on / all-off pair.
 - `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
 - `chipSection(list: HTMLDivElement, api: ChipMenuApi)` — The chip board's operator section: triggers, the input toggles, the scale dial.
@@ -664,7 +708,7 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean)` — Arm or disarm one whole VFX family.
 - `setAllSfx(deps: DebugMenuDeps, cat: SfxCategory, on: boolean)` — Arm or disarm one whole SFX family.
 - `syncBoxes(deps: DebugMenuDeps)` — Re-sync every checkbox with the directors after a bulk change.
-- `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes; every change stages at the next shoe.
+- `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
 
 ## src/ui/decks/deck.ts
 
@@ -895,6 +939,8 @@ each promise is awaited. Sync sims never touch this class.
   - `refreshMode()` — Re-read the funds gate while a prompt is open — racking staged chips wakes the buttons live.
   - `dispose()` — Stop listening (teardown).
   - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise — the referee checks each choice.
+- `playLegality(view: PlayerView, action: Action, funds?: FundsGate)` — The open prompt's legality for one action — the bar's law and the refusal's law, one home (ruled 2026-10-29).
+- `refusalPhrase(view: PlayerView, action: Action, funds?: FundsGate)` — Why a refused press was refused — the caption's one line (ruled 2026-10-29).
 
 ## src/ui/kit.ts
 
@@ -903,6 +949,7 @@ wire interactivity (spec E8's hard law). Every creator requires an SR
 description and registers with the registry; undescribed objects cannot compile.
 
 - `rect(scene: Phaser.Scene, r: Rect, opts: KitRectOptions)` — Create a described rectangle: the felt, zones, spots — everything boxy.
+- `container(…)` — Create a described container — grouped children move and rotate as one (the shuffler's rising shoe).
 - `text(…)` — Create a described text object: readouts, labels, zone tags.
 - `image(…)` — Create a described image (a card, a chip — anything textured).
 - `roundRect(…)` — Create a described rounded rectangle (the cut card, drawn chips).
@@ -928,6 +975,8 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. A dirty table stages the new shoe here: new ruleset, new deck, new count.
   - `requestTableChange()` — The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle.
+  - `stageTableForBoot()` — Stage the boot shoe for its opening ceremony — the felt calls once at create (ruled 2026-10-30).
+  - `runOpening()` — The opening ceremony: the boot shoe becomes official only once it has been cut; resolves with the felt idle.
   - `refreshShoe()` — Idle table refresh: the ceremony stages the new shoe, then the felt sits idle again.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
@@ -943,6 +992,7 @@ engine, and every animation through the skippable runner.
 
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
+  - `paintInsuranceLine(frac = 1, letters = 9)` — The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30).
   - `rebuildStack()` — The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29).
   - `shoeExtent()` — The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29).
   - `applyCutGate(dealt: number)` — The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15).
@@ -956,6 +1006,7 @@ engine, and every animation through the skippable runner.
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's column, the stack rising from the circle's top.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
+  - `beginRound()` — A round begins: the bet is on the standing spot — nothing to draw (spec E15).
   - `dealCard(…)` — Deal one card into its choreographed spot.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
   - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.
@@ -964,9 +1015,13 @@ engine, and every animation through the skippable runner.
   - `discardY(i: number)` — The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15).
   - `reseatDiscards()` — Compress the pile to its law and keep its SR count honest (E8).
   - `burnCard()` — A burned card: a back flies from the shoe to the pile, face down, never seen (E15).
+  - `hideInsuranceLine()` — The insurance line's backstop: hidden and reset (ruled 2026-10-30).
   - `endRound()` — The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15).
   - `mergeDiscards()` — The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15).
   - `updateCounts(rc: number, tc: number, dealt: number, cutAt: number)` — Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts.
+  - `insuranceSettled(_won: boolean, _payout: number)` — The insurance resolved: the line fades out (ruled 2026-10-30).
+  - `insuranceOffered()` — The insurance question is up: the line snaps on fast, then INSURANCE arrives with a sparkle (ruled 2026-10-30).
+  - `sparkleInsurance()` — The word's arrival: a quick scale-up and a run of gold sparks along its width (ruled 2026-10-30).
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
@@ -974,13 +1029,13 @@ engine, and every animation through the skippable runner.
   - `setCards(n: number, decks: number)` — The table switched deck sizes: re-derive the cut marker, the deck/shoe form, and rebuild the count-true stack.
   - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29).
+  - `spanishIntro()` — The Spanish 21 intro (once per session, before the cut): the 52-card grid, the red tens fall, the title, the collect (ruled 2026-10-30).
   - `asmFlow(cards: number)` — The shoe-table ceremony (ruled 2026-10-29): the new shoe rises from the shuffler, the discards go in, then the cut.
   - `machineRect()` — The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge.
-  - `machineMouth()` — The shuffler's mouth: bottom-center of the felt.
-  - `spawnAsmShoe(n: number)` — The new shoe: one sprite per card with the shoe's one back, spawned at the mouth below the screen.
-  - `ceremonyGeom(n: number)` — The ceremony column's geometry: true card size, centered, one row per card (spec E15).
-  - `placeAsm(deck: CenterDeck, cx: number, y0: number)` — Snap the whole ceremony shoe to a column position — the skip path's landing (spec E15).
-  - `discardsIn()` — The discards and the spent shoe fly into the machine's mouth, then everything is gone (ruled 2026-10-29).
+  - `spawnAsmShoe(n: number)` — The fresh shoe: one sprite per group with the shoe's one back, spawned loose in P1 formation below the screen (ruled 2026-10-30).
+  - `fanHome(deck: CenterDeck)` — The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-10-30).
+  - `spentExitTop()` — The discards and the spent shoe leave off the top of the screen, then everything is gone (ruled 2026-10-30).
+  - `ceremonyGeom(rows: number)` — The ceremony column's geometry: true card size, centered, one row per sprite group (spec E15).
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
   - `finishCut(cards: number)` — The standard half cut — the skip-all path.
   - `growToCenter(deck: CenterDeck)` — The entrance: the merged deck glides from the shoe to the center — true card size throughout (spec E15).
@@ -989,14 +1044,15 @@ engine, and every animation through the skippable runner.
   - `waterfall(deck: CenterDeck, order: number[])` — One cycle's cascade: the halves rise, fan to the top corners, then fall on curves — randomly interleaving (spec E15).
   - `selectChunk(order: number[])` — Select a random chunk and commit its new slots to the order — the mutation is sequential, order-safe (spec E15).
   - `flyChunkCard(…)` — Fly one card of a strip-out: chunk cards make the orthogonal round trip behind the deck; displaced cards drop once.
-  - `spawnCenterDeck(atHome = false)` — The ceremony deck: the true deck at 1:1 with real backs, center-screen, enlarged — the shuffle and the cut share it (spec E15).
+  - `spawnCenterDeck(atHome = false)` — The ceremony deck: real backs at the ruled compression, center-screen — the shuffle and the cut share it (spec E15).
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
-  - `cutBoundaryY(deck: CenterDeck, at: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).
+  - `atRows(at: number)` — The cut's card position in rows — the sprite row a card position lands in (ruled 2026-10-29).
+  - `cutBoundaryY(deck: CenterDeck, row: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).
   - `moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number)` — The floating cut card: snapped to the boundary on the deck's center column — the exact spot the seat targets.
-  - `cutDebug(deck: CenterDeck, at: number)` — The cut's debug readout — the clicked card, the cut index, the boundary y — behind DEBUG.cut (spec E15).
+  - `cutDebug(deck: CenterDeck, at: number)` — The cut's debug readout — the cut position in cards, its row, the boundary y — behind DEBUG.cut (spec E15).
   - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order.
-  - `playCut(deck: CenterDeck, at: number)` — The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line.
+  - `playCut(deck: CenterDeck, at: number, close: "home" | "hold" = "home")` — The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. `hold` leaves the sprites live for the ASM fan's own close.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).

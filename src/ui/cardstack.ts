@@ -62,14 +62,14 @@ export function cutSpriteIndex(pen: number, max: number, group: number): number 
   return Math.max(1, Math.ceil(position / group));
 }
 
-/** The cut sprite's index: the cut-th sprite counting from the planted end — every axis. */
+/** The cut sprite's index: the cut-th sprite counting from the planted end — the deck and the rows agree (ruled 2026-10-30). */
 export function cutSpriteIdx(axis: "down" | "right" | "left", total: number, cut: number): number {
-  return axis === "down" ? total - cut : cut - 1;
+  return total - cut;
 }
 
-/** The dealt order: 0 hides first; the deck sheds from its top, rows from the far end. */
+/** The dealt order: 0 hides first — every stack sheds from its planted end, the mouth the cards fly from (ruled 2026-10-30). */
 export function dealtOrder(axis: "down" | "right" | "left", total: number, i: number): number {
-  return axis === "down" ? i : total - 1 - i;
+  return i;
 }
 
 /** Plan the full stack: every sprite of the deck, the cut riding the pen mark from the planted end. */
@@ -275,6 +275,24 @@ export function deckStack(
 /** Shoe-style handling at more than three decks (ruled 2026-10-29): a row in the pit, not a deck under the shoe. */
 export function isShoeStyle(decks: number): boolean {
   return decks >= CARD_STACK.shoeMinDecks;
+}
+
+/** The ceremony stripe's step: the sliver run capped at runFrac of the card, floored at minStep (spec E15). */
+export function ceremonyStep(rows: number, cardH: number, minStep: number, runFrac: number): number {
+  return rows <= 1 ? minStep : Math.max(minStep, (cardH * runFrac) / (rows - 1));
+}
+
+/** The ceremony column's height: the top card at full length, one sliver per additional row (ruled 2026-10-29). */
+export function ceremonyHeight(rows: number, cardH: number, minStep: number, runFrac: number): number {
+  return cardH + (rows - 1) * ceremonyStep(rows, cardH, minStep, runFrac);
+}
+
+/** The screen-reactive compression: the fewest cards per sprite whose column fits the felt's height (ruled 2026-10-29). */
+export function ceremonyGroup(cards: number, cardH: number, availH: number, minStep: number, runFrac: number): number {
+  for (let g = 1; g <= cards; g++) {
+    if (ceremonyHeight(Math.ceil(cards / g), cardH, minStep, runFrac) <= availH) return g;
+  }
+  return cards;
 }
 
 /** Create the horizontal shoe stack: planted at the window-side edge, running toward the pit, live erosion and the cut. */

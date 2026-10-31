@@ -49,16 +49,30 @@ export function sameRank(a: number, b: number): boolean {
   return cardRankIdx(a) === cardRankIdx(b);
 }
 
-/** Can this 2-card hand still complete a 3-card 6-7-8 or 7-7-7 bonus? (Sp21 chart '*' modifier) */
-export function sp21TripleBonusPossible(cards: number[]): boolean {
+/** The Sp21 chart's bonus-chase tiers: 1 any 6-7-8 (or 7-7-7), 2 suited or spaded, 3 spaded only (ruled 2026-10-30). */
+export type BonusChaseTier = 1 | 2 | 3;
+
+/** Can this 2-card hand still complete the tier's 3-card 6-7-8 (or 7-7-7) bonus? The chart modifiers' one check. */
+export function sp21BonusChase(cards: number[], tier: BonusChaseTier): boolean {
   if (cards.length !== 2) return false;
+  const SIX = 5, SEVEN = 6, EIGHT = 7;
+  const inSet = (r: number) => r === SIX || r === SEVEN || r === EIGHT;
   const r0 = cardRankIdx(cards[0]);
   const r1 = cardRankIdx(cards[1]);
-  const SIX = 5, SEVEN = 6, EIGHT = 7;
-  if (r0 === SEVEN && r1 === SEVEN) return true; // 7-7-7 possible
-  // 6-7-8 possible: both ranks in {6,7,8} and distinct
-  const inSet = (r: number) => r === SIX || r === SEVEN || r === EIGHT;
-  return inSet(r0) && inSet(r1) && r0 !== r1;
+  if (!inSet(r0) || !inSet(r1)) return false;
+  const is777 = r0 === SEVEN && r1 === SEVEN;
+  const is678 = r0 !== r1;
+  if (!is777 && !is678) return false;
+  if (tier === 1) return true;
+  if (tier === 2) {
+    return cardSuit(cards[0]) === cardSuit(cards[1]) || cards.every((c) => cardSuit(c) === SPADES);
+  }
+  return cards.every((c) => cardSuit(c) === SPADES);
+}
+
+/** Can this 2-card hand still complete a 3-card 6-7-8 or 7-7-7 bonus? (Sp21 chart '*' modifier) */
+export function sp21TripleBonusPossible(cards: number[]): boolean {
+  return sp21BonusChase(cards, 1);
 }
 
 /** Sp21 bonus multiplier on a 21 (3c 678/777: 1.5 mixed / 2 suited / 3 spades; 5c 1.5, 6c 2, 7c+ 3), else 0. */

@@ -99,12 +99,16 @@ export const CUT_CARD = {
   radius: 0.08,
 } as const;
 
-/** The cut ceremony's center deck (spec E15): one sprite per real card, true size — the ruled drop of the enlargement. */
+/** The cut ceremony's center deck (spec E15): one sprite per group of cards, true size — the ruled drop of the enlargement. */
 export const CEREMONY = {
   /** the ceremony card size vs the table's card box — 1.0 plays the ritual at real card size */
   scale: 1.0,
   /** the stripe run's total height vs one ceremony card */
   runFrac: 0.8,
+  /** the sliver's floor in px per row — big shoes compress to this (spec E15) */
+  minStep: 2,
+  /** the vertical margin the ceremony column must clear, total (ruled 2026-10-29) */
+  marginPx: 16,
 } as const;
 
 /** The action buttons (spec E12): card-shaped placeholders — paper and ink. */
@@ -121,8 +125,8 @@ export const ANIM = {
   flash: 450,
   /** the waterfall shuffle (E15): cycles of cascade + strip-out chunks — orthogonal everywhere but the fall */
   shuffle: { cycles: 2, pulls: 5, chunkMin: 5, chunkMax: 20, fall: 260, stagger: 14, pull: 50, fan: 120 },
-  /** the shoe-table ceremony (ruled 2026-10-29): the shuffler presents the shoe — rise, park, discards in, to the cut column */
-  asm: { rise: 620, shift: 420, in: 420, toCenter: 520 },
+  /** the shoe-table ceremony (ruled 2026-10-29): the shuffler presents the shoe — rise, turn, spent leaves the top, to the cut column */
+  asm: { rise: 620, turn: 620, in: 420, toCenter: 520, home: 620 },
   cutSeq: { seat: 100, part: 170, insert: 190, ret: 180 },
 } as const;
 

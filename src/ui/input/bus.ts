@@ -13,6 +13,7 @@ export type Command =
   | { kind: "split" }
   | { kind: "surrender" }
   | { kind: "rescue" }
+  | { kind: "redouble" }
   | { kind: "insurance"; take: boolean }
   | { kind: "book" }
   | { kind: "bet"; slot: number };

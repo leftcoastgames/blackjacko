@@ -5,18 +5,20 @@
  */
 import { buildDeck, cardRankIdx, isTenValue } from './card.ts';
 import type { RngFn } from './rng.ts';
-import { CountEngine, type CountSystem } from './count.ts';
+import { CountEngine, tagTable, type CountSystem } from './count.ts';
 import type { Ruleset } from './rules.ts';
 
 /** The dealt shoe: Fisher-Yates queue, cut card, count engine, CSM recycle; testing helpers included. */
 export class Shoe {
   cards: number[];
-  readonly total: number;
+  /** the live card count — forceTc shrinks it (the forced-count option) */
+  total: number;
   private pos = 0;
   private readonly rng: RngFn;
   readonly count: CountEngine;
   private readonly ruleset: Ruleset;
-  readonly cutIndex: number;
+  /** the pen mark in cards — recomputed by forceTc when the shoe shrinks */
+  cutIndex: number;
   /** cards removed from play by known-removal (Hot Hand / Cold Deck, later stages) */
   private deadCards = 0;
   readonly discards: number[] = [];
@@ -57,6 +59,24 @@ export class Shoe {
     const a = Math.min(hi, Math.max(lo, Math.round(at)));
     const front = this.cards.splice(0, a);
     this.cards.push(...front);
+  }
+
+  /** Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30). */
+  forceTc(tc: number): void {
+    if (tc === 0 || this.pos !== 0) return;
+    const system = this.ruleset.countSystem === 'monkey' ? 'monkey' : 'hilo';
+    const tags = tagTable(system);
+    const want = tc > 0 ? 1 : -1;
+    for (let guard = this.cards.length * 2; guard > 0; guard--) {
+      if (this.count.trueCount() === tc) return;
+      if ((tc > 0 && this.count.trueCount() > tc) || (tc < 0 && this.count.trueCount() < tc)) return;
+      const idx = this.cards.findIndex((c) => Math.sign(tags[cardRankIdx(c)]) === want);
+      if (idx < 0) return; // availability cap — the shoe cannot reach deeper
+      const removed = this.cards.splice(idx, 1)[0] as number;
+      this.total -= 1;
+      this.cutIndex = Math.floor(this.cards.length * this.ruleset.pen);
+      this.count.knownRemoval(removed);
+    }
   }
 
   /** Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round). */

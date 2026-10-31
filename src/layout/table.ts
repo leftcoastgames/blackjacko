@@ -71,7 +71,8 @@ export interface TableLayout {
   player: Rect;
   lineSlots: Rect[];
   betSpots: Rect[];
-  insuranceSpots: Rect[];
+  /** the insurance line's band: the curved bar rides it, hedges stand on the curve (ruled 2026-10-30) */
+  insuranceLine: Rect;
   countHud: Rect;
   controls: Rect;
   chipTray: Rect;
@@ -101,7 +102,6 @@ const DEALER_GAP = 0.08; // dealer row pitch vs card width
 const HAND_W = 1.2; // a stacked hand's width vs card width
 const SPOT_H = 0.12; // spot diameter vs slot height
 const SPOT_W = 0.45; // spot diameter vs slot width
-const SPOT_INSET = 0.02; // spot inset vs slot height
 const SPOT_CARD = 0.5; // spot diameter vs card width — the circle hugs the chip (ruled: just over its circumference)
 const SPOT_CHIP = 1.2; // the circle's floor: chip diameter × this — a bet spot never smaller than its chip
 const TEXT_SCALE = 0.13; // table text size vs card height — one size for every readout (ruled 2c.4)
@@ -111,6 +111,12 @@ const DEALER_SQUASH_FLOOR = 0.22; // the dealer row's pitch floor vs card width 
 export function dealerPitch(hits: number, spanW: number, cardW: number, gap: number): number {
   const solved = (spanW - cardW) / Math.max(1, hits);
   return Math.max(DEALER_SQUASH_FLOOR * cardW, Math.min(cardW + gap, solved));
+}
+
+/** The insurance line's arc height at x — the quadratic sag the chips stand on (ruled 2026-10-30). */
+export function insuranceLineY(line: Rect, x: number): number {
+  const t = clamp((x - line.x) / Math.max(1, line.w), 0, 1);
+  return line.y + 4 * t * (1 - t) * line.h;
 }
 
 /** Clamp a value into [lo, hi]. */
@@ -213,18 +219,20 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     textSize: Math.max(12, Math.round(cardH * TEXT_SCALE)),
   };
 
-  // the stakes: the bet circle centers on the player/controls border (ruled 2026-10-28),
-  // insurance top-center of its slot (spec E11)
+  // the stakes: the bet circle centers on the player/controls border (ruled 2026-10-28)
   const betSpots: Rect[] = slots.map((s) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
     const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
     return { x: s.x + s.w / 2 - d / 2, y: player.y + player.h - d / 2, w: d, h: d };
   });
-  const insuranceSpots: Rect[] = slots.map((s) => {
-    const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
-    const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
-    return { x: s.x + s.w / 2 - d / 2, y: s.y + s.h * SPOT_INSET, w: d, h: d };
-  });
+
+  // the insurance line: the curved bar's band just under the dealer zone, across the player's width (ruled 2026-10-30)
+  const insuranceLine: Rect = {
+    x: player.x + player.w * 0.04,
+    y: b3Y + bandH * 0.06,
+    w: player.w * 0.92,
+    h: bandH * 0.22,
+  };
 
   return {
     width,
@@ -241,7 +249,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     player,
     lineSlots: slots,
     betSpots,
-    insuranceSpots,
+    insuranceLine,
     countHud,
     controls,
     chipTray,

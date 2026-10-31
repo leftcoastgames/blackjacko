@@ -185,7 +185,7 @@ function faceOf(card: number): string {
 /** The mistake line's phrase: the verb, the hand, the upcard, and the count when it isn't neutral. */
 export function mistakePhrase(view: PlayerView, action: Action): string {
   const verb: Partial<Record<Action, string>> = {
-    H: "Hitting", S: "Standing", D: "Doubling", P: "Splitting", R: "Surrendering", RESCUE: "Rescuing",
+    H: "Hitting", S: "Standing", D: "Doubling", P: "Splitting", R: "Surrendering", RESCUE: "Rescuing", REDOUBLE: "Redoubling",
   };
   const isPair = view.cardCount === 2 && view.cards[1] !== undefined && cardValue(view.cards[0]) === cardValue(view.cards[1]);
   const first = view.cards[0] === undefined ? "?" : faceOf(view.cards[0]);

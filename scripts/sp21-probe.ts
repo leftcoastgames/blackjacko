@@ -72,6 +72,8 @@ class Probe {
       soft: ht.soft,
       cardCount: cards.length,
       doubled: false,
+      doubles: 0,
+      canRedouble: false,
       fromSplit: false,
       splitOf: 0,
       upcard: 0,

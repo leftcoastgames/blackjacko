@@ -15,6 +15,14 @@ export interface TableConfig {
   das: boolean;
   rsa: boolean;
   surrender: boolean;
+  /** Spanish 21 only: redoubling allowed, up to three times (the WoO variable rule) */
+  sp21Redoubles: boolean;
+  /** Spanish 21 only: late surrender (on by default, the canonical law) */
+  sp21Surrender: boolean;
+  /** Spanish 21 only: double-down rescue (on by default, the canonical law) */
+  sp21Rescue: boolean;
+  /** the forced opening true count — low cards (or high cards, for negatives) leave the next shuffle, counted as seen */
+  startTc: number;
   pen: number;
   min: number;
   max: number;
@@ -28,6 +36,10 @@ export const COREYS_DEFAULT: TableConfig = {
   das: true,
   rsa: true,
   surrender: false,
+  sp21Redoubles: true,
+  sp21Surrender: true,
+  sp21Rescue: true,
+  startTc: 0,
   pen: 0.75,
   min: 1,
   max: 25,
@@ -58,8 +70,17 @@ export function saveTable(cfg: TableConfig): void {
 
 /** Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset. */
 export function rulesetOf(cfg: TableConfig): Ruleset {
-  // the Spanish law is fixed (spec S10): only the shared dials pass through
-  if (cfg.game === "sp21") return spanish21Ruleset({ decks: cfg.decks, s17: cfg.s17, pen: cfg.pen });
+  // the Spanish law is fixed (spec S10) except the variable rules: redoubling, late surrender, double-down rescue
+  if (cfg.game === "sp21") {
+    return spanish21Ruleset({
+      decks: cfg.decks,
+      s17: cfg.s17,
+      pen: cfg.pen,
+      redoubleMax: cfg.sp21Redoubles ? 3 : 0,
+      surrender: cfg.sp21Surrender,
+      rescue: cfg.sp21Rescue,
+    });
+  }
   return blackjackRuleset({
     decks: cfg.decks,
     s17: cfg.s17,

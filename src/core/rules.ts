@@ -38,6 +38,8 @@ export interface Ruleset {
   surrender: boolean;
   /** Spanish 21 double-down rescue */
   rescue: boolean;
+  /** Spanish 21 redoubling: the maximum total doubles per line (0 = off, 3 = the WoO liberal game) */
+  redoubleMax: number;
 
   /** US hole-card game: dealer peeks on A/10 up */
   peek: boolean;
@@ -76,6 +78,7 @@ export function blackjackRuleset(overrides: RulesetOverrides = {}): Ruleset {
     hitSplitAces: false,
     surrender: false,
     rescue: false,
+    redoubleMax: 0,
     peek: true,
     player21AlwaysWins: false,
     playerBjBeatsDealerBj: false,
@@ -107,6 +110,7 @@ export function spanish21Ruleset(overrides: RulesetOverrides = {}): Ruleset {
     hitSplitAces: true,
     surrender: true,
     rescue: true,
+    redoubleMax: 3,
     peek: true,
     player21AlwaysWins: true,
     playerBjBeatsDealerBj: true,

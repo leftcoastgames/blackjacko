@@ -466,6 +466,16 @@ describe("the round driver (spec E14)", () => {
     expect(t.driver.balance).toBe(198);
   });
 
+  it("split settlements pay in one beat and narrate as one line", async () => {
+    // the same losing 8+8 split: one aggregate line for the run, never per-hand lines
+    const t = build(["P", "S", "S"], [S(7), S(4), S(7), S(4), S(9), S(9), S(4), S(4), S(4)]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.spoken.filter((s) => s.startsWith("Hand "))).toEqual([]); // the run speaks as one, not per hand
+    expect(t.spoken).toContain("You lost all your split hands.");
+    expect(t.port.log.filter((x) => x.startsWith("settle"))).toHaveLength(2); // every hand still settles
+  });
+
   it("a hit deals its card onto the felt and the stood 19 wins", async () => {
     // player 5+9 = 14; hit a 5 into 19, stand; dealer 5+9 draws a 9 into 23 — bust, win
     const t = build(["H", "S"], [S(4), S(4), S(9), S(9), S(4), S(9), S(9)]);
@@ -587,5 +597,38 @@ describe("the table switcher (the Corey's sandbox)", () => {
     expect(controls.modes.filter((m) => m === "cut").length).toBe(1); // exactly one ceremony — never mid-hand
     expect(controls.modes.indexOf("cut")).toBeGreaterThanOrEqual(modesAtRequest); // it fired at/after the request, not before
     expect(controls.modes.at(-1)).toBe("idle");
+  });
+
+  it("the table-applied hook fires at the commit — before the new shoe is built", async () => {
+    const bus = new CommandBus();
+    const port = fakePort();
+    const controls = fakeControls();
+    let current: Ruleset = ruleset;
+    const order: string[] = [];
+    const driver = new RoundDriver({
+      bus,
+      strategy: new ScriptStrategy(["S"]),
+      port: port.port,
+      controls,
+      announce: () => {},
+      ruleset,
+      rulesetOf: () => current,
+      makeShoe: () => {
+        order.push("shoe");
+        return new FakeShoe([S(9), S(5), S(8), S(9), S(12), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4), S(4)]);
+      },
+      onTableApplied: () => order.push("applied"),
+      bankrollProvider: () => port.balance(),
+      betUnits: 1,
+      wager: () => 5,
+    });
+    void driver;
+    bus.emit({ kind: "deal" });
+    await until(() => controls.modes.at(-1) === "idle");
+    current = blackjackRuleset({ decks: 6 });
+    driver.requestTableChange();
+    await until(() => order.length >= 3);
+    // the boot shoe's build, then the commit: furniture adopts the staged table before the swap shoe exists
+    expect(order).toEqual(["shoe", "applied", "shoe"]);
   });
 });

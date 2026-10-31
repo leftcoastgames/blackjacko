@@ -50,20 +50,43 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
     },
     insuranceSettled: (won, payout) => {
       if (won) insuranceWon = true;
+      inner.insuranceSettled(won, payout);
       emit({ type: "insurance", won, amount: payout });
     },
     reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => {
+      inner.dealerBusted(total);
       dealerBustFired = true;
       emit({ type: "dealer-busted", total });
     },
-    playerTwentyOne: (line) => emit({ type: "player-21", line }),
-    dealerBlackjack: () => emit({ type: "dealer-bj" }),
-    insuranceTaken: (amount) => emit({ type: "insurance-taken", amount }),
-    peek: () => emit({ type: "peek" }),
-    peekClean: () => emit({ type: "peek-clean" }),
-    insuranceOffered: () => emit({ type: "insurance-offer" }),
-    decision: (action) => emit({ type: "action", action }),
+    playerTwentyOne: (line) => {
+      inner.playerTwentyOne(line);
+      emit({ type: "player-21", line });
+    },
+    dealerBlackjack: () => {
+      inner.dealerBlackjack();
+      emit({ type: "dealer-bj" });
+    },
+    insuranceTaken: (amount) => {
+      inner.insuranceTaken(amount);
+      emit({ type: "insurance-taken", amount });
+    },
+    peek: () => {
+      inner.peek();
+      emit({ type: "peek" });
+    },
+    peekClean: () => {
+      inner.peekClean();
+      emit({ type: "peek-clean" });
+    },
+    insuranceOffered: () => {
+      inner.insuranceOffered();
+      emit({ type: "insurance-offer" });
+    },
+    decision: (action) => {
+      inner.decision(action);
+      emit({ type: "action", action });
+    },
     endRound: async () => {
       await inner.endRound();
       emit({ type: "round-end" });

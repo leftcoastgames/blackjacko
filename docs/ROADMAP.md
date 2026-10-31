@@ -300,7 +300,8 @@ nothing unattributed ships ☐ tagged, exported, playable. Done means done.
   Rarities are the 0.3.0 battery's output; Camouflage/Tourist wait for the
   heat model in the harness.
 - **Phaser version pin** — due at 0.1.0 (knkn precedent: Phaser 4, TS-native).
-- **Deploy target & domain** — due at 0.1.0 (personal infra, knkn shape).
+- **Deploy target & domain** — RESOLVED 2026-10-31: live at bj21.dunaway.io
+  (personal infra, the knkn shape; dev_log Addendum 73).
 - **Save storage** — due at 0.4.0 (localStorage vs downloadable file).
 - **Assets + licensing plan** — due before 0.6.0 (already ruled deferred
   until this plan exists; CC0 card set is the S11 assumption).

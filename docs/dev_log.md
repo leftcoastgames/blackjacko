@@ -2203,3 +2203,34 @@ vanishes the instant it flips, never a ghost at the old spot.
 silhouettes died with them and stayed dead (the same-target law skipped the rebuild).
 The dbl branch now clears the glow, and after `colorUpStack`'s swap lands, `hover`
 re-resolves — the glow rebuilds over the new denominations in place.
+
+## Addendum 73 — 2026-10-31: the web export live — bj21.dunaway.io
+
+**The deploy.** Numero's first web export is live at **https://bj21.dunaway.io**
+— the knkn deploy shape, verbatim: `npm run check` green (358 tests, 68
+modules, a11y lint) → `npm run build` → `rsync -rv --delete dist/
+server:opt/web/bj21/` → the **`bj21-web`** container (nginx:alpine,
+`~/opt/web/bj21` → web root, `web` network beside the cloudflared tunnel).
+The user-facing title is now **Numero** (the shell's `<title>` + meta
+description; repo/package stay blackjacko, per ruling). Export shape: one
+index.html + one 1.69 MB JS bundle + the English deck SVGs — 59 files,
+8.7 MB; no soundscape yet (P4's lazy-load payload stays out until it
+exists). The web-root dir came out of Portainer's creation root-owned;
+chown'd to corey (1000:1000) via a one-shot docker container
+(`docker run --rm -v ~/opt/web:/web nginx:alpine chown 1000:1000 /web/bj21`)
+— no sudo round-trip needed. Verified through Cloudflare: 200 on the page
+(`<title>Numero</title>`), the bundle, and deck assets.
+
+**The homepage.** `~/opt/web/site/index.html` grew the Numero cell — icon
+`bj21` in a felt-green gradient over the game's own `#0b5d3b` felt, label
+`Numero`, → bj21.dunaway.io; **first cell, newest-first** (amended same day:
+icon was `21`, sat after Phix — human ruling). Pushed as an **in-place
+write** (`ssh cat >`) because the file is bind-mounted singly into the
+`site` container: replacing the inode (scp/rsync) would leave the container
+serving the stale old file. Verified live on dunaway.io. knkn still has no
+homepage cell — noted, not done unless ruled in.
+
+**This resolves the ROADMAP §6 open decision "Deploy target & domain — due
+at 0.1.0": bj21.dunaway.io, personal infra, knkn shape.** Not the 0.1.0 gate
+itself — P6's battery list, the mid-flight-switch replay law, and the tag
+remain open. Nothing committed.

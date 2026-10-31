@@ -5,6 +5,7 @@
  */
 import type Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
+import type { Sp21Bonus } from "../../core/hand.ts";
 import type { Action } from "../../core/strategy/view.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import type { Deck } from "../decks/deck.ts";
@@ -20,7 +21,7 @@ export type FxEvent =
   | { type: "action"; action: Action }
   | { type: "hole-revealed"; card: number }
   | { type: "line-created"; hands: number; line: number; from: number; pair?: [number, number] }
-  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean; insuranceWon?: boolean }
+  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean; insuranceWon?: boolean; bonus?: Sp21Bonus }
   | { type: "insurance"; won: boolean; amount: number }
   | { type: "dealer-busted"; total: number }
   | { type: "player-21"; line: number }

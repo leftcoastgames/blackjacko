@@ -342,12 +342,10 @@ export const SETTLE_EFFECTS: FxDef[] = [
     category: "settle",
     desc: "A 21 — drawn the hard way or automatic — throws a pair of golden stars up in little arcs, with a shield ting.",
     defaultEnabled: true,
-    events: ["settle", "player-21"],
+    events: ["player-21"], // the stars belong to the draw moment only — settles never re-throw them (ruled 2026-10-30)
     play: (ctx, e) => {
-      const drawn = e?.type === "player-21";
-      const o = e?.type === "settle" ? e.outcome : "twenty-one";
-      if (!drawn && o !== "twenty-one" && o !== "super-bonus") return;
-      const cards = e?.type === "player-21" ? settleTargets(ctx, { type: "settle", line: e.line, outcome: "win", dealerBust: false }) : settleTargets(ctx, e);
+      if (e?.type !== "player-21") return;
+      const cards = settleTargets(ctx, { type: "settle", line: e.line, outcome: "win", dealerBust: false });
       for (const [i, c] of cards.entries()) {
         ctx.scene.tweens.add({
           targets: c,
@@ -359,7 +357,8 @@ export const SETTLE_EFFECTS: FxDef[] = [
         });
       }
       const last = cards[cards.length - 1];
-      if (last) starArcPair(ctx, last.x, last.y);
+      const spot = spotOf(ctx, { type: "settle", line: e.line, outcome: "win", dealerBust: false });
+      starArcPair(ctx, last ? last.x : spot.x, last ? last.y : spot.y - 20); // the stars never depend on the live sprites (ruled 2026-10-30)
       ctx.sfx.play("21-ting");
     },
   },

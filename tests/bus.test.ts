@@ -8,6 +8,7 @@ import { BOOK, resolveButtons } from "../src/ui/input/controls.ts";
 import { blackjackRuleset } from "../src/core/rules.ts";
 import type { PlayerView } from "../src/core/strategy/view.ts";
 import { playLegality, refusalPhrase, type FundsGate } from "../src/ui/input/human.ts";
+import { feltKeysMuted, setFeltMuted } from "../src/ui/domshell.ts";
 
 describe("command bus", () => {
   it("delivers a command to every registered handler", () => {
@@ -170,5 +171,24 @@ describe("the book button (spec E14)", () => {
   it("the five-button law table is untouched by the book", () => {
     expect(resolveButtons("idle")).toHaveLength(5);
     expect(resolveButtons("idle").map((b) => b.key)).toEqual(["D", "H", "S", "P", "R"]);
+  });
+});
+
+describe("the menu's mute of the felt's keys (ruled 2026-10-30)", () => {
+  const ev = (key: string, tagName?: string): KeyboardEvent =>
+    ({ key, target: tagName ? { tagName } : null }) as unknown as KeyboardEvent;
+
+  it("a key landing in a form field is muted", () => {
+    expect(feltKeysMuted(ev("5", "INPUT"))).toBe(true);
+    expect(feltKeysMuted(ev("d", "TEXTAREA"))).toBe(true);
+    expect(feltKeysMuted(ev("Escape", "SELECT"))).toBe(true);
+  });
+
+  it("with the menu open every felt key stands down; closed, they pass", () => {
+    setFeltMuted(true);
+    expect(feltKeysMuted(ev("d"))).toBe(true);
+    expect(feltKeysMuted(ev("1"))).toBe(true);
+    setFeltMuted(false);
+    expect(feltKeysMuted(ev("d"))).toBe(false);
   });
 });

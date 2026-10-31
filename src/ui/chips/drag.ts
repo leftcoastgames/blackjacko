@@ -10,6 +10,8 @@ import type { ChipStack } from "./stack.ts";
 export interface DragHost {
   /** True while chip interaction is off (round in flight, or operator mute). */
   locked(): boolean;
+  /** The pointer crossed the felt: the host shows or clears its hover affordance. */
+  hover(px: number, py: number): void;
   /** Resolve a grab at a world point into a held stack, or null. */
   tryGrab(px: number, py: number): DragHandle | null;
   /** Resolve a drop: the host owns zone rules and merge animations. */
@@ -77,8 +79,9 @@ export class ChipDragger {
     this.scene.input.setDefaultCursor("grabbing");
   }
 
-  /** A move while holding: the base chases the pointer, minus the grab offset. */
+  /** A move: the hovered chip wears the ring; a held pile's base chases the pointer. */
   private onMove(p: Phaser.Input.Pointer): void {
+    this.host.hover(p.worldX, p.worldY);
     if (!this.handle) return;
     this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
   }

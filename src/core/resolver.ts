@@ -10,8 +10,10 @@ import {
   isNatural,
   isSplitPair,
   sp21BonusMultiplier,
+  sp21BonusOf,
   isSuitedTripleSeven,
 } from './hand.ts';
+import type { Sp21Bonus } from './hand.ts';
 import { cardFaceValue, cardValue, isAce, isTenValue } from './card.ts';
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 
@@ -92,7 +94,7 @@ export type RoundEvent =
   | { kind: 'hole-revealed'; card: number }
   | { kind: 'decision'; line: number; action: Action }
   | { kind: 'line-created'; line: number; from: number }
-  | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome }
+  | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome; bonus?: Sp21Bonus }
   | { kind: 'insurance-settled'; won: boolean; payout: number }
   | { kind: 'dealer-busted'; total: number }
   | { kind: 'peek' }
@@ -161,8 +163,13 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     return c;
   };
 
-  // --- the burn: one face-down card before the deal when the house burns (uncounted — never exposed) ---
+  // --- the burns: face-down, uncounted — one at every fresh shoe's start, one before every hand (ruled 2026-10-30) ---
   if (rules.burn) {
+    if (shoe.dealtCount() === 0) {
+      await ensureCards();
+      shoe.deal();
+      emit({ kind: 'burn' });
+    }
     await ensureCards();
     shoe.deal();
     emit({ kind: 'burn' });
@@ -230,6 +237,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   };
 
   const finish = (handsCount: number): RoundResult => {
+    exposeHole(); // the universal reveal: the hole always shows before the round's cards discard (ruled 2026-10-30)
     for (const c of roundCards) shoe.discard(c);
     const result: RoundResult = { net, initialWager: betUnits, totalAtRisk: atRisk, hands: handsCount, naturals };
     emit({ kind: 'round-end', result });
@@ -301,6 +309,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   // --- Spanish 21 21-win settlement (player 21 always wins) ---
   const settleSp21Win = (line: Line, lineIdx: number): void => {
     let outcome: LineOutcome = 'twenty-one';
+    let desc: Sp21Bonus | undefined;
     if (rules.superBonus && isSuitedTripleSeven(line.cards) && upVal === 7 && !line.doubled && !line.fromSplit) {
       const betDollars = line.stake * unitDollars;
       line.net = (betDollars >= 25 ? 5000 : 1000) / unitDollars;
@@ -312,9 +321,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         rules.bonus21 &&
         !line.doubled &&
         !(line.fromSplit && rules.voidBonusAfterSplit);
-      if (eligible) bonus = sp21BonusMultiplier(line.cards);
+      if (eligible) {
+        bonus = sp21BonusMultiplier(line.cards);
+        desc = sp21BonusOf(line.cards) ?? undefined; // the descriptor the felt's celebrations key on (Y1)
+      }
       const mult = line.doubled ? 2 : bonus > 1 ? bonus : 1;
-      line.net = line.stake * mult;
+      line.net = line.doubled ? wagerOf(line) : line.stake * mult; // even money on the full doubled wager — every double counts (X1: a redoubled win paid stake×2, not stake×2^doubles)
       if (tally) {
         if (bonus >= 3) tally.bonus21_3++;
         else if (bonus >= 2) tally.bonus21_2++;
@@ -324,7 +336,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     }
     line.phase = 'done';
     net += line.net;
-    emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome });
+    emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, bonus: desc });
   };
 
   // --- player turn ---
@@ -398,11 +410,10 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           net += line.net;
           if (tally) tally.busts++;
           emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
-        } else if (rules.player21AlwaysWins && t2.total === 21) {
-          settleSp21Win(line, idx);
         } else if (t2.total === 21) {
-          line.phase = 'standing';
-          emit({ kind: 'player-twenty-one', line: idx });
+          emit({ kind: 'player-twenty-one', line: idx }); // every drawn 21 announces its moment — hit, double, redouble, both games (ruled 2026-10-30)
+          if (rules.player21AlwaysWins) settleSp21Win(line, idx);
+          else line.phase = 'standing';
         }
         break;
       }
@@ -418,9 +429,10 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           line.cards.push(c);
           shoe.count.expose(c);
           emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
+          const inc = wagerOf(line); // the standing wager doubles: this double's increment is its full current size (X1: a redouble added stake, not the standing wager)
           line.doubles += 1;
           line.doubled = true;
-          atRisk += line.stake;
+          atRisk += inc;
           if (tally) tally.doubles++;
           const t2 = handTotal(line.cards);
           if (t2.total > 21) {
@@ -431,6 +443,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
             emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
             break;
           }
+          if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
           if (rules.player21AlwaysWins && t2.total === 21) {
             settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
             break;
@@ -450,7 +463,6 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
             }
           }
           line.phase = 'standing';
-          if (rules.player21AlwaysWins && t2.total === 21) emit({ kind: 'player-twenty-one', line: idx });
           break;
         }
         break;

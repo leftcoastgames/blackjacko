@@ -7,6 +7,7 @@ import type { FxDef } from "../types.ts";
 import type { EffectDirector } from "../director.ts";
 import { CARD_EFFECTS } from "./cards.ts";
 import { SETTLE_EFFECTS } from "./settle.ts";
+import { SPANISH_EFFECTS } from "./spanish21.ts";
 import { CHIP_EFFECTS } from "./chips.ts";
 import { TENSION_EFFECTS } from "./tension.ts";
 import { PROMO_EFFECTS } from "./promo.ts";
@@ -16,6 +17,7 @@ import { SIDEBET_EFFECTS } from "./sidebets.ts";
 export const ALL_EFFECTS: FxDef[] = [
   ...CARD_EFFECTS,
   ...SETTLE_EFFECTS,
+  ...SPANISH_EFFECTS,
   ...CHIP_EFFECTS,
   ...TENSION_EFFECTS,
   ...PROMO_EFFECTS,

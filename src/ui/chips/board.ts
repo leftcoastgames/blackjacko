@@ -72,6 +72,7 @@ export class ChipBoard implements ChipMenuApi {
     this.dragger = new ChipDragger(deps.scene, {
       locked: () => !this.inputOn,
       tryGrab: (x, y) => this.tryGrab(x, y),
+      hover: (x, y) => this.hover(x, y),
       dropDrag: (h, x, y) => this.dropDrag(h, x, y),
       cancelDrag: (h) => this.cancelDrag(h),
       riffleOnWheel: () => this.riffleOn,
@@ -516,6 +517,10 @@ export class ChipBoard implements ChipMenuApi {
   private lastClick?: { x: number; y: number; t: number };
   /** doubles per line this round — the wager block's width driver (ruled 2026-10-30) */
   private lineDoubles = new Map<number, number>();
+  /** the live white glow copies — one per chip of the hovered target, directly beneath its original (ruled 2026-10-30) */
+  private glowCopies: Phaser.GameObjects.Image[] = [];
+  /** the glow's current target: stack, mode (chip/pile), and chip count (ruled 2026-10-30) */
+  private glowTarget?: { stack: ChipStack; mode: "chip" | "pile"; len: number };
 
   /** Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets. */
   private tryGrab(px: number, py: number): DragHandle | null {
@@ -528,7 +533,7 @@ export class ChipBoard implements ChipMenuApi {
       return null;
     }
     // mid-hand: the tray, the bays, parked winnings, and loose coins fidget freely — the at-risk money freezes
-    if (this.roundLocked && picked.zone !== "tray" && picked.zone !== "slot" && picked.zone !== "winnings" && picked.zone !== "free") return null;
+    if (picked && !this.grabbableZone(picked.zone)) return null;
     // the double-click law: color the picked stack up in place (a value-preserving swap); pieces flip instead
     const now = performance.now();
     const top = picked.chips[picked.chips.length - 1];
@@ -539,7 +544,8 @@ export class ChipBoard implements ChipMenuApi {
     this.lastClick = { x: px, y: py, t: now };
     // a lone piece stays a fidget (double-click grabs/flips it); any multi-chip pile colors up
     if (dbl && top && !(isPiece(top.denom) && picked.count === 1)) {
-      void this.colorUpStack(picked);
+      this.clearGlow(); // the color-up swaps the chips — the old silhouettes die with them (ruled 2026-10-30)
+      void this.colorUpStack(picked).then(() => this.hover(px, py)); // the glow rebuilds over the new denominations (ruled 2026-10-30)
       return null;
     }
     const best = picked;
@@ -715,6 +721,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The flipped coin goes home: its origin bay if the grab started in one, the rack otherwise. */
   private flipPiece(stack: ChipStack, originX: number, originY: number): void {
+    this.clearGlow(); // the flipped coin's glow vanishes the instant it flips (ruled 2026-10-30)
     const chip = stack.chips[0];
     if (!chip || this.flippingStacks.has(stack)) return;
     const landHeads = Math.random() < 0.5; // a real flip — the result is chance, never the opposite of the start
@@ -1039,6 +1046,12 @@ export class ChipBoard implements ChipMenuApi {
     this.lineDoubles.clear();
     for (let line = 0; line < 4; line++) this.consolidateHalves(line); // the half-pairing runs at the next hand's start (ruled 2026-10-30)
     // the board clears at the next hand's START — the paid money and the split bets hold through the bet door (ruled 2026-10-30)
+    this.sweepFelt(false);
+  }
+
+  /** The felt's sweeps: insurance, winnings, and the bet blocks fly to the tray — beginRound's clear and the tap's reclaim share one law. */
+  private sweepFelt(includeMain: boolean): void {
+    const main = this.betStack(0);
     for (const stack of this.insuranceStacks()) {
       const chips = stack.takeAll();
       this.retire(stack);
@@ -1049,13 +1062,87 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
-    const main = this.betStack(0);
     for (const stack of this.betStacks()) {
-      if (stack === main) continue;
+      if (!includeMain && stack === main) continue;
       const chips = stack.takeAll();
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
+  }
+
+  /** The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30). */
+  reclaimFelt(): void {
+    if (this.roundLocked) return;
+    for (let line = 0; line < 4; line++) this.consolidateHalves(line); // halves pair into wholes before the flight — the tray has no half slot (ruled 2026-10-30)
+    this.sweepFelt(true);
+    this.restackTray(); // the tray lands consistent on the first tap (ruled 2026-10-30)
+  }
+
+  /** The grab law's zone test: mid-hand only the fidget money moves; between hands everything does (the hover mirrors it). */
+  private grabbableZone(zone: StackZone): boolean {
+    if (!this.roundLocked) return true;
+    return zone === "tray" || zone === "slot" || zone === "winnings" || zone === "free";
+  }
+
+  /** The hovered chip/stack wears white duplicates — one per chip, directly beneath its original, slightly larger (ruled 2026-10-30). */
+  hover(px: number, py: number): void {
+    const picked = this.pickStack(px, py);
+    const top = picked?.chips[picked.chips.length - 1];
+    const face = !!picked && !!top && picked.hitTopFace(px, py) && picked.count > 1;
+    const target = picked && this.grabbableZone(picked.zone) && top
+      ? { stack: picked, mode: (face ? "chip" : "pile") as "chip" | "pile", len: face ? 1 : picked.chips.length }
+      : undefined;
+    const same = this.glowTarget && target && this.glowTarget.stack === target.stack && this.glowTarget.mode === target.mode && this.glowTarget.len === target.len;
+    if (!target || !same) this.clearGlow();
+    if (target) {
+      if (!same) this.buildGlow(target);
+      this.glowTarget = target;
+      this.deps.scene.input.setDefaultCursor("pointer");
+    } else {
+      this.deps.scene.input.setDefaultCursor("default");
+    }
+  }
+
+  /** Destroy every live glow copy — no glow survives a left target (ruled 2026-10-30). */
+  private clearGlow(): void {
+    for (const img of this.glowCopies) img.destroy();
+    this.glowCopies = [];
+    this.glowTarget = undefined;
+    this.deps.scene.input.setDefaultCursor("default");
+  }
+
+  /** The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30). */
+  private buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number }): void {
+    for (const img of this.glowCopies) img.destroy();
+    this.glowCopies = [];
+    const chips = target.mode === "chip" ? [target.stack.chips[target.stack.chips.length - 1]] : target.stack.chips;
+    for (const chip of chips) {
+      if (!chip) continue;
+      const copy = kitImage(this.deps.scene, this.whiteKeyFor(chip.img.texture.key), chip.img.x, chip.img.y, { id: "chip-hover-glow", sr: "A white glow under the hovered chip." });
+      copy.setScale(chip.img.scaleX * 1.08, chip.img.scaleY * 1.08);
+      copy.setDepth(chip.img.depth - 0.001); // directly beneath its original — between it and whatever sits below (ruled 2026-10-30)
+      this.glowCopies.push(copy);
+    }
+  }
+
+  /** The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30). */
+  private whiteKeyFor(key: string): string {
+    const wk = `white-${key}`;
+    if (!this.deps.scene.textures.exists(wk)) {
+      const src = this.deps.scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+      const w = "width" in src ? src.width : 64;
+      const h = "height" in src ? src.height : 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(src as CanvasImageSource, 0, 0);
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      this.deps.scene.textures.addCanvas(wk, canvas);
+    }
+    return wk;
   }
 
   /** The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30). */

@@ -54,6 +54,7 @@ function referencedRecipes(): string[] {
   const files = [
     "fx/effects/cards.ts",
     "fx/effects/settle.ts",
+    "fx/effects/spanish21.ts",
     "fx/effects/chips.ts",
     "fx/effects/tension.ts",
     "fx/effects/promo.ts",
@@ -115,6 +116,11 @@ const WIRED_INDIRECT: Record<string, string> = {
   "act-stand": "the action-calls map",
   "act-double-echo": "the action-calls map (the echo over double-impact)",
   "act-surrender": "the action-calls map",
+  "sp21-five-card": "the COUNTUP_RECIPE tier map (spanish21.ts)",
+  "sp21-six-card": "the COUNTUP_RECIPE tier map (spanish21.ts)",
+  "sp21-seven-card": "the COUNTUP_RECIPE tier map (spanish21.ts)",
+  "sp21-678-reels": "the machine() sfxId argument (spanish21.ts)",
+  "sp21-777-bells": "the machine() sfxId argument (spanish21.ts)",
 };
 
 /** The orphan recipes that stay menu-only until their milestone lands — the report's documented residue. */
@@ -122,10 +128,6 @@ const DEFERRED: Record<string, string> = {
   "chip-toss": "the chip board lands with the chips port (pieces 5-7)",
   "chip-topple": "the chip board lands with the chips port (pieces 5-7)",
   "tray-refill": "the chip board lands with the chips port (pieces 5-7)",
-  "sp21-five-card": "the Spanish 21 lane opens at v0.10.0",
-  "sp21-678-reels": "the Spanish 21 lane opens at v0.10.0",
-  "sp21-777-bells": "the Spanish 21 lane opens at v0.10.0",
-  "sp21-super-bonus": "the Spanish 21 lane opens at v0.10.0",
   "sp21-unbeatable": "the Spanish 21 lane opens at v0.10.0",
   "sp21-redouble": "the Spanish 21 lane opens at v0.10.0",
   "sp21-rescue": "the Spanish 21 lane opens at v0.10.0",

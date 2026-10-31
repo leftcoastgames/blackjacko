@@ -15,6 +15,7 @@ const VALID_CATS: FxCategory[] = ["cards", "settle", "chips", "tension", "promo"
 
 let ALL_EFFECTS: FxDef[];
 let directorCtor: typeof import("../src/ui/fx/director.ts").EffectDirector;
+let settleBonus: typeof import("../src/ui/fx/effects/spanish21.ts").settleBonus;
 
 beforeAll(async () => {
   const stub: Record<string, unknown> = {
@@ -37,6 +38,7 @@ beforeAll(async () => {
   const lib = await import("../src/ui/fx/effects/index.ts");
   ALL_EFFECTS = lib.ALL_EFFECTS;
   directorCtor = (await import("../src/ui/fx/director.ts")).EffectDirector;
+  settleBonus = (await import("../src/ui/fx/effects/spanish21.ts")).settleBonus;
 });
 
 /** One director on stubbed scene deps — construction must stay side-effect free. */
@@ -103,5 +105,29 @@ describe("the effect library registry", () => {
     expect(director.byId("nope")).toBeUndefined();
     expect(() => director.panic()).not.toThrow();
     warn.mockRestore();
+  });
+});
+
+describe("settleBonus — the bonus celebrations' gate (Z1)", () => {
+  const demo = { id: "cards5" as const, suits: "mixed" as const, tier: 1.5 };
+  it("a live settle without a bonus celebrates nothing", () => {
+    expect(settleBonus({ type: "settle", line: 0, outcome: "win", dealerBust: false }, demo)).toBeUndefined();
+    expect(settleBonus({ type: "settle", line: 0, outcome: "lose", dealerBust: false }, demo)).toBeUndefined();
+    expect(settleBonus({ type: "deal", dest: "player", line: 0, role: "hit" }, demo)).toBeUndefined();
+  });
+  it("a live settle passes the bonus that paid through", () => {
+    const b = { id: "678" as const, suits: "spades" as const, tier: 3 };
+    expect(settleBonus({ type: "settle", line: 0, outcome: "twenty-one", dealerBust: false, bonus: b }, demo)).toEqual(b);
+  });
+  it("the menu's manual trigger demos", () => {
+    expect(settleBonus(undefined, demo)).toEqual(demo);
+  });
+});
+
+describe("the 21 stars' one-fire law (ruled 2026-10-30)", () => {
+  it("player-21-shield subscribes to the draw moment only — settles never re-throw the stars", () => {
+    const shield = ALL_EFFECTS.find((e) => e.id === "player-21-shield");
+    expect(shield).toBeDefined();
+    expect(shield?.events).toEqual(["player-21"]);
   });
 });

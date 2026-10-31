@@ -5,6 +5,7 @@ import {
   isBust,
   isSplitPair,
   sp21BonusMultiplier,
+  sp21BonusOf,
   isSuitedTripleSeven,
   sp21TripleBonusPossible,
 } from '../src/core/hand.ts';
@@ -85,5 +86,26 @@ describe('spanish 21 bonuses', () => {
     expect(sp21TripleBonusPossible([c(FIVE, SPADES), c(EIGHT, HEARTS)])).toBe(false);
     expect(sp21TripleBonusPossible([c(SEVEN, SPADES), c(K, HEARTS)])).toBe(false);
     expect(sp21TripleBonusPossible([c(SIX, SPADES), c(EIGHT, HEARTS), c(A, DIAMONDS)])).toBe(false);
+  });
+});
+
+describe('sp21BonusOf — the bonus descriptor (Y1)', () => {
+  it('names the three-card combos with suit class and tier', () => {
+    expect(sp21BonusOf([c(SIX, SPADES), c(SEVEN, HEARTS), c(EIGHT, DIAMONDS)])).toEqual({ id: '678', suits: 'mixed', tier: 1.5 });
+    expect(sp21BonusOf([c(SIX, HEARTS), c(SEVEN, HEARTS), c(EIGHT, HEARTS)])).toEqual({ id: '678', suits: 'suited', tier: 2 });
+    expect(sp21BonusOf([c(SIX, SPADES), c(SEVEN, SPADES), c(EIGHT, SPADES)])).toEqual({ id: '678', suits: 'spades', tier: 3 });
+    expect(sp21BonusOf([c(SEVEN, SPADES), c(SEVEN, HEARTS), c(SEVEN, DIAMONDS)])).toEqual({ id: '777', suits: 'mixed', tier: 1.5 });
+    expect(sp21BonusOf([c(SEVEN, HEARTS), c(SEVEN, HEARTS), c(SEVEN, HEARTS)])).toEqual({ id: '777', suits: 'suited', tier: 2 });
+    expect(sp21BonusOf([c(SEVEN, SPADES), c(SEVEN, SPADES), c(SEVEN, SPADES)])).toEqual({ id: '777', suits: 'spades', tier: 3 });
+  });
+  it('names the card-count tiers', () => {
+    expect(sp21BonusOf([c(FIVE, SPADES), c(FOUR, HEARTS), c(FOUR, DIAMONDS), c(FOUR, CLUBS), c(FOUR, SPADES)])).toEqual({ id: 'cards5', suits: 'mixed', tier: 1.5 });
+    expect(sp21BonusOf([c(A, SPADES), c(FIVE, HEARTS), c(FOUR, DIAMONDS), c(FOUR, CLUBS), c(FOUR, SPADES), c(THREE, HEARTS)])).toEqual({ id: 'cards6', suits: 'mixed', tier: 2 });
+    expect(sp21BonusOf([c(THREE, SPADES), c(THREE, HEARTS), c(THREE, DIAMONDS), c(THREE, CLUBS), c(THREE, SPADES), c(THREE, HEARTS), c(THREE, DIAMONDS)])).toEqual({ id: 'cards7', suits: 'mixed', tier: 3 });
+  });
+  it('returns null off the bonus table', () => {
+    expect(sp21BonusOf([c(K, SPADES), c(A, HEARTS)])).toBeNull(); // natural
+    expect(sp21BonusOf([c(NINE, SPADES), c(SIX, HEARTS), c(SIX, DIAMONDS)])).toBeNull(); // 3-card 21, no combo
+    expect(sp21BonusOf([c(FIVE, SPADES), c(FIVE, HEARTS), c(FIVE, DIAMONDS), c(SIX, CLUBS)])).toBeNull(); // 4-card 21 — no tier
   });
 });

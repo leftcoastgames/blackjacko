@@ -9,12 +9,12 @@ import type { Action } from "../../core/strategy/view.ts";
 import { dealerPitch, insuranceLineY, type Rect, type TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { formatMoney } from "../chips/defs.ts";
-import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, place, resize } from "../anim.ts";
+import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, place, resize, shouldSkip } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
 import { cutCard, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
-import { caption, registerObject } from "../domshell.ts";
+import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -125,9 +125,16 @@ export class TableRenderer implements RenderPort {
       if (this.promptSeat) this.promptSeat();
       else this.runner.skip();
     });
+    let commandAt = Number.NEGATIVE_INFINITY; // any command press blacks out skips for the grace — the first beat must show (ruled 2026-10-30)
+    // capture phase: judge command-ness before the controls' listener fires the command and flips the bar to busy
     window.addEventListener("keydown", (e) => {
-      if (!this.isCommand?.(e.key)) this.runner.skip();
-    });
+      if (feltKeysMuted(e)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
+      if (this.isCommand?.(e.key)) {
+        commandAt = performance.now();
+        return; // a command press is never a skip
+      }
+      if (shouldSkip(commandAt, performance.now(), ANIM.commandGrace)) this.runner.skip();
+    }, true);
     this.mount();
   }
 
@@ -1151,6 +1158,7 @@ export class TableRenderer implements RenderPort {
         resolve(v);
       };
       const onKey = (e: KeyboardEvent): void => {
+        if (feltKeysMuted(e)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
         if (this.cutSkipAll) return finish(Math.round(cards / 2));
         if (e.key === "ArrowUp") {
           e.preventDefault();

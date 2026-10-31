@@ -21,6 +21,8 @@ export interface TableConfig {
   sp21Surrender: boolean;
   /** Spanish 21 only: double-down rescue (on by default, the canonical law) */
   sp21Rescue: boolean;
+  /** burn cards: one face-down card at every shoe start and before every hand — unseen, uncounted */
+  burn: boolean;
   /** the forced opening true count — low cards (or high cards, for negatives) leave the next shuffle, counted as seen */
   startTc: number;
   pen: number;
@@ -39,6 +41,7 @@ export const COREYS_DEFAULT: TableConfig = {
   sp21Redoubles: true,
   sp21Surrender: true,
   sp21Rescue: true,
+  burn: false,
   startTc: 0,
   pen: 0.75,
   min: 1,
@@ -79,6 +82,7 @@ export function rulesetOf(cfg: TableConfig): Ruleset {
       redoubleMax: cfg.sp21Redoubles ? 3 : 0,
       surrender: cfg.sp21Surrender,
       rescue: cfg.sp21Rescue,
+      burn: cfg.burn,
     });
   }
   return blackjackRuleset({
@@ -88,6 +92,7 @@ export function rulesetOf(cfg: TableConfig): Ruleset {
     rsa: cfg.rsa,
     surrender: cfg.surrender,
     pen: cfg.pen,
+    burn: cfg.burn,
   });
 }
 

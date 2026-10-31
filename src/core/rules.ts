@@ -15,7 +15,7 @@ export interface Ruleset {
   pen: number;
   /** reshuffle before every round — measures off-the-top EV with zero cut-card effect */
   freshShoe: boolean;
-  /** burn one face-down card before every hand — unseen, uncounted; later shoe eras only (E15) */
+  /** burn cards: one face-down card at every shoe start and before every hand — unseen, uncounted (ruled 2026-10-30) */
   burn: boolean;
 
   /** natural blackjack payout multiplier on the main bet (1.5 = 3:2, 1.2 = 6:5) */

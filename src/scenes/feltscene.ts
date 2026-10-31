@@ -280,7 +280,10 @@ export class FeltScene extends Phaser.Scene {
       void driver.runOpening();
       this.book = mountBook(ruleset);
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
-      this.render.onBankrollTap(() => chips.sortRack());
+      this.render.onBankrollTap(() => {
+        chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)
+        chips.sortRack();
+      });
     }
     this.bus.on((c) => {
       if (c.kind === "book") this.book?.toggle();

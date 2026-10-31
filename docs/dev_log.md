@@ -1975,3 +1975,231 @@ relayout use the one law.
 
 **Gate:** `npm run check` green (330 tests, 67 modules, a11y lint);
 `vite build` smoke green. Nothing committed.
+
+### Addendum 72 — X1: the redouble underpay, and the atRisk twin
+
+**The report:** SP21, $5 doubled to 10, redoubled to 20, reredoubled to 40,
+hit a 21 — the payout minted 8×$1.50 ($12) instead of 8×$5 ($40).
+
+**The root:** `settleSp21Win` paid `line.net = line.stake * mult` — the
+ORIGINAL stake doubled once — on every doubled hand, ignoring `line.doubles`.
+A redoubled win collected stake×2 instead of `wagerOf` (stake×2^doubles) while
+the bust path already lost the full doubled wager (`-wagerOf`): the asymmetry
+made redoubling catastrophically -EV in the sim, and the felt's payout mirror,
+value-true given the net it receives, faithfully minted
+`round(5 × (10/40) × 2)/2 = $1.50` per stack. Only the immediate-21 path was
+broken — plain doubles (doubles=1) coincide with the old formula, which is why
+it hid until a REDOUBLE exposed it. The board/driver are innocent.
+
+**The twin:** the D-loop's `atRisk += line.stake` added the stake per redouble
+(5+5+5+5=20) where the true increment is the standing wager (5+10+20=40).
+`totalAtRisk` under-reported every redoubled hand.
+
+**The fix:** `line.net = line.doubled ? wagerOf(line) : line.stake * mult;`
+and the D-loop captures `inc = wagerOf(line)` BEFORE bumping doubles. Five new
+resolver pins: reredoubled 21 +8/atRisk 8; redoubled 21 +4; plain doubled 21
++2 (pre-X1 law unchanged); reredoubled bust −8; undoubled five-card 21 still
+pays the 3:2 bonus.
+
+**The re-measurement (1M hands each):** the prior redouble anchor's −0.133%
+gap vs WoO was THIS bug, not sim noise —
+
+| scenario | before | after | WoO target | verdict |
+|---|---|---|---|---|
+| anchor-sp21-6d-h17-redouble | −0.553% | **−0.241%** | −0.42% | PASS Δ+0.179% |
+| anchor-sp21-6d-h17 | −0.666% | −0.666% | −0.76% | PASS (unaffected) |
+| anchor-sp21-6d-s17 | −0.352% | −0.352% | −0.40% | PASS (unaffected) |
+| count-sp21-flat-basic | −0.581% | **−0.265%** | (reference) | redoubles under chart 3 |
+| count-sp21-monkey-1-12 | +0.483% | **+0.779%** | — | tier ladder re-based |
+| count-sp21-monkey-i18 | +0.549% | **+0.888%** | — | the swing thesis, stronger |
+
+Evidence appended to `results/sp21-canonical-verdicts.txt`. Gate: typecheck,
+335 tests, docstring audit (67 modules), a11y lint — green.
+
+### Addendum 73 — Y1–Y3: the Spanish 21 bonus celebrations
+
+**The report:** a 3:2 payout on a draw to 21 — bug or bonus? Unanswerable on
+the felt: every 21 settled with the same stamp, the same caption, and the four
+per-bonus SFX recipes sat composed but unwired (nothing played them).
+
+**The diagnosis first:** the payout was legitimate — the multiplier law
+(`hand.ts`) matches WoO (5-card 3:2, 6-card 2:1, 7+ 3:1; 6-7-8 / 7-7-7 at
+1.5/2/3 by suit class), the void-after-double gate is pinned, and
+`voidBonusAfterSplit` defaults true. The failure was presentation.
+
+**Y1 — the descriptor:** `sp21BonusOf(cards)` in hand.ts names the bonus
+(`{ id: 678|777|cards5|cards6|cards7, suits: mixed|suited|spades, tier }`);
+`line-settled` carries it; the driver forwards it through `settleLine` and the
+tap into the FX `settle` event. Pins: all nine tiers + the null cases + the
+event round-trip.
+
+**Y2 — the celebrations** (`src/ui/fx/effects/spanish21.ts`, registered as the
+seventh batch): the countup (one stamped digit per beat on the recipe's 0.26s
+notes, BONUS slams beneath the last — cards5/6/7 via three retimed recipes);
+the three-reel slot machine locking 6-7-8 / 7-7-7 on the shared
+`SP21_REEL_STOPS` clock (ding per lock, win chord for the straight, bells +
+coin shower for the sevens); the super bonus lands a giant FOURTH seven —
+shake, gold wash, coin storm, sparks — while the siren plays. The suit class
+stamps above the last beat. The wiring test's scan grew the new file; the
+countup/reel pairings are documented in WIRED_INDIRECT (variable-play by
+design).
+
+**Y3 — the naming:** the settle caption/SR line names the bonus and its pay
+("Five-card twenty-one, pays three to two") — one string, two sinks; the SP21
+Book page gains the BONUS PAYS table (WoO's three rules verbatim + the super
+bonus dollar tiers + the void laws).
+
+Gate: typecheck, 339 tests, docstring audit (68 modules), a11y lint, vite
+build — green.
+
+**Z1 — the every-hand countup:** the celebrations' `bonusOf` fell back to a
+cards5 demo default on ANY settle without a bonus — so live plain wins counted
+to five too. Re-lawed as `settleBonus(e, demo)`: live settles celebrate only
+`e.bonus`; non-settle events stay silent; only the menu's manual trigger (no
+event at all) demos. Exported and pinned in fx-registry (the three-case gate:
+live-no-bonus → undefined, live-with-bonus → through, manual → demo). The slot
+escaped by luck — its demo cards5 failed the 678/777 guard. Gate: 342 green.
+
+### Addendum 74 — AA: burn cards, all burns, one toggle (2026-10-30)
+
+**Ruling**: the `burn` table option now means **all burns** — one face-down card at every
+**shoe start** (the first hand after a fresh shuffle) *and* one before **every hand**
+(extending E15's per-hand mechanic; a fresh shoe's first hand burns two). Both burns stay
+**unseen and uncounted** — structural secrecy, no card identity in the event; `dealtCount() === 0`
+is the freshness signal (`forceTc` never advances `pos` — pinned). Factory default stays
+**off**; no anchor scenario sets it — the WoO reference numbers keep standard dealing
+(no-leak re-verified post-landing: H17+RD −0.357% ±0.234 @300k, PASS).
+
+**Landed**: the resolver's burn block grew the fresh-shoe burn; `TableConfig.burn` in the
+menu's shared lane (draft-commit law, applies at the next shoe), `rulesetOf` passes it for
+both games; stored configs default off via the COREYS_DEFAULT merge.
+
+**Pins** (+4, and two E15 pins re-based to the two-burn law): fresh shoe → 2 burns before
+the first card; mid-shoe → 1; off → 0; forced shoe → still 2. The driver-level port pin
+re-based (2 burns, each with its counts update); the never-counted pin now burns two tens
+and still reads −4 (dealtCount 6). Test-authoring note: the new helper takes the ruleset
+explicitly — the first cut hardcoded the burn ruleset and the burn-off pin caught it.
+
+**AB1 — the command afterglow:** the burn was never invisible or misdrawn — the deal
+press's **aftermath** was skipping it. The bar flips to `busy` on the deal command, so D
+stops being a command and every subsequent keydown (double-taps, held-key repeats) snaps
+the runner — and the burn is the round's **first beat**. The whisk sparkles survived
+because the FX layer runs on Phaser's tween clock, outside the runner. Fix: a key that
+fires a command goes **skip-inert for 300 ms** (`ANIM.commandGrace`) — other keys still
+skip immediately, so the any-input-skips law holds everywhere but the aftermath. The
+decision extracts as pure `shouldSkip(afterglow, key, now, grace)` in anim.ts (4 pins:
+grace inert, other keys skip, expiry at the line, unknown keys skip).
+
+**AC1 — the afterglow was arming into the void:** recon proved the real leak is
+**same-event**: the controls' keydown listener is registered *before* the renderer's
+(mountControls at feltscene 113, renderer at 123), so one D press dispatches
+controls-first — the bus fires, `startRound`'s synchronous prefix flips the bar to
+`busy` — and the renderer's listener, judging `isCommand` second, sees a post-flip bar,
+never arms the afterglow, and skips **on every single deal press**. Fix: the renderer's
+listener moves to the **capture phase** (fires before the controls' bubble listener, so
+command-ness is judged on the pre-flip bar and actually arms), and the afterglow becomes
+a **global 300 ms skip blackout** after any command — one timestamp, no map; the round's
+first beat always shows. `shouldSkip` simplifies to `(lastCommandAt, now, grace)`; pins
+re-based (grace inert, expiry at the line, never-commanded skips). If the burn still
+jumps after this, the next step is instrumentation (skip stack-trace + place timestamps,
+one deal) — the mechanism would not be input.
+
+**AD — ceremony burn + the doubled draw-to-21 stars (2026-10-30):** the shoe-start burn
+moved to the **ceremony's close** — after the cut lands and the standing row plants, the
+reshuffled shoe's top card leaves unseen (driver: deal + burnCard + updateCounts, mirroring
+playRound's block), so the first deal owes only the hand's burn instead of two back-to-back.
+Accounting stays one law: the felt front-loads the visual, sims burn at the resolver's
+fresh-shoe branch — one unseen card per shoe either way. And the **double/redouble path now
+emits `player-twenty-one`** at the draw (the hit path always did; the old emit at the loop's
+bottom was dead — every 21 broke above it), so the two golden stars fire on doubles and
+redoubles in both games; BJ's doubled 21 stands and settles as a plain win, SP21's settles
+even money immediately.
+
+Pins: the ceremony burn flies after `cutflow` with the shoe at dealt 1 and the next hand
+owes exactly one burn before its first card (the 12-card harness re-crosses its short cut,
+so the assertion reads the burns between `begin` and the first card); SP21 double-to-21
+emits the draw moment before its settle (+2 net, outcome twenty-one); BJ double-to-21 emits
+it and stands to a plain win. Test-authoring note: the harness's first deal compensates for
+the missing boot ceremony (the resolver's fresh-shoe branch fires there) — the real felt
+burns at boot's opening ceremony instead.
+
+**AE — the menu mutes the felt + two dial re-laws (2026-10-30):** the options panel now
+**mutes the felt's key listeners while it stands** — domshell grows the mute flag +
+`feltKeysMuted(e)` (menu-open **or** the key landed in a form field — the X-flush's own
+law, generalized), `setOpen` flips it, and the four felt listeners (controls hotkeys, the
+skip listener, the cut prompt's arrows, the Book's Escape) early-return. Number boxes are
+enterable again; Escape still closes the menu; backquote mid-type no longer toggles.
+`startTc` is an **enterable number** (change-committed, clamped ±24) beside the min/max
+boxes, and the **speed dial floors at 50 → 0.25×** through its sqrt curve (the 100× crawl
+was unusable; the domshell's documented 0.01 a11y floor stays — the dial just can't reach
+it). Pins: form-field events muted, menu-open stands everything down, closed passes.
+
+**AF — one-fire stars, the tap's reclaim, the hover ring (2026-10-30):** `player-21-shield`
+subscribed to both `player-21` and `settle`, so an SP21 draw-to-21 threw **two** star pairs
+(the draw event + the immediate twenty-one settle). The stars belong to the **draw moment
+only** — events narrowed to `player-21`, the settle gate deleted, and a registry pin freezes
+the subscription. The **bankroll tap now reclaims the felt**: board extracts `sweepFelt()`
+(insurance → winnings → bet blocks, the exact beginRound flights) shared by beginRound and a
+new guarded `reclaimFelt()` (`roundLocked` holds the at-risk stakes mid-hand); the tap is
+reclaim + sortRack. And the tray learned to **hover**: the dragger's move handler reports the
+pointer to the board's new `hover()`, which draws a white kit ring over the tray chip under
+the pointer (the `pickStack` point-test, hidden mid-hand) and flips the cursor to pointer —
+the chip lights up before you commit.
+
+**AG — the hover glow, the reclaim's prologue, the stars' fallback (2026-10-30):** the
+hover halo was a stroked Graphics ring at a **fixed depth 20 — straddling the tray pile's
+own depth band** (`depthBase + i` per chip), invisible until a grab/drop re-synced the
+order. It is now a **baked white rim-glow** (canvas radial: hollow center → bright rim →
+fade, additive `kit.image`) sized to the stack's footprint, with **dynamic depth above the
+hovered stack's top chip** — unconditional on the first hover. The reclaim's stray chip:
+`reclaimFelt` skipped beginRound's prologue — unpaired **halves** rode the sweep with no
+tray slot. It now **consolidates halves on every line, sweeps, then `restackTray()`** —
+the tray lands consistent on the first tap. And the 21 stars' last beat had a silent skip
+(`if (last)` over the live-sprite lookup): **AG3 falls back to `spotOf`** — the stars fly
+from the hand's spot whenever the sprites aren't found, every time; the gold **21** stamp
+at the payout was already the settle stamp's law.
+
+**AH — the hit path's missing stars + the glow's grab law (2026-10-30):** the skip's real
+root: an **SP21 hit to 21** took the immediate-settle branch **without ever emitting
+`player-twenty-one`** (only the BJ stand path did) — so hits skipped the stars while
+doubles/redoubles showed them. Every drawn 21 now announces its moment first, then settles
+or stands (merged branch, one emit). Pin: SP21 hit-to-21 emits before its settle, net +1.
+And the hover glow became **grab-aware**: the glow hugs **what the next grab takes** — the
+top chip's face (pluck-one) glows the chip alone at its own spot, the body (heft-the-pile)
+glows the stack's footprint; the zone test extracted to `grabbableZone()` shared by
+tryGrab and hover (mid-hand the at-risk money stays dark), and the +12 margin is +2 —
+the rim lands on the chip's edge.
+
+**AI — the glow fits its shape (2026-10-30):** one circular sprite cannot hug a pile — the
+circumscribed circle read as a ring floating around the stack. Two shapes now: a **chip**
+(top-face pluck, or a lone stack) keeps the **circular rim glow**; a **pile** (body heft,
+the bet-circle stacks included) gets a **nine-sliced rounded-rect glow frame** stretched to
+the footprint + 2px — corners crisp at chip radius, edges tight along the pile's sides.
+Kit gains the `nineslice` creator (SR-registered, origin-centered); the frame bakes once
+(layered white strokes: soft halo, bright rim). Both obey the same depth law (above the
+hovered pile's top chip), zone law (`grabbableZone`), and tightness (+2).
+
+**AJ — the universal hole reveal + the glow as white duplicates (2026-10-30):** ruling —
+**the hole always shows before the round's cards discard, every path, heads-up included**.
+`finish()` opens with `exposeHole()` (idempotent over the already-revealing paths): SP21
+pre-paid naturals on a clean peek, all-bust rounds, surrender tails — the hole turns over
+before the sweep, and the count gains the tags a table counter would see. Pins: SP21
+natural v A clean peek reveals + counts (Monkey arithmetic: K -1, 6 +1, A -2, 8 0 = -2);
+an all-bust round reveals before round-end. And the hover glow is **reworked as white
+duplicates**: per hover, the target's chips (the whole pile, or just the top chip on a
+face pluck) are duplicated with their own textures, each copy **directly beneath its
+original** (`depth - 0.001` — between it and whatever sits below), scaled ×1.08, and made
+**pure white** via Phaser 4's `setTint(0xffffff)` + `setTintFill()`. A target change
+destroys every copy first — no glow survives a left target. The circle sprite, the
+nine-slice frame, both canvas bakes, and the kit's `nineslice` creator are gone.
+
+**AJ fix-up:** Phaser 4's `setTintFill()` takes no args and the tint pipeline wasn't
+painting white — the glow copies now use a **baked pure-white silhouette** of the chip
+texture (canvas `source-in` composite, cached per texture key: `white-<key>`), guaranteed
+white by construction. And `flipPiece` calls `clearGlow()` first — a flipped coin's glow
+vanishes the instant it flips, never a ghost at the old spot.
+
+**AJ fix-up 2:** the double-click color-up swaps the stack's chips — the glow's old
+silhouettes died with them and stayed dead (the same-target law skipped the rebuild).
+The dbl branch now clears the glow, and after `colorUpStack`'s swap lands, `hover`
+re-resolves — the glow rebuilds over the new denominations in place.

@@ -41,3 +41,16 @@ anchor-sp21-6d-h17-redoub…  6D Sp21 H17 DAS RSA LS pen 80%   1000000  1.00  -0
 anchor-sp21-6d-s17          6D Sp21 S17 DAS RSA LS pen 80%   1000000  1.00  -0.352%  ±0.118  -0.35  1.387  41.1  PASS Δ+0.048%
 count-sp21-monkey-1-12      Monkey ramp 1-12                 1000000  1.70  +0.483%  ±0.205  0.82  12.152 38.6  PASS EV +0.483% > 0
 count-sp21-monkey-i18       Monkey + I18/Fab 4               1000000  1.71  +0.549%  ±0.208  0.94  12.564 38.7  PASS EV +0.549% > 0
+## X1 re-measurement (2026-10-30): the redouble underpay bug, fixed
+The immediate-21 settle paid stake×2 on ANY doubled hand — a redoubled win
+collected stake×2 instead of wagerOf (stake×2^doubles), while busts already
+lost the full doubled wager. Fixed (net = wagerOf when doubled; the D-loop's
+atRisk increment = the standing wager, not the stake). 1M-hand re-runs:
+  anchor-sp21-6d-h17-redouble  -0.553% -> -0.241%  (WoO -0.42%; PASS Δ+0.179%)
+  anchor-sp21-6d-h17           -0.666%  unchanged  (no redoubles in that chart)
+  anchor-sp21-6d-s17           -0.352%  unchanged
+  count-sp21-monkey-i18        +0.549% -> +0.888% (the tier redoubles; wins pay true)
+The prior redouble anchor's -0.133% gap vs WoO was THIS bug, not sim noise.
+The 20M definitive battery remains the human's deliberate call.
+## X1 tier ladder (1M hands):
+  count-sp21-monkey-1-12  +0.483% -> +0.779% (Monkey betting, no indices)

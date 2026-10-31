@@ -7,7 +7,7 @@ import type { EffectDirector } from "../fx/director.ts";
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import type { FxCategory, SfxCategory } from "../fx/types.ts";
-import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose } from "../domshell.ts";
+import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, setFeltMuted, isFormTarget } from "../domshell.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
 
@@ -114,6 +114,7 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   document.body.appendChild(panel);
   let setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";
+    setFeltMuted(open); // the menu mutes the felt's keys while it stands (ruled 2026-10-30)
     deps.sfx.play(open ? "ui-menu-open" : "ui-menu-close");
     if (open) {
       deps.sfx.resume();
@@ -127,7 +128,7 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
     if ((ev.target as HTMLElement | null)?.tagName === "BUTTON") deps.sfx.play("ui-hover");
   });
   window.addEventListener("keydown", (ev) => {
-    if (ev.key === "`" || ev.key === "~") {
+    if ((ev.key === "`" || ev.key === "~") && !isFormTarget(ev)) {
       ev.preventDefault();
       setOpen(panel.dataset.open !== "true");
     }
@@ -257,7 +258,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   const speed = document.createElement("input");
   speed.type = "range";
   speed.id = "bjfx-speed";
-  speed.min = "10";
+  speed.min = "50"; // the sqrt curve floors at 0.25× — a usable slow-mo, not the 100× crawl (ruled 2026-10-30)
   speed.max = "100";
   speed.value = String(Math.round(Math.sqrt(getGameSpeed()) * 100));
   speed.setAttribute("aria-label", "Game speed");
@@ -692,15 +693,23 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   const spRescueRow = row("Double-down rescue (Spanish)", spRescue, "bjfx-sp-rescue");
 
   const stc = document.createElement("input");
-  stc.type = "range";
+  stc.type = "number";
   stc.id = "bjfx-starttc";
   stc.min = "-24";
   stc.max = "24";
   stc.step = "1";
   stc.value = String(draft.startTc);
   stc.setAttribute("aria-label", "Starting true count — the next shuffle removes cards to force it");
-  stc.addEventListener("input", () => { draft.startTc = Number(stc.value); stage(); });
+  stc.addEventListener("change", () => { draft.startTc = Math.min(24, Math.max(-24, Number(stc.value) || draft.startTc)); stage(); });
   row("Starting true count (next shuffle)", stc, "bjfx-starttc");
+
+  const burn = document.createElement("input");
+  burn.type = "checkbox";
+  burn.id = "bjfx-burn";
+  burn.checked = draft.burn;
+  burn.setAttribute("aria-label", "Burn cards — one at every shoe start and before every hand, unseen and uncounted");
+  burn.addEventListener("change", () => { draft.burn = burn.checked; stage(); });
+  row("Burn cards", burn, "bjfx-burn");
 
   const min = document.createElement("input");
   min.type = "number";

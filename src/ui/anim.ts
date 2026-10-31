@@ -224,3 +224,8 @@ export function turn(
     d.setAngle(from + (to - from) * k);
   }, easeInOutSine);
 }
+
+/** The skip decision (ruled 2026-10-30): within the grace after any command press, input is that press's aftermath and stays inert; -Infinity means no command seen. */
+export function shouldSkip(lastCommandAt: number, now: number, graceMs: number): boolean {
+  return now - lastCommandAt >= graceMs;
+}

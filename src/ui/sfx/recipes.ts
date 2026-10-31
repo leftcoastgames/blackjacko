@@ -73,6 +73,9 @@ const palmas = (e: SfxEngine, at: number, gain = 0.14): void => {
 };
 
 /** The full recipe registry, in menu order. */
+/** The reel-stop beat schedule in seconds — the recipes and the slot effects dance to this same clock. */
+export const SP21_REEL_STOPS = [0.55, 1.0, 1.45] as const;
+
 export const SFX_DEFS: SfxDef[] = [
   // --- cards: the flit family ---
   { id: "card-flit", label: "Card flit", category: "cards", desc: "A 45ms bandpass noise sweep — every card's flight.", defaultEnabled: true,
@@ -380,21 +383,32 @@ export const SFX_DEFS: SfxDef[] = [
       for (let i = 0; i < 4; i++) e.tone({ at: i * 0.14, freq: i % 2 === 0 ? 988 : 740, dur: 0.08, type: "sine", gain: 0.1 });
     } },
 
-  // --- spanish 21 bonuses ---
-  { id: "sp21-five-card", label: "5-Card 21 run", category: "spanish21", desc: "Five ascending notes — one per card — then the gong.", defaultEnabled: true,
+  // --- spanish 21 bonuses (reel beats: SP21_REEL_STOPS above) ---
+  { id: "sp21-five-card", label: "5-Card 21 run", category: "spanish21", desc: "Ascending notes — one per card — then the gong.", defaultEnabled: true,
     play: (e) => {
-      for (let i = 0; i < 5; i++) e.tone({ at: i * 0.09, freq: P(i, -5), dur: 0.1, type: "square", gain: 0.13 });
-      e.chime({ at: 0.5, freq: N(-17), dur: 0.9, gain: 0.16 });
+      for (let i = 0; i < 5; i++) e.tone({ at: i * 0.26, freq: P(i, -5), dur: 0.12, type: "square", gain: 0.13 });
+      e.chime({ at: 5 * 0.26 + 0.05, freq: N(-17), dur: 0.9, gain: 0.16 });
     } },
-  { id: "sp21-678-reels", label: "6-7-8 reel locks", category: "spanish21", desc: "Three slot-lock dings climbing — the ranks line up.", defaultEnabled: true,
+  { id: "sp21-six-card", label: "6-Card 21 run", category: "spanish21", desc: "Six ascending notes — one per card — then the gong.", defaultEnabled: true,
     play: (e) => {
-      e.tone({ freq: N(2), dur: 0.09, type: "square", gain: 0.14 });
-      e.tone({ at: 0.14, freq: N(4), dur: 0.09, type: "square", gain: 0.14 });
-      e.tone({ at: 0.28, freq: N(7), dur: 0.12, type: "square", gain: 0.15 });
+      for (let i = 0; i < 6; i++) e.tone({ at: i * 0.26, freq: P(i, -5), dur: 0.12, type: "square", gain: 0.13 });
+      e.chime({ at: 6 * 0.26 + 0.05, freq: N(-17), dur: 0.9, gain: 0.16 });
+    } },
+  { id: "sp21-seven-card", label: "7-Card 21 run", category: "spanish21", desc: "Seven ascending notes — one per card — then the gong.", defaultEnabled: true,
+    play: (e) => {
+      for (let i = 0; i < 7; i++) e.tone({ at: i * 0.26, freq: P(i, -5), dur: 0.12, type: "square", gain: 0.13 });
+      e.chime({ at: 7 * 0.26 + 0.05, freq: N(-17), dur: 0.9, gain: 0.16 });
+    } },
+  { id: "sp21-678-reels", label: "6-7-8 reel locks", category: "spanish21", desc: "Three slot-lock dings climbing, a small win chord — the ranks line up.", defaultEnabled: true,
+    play: (e) => {
+      e.tone({ at: SP21_REEL_STOPS[0], freq: N(2), dur: 0.09, type: "square", gain: 0.14 });
+      e.tone({ at: SP21_REEL_STOPS[1], freq: N(4), dur: 0.09, type: "square", gain: 0.14 });
+      e.tone({ at: SP21_REEL_STOPS[2], freq: N(7), dur: 0.12, type: "square", gain: 0.15 });
+      e.chime({ at: SP21_REEL_STOPS[2] + 0.45, freq: P(7), dur: 0.5, gain: 0.13 });
     } },
   { id: "sp21-777-bells", label: "7-7-7 triple bells", category: "spanish21", desc: "Three bells, each brighter — suited sevens ring the jackpot.", defaultEnabled: true,
     play: (e) => {
-      for (let i = 0; i < 3; i++) e.chime({ at: i * 0.13, freq: 1568 * Math.pow(1.06, i), dur: 0.5, gain: 0.14 });
+      for (let i = 0; i < 3; i++) e.chime({ at: SP21_REEL_STOPS[i], freq: 1568 * Math.pow(1.06, i), dur: 0.5, gain: 0.14 });
     } },
   { id: "sp21-super-bonus", label: "SUPER BONUS siren", category: "spanish21", desc: "Rising siren, bell cascade, crowd — the rarest sound in the game.", defaultEnabled: true,
     play: (e) => {

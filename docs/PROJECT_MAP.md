@@ -79,6 +79,8 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 - `sp21BonusChase(cards: number[], tier: BonusChaseTier)` — Can this 2-card hand still complete the tier's 3-card 6-7-8 (or 7-7-7) bonus? The chart modifiers' one check.
 - `sp21TripleBonusPossible(cards: number[])` — Can this 2-card hand still complete a 3-card 6-7-8 or 7-7-7 bonus? (Sp21 chart '*' modifier)
 - `sp21BonusMultiplier(cards: number[])` — Sp21 bonus multiplier on a 21 (3c 678/777: 1.5 mixed / 2 suited / 3 spades; 5c 1.5, 6c 2, 7c+ 3), else 0.
+- `sp21SuitClass(cards: number[])` — The suit class of a three-card bonus hand: all spades, all one suit, or mixed.
+- `sp21BonusOf(cards: number[])` — The named bonus behind a 21 (null when none applies) — the multiplier's facts, made addressable.
 - `isSuitedTripleSeven(cards: number[])` — Suited 7-7-7 in exactly 3 cards (super bonus precondition).
 
 ## src/core/player.ts
@@ -362,6 +364,7 @@ Builders compose: place, flip, flash, slide — mixed and matched anywhere.
 - `delay(runner: AnimRunner, ms: number)` — Stand still for ms — the stagger between a cascade's cards (skips fast, like every builder).
 - `fade(runner: AnimRunner, d: { setAlpha(n: number)` — Fade a drawable out in place.
 - `turn(…)` — Tween a rotatable's angle from one orientation to another — the shuffler's shoe turning horizontal (ruled 2026-10-30).
+- `shouldSkip(lastCommandAt: number, now: number, graceMs: number)` — The skip decision (ruled 2026-10-30): within the grace after any command press, input is that press's aftermath and stays inert; -Infinity means no command seen.
 
 ## src/ui/announcements.ts
 
@@ -523,6 +526,13 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
   - `beginRound()` — A round begins: the money locks as the cards start flying.
+  - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly to the tray — beginRound's clear and the tap's reclaim share one law.
+  - `reclaimFelt()` — The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30).
+  - `grabbableZone(zone: StackZone)` — The grab law's zone test: mid-hand only the fidget money moves; between hands everything does (the hover mirrors it).
+  - `hover(px: number, py: number)` — The hovered chip/stack wears white duplicates — one per chip, directly beneath its original, slightly larger (ruled 2026-10-30).
+  - `clearGlow()` — Destroy every live glow copy — no glow survives a left target (ruled 2026-10-30).
+  - `buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number })` — The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30).
+  - `whiteKeyFor(key: string)` — The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30).
   - `onDouble(line: number)` — The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30).
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
   - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean)` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor.
@@ -608,7 +618,7 @@ is held, the mouse wheel riffles it. One listener set, manual hit-tests.
 
 - **class ChipDragger** — Pointer gesture state: follow, hover, and the riffle queue.
   - `onDown(p: Phaser.Input.Pointer)` — A press: the left button grabs, the right breaks the top chip into change.
-  - `onMove(p: Phaser.Input.Pointer)` — A move while holding: the base chases the pointer, minus the grab offset.
+  - `onMove(p: Phaser.Input.Pointer)` — A move: the hovered chip wears the ring; a held pile's base chases the pointer.
   - `onUp(p: Phaser.Input.Pointer)` — A release: the host resolves the drop target.
   - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle per notch.
   - `playRiffle()` — Run one riffle now, draining the queue when it lands.
@@ -748,6 +758,9 @@ SR text here; the announcer and captions are one string, two sinks.
 - `getGameSpeed()` — The current game speed multiplier.
 - `setGameSpeed(v: number)` — Set the game speed (clamped 0.01–1), persist it, and tell the felt's clocks.
 - `onGameSpeed(fn: (v: number)` — Subscribe to game-speed changes; the felt applies them to its clocks.
+- `isFormTarget(e: KeyboardEvent)` — True when the key landed in a form field, not the felt.
+- `feltKeysMuted(e: KeyboardEvent)` — True when the felt's key listeners must stand down: the menu is open, or the key landed in a form field.
+- `setFeltMuted(m: boolean)` — Flip the menu's mute of the felt's key listeners.
 - `setStateSummary(text: string)` — Replace the SR state panel summary text.
 - `showProbes(l: TableLayout)` — (Debug) Draw dashed probe divs for every zone, proving the shared solve.
 - `clearProbes()` — Remove the debug probe divs.
@@ -834,6 +847,16 @@ the Over/Under mirror, Perfect Pairs unison, Royal Match coronation, Ladies'
 flutter, Buster demolition, the wishing well, 21+3's kit, MTD's echo.
 
 - `arrowGlyph(ctx: FxContext, x: number, y: number, up: boolean, color: number)` — A simple up or down arrow glyph image — the Over/Under mirror's tongue.
+
+## src/ui/fx/effects/spanish21.ts
+
+The Spanish 21 bonus batch — countups for the card-count tiers, a three-reel
+slot machine for the 6-7-8 / 7-7-7 combos, and the super bonus's fourth seven.
+Every beat follows the recipes' own clock; the suit class stamps above the last.
+
+- `settleBonus(e: FxEvent | undefined, demo: Sp21Bonus)` — The settle event's bonus payload: live hands celebrate only what paid; the menu's manual trigger demos; other events stay silent.
+- `countStamp(ctx: FxContext, spot: { x: number; y: number }, n: number, i: number)` — One stamped digit with a note: slams in oversized, settles, then dims beneath its successors.
+- `machine(…)` — The three-reel machine over a hand: framed box, spinning digits, locks on the recipe's clock.
 
 ## src/ui/fx/effects/tension.ts
 

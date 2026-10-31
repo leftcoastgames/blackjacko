@@ -120,6 +120,8 @@ export const BUTTON = {
 /** Animation kit timings (ms) — the composable tween durations. */
 export const ANIM = {
   place: 260,
+  /** the deal press's aftermath (double-taps, key repeats) stays inert as a skip — the round's first beat must show */
+  commandGrace: 300,
   stagger: 90,
   flip: 280,
   flash: 450,

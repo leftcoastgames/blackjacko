@@ -30,26 +30,29 @@ describe('the burn (E15)', () => {
     const probe = makeShoe(rules, 7);
     const first = probe.deal();
     const second = probe.deal();
+    const third = probe.deal();
     const shoe = makeShoe(rules, 7);
     const events: import('../src/core/resolver.ts').RoundEvent[] = [];
     await playRound({ ruleset: rules, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
     expect(events[0].kind).toBe('round-start');
     expect(events[1].kind).toBe('burn');
+    expect(events[2].kind).toBe('burn');
     const dealt = events.find((e): e is Extract<typeof e, { kind: 'card' }> => e.kind === 'card');
-    expect(dealt?.card).toBe(second);
+    expect(dealt?.card).toBe(third); // the fresh shoe burns two (ruled 2026-10-30), the third card leads the deal
     expect(dealt?.card).not.toBe(first);
+    expect(dealt?.card).not.toBe(second);
   });
 
-  it('the burned card is never counted — a burned ten leaves the count untouched', async () => {
+  it('the burned cards are never counted — two burned tens leave the count untouched', async () => {
     const rules = blackjackRuleset({ decks: 1, burn: true });
     const shoe = makeShoe(rules, 7);
-    // burn a ten; K+Q v A+TEN = dealer natural at the peek — all four table cards known, no draws
-    frontLoad(shoe, [c(TEN, SPADES), c(K, HEARTS), c(A, SPADES), c(Q, CLUBS), c(TEN, CLUBS)]);
+    // burn two tens (shoe + hand); K+Q v A+TEN = dealer natural at the peek — all four table cards known, no draws
+    frontLoad(shoe, [c(TEN, SPADES), c(TEN, HEARTS), c(K, HEARTS), c(A, SPADES), c(Q, CLUBS), c(TEN, CLUBS)]);
     const events: import('../src/core/resolver.ts').RoundEvent[] = [];
     await playRound({ ruleset: rules, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
-    expect(events.filter((e) => e.kind === 'burn')).toHaveLength(1);
-    expect(shoe.dealtCount()).toBe(5); // the burn plus the four table cards
-    expect(shoe.count.runningCount()).toBe(-4); // K, A, Q, and the hole ten count; the burned ten never does
+    expect(events.filter((e) => e.kind === 'burn')).toHaveLength(2);
+    expect(shoe.dealtCount()).toBe(6); // both burns plus the four table cards
+    expect(shoe.count.runningCount()).toBe(-4); // K, A, Q, and the hole ten count; the burned tens never do
   });
 
   it('a non-burning house emits no burn', async () => {
@@ -510,5 +513,177 @@ describe('Spanish 21 immediacy (ruled 2026-10-30)', () => {
     const result = await playRound({ ruleset: rules, shoe, strategy: s.strategy, betUnits: 1, unitDollars: 25 });
     expect(s.asked()).toBe(1); // the ask is the table's; the decline is the book's (E4)
     void result;
+  });
+});
+
+describe('redouble settlements (X1: the standing wager, not the stake)', () => {
+  const S21 = () => spanish21Ruleset({ decks: 6 });
+  const doubler = strat((v) => (v.doubled ? 'REDOUBLE' : 'D'));
+
+  it('a reredoubled 21 pays even money on the full doubled wager (+8 on stake 1), atRisk 8', async () => {
+    const deal = [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(FOUR, DIAMONDS), c(K, CLUBS),
+      c(TWO, SPADES), c(THREE, DIAMONDS), c(SEVEN, CLUBS), // 5+4=9 -> 11 -> 14 -> 21 at doubles 3
+    ];
+    const { result } = await run(S21(), deal, doubler);
+    expect(result.net).toBe(8);
+    expect(result.totalAtRisk).toBe(8);
+  });
+
+  it('a redoubled 21 pays +4 (doubles 2), atRisk 4', async () => {
+    const deal = [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(FOUR, DIAMONDS), c(K, CLUBS),
+      c(TWO, SPADES), c(K, HEARTS), // 9 -> 11 -> 21 at doubles 2
+    ];
+    const { result } = await run(S21(), deal, doubler);
+    expect(result.net).toBe(4);
+    expect(result.totalAtRisk).toBe(4);
+  });
+
+  it('a plain doubled 21 still pays +2 (the pre-X1 law, unchanged)', async () => {
+    const deal = [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(SIX, DIAMONDS), c(K, CLUBS),
+      c(Q, HEARTS), // 5+6=11 -> 21 at doubles 1
+    ];
+    const { result } = await run(S21(), deal, doubler);
+    expect(result.net).toBe(2);
+    expect(result.totalAtRisk).toBe(2);
+  });
+
+  it('a reredoubled bust still loses the full doubled wager (-8)', async () => {
+    const deal = [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(FOUR, DIAMONDS), c(K, CLUBS),
+      c(TWO, SPADES), c(THREE, DIAMONDS), c(Q, DIAMONDS), // 9 -> 11 -> 14 -> 24 bust
+    ];
+    const { result } = await run(S21(), deal, doubler);
+    expect(result.net).toBe(-8);
+    expect(result.totalAtRisk).toBe(8);
+  });
+
+  it('an undoubled five-card 21 keeps its 3:2 bonus (1.5 on stake 1)', async () => {
+    const deal = [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(FOUR, DIAMONDS), c(K, CLUBS),
+      c(TWO, SPADES), c(THREE, DIAMONDS), c(SEVEN, CLUBS), // five cards, 21, no double
+    ];
+    const { result } = await run(S21(), deal, strat(() => 'H'));
+    expect(result.net).toBe(1.5);
+  });
+
+  it('the line-settled event names the bonus that paid (Y1)', async () => {
+    const rules = S21();
+    const shoe = makeShoe(rules, 7);
+    frontLoad(shoe, [
+      c(FIVE, SPADES), c(NINE, HEARTS), c(FOUR, DIAMONDS), c(K, CLUBS),
+      c(TWO, SPADES), c(THREE, DIAMONDS), c(SEVEN, CLUBS), // five-card 21
+    ]);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: rules, shoe, strategy: strat(() => 'H'), betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    const bonuses = events
+      .filter((e) => e.kind === 'line-settled')
+      .map((e) => (e.kind === 'line-settled' ? e.bonus : undefined));
+    expect(bonuses).toEqual([{ id: 'cards5', suits: 'mixed', tier: 1.5 }]);
+  });
+});
+
+describe('burn cards — shoe start and hand start (ruled 2026-10-30)', () => {
+  const BJ_BURN = blackjackRuleset({ burn: true });
+  async function burnRound(ruleset: ReturnType<typeof blackjackRuleset>, shoe: ReturnType<typeof makeShoe>, deal: number[]): Promise<string[]> {
+    frontLoad(shoe, deal);
+    const kinds: string[] = [];
+    await playRound({ ruleset, shoe, strategy: STAND, betUnits: 1, unitDollars: 25, events: (e) => kinds.push(e.kind) });
+    return kinds;
+  }
+  const SAFE = [c(K, SPADES), c(FIVE, DIAMONDS), c(A, SPADES), c(NINE, HEARTS)];
+
+  it('a fresh shoe burns two — the shoe start and the hand start — before the first card', async () => {
+    const shoe = makeShoe(BJ_BURN, 42);
+    const kinds = await burnRound(BJ_BURN, shoe, SAFE);
+    expect(kinds[0]).toBe('round-start');
+    expect(kinds[1]).toBe('burn');
+    expect(kinds[2]).toBe('burn');
+    expect(kinds[3]).toBe('card');
+    expect(kinds.filter((k) => k === 'burn')).toHaveLength(2);
+  });
+
+  it('a mid-shoe hand burns one', async () => {
+    const shoe = makeShoe(BJ_BURN, 42);
+    await burnRound(BJ_BURN, shoe, SAFE);
+    const kinds = await burnRound(BJ_BURN, shoe, [c(TWO, CLUBS), c(SIX, HEARTS), c(SEVEN, SPADES), c(EIGHT, DIAMONDS)]);
+    expect(kinds[1]).toBe('burn');
+    expect(kinds[2]).toBe('card');
+    expect(kinds.filter((k) => k === 'burn')).toHaveLength(1);
+  });
+
+  it('burn off burns nothing', async () => {
+    const shoe = makeShoe(blackjackRuleset(), 42);
+    const kinds = await burnRound(blackjackRuleset(), shoe, SAFE);
+    expect(kinds.filter((k) => k === 'burn')).toHaveLength(0);
+    expect(kinds[1]).toBe('card');
+  });
+
+  it('a forced shoe (startTc) still burns at the shoe start — forceTc leaves dealtCount at zero', async () => {
+    const shoe = makeShoe(BJ_BURN, 42);
+    shoe.forceTc(2);
+    const kinds = await burnRound(BJ_BURN, shoe, SAFE);
+    expect(kinds.filter((k) => k === 'burn')).toHaveLength(2);
+  });
+});
+
+
+describe('the doubled draw-to-21 stars (ruled 2026-10-30)', () => {
+  async function doubleTo21(ruleset: ReturnType<typeof blackjackRuleset>, up: number): Promise<{ kinds: string[]; net: number; outcome: string }> {
+    const shoe = makeShoe(ruleset, 42);
+    frontLoad(shoe, [c(FIVE, SPADES), c(SIX, HEARTS), c(FIVE, DIAMONDS), c(NINE, CLUBS), c(A, HEARTS)]);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset, shoe, strategy: strat(() => 'D'), betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    void up;
+    const settles = events.filter((e): e is Extract<typeof e, { kind: 'line-settled' }> => e.kind === 'line-settled');
+    return { kinds: events.map((e) => e.kind), net: result.net, outcome: settles[settles.length - 1]?.outcome ?? '' };
+  }
+
+  it('spanish 21: the double path emits the draw moment before the immediate settle', async () => {
+    const { kinds, net, outcome } = await doubleTo21(SP21(), 6);
+    const drawn = kinds.indexOf('player-twenty-one');
+    expect(drawn).toBeGreaterThanOrEqual(0);
+    expect(kinds.indexOf('line-settled')).toBeGreaterThan(drawn);
+    expect(net).toBe(2); // even money on the doubled wager (stake 1, doubles 1)
+    expect(outcome).toBe('twenty-one');
+  });
+
+  it('spanish 21: the HIT to 21 announces the draw moment before its immediate settle', async () => {
+    const shoe = makeShoe(SP21(), 42);
+    frontLoad(shoe, [c(J, SPADES), c(SIX, HEARTS), c(NINE, DIAMONDS), c(EIGHT, CLUBS), c(TWO, HEARTS)]);
+    const kinds: string[] = [];
+    const result = await playRound({ ruleset: SP21(), shoe, strategy: strat(() => 'H'), betUnits: 1, unitDollars: 25, events: (e) => kinds.push(e.kind) });
+    expect(kinds).toContain('player-twenty-one'); // the hit path owes the draw moment too (ruled 2026-10-30)
+    expect(kinds.indexOf('player-twenty-one')).toBeLessThan(kinds.indexOf('line-settled'));
+    expect(result.net).toBe(1); // J+9 hits 2: twenty-one, even money on the single-unit stake
+  });
+
+  it('blackjack: the doubled 21 throws the stars at the draw and stands to a win', async () => {
+    const { kinds, outcome } = await doubleTo21(BJ(), 6);
+    expect(kinds).toContain('player-twenty-one'); // the draw moment fires where it never did
+    expect(outcome).toBe('win'); // a doubled 21 is not an automatic win — it stands and wins at compare
+  });
+});
+
+describe("the universal hole reveal (ruled 2026-10-30)", () => {
+  it("SP21 natural vs an ace with a clean peek: the hole reveals and counts anyway", async () => {
+    const shoe = makeShoe(SP21(), 42);
+    frontLoad(shoe, [c(K, SPADES), c(SIX, HEARTS), c(A, HEARTS), c(EIGHT, CLUBS)]); // player natural; hole 8
+    const kinds: string[] = [];
+    await playRound({ ruleset: SP21(), shoe, strategy: strat(() => 'S'), betUnits: 1, unitDollars: 25, events: (e) => kinds.push(e.kind) });
+    expect(kinds).toContain('hole-revealed');
+    expect(kinds.indexOf('hole-revealed')).toBeLessThan(kinds.indexOf('round-end'));
+    expect(shoe.count.runningCount()).toBe(-2); // Monkey tags: K -1, 6 +1, A -2, hole 8 0 — the hole counts now too (no unseen card leaves play)
+  });
+
+  it("an all-bust round reveals the hole before round-end", async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, [c(K, SPADES), c(SIX, HEARTS), c(NINE, DIAMONDS), c(EIGHT, CLUBS), c(FIVE, HEARTS)]); // K+9 hits 5: 24
+    const kinds: string[] = [];
+    await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'H'), betUnits: 1, unitDollars: 25, events: (e) => kinds.push(e.kind) });
+    expect(kinds.filter((k) => k === 'hole-revealed')).toHaveLength(1);
+    expect(kinds.indexOf('hole-revealed')).toBeLessThan(kinds.indexOf('round-end'));
   });
 });

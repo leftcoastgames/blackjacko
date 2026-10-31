@@ -344,18 +344,20 @@ describe("the wager door (the chip board's contract)", () => {
   });
 });
 
-describe("the burn (spec E15)", () => {
-  it("a burning house burns before every deal — the port hears it before the first card", async () => {
-    // burn a ten, then K+A v 5+K: player blackjack, dealer safe — a compact four-card round
+describe("the burn (spec E15; shoe-start + per-hand, ruled 2026-10-30)", () => {
+  it("a burning house burns the fresh shoe and the hand — two burns before the first card", async () => {
+    // burn two (shoe + hand), then A v 5: player draws the blackjack, dealer up 5 is safe — a compact round
     const t = build(["S"], [S(9), S(12), S(0), S(4), S(12)], false, blackjackRuleset({ decks: 1, burn: true }));
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log[0]).toBe("counts"); // the shoe's truth lands before the first card of every round (ruled 2c.9)
     expect(t.port.log[1]).toBe("begin");
-    expect(t.port.log[2]).toBe("burn");
-    expect(t.port.log[3]).toBe("counts"); // the burn's counts update
-    expect(t.port.log[4]).toBe("card player initial L0"); // the burn consumed the shoe's first card
-    expect(t.port.log.filter((x) => x === "burn")).toHaveLength(1);
+    expect(t.port.log[2]).toBe("burn"); // the shoe-start burn (ruled 2026-10-30)
+    expect(t.port.log[3]).toBe("counts"); // each burn's counts update
+    expect(t.port.log[4]).toBe("burn"); // the hand-start burn
+    expect(t.port.log[5]).toBe("counts");
+    expect(t.port.log[6]).toBe("card player initial L0"); // the burns consumed the shoe's first two cards
+    expect(t.port.log.filter((x) => x === "burn")).toHaveLength(2);
   });
 });
 
@@ -630,5 +632,29 @@ describe("the table switcher (the Corey's sandbox)", () => {
     await until(() => order.length >= 3);
     // the boot shoe's build, then the commit: furniture adopts the staged table before the swap shoe exists
     expect(order).toEqual(["shoe", "applied", "shoe"]);
+  });
+});
+
+describe("the ceremony's own burn (ruled 2026-10-30)", () => {
+  const twelveTens = (): number[] => Array.from({ length: 12 }, () => S(10));
+
+  it("the fresh shuffle's burn leaves at the cut's close — the next deal owes only the hand's", async () => {
+    const t = build(["S"], twelveTens(), false, blackjackRuleset({ decks: 1, burn: true }), 0.25);
+    t.bus.emit({ kind: "deal" }); // round one crosses the cut; the ritual runs at the tail
+    await until(() => t.port.log.includes("cutflow 12"));
+    await until(() => t.controls.modes.at(-1) === "idle");
+    // the harness has no boot ceremony, so the first deal burned the fresh shoe's card itself:
+    // shoe burn + hand burn + the reshuffle's own = 3 by the ceremony's close
+    expect(t.port.log.filter((l) => l === "burn")).toHaveLength(3);
+    expect(t.port.log.lastIndexOf("burn")).toBeGreaterThan(t.port.log.indexOf("cutflow 12")); // the reshuffle's own burn flew at the close
+    expect(t.shoe.dealtCount()).toBe(1); // the reshuffled shoe: one card gone — the burn
+    // the next hand owes only its own burn before its first card — never stacked (the old law dealt two back-to-back;
+    // round two's footprint re-crosses this short cut, so its tail ceremony adds one more burn after the hand)
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const begins = t.port.log.map((l, i) => (l === "begin" ? i : -1)).filter((i) => i >= 0);
+    const firstCardAfter = t.port.log.findIndex((l, i) => i > begins[1] && l.startsWith("card"));
+    const between = t.port.log.slice(begins[1] + 1, firstCardAfter).filter((l) => l === "burn").length;
+    expect(between).toBe(1);
   });
 });

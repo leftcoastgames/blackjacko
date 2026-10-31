@@ -4,6 +4,7 @@
  * human's bus strategy. Pure orchestration; the port and controls inject.
  */
 import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
+import type { Sp21Bonus } from "../../core/hand.ts";
 import { playRound } from "../../core/resolver.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
@@ -37,8 +38,8 @@ export interface RenderPort {
   revealHole(card: number): Promise<void>;
   /** A split: the band re-solves, cards resize and re-place. */
   createLine(hands: number, line: number, from: number): Promise<void>;
-  /** A line settles: the flash, then the money's flight — net carries the swing. */
-  settleLine(line: number, outcome: LineOutcome, net: number): Promise<void>;
+  /** A line settles: the flash, then the money's flight — net carries the swing; bonus names a Sp21 bonus win. */
+  settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus): Promise<void>;
   /** Insurance resolves: won carries the 2:1 payout — the felt may celebrate a hedged round. */
   insuranceSettled(won: boolean, payout: number): void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
@@ -254,6 +255,12 @@ export class RoundDriver {
       this.shoe.shuffle();
       this.shoe.cut(at);
       this.cutAnnounced = false;
+      // the fresh shoe's own burn: the top card leaves unseen and uncounted, right here at the cut — the first deal owes only the hand's (ruled 2026-10-30)
+      if (this.ruleset.burn && this.shoe.dealtCount() === 0) {
+        this.shoe.deal();
+        await this.deps.port.burnCard();
+        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
+      }
     } finally {
       // the controls always come back — a failed ceremony degrades to the standing cut, never a bricked table (ruled 2026-10-30)
       this.cutRunning = false;
@@ -315,7 +322,7 @@ export class RoundDriver {
           continue;
         }
         this.deps.announce(splitSettlePhrase(run.map((r) => r.e)), { important: true });
-        await Promise.all(run.map((r) => this.deps.port.settleLine(r.e.line, r.e.outcome, r.e.net)));
+        await Promise.all(run.map((r) => this.deps.port.settleLine(r.e.line, r.e.outcome, r.e.net, r.e.bonus)));
       }
     } finally {
       this.draining = false;
@@ -361,7 +368,7 @@ export class RoundDriver {
         await this.deps.port.createLine(this.hands, e.line, e.from);
         break;
       case "line-settled":
-        await this.deps.port.settleLine(e.line, e.outcome, e.net);
+        await this.deps.port.settleLine(e.line, e.outcome, e.net, e.bonus);
         break;
       case "insurance-settled":
         this.deps.port.insuranceSettled(e.won, e.payout);

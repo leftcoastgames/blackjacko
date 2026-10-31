@@ -4,7 +4,7 @@
  * end state — one input, everything landed.
  */
 import { describe, it, expect } from "vitest";
-import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize, curveTo, delay, turn } from "../src/ui/anim.ts";
+import { AnimRunner, easeOutQuad, easeInOutSine, place, flip, fade, resize, curveTo, delay, turn, shouldSkip } from "../src/ui/anim.ts";
 
 /** A runner on a manual clock. */
 function makeRunner(t: { now: number }): { runner: AnimRunner; advance: (ms: number) => void } {
@@ -189,5 +189,20 @@ describe("curveTo and delay — the waterfall's pieces", () => {
     runner.skip();
     await done;
     expect(runner.busy).toBe(false);
+  });
+});
+
+describe("shouldSkip — the command-afterglow law (ruled 2026-10-30)", () => {
+  it("within the grace after any command press, input is that press's aftermath — no skip", () => {
+    expect(shouldSkip(1000, 1150, 300)).toBe(false);
+  });
+
+  it("the grace expires exactly at the line", () => {
+    expect(shouldSkip(1000, 1299, 300)).toBe(false);
+    expect(shouldSkip(1000, 1300, 300)).toBe(true);
+  });
+
+  it("no command ever seen — everything skips outright", () => {
+    expect(shouldSkip(Number.NEGATIVE_INFINITY, 500, 300)).toBe(true);
   });
 });

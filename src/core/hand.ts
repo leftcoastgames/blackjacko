@@ -97,6 +97,32 @@ export function sp21BonusMultiplier(cards: number[]): number {
   return 0;
 }
 
+/** The suit class of a three-card bonus hand: all spades, all one suit, or mixed. */
+function sp21SuitClass(cards: number[]): 'mixed' | 'suited' | 'spades' {
+  if (cards.every((c) => cardSuit(c) === SPADES)) return 'spades';
+  const s0 = cardSuit(cards[0]!);
+  return cards.every((c) => cardSuit(c) === s0) ? 'suited' : 'mixed';
+}
+
+/** Which Sp21 bonus a 21 is — the id, suit class, and pay tier the felt's celebrations key on. */
+export interface Sp21Bonus {
+  id: '678' | '777' | 'cards5' | 'cards6' | 'cards7';
+  suits: 'mixed' | 'suited' | 'spades';
+  tier: number;
+}
+
+/** The named bonus behind a 21 (null when none applies) — the multiplier's facts, made addressable. */
+export function sp21BonusOf(cards: number[]): Sp21Bonus | null {
+  const tier = sp21BonusMultiplier(cards);
+  if (tier === 0) return null;
+  if (cards.length === 3) {
+    const id = cards.every((c) => cardRankIdx(c) === 6) ? '777' : '678';
+    return { id, suits: sp21SuitClass(cards), tier };
+  }
+  const id = cards.length === 5 ? 'cards5' : cards.length === 6 ? 'cards6' : 'cards7';
+  return { id, suits: 'mixed', tier };
+}
+
 /** Suited 7-7-7 in exactly 3 cards (super bonus precondition). */
 export function isSuitedTripleSeven(cards: number[]): boolean {
   if (cards.length !== 3) return false;

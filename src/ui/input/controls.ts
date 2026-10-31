@@ -6,7 +6,7 @@
 import type { TableLayout } from "../../layout/table.ts";
 import type { Command, CommandKind } from "./bus.ts";
 import type { CommandBus } from "./bus.ts";
-import { registerObject } from "../domshell.ts";
+import { registerObject, feltKeysMuted } from "../domshell.ts";
 
 /** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), or cut (the end-of-shoe flow). */
 export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut";
@@ -264,6 +264,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   registerObject("control book", "button", "Book — open the strategy card (key B). It arrives in pt6.");
 
   const onKey = (e: KeyboardEvent): void => {
+    if (feltKeysMuted(e)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
     if (e.repeat) return;
     const target = e.target as HTMLElement | null;
     if (target?.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;

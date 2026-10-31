@@ -10,7 +10,7 @@ import { sp21ChartFor } from "../../core/strategy/spanish21.ts";
 import { SP21_REDOUBLE } from "../../core/strategy/spanish21-woo.ts";
 import { SP21_I18, SP21_FAB4 } from "../../core/strategy/sp21-i18.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
-import { announce } from "../domshell.ts";
+import { announce, feltKeysMuted } from "../domshell.ts";
 
 /** The cell code's display ink — the book reads at a glance, not by squinting. */
 const CODE_INK: Record<string, string> = {
@@ -99,6 +99,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   };
   document.body.appendChild(panel);
   const onKey = (ev: KeyboardEvent): void => {
+    if (feltKeysMuted(ev)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
     if (ev.key === "Escape" && panel.dataset.open === "true") toggle();
   };
   window.addEventListener("keydown", onKey);
@@ -234,6 +235,23 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
         ["Ds", "double (else stand)"],
         ["P", "split"],
       ]));
+
+  if (ruleset.spanish) {
+    // the bonus pays, verbatim from the ruled source — the stamps celebrate what this table promises (Y3)
+    section(right, "BONUS PAYS — VOID AFTER DOUBLING, VOID AFTER SPLIT");
+    right.appendChild(legendTable([
+      ["5-card 21", "pays 3 to 2"],
+      ["6-card 21", "pays 2 to 1"],
+      ["7+-card 21", "pays 3 to 1"],
+      ["6-7-8 mixed", "pays 3 to 2"],
+      ["6-7-8 suited", "pays 2 to 1"],
+      ["6-7-8 spades", "pays 3 to 1"],
+      ["7-7-7 mixed", "pays 3 to 2"],
+      ["7-7-7 suited", "pays 2 to 1"],
+      ["7-7-7 spades", "pays 3 to 1"],
+      ["suited 7-7-7 v dealer 7", "$1,000 ($5–$24) · $5,000 ($25+)"],
+    ]));
+  }
 
   if (ruleset.surrender && !ruleset.spanish) {
     section(right, "LATE SURRENDER (basic)");

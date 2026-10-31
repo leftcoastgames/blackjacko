@@ -51,6 +51,19 @@ export function splitSettlePhrase(events: Extract<RoundEvent, { kind: "line-sett
   return `${line}.`;
 }
 
+/** The Sp21 bonus pay lines, spoken — the celebration and the caption name the same rule (Y3). */
+const BONUS_WORDS: Record<string, string> = {
+  "cards5": "five-card twenty-one, pays three to two",
+  "cards6": "six-card twenty-one, pays two to one",
+  "cards7": "seven-card twenty-one, pays three to one",
+  "678-mixed": "six-seven-eight, mixed suits, pays three to two",
+  "678-suited": "suited six-seven-eight, pays two to one",
+  "678-spades": "six-seven-eight in spades, pays three to one",
+  "777-mixed": "seven-seven-seven, mixed suits, pays three to two",
+  "777-suited": "suited seven-seven-seven, pays two to one",
+  "777-spades": "seven-seven-seven in spades, pays three to one",
+};
+
 /** Phrase a RoundEvent for speech and captions; never empty for a known kind. */
 export function phraseFor(e: RoundEvent): string {
   switch (e.kind) {
@@ -75,7 +88,8 @@ export function phraseFor(e: RoundEvent): string {
       return `Split hand ${e.line + 1} created.`;
     case "line-settled": {
       const net = e.net === 0 ? "" : e.net > 0 ? `, plus ${e.net} units` : `, minus ${Math.abs(e.net)} units`;
-      return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${net}.`;
+      const bonus = e.bonus ? `, ${BONUS_WORDS[`${e.bonus.id}-${e.bonus.suits}`]}` : "";
+      return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.`;
     }
     case "insurance-settled":
       return e.won ? `Insurance pays ${e.payout} units.` : "The insurance bet is lost.";

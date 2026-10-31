@@ -259,6 +259,25 @@ export function onGameSpeed(fn: (v: number) => void): void {
   speedSubs.push(fn);
 }
 
+/** The menu's mute: while the options panel is open, the felt's key listeners stand down (ruled 2026-10-30). */
+let feltMuted = false;
+
+/** True when the key landed in a form field, not the felt. */
+export function isFormTarget(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+}
+
+/** True when the felt's key listeners must stand down: the menu is open, or the key landed in a form field. */
+export function feltKeysMuted(e: KeyboardEvent): boolean {
+  return feltMuted || isFormTarget(e);
+}
+
+/** Flip the menu's mute of the felt's key listeners. */
+export function setFeltMuted(m: boolean): void {
+  feltMuted = m;
+}
+
 /** Replace the SR state panel summary text. */
 export function setStateSummary(text: string): void {
   if (state.statePanel) state.statePanel.textContent = text;

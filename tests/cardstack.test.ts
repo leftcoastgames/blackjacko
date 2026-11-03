@@ -3,6 +3,7 @@
  * dealt sprites hiding from the dealt end; the cut card rides the pen mark
  * from the planted end; the footprint wants card size and yields to the run.
  */
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import {
   placeStripes,

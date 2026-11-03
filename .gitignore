@@ -9,3 +9,8 @@ dist/
 
 # experiments do not commit
 experimental/
+
+# the e2e tier's artifacts (playwright + axe reports)
+test-results/
+playwright-report/
+axe-report/

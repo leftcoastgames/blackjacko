@@ -9,6 +9,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "e2e": "playwright test",
+    "e2e:report": "playwright show-report",
     "typecheck": "tsc --noEmit",
     "map": "node scripts/projectmap.ts",
     "check": "npm run typecheck && npm test && npm run map && node scripts/a11y-lint.ts",
@@ -23,13 +25,17 @@
     "hi-lo"
   ],
   "dependencies": {
-    "phaser": "4.2.1"
+    "phaser": "^4.2.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "jsdom": "27.4.0",
-    "typescript": "7.0.2",
-    "vite": "8.2.2",
-    "vitest": "5.0.5"
+    "@axe-core/playwright": "^4.14.0",
+    "@guidepup/virtual-screen-reader": "^0.4.0",
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^26.6.5",
+    "axe-core": "^4.10.0",
+    "jsdom": "^27.4.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2",
+    "vitest": "^5.0.5"
   }
 }

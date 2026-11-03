@@ -2,6 +2,7 @@
  * The wood's placement law (spec E14): the knot field is deterministic per
  * seed, spaced by rejection, and covers the window — wall-to-wall grain.
  */
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { mulberry32 } from "../src/core/rng.ts";
 import { WOOD } from "../src/config.ts";

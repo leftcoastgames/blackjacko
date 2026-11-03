@@ -14,7 +14,11 @@ import {
   recentAnnouncements,
   registerObject,
   setSingleKeysEnabled,
+  feltKeysMuted,
+  anyModalOpen,
 } from "../src/ui/domshell.ts";
+import { mountBook } from "../src/ui/book/book.ts";
+import { blackjackRuleset } from "../src/core/rules.ts";
 
 /** The shell's static HTML, exactly as index.html ships it. */
 function mountShellHtml(): void {
@@ -143,5 +147,26 @@ describe("the state panel's sections (S8)", () => {
     const headings = [...panel.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings).toEqual(["Money", "Table", "Controls"]); // the section order is the reading order
     expect(panel.textContent).not.toMatch(/ · /); // the run-on joiner is gone
+  });
+});
+
+describe("the Book under the modal law (S4)", () => {
+  it("the book opens as a modal and stands the felt's keys down", async () => {
+    // a stand-in for the felt's single-key listener — the real one mounts with
+    // the control bar (landing 5); the mechanism under test is the same gate
+    const seen: string[] = [];
+    window.addEventListener("keydown", (e) => {
+      if (!feltKeysMuted(e)) seen.push(e.key);
+    });
+    const book = mountBook(blackjackRuleset({ decks: 1 }));
+    book.toggle();
+    expect(anyModalOpen()).toBe(true);
+    press("h"); // a play command under the open card — refused by scoping
+    expect(seen).toEqual([]);
+    press("Escape");
+    expect(anyModalOpen()).toBe(false);
+    press("h"); // the card closed — the felt hears it again
+    expect(seen).toEqual(["h"]);
+    book.destroy();
   });
 });

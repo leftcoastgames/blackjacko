@@ -1,9 +1,17 @@
 # docs/ROADMAP.md — blackjacko working roadmap
 
 **Project:** blackjacko · **Author:** corey · **Reviewer:** corey (deferred)
-**Status:** living document. Amend only at milestone boundaries. The spec
-(`docs/spec-0.2.md`) is design law — this file sequences it, never overrides it.
-**Dates:** none. Estimates are in sessions. If anyone asks when it ships: when the ladder says so.
+**Status:** retained as a guide — **no longer authoritative** (ruled
+2026-11-02). The post-0.1.0 pattern is the external-automation merge ladder
+(`docs/instructions.md` §1a; `docs/current_plan.md` governs the ladder):
+agent-built payloads merge one update at a time, each major feature merge
+earning a version number — 0.2.0 the a11y overhaul, 0.3.0 the soundscape
+and studio, 0.4.0 the side bet roster and the levels finalization, 0.5.0
+the meta patch (promo chips + the E20 heat overhaul), then polish to 1.0.0
+targeted end of 2026. **Erratum E20 supersedes §5's heat/backoff
+milestones (v0.8.0 THE HEAT, v0.9.0 THE COUNTERMEASURES) — backoff is
+dropped; see the dev log.** The spec (`docs/spec-0.2.md`) stays design
+law; this file sequences history and intent, not the future.
 
 ## §1 How this document works
 

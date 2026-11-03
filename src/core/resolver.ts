@@ -27,6 +27,8 @@ interface Line {
   doubles: number;
   fromSplit: boolean;
   splitAces: boolean;
+  /** the pair's card value when this line came from a split — the spoken pair phrase reads it */
+  splitValue: number;
   phase: Phase;
   net: number;
   natural: boolean;
@@ -121,7 +123,7 @@ export interface RoundEnv {
 
 /** A fresh play-phase line carrying one stake. */
 function newLine(stake: number): Line {
-  return { cards: [], stake, doubled: false, doubles: 0, fromSplit: false, splitAces: false, phase: 'play', net: 0, natural: false };
+  return { cards: [], stake, doubled: false, doubles: 0, fromSplit: false, splitAces: false, splitValue: 0, phase: 'play', net: 0, natural: false };
 }
 
 /** The line's live wager: the stake doubled once per double/redouble. */
@@ -546,7 +548,7 @@ function canSplit(line: Line, lines: Line[], rules: Ruleset): boolean {
   return true;
 }
 
-/** Pop the pair's second card into a child line; both lines carry fromSplit/splitAces. */
+/** Pop the pair's second card into a child line; both lines carry fromSplit/splitAces and the pair's value. */
 function splitLine(line: Line, lines: Line[], betUnits: number): void {
   const c2 = line.cards.pop()!;
   const pairValue = cardValue(line.cards[0]!);
@@ -554,8 +556,10 @@ function splitLine(line: Line, lines: Line[], betUnits: number): void {
   child.cards.push(c2);
   child.fromSplit = true;
   child.splitAces = pairValue === 11;
+  child.splitValue = pairValue;
   line.fromSplit = true;
   line.splitAces = pairValue === 11;
+  line.splitValue = pairValue;
   line.natural = false;
   lines.push(child);
 }
@@ -592,7 +596,7 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     doubled: line.doubled,
     doubles: line.doubles,
     fromSplit: line.fromSplit,
-    splitOf: line.splitAces ? 11 : 0,
+    splitOf: line.splitValue || (line.splitAces ? 11 : 0),
     upcard: up,
     up: upVal,
     canDouble: canDbl,

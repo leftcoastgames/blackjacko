@@ -41,7 +41,7 @@ export function isPiece(value: number): boolean {
 }
 
 /** Snap a float onto the half-dollar grid — every denomination is a multiple of 0.5. */
-function snap(v: number): number {
+export function snap(v: number): number {
   return Math.round(v * 2) / 2;
 }
 

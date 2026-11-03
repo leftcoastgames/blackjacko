@@ -1,7 +1,7 @@
 /**
  * The DOM bridge — one side of the two-surface layout, and the home of the
- * accessibility registry. Zones go to CSS variables; objects register their
- * SR text here; the announcer and captions are one string, two sinks.
+ * accessibility registry: zones, the registry, the announcer and captions,
+ * and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
  */
 import type { Rect, TableLayout } from "../layout/table.ts";
 import { CAPTIONS, LOWER_THIRD } from "../config.ts";
@@ -13,6 +13,8 @@ interface Entry {
 
 const state = {
   announcer: null as HTMLElement | null,
+  announcerA: null as HTMLElement | null,
+  announcerB: null as HTMLElement | null,
   statePanel: null as HTMLElement | null,
   captions: null as HTMLElement | null,
   probes: null as HTMLElement | null,
@@ -29,18 +31,113 @@ const state = {
   /** the SR verbosity: full narrates everything, concise keeps decision-relevant lines */
   verbose: true,
   creditShown: false,
+  /** the dual-region flip: alternating children defeat reader diffing (S6) */
+  announceFlip: false,
+  /** the last spoken lines — the repeat key's ring (Z / the Repeat button) */
+  recent: [] as string[],
 };
+
+/** The cumulative spoken transcript — e2e journeys and debugging read it; capped, never a leak. */
+const spokenLog: string[] = [];
+
+/** The transcript so far, oldest first. */
+export function spokenTranscript(): readonly string[] {
+  return spokenLog;
+}
 
 /** The pacer's beat length — one spoken line per interval, bursts collapse. */
 const PACER_MS = 600;
 
-/** Grab the shell elements and create the captions band; safe to re-call. */
-export function mountDomShell(): void {
-  state.announcer = document.getElementById("sr-announcer");
-  state.statePanel = document.getElementById("sr-state");
+/** The app's one landmark: every mounted surface lands inside main (axe's region law). */
+export function appRoot(): HTMLElement {
+  return document.getElementById("numero-app") ?? document.body;
+}
+
+/** How many recent lines the repeat key re-speaks. */
+const REPEAT_DEPTH = 3;
+
+// --- the storage law: numero.* keys, one-time migration from the retired names ---
+
+/** The caption sink's persistence key — on is the default. */
+const CAPTIONS_KEY = "numero.captions";
+/** The SR verbosity persistence key — full narration is the default. */
+const VERBOSITY_KEY = "numero.verbosity";
+/** The game speed persistence key — 1 (max) is the default. */
+const SPEED_KEY = "numero.speed";
+/** The single-key shortcuts persistence key — on is the default (2.1.4's turn-off exception). */
+const SINGLE_KEYS_KEY = "numero.single-keys";
+/** The haptic ticks persistence key — on is the default. */
+const HAPTICS_KEY = "numero.haptics";
+
+/** The retired storage names and their numero homes — the one-time sweep. */
+const STORAGE_MIGRATIONS: readonly (readonly [string, string])[] = [
+  ["blackjacko.captions", CAPTIONS_KEY],
+  ["blackjacko.verbosity", VERBOSITY_KEY],
+  ["blackjacko.speed", SPEED_KEY],
+  ["blackjacko.table", "numero.table"],
+  ["blackjacko.chips.slots", "numero.chips.slots"],
+  ["bjfx.vfx", "numero.vfx"],
+  ["bjfx.sfx", "numero.sfx"],
+  ["bjfx.sfx.muted", "numero.sfx.muted"],
+  ["bjfx.sfx.volume", "numero.sfx.volume"],
+  ["bjfx.chips", "numero.chip-prefs"],
+];
+
+/** One-time storage migration: blackjacko is retired — saved settings, slots, and tables survive the rename. */
+export function migrateStorage(): void {
   try {
-    state.captionsOn = localStorage.getItem(CAPTIONS_KEY) !== "0";
-    state.verbose = localStorage.getItem(VERBOSITY_KEY) !== "0";
+    for (const [oldKey, newKey] of STORAGE_MIGRATIONS) {
+      const old = localStorage.getItem(oldKey);
+      if (old === null) continue;
+      if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, old);
+      localStorage.removeItem(oldKey);
+    }
+  } catch {
+    // storage is a nicety — migration is too
+  }
+}
+
+/** Read a persisted flag whose default is on. */
+function flagOn(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** Persist a flag without throwing where storage is absent. */
+function setFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    // storage is a nicety, never a gate
+  }
+}
+
+/** Grab the shell elements and create the captions band; safe to re-call — a re-mount is a fresh shell (tests re-mount freely). */
+export function mountDomShell(): void {
+  migrateStorage();
+  // the fresh-shell law: no pacing, ring, or modal state survives a re-mount
+  if (state.pacerTimer) clearTimeout(state.pacerTimer);
+  state.queue = [];
+  state.speaking = false;
+  state.recent = [];
+  if (modals.length > 0) {
+    window.removeEventListener("keydown", onModalKey, true);
+    modals.length = 0;
+  }
+  state.announcer = document.getElementById("sr-announcer");
+  state.announcerA = document.getElementById("sr-announcer-a");
+  state.announcerB = document.getElementById("sr-announcer-b");
+  state.statePanel = document.getElementById("sr-state");
+  // the transcript rides on window for the e2e journeys and live debugging — same array, read-only by convention
+  (window as unknown as { __numeroSpoken?: readonly string[] }).__numeroSpoken = spokenLog;
+  try {
+    state.captionsOn = flagOn(CAPTIONS_KEY);
+    state.verbose = flagOn(VERBOSITY_KEY);
+    singleKeys = flagOn(SINGLE_KEYS_KEY);
+    haptics = flagOn(HAPTICS_KEY);
     const rawSpeed = localStorage.getItem(SPEED_KEY);
     if (rawSpeed !== null) {
       const v = Number(rawSpeed);
@@ -49,17 +146,19 @@ export function mountDomShell(): void {
   } catch {
     // storage is a nicety — on is the default
   }
-  // the SR flush: X drops pending narration (never inside a form field)
+  // the SR utilities: X drops pending narration, Z re-speaks the recent ring
+  // (reader utilities, not table commands — they ride above the felt's muting)
   window.addEventListener("keydown", (e) => {
-    if (e.key !== "x" && e.key !== "X") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-    flushAnnouncements();
+    if (!singleKeys) return; // the 2.1.4 turn-off covers every single-key shortcut
+    if (e.key === "x" || e.key === "X") flushAnnouncements();
+    else if (e.key === "z" || e.key === "Z") repeatAnnouncements();
   });
   if (!state.captions) {
     state.captions = document.createElement("div");
-    state.captions.id = "bj-captions";
+    state.captions.id = "numero-captions";
     state.captions.setAttribute("aria-hidden", "true");
     Object.assign(state.captions.style, {
       position: "fixed",
@@ -77,7 +176,7 @@ export function mountDomShell(): void {
       pointerEvents: "none",
       zIndex: "90",
     });
-    document.body.appendChild(state.captions);
+    appRoot().appendChild(state.captions);
   }
 }
 
@@ -100,26 +199,28 @@ function zoneMap(l: TableLayout): Record<string, Rect> {
 /** Apply the solved zones to CSS custom properties on the root element. */
 export function applyZones(l: TableLayout): void {
   const root = document.documentElement.style;
-  root.setProperty("--bjz-orientation", l.orientation);
-  root.setProperty("--bjz-card-w", `${l.metrics.cardW}px`);
-  root.setProperty("--bjz-card-h", `${l.metrics.cardH}px`);
-  root.setProperty("--bjz-chip-r", `${l.metrics.chipR}px`);
+  root.setProperty("--numero-orientation", l.orientation);
+  root.setProperty("--numero-card-w", `${l.metrics.cardW}px`);
+  root.setProperty("--numero-card-h", `${l.metrics.cardH}px`);
+  root.setProperty("--numero-chip-r", `${l.metrics.chipR}px`);
   for (const [name, r] of Object.entries(zoneMap(l))) {
-    root.setProperty(`--bjz-${name}-x`, `${r.x}px`);
-    root.setProperty(`--bjz-${name}-y`, `${r.y}px`);
-    root.setProperty(`--bjz-${name}-w`, `${r.w}px`);
-    root.setProperty(`--bjz-${name}-h`, `${r.h}px`);
+    root.setProperty(`--numero-${name}-x`, `${r.x}px`);
+    root.setProperty(`--numero-${name}-y`, `${r.y}px`);
+    root.setProperty(`--numero-${name}-w`, `${r.w}px`);
+    root.setProperty(`--numero-${name}-h`, `${r.h}px`);
   }
   l.lineSlots.forEach((s, i) => {
-    root.setProperty(`--bjz-slot${i + 1}-x`, `${s.x}px`);
-    root.setProperty(`--bjz-slot${i + 1}-y`, `${s.y}px`);
-    root.setProperty(`--bjz-slot${i + 1}-w`, `${s.w}px`);
-    root.setProperty(`--bjz-slot${i + 1}-h`, `${s.h}px`);
+    root.setProperty(`--numero-slot${i + 1}-x`, `${s.x}px`);
+    root.setProperty(`--numero-slot${i + 1}-y`, `${s.y}px`);
+    root.setProperty(`--numero-slot${i + 1}-w`, `${s.w}px`);
+    root.setProperty(`--numero-slot${i + 1}-h`, `${s.h}px`);
   });
-  // the captions center on the player/control-panel border (spec E14)
+  // the captions clear the control bar: their center rides one control band
+  // above the player/controls border, so a focused button is never obscured
+  // (WCAG 2.4.11 Focus Not Obscured)
   if (state.captions) {
     state.captions.style.left = `${l.captionPoint.x}px`;
-    state.captions.style.top = `${l.captionPoint.y}px`;
+    state.captions.style.top = `${Math.max(l.safe.y, l.captionPoint.y - l.controls.h)}px`;
   }
 }
 
@@ -135,23 +236,12 @@ export function caption(text: string): void {
   }, CAPTIONS.displayMs);
 }
 
-/** The caption sink's persistence key — on is the default. */
-const CAPTIONS_KEY = "blackjacko.captions";
-/** The SR verbosity persistence key — full narration is the default. */
-const VERBOSITY_KEY = "blackjacko.verbosity";
-/** The game speed persistence key — 1 (max) is the default. */
-const SPEED_KEY = "blackjacko.speed";
-
 /** Turn the caption sink on or off — the SR announcer keeps speaking either way. */
 export function setCaptionsEnabled(on: boolean): void {
   state.captionsOn = on;
   if (!on && state.captions) state.captions.style.display = "none";
   if (state.captionTimer) clearTimeout(state.captionTimer);
-  try {
-    localStorage.setItem(CAPTIONS_KEY, on ? "1" : "0");
-  } catch {
-    // storage is a nicety, never a gate
-  }
+  setFlag(CAPTIONS_KEY, on);
 }
 
 /** Whether the caption sink is printing. */
@@ -171,10 +261,26 @@ export function unregisterObject(id: string): void {
   renderState();
 }
 
+/** Write one line into the dual live regions — the flip makes every line a fresh mutation. */
+function speakToRegions(line: string): void {
+  state.announceFlip = !state.announceFlip;
+  const active = state.announceFlip ? state.announcerB : state.announcerA;
+  const other = state.announceFlip ? state.announcerA : state.announcerB;
+  if (other) other.textContent = "";
+  if (active) active.textContent = line;
+  else if (state.announcer) state.announcer.textContent = line; // pre-HTML fallback
+  spokenLog.push(line); // logged when spoken, not when queued — the pacer's release re-enters here once
+  if (spokenLog.length > 400) spokenLog.splice(0, spokenLog.length - 400);
+}
+
 /** Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately. */
-export function announce(text: string, opts: { speaker?: string; important?: boolean } = {}): void {
+export function announce(text: string, opts: { speaker?: string; important?: boolean; record?: boolean } = {}): void {
   if (text.length === 0) return;
   const line = opts.speaker ? `${opts.speaker}: ${text}` : text;
+  if (opts.record !== false) {
+    state.recent.push(line);
+    if (state.recent.length > REPEAT_DEPTH) state.recent.shift();
+  }
   if (state.captions && state.captionsOn) {
     state.captions.textContent = line;
     state.captions.style.display = "block";
@@ -183,13 +289,13 @@ export function announce(text: string, opts: { speaker?: string; important?: boo
       if (state.captions) state.captions.style.display = "none";
     }, CAPTIONS.displayMs);
   }
-  if (!state.announcer) return;
+  if (!state.announcer && !state.announcerA && !state.announcerB) return;
   if (!state.verbose && !opts.important) return; // concise: decision-relevant lines only
   if (state.speaking) {
     // a line is mid-beat: important jumps (dropping pending chatter), chatter coalesces
     if (opts.important) {
       state.queue = state.queue.filter((q) => q.important);
-      state.announcer.textContent = line;
+      speakToRegions(line);
     } else {
       const tail = state.queue.length ? state.queue[state.queue.length - 1]! : undefined;
       if (tail && !tail.important) tail.text = line;
@@ -197,7 +303,7 @@ export function announce(text: string, opts: { speaker?: string; important?: boo
     }
     return;
   }
-  state.announcer.textContent = line;
+  speakToRegions(line);
   state.speaking = true;
   armPacer();
 }
@@ -219,19 +325,64 @@ export function flushAnnouncements(): void {
   state.speaking = false;
 }
 
+/** The repeat (the Z key / the Repeat button): re-speak the last few lines — never recorded twice. */
+export function repeatAnnouncements(): void {
+  if (state.recent.length === 0) return;
+  announce(state.recent.join(" "), { important: true, record: false });
+}
+
+/** The recent ring's current contents — tests and the help panel read it. */
+export function recentAnnouncements(): readonly string[] {
+  return state.recent;
+}
+
 /** The verbosity persistence: concise keeps only the decision-relevant narration. */
 export function setVerbose(full: boolean): void {
   state.verbose = full;
-  try {
-    localStorage.setItem(VERBOSITY_KEY, full ? "1" : "0");
-  } catch {
-    // storage is a nicety, never a gate
-  }
+  setFlag(VERBOSITY_KEY, full);
 }
 
 /** Whether the SR layer narrates everything (true) or only decision-relevant lines. */
 export function isVerbose(): boolean {
   return state.verbose;
+}
+
+/** The single-key shortcuts law (2.1.4's turn-off): off stands down every bare-letter shortcut; buttons keep working. */
+let singleKeys = true;
+
+/** Whether single-key shortcuts are on. */
+export function singleKeysEnabled(): boolean {
+  return singleKeys;
+}
+
+/** Turn the single-key shortcuts on or off — persisted. */
+export function setSingleKeysEnabled(on: boolean): void {
+  singleKeys = on;
+  setFlag(SINGLE_KEYS_KEY, on);
+}
+
+/** The haptic tick dial — touch feedback on chip grabs and drops. */
+let haptics = true;
+
+/** Whether haptic ticks are on. */
+export function hapticsEnabled(): boolean {
+  return haptics;
+}
+
+/** Turn haptic ticks on or off — persisted. */
+export function setHapticsEnabled(on: boolean): void {
+  haptics = on;
+  setFlag(HAPTICS_KEY, on);
+}
+
+/** One haptic tick — a short buzz where the platform supports it, silence elsewhere. */
+export function hapticTick(ms = 12): void {
+  if (!haptics) return;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);
+  } catch {
+    // no vibration API — the tick is a nicety
+  }
 }
 
 /** The game speed's persistence and subscribers — 1 is max, 0.01 is the 1/100 crawl. */
@@ -259,7 +410,56 @@ export function onGameSpeed(fn: (v: number) => void): void {
   speedSubs.push(fn);
 }
 
-/** The menu's mute: while the options panel is open, the felt's key listeners stand down (ruled 2026-10-30). */
+// --- the modal stack: one law for every dialog (APG pattern + 2.1.4 scoping) ---
+
+interface ModalEntry {
+  el: HTMLElement;
+  /** where focus returns on close — captured at open */
+  invoker: HTMLElement | null;
+  onClose?: () => void;
+}
+
+const modals: ModalEntry[] = [];
+
+// --- the utility cluster: the always-addressable corner buttons ---
+
+/** Mount the top-right utility cluster with its Repeat button; Options and Shortcuts join it from their owners. Returns the cluster element. */
+export function mountUtilityButtons(): HTMLElement {
+  const existing = document.getElementById("numero-utilities");
+  if (existing) return existing;
+  const style = document.createElement("style");
+  style.id = "numero-utilities-style";
+  style.textContent = `
+#numero-utilities { position: fixed; top: 8px; right: 8px; z-index: 80; display: flex; gap: 6px; }
+#numero-utilities button { font: 700 12px monospace; background: #1a1a1a; color: #e8f5ee;
+  border: 1px solid #e8f5ee; border-radius: 6px; padding: 6px 10px; cursor: pointer; min-height: 36px;
+  touch-action: manipulation; }
+#numero-utilities button:hover { background: #14381f; }
+#numero-utilities button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
+`;
+  document.head.appendChild(style);
+  const cluster = document.createElement("div");
+  cluster.id = "numero-utilities";
+  cluster.setAttribute("role", "group");
+  cluster.setAttribute("aria-label", "Utility buttons");
+  // the Repeat button — the Z key's button path, always addressable by voice and switch (2.1.4)
+  const repeatBtn = document.createElement("button");
+  repeatBtn.type = "button";
+  repeatBtn.id = "numero-repeat-btn";
+  repeatBtn.textContent = "Repeat";
+  repeatBtn.setAttribute("aria-label", "Repeat — re-speak the last announcements (Z)");
+  repeatBtn.addEventListener("click", () => repeatAnnouncements());
+  cluster.appendChild(repeatBtn);
+  appRoot().appendChild(cluster);
+  return cluster;
+}
+
+/** The utility cluster, when mounted. */
+export function utilityCluster(): HTMLElement | null {
+  return document.getElementById("numero-utilities");
+}
+
+/** The felt's standing mute (the options menu's legacy door). */
 let feltMuted = false;
 
 /** True when the key landed in a form field, not the felt. */
@@ -268,9 +468,9 @@ export function isFormTarget(e: KeyboardEvent): boolean {
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
 }
 
-/** True when the felt's key listeners must stand down: the menu is open, or the key landed in a form field. */
+/** True when the felt's key listeners must stand down: a dialog is open, the menu mutes, or the key landed in a form field. */
 export function feltKeysMuted(e: KeyboardEvent): boolean {
-  return feltMuted || isFormTarget(e);
+  return feltMuted || modals.length > 0 || isFormTarget(e);
 }
 
 /** Flip the menu's mute of the felt's key listeners. */
@@ -278,7 +478,79 @@ export function setFeltMuted(m: boolean): void {
   feltMuted = m;
 }
 
-/** Replace the SR state panel summary text. */
+/** True while any dialog is open — the felt's single-key scoping (2.1.4). */
+export function anyModalOpen(): boolean {
+  return modals.length > 0;
+}
+
+/** The dialog currently on top, if any. */
+export function topModal(): HTMLElement | undefined {
+  return modals[modals.length - 1]?.el;
+}
+
+/** Every focusable element inside a dialog, in reading order. */
+function focusablesOf(el: HTMLElement): HTMLElement[] {
+  const nodes = el.querySelectorAll<HTMLElement>("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+  return [...nodes].filter((n) => {
+    if (n.hasAttribute("disabled")) return false;
+    if (n.getAttribute("aria-hidden") === "true") return false;
+    return true;
+  });
+}
+
+/** The modal stack's one keyboard law: Escape closes the top dialog, Tab never escapes it. */
+function onModalKey(e: KeyboardEvent): void {
+  const top = modals[modals.length - 1];
+  if (!top) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    if (top.onClose) top.onClose();
+    else closeModal(top.el);
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const focusables = focusablesOf(top.el);
+  if (focusables.length === 0) {
+    e.preventDefault();
+    top.el.focus();
+    return;
+  }
+  const first = focusables[0] as HTMLElement;
+  const last = focusables[focusables.length - 1] as HTMLElement;
+  const active = document.activeElement as HTMLElement | null;
+  const inside = !!active && top.el.contains(active);
+  if (e.shiftKey) {
+    if (!inside || active === first) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else {
+    if (!inside || active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+/** Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus. */
+export function openModal(el: HTMLElement, opts: { onClose?: () => void } = {}): void {
+  if (modals.some((m) => m.el === el)) return;
+  if (modals.length === 0) window.addEventListener("keydown", onModalKey, true);
+  modals.push({ el, invoker: document.activeElement as HTMLElement | null, onClose: opts.onClose });
+}
+
+/** Close a dialog: pop it, restore its invoker's focus, disarm when the stack empties. */
+export function closeModal(el: HTMLElement): void {
+  const idx = modals.findIndex((m) => m.el === el);
+  if (idx < 0) return;
+  const [entry] = modals.splice(idx, 1);
+  if (modals.length === 0) window.removeEventListener("keydown", onModalKey, true);
+  const invoker = entry?.invoker;
+  if (invoker && document.contains(invoker)) invoker.focus();
+}
+
+/** Replace the SR state panel summary text (the legacy one-line door). */
 export function setStateSummary(text: string): void {
   if (state.statePanel) state.statePanel.textContent = text;
 }
@@ -287,7 +559,7 @@ export function setStateSummary(text: string): void {
 export function showProbes(l: TableLayout): void {
   clearProbes();
   state.probes = document.createElement("div");
-  state.probes.id = "bj-probes";
+  state.probes.id = "numero-probes";
   for (const [name, r] of Object.entries(zoneMap(l))) {
     if (r.w <= 0 || r.h <= 0) continue;
     const d = document.createElement("div");
@@ -306,7 +578,7 @@ export function showProbes(l: TableLayout): void {
     });
     state.probes.appendChild(d);
   }
-  document.body.appendChild(state.probes);
+  appRoot().appendChild(state.probes);
 }
 
 /** Remove the debug probe divs. */
@@ -319,7 +591,7 @@ export function clearProbes(): void {
 export function showLowerThird(text: string, l: TableLayout): void {
   if (!state.lowerThird) {
     state.lowerThird = document.createElement("div");
-    state.lowerThird.id = "bj-lower-third";
+    state.lowerThird.id = "numero-lower-third";
     Object.assign(state.lowerThird.style, {
       position: "fixed",
       display: "flex",
@@ -338,7 +610,7 @@ export function showLowerThird(text: string, l: TableLayout): void {
       transition: `opacity ${LOWER_THIRD.inMs}ms ease`,
       pointerEvents: "none",
     });
-    document.body.appendChild(state.lowerThird);
+    appRoot().appendChild(state.lowerThird);
   }
   // the credit sprouts up from the player zone's bottom-outer corner (spec E14)
   const p = l.player;
@@ -372,13 +644,43 @@ function hide(): void {
   }, LOWER_THIRD.outMs);
 }
 
-/** Re-render the SR state panel from the registry (debug entries stay silent). */
+/** One registry entry's section — heading navigation for the state panel (S8). */
+function sectionOf(id: string, role: string): "Money" | "Controls" | "Table" {
+  if (role === "button" || id.startsWith("control")) return "Controls";
+  if (/bankroll|bet slot|bet circle|chip|hedge|wager/i.test(id)) return "Money";
+  return "Table";
+}
+
+/** The section order — money first: it is the decision the player is weighing. */
+const SECTION_ORDER: readonly ("Money" | "Controls" | "Table")[] = ["Money", "Table", "Controls"];
+
+/** Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes. */
 function renderState(): void {
-  if (!state.statePanel) return;
-  const lines: string[] = [];
+  const panel = state.statePanel;
+  if (!panel) return;
+  const sections = new Map<string, { id: string; role: string; sr: string }[]>();
   for (const [id, e] of state.objects) {
     if (e.role === "debug") continue;
-    lines.push(`${id} (${e.role}): ${e.sr}`);
+    const key = sectionOf(id, e.role);
+    const list = sections.get(key) ?? [];
+    list.push({ id, role: e.role, sr: e.sr });
+    sections.set(key, list);
   }
-  state.statePanel.textContent = lines.length > 0 ? lines.join(" · ") : "Table ready.";
+  panel.textContent = "";
+  if (sections.size === 0) {
+    panel.textContent = "Table ready.";
+    return;
+  }
+  for (const name of SECTION_ORDER) {
+    const entries = sections.get(name);
+    if (!entries || entries.length === 0) continue;
+    const h = document.createElement("h2");
+    h.textContent = name;
+    panel.appendChild(h);
+    for (const entry of entries) {
+      const p = document.createElement("p");
+      p.textContent = `${entry.id} (${entry.role}): ${entry.sr}`;
+      panel.appendChild(p);
+    }
+  }
 }

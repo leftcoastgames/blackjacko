@@ -4,11 +4,13 @@
 
 1. `docs/instructions.md` -- the canonical rules file. It governs; what
    follows is only its operational summary.
-2. `docs/ROADMAP.md` -- the working roadmap: milestones as gates with exit
-   tests. The only doc describing future work in detail.
-3. `docs/current_plan.md` -- the active patch-cycle plan: pt-level detail for
-   the milestone in progress. Subordinate to the ROADMAP; rewritten per
-   milestone.
+2. `docs/ROADMAP.md` -- the retained roadmap: a historical guide to the
+   original ladder; no longer authoritative since the merge-pattern ruling
+   (2026-11-02). Kept for intent and exit-test thinking.
+3. `docs/current_plan.md` -- the active merge-cycle plan: the authoritative
+   sequencing of the staged payload merges (0.2.0 a11y -> 0.3.0 soundscape
+   and studio -> 0.4.0 side bets and levels -> 0.5.0 the meta patch ->
+   polish to 1.0.0). Rewritten per version.
 4. `docs/spec-0.2.md` -- design law (v0.2 + errata, verbatim). The spec's
    Godot-era engine references are superseded -- the target is TypeScript +
    Phaser, 2D graphics; everything else stands. When code and the spec

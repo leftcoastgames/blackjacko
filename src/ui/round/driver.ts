@@ -259,8 +259,9 @@ export class RoundDriver {
       if (this.ruleset.burn && this.shoe.dealtCount() === 0) {
         this.shoe.deal();
         await this.deps.port.burnCard();
-        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
       }
+      // the shoe's truth at the ceremony's close: the starting RC/TC lands while the player still sets the bet (ruled 2026-11-02)
+      this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
     } finally {
       // the controls always come back — a failed ceremony degrades to the standing cut, never a bricked table (ruled 2026-10-30)
       this.cutRunning = false;

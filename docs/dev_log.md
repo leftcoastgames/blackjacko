@@ -2411,3 +2411,41 @@ files / 362 tests.
 fresh-shoe variants, the rule sweep — the stream untouched, as designed.
 Landing 2 sits uncommitted for the operator's review; commit + push on the
 explicit go.
+
+### Addendum 80 — 2026-11-02: landing 3 — the domshell, the phrases, the snap
+
+**Landing 2 shipped first** — `5246eb4` the splitValue port, `537bd04` the
+addendum, pushed to both remotes.
+
+**The landing.** `src/ui/domshell.ts` ports the payload's file whole: the
+modal stack (one law for every dialog — trap, restore, stand the felt's
+keys down), the dual-region paced announcer with the repeat ring (Z) and
+the spoken transcript, the numero.* storage law with the one-time
+migration sweep (run at `mountDomShell` boot — existing players' settings
+carry, the old keys die, per the ruling), `appRoot()`, the utility
+cluster, the single-keys turn-off, haptics, and the state panel's
+navigable sections. Three de-riskings proven during the port: `setFeltMuted`
+survives as the menu's legacy door (ORed with the modal stack — menu.ts
+untouched until landing 4); the announcer carries the pre-HTML fallback
+(a shell without the A/B children speaks into the single region —
+index.html waits for landing 8); the CSS-var rename to `--numero-*` breaks
+nothing (no runtime consumer reads the zone vars).
+`src/ui/announcements.ts` gains the seven money/refusal/retry phrase
+builders (+ the `formatMoney` edge); `chips/defs.ts` exports `snap`.
+
+**The audit law held.** The payload ships no docstring auditor, and its
+domshell needed three compressions to pass main's law — the module header
+(seven content lines → three), `openModal`, and `renderState` to
+one-liners. The audit wrote the map after; a11y-lint held untouched.
+
+**Tests.** `tests/dom-shell.test.ts` — the domshell-scoped half of the
+payload's dom-behavior battery, six tests with their walker titles
+verbatim: dual-region alternation ×2 (S6), the repeat ring ×2, the storage
+migration, the state panel's sections (S8, hardened to assert the full
+Money/Table/Controls reading order). One test deviated from the payload's
+body by design: the payload's state-panel test leaned on its harness
+mounting the control bar; main's shell-only harness registers
+representative objects instead. Suite: 25 files / 368 tests.
+
+**Gates.** `npm run check` green. Landing 3 sits uncommitted for the
+operator's review; commit + push on the explicit go.

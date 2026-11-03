@@ -1,0 +1,426 @@
+/**
+ * The wager builder — the money layer's dialog (2.5.7): stage chips with
+ * buttons instead of a drag, place the bet, build the six saved slots, carry
+ * the rack tools — one focus-trapped modal serving every regime, like the Book.
+ */
+import { announce, openModal, closeModal, appRoot } from "./domshell.ts";
+import { formatMoney, snap } from "./chips/defs.ts";
+import type { WagerPrompt } from "./chips/board.ts";
+import { wagerStagedPhrase } from "./announcements.ts";
+import {
+  availableTotal,
+  catalogue,
+  clearStaged,
+  initialWagerState,
+  placeGuard,
+  stagedTotal,
+  stageChip,
+  unstageChip,
+  type WagerModelState,
+} from "./wager-model.ts";
+
+/** The board's surface the panel drives — ChipBoard satisfies it structurally; tests inject a fake. */
+export interface WagerBoardApi {
+  /** the spendable pool: rack chips plus the saved slots' */
+  wagerPool(): number[];
+  /** one saved slot's standing value (0 when empty) */
+  slotValue(n: number): number;
+  /** commit a staged multiset to the betting circle */
+  placeWager(target: readonly number[]): boolean;
+  /** commit a staged multiset to saved slot n */
+  stageIntoSlot(n: number, target: readonly number[]): boolean;
+  /** press a saved slot: its composition goes to the circle — the digit keys' button path */
+  betSlot(n: number): void;
+  /** return every chip on the felt home to the rack — the bankroll tap's hidden gesture, given its button */
+  reclaimFelt(): void;
+  /** break the largest breakable rack chip into change */
+  breakLargestRackChip(): boolean;
+  /** sort the rack */
+  sortRack(): void;
+  /** the table's live stakes */
+  stakes(): { min: number; max: number };
+}
+
+/** The panel's handle: the felt opens it from the board's no-drag doors. */
+export interface WagerHandle {
+  open(mode: WagerPrompt): void;
+  close(): void;
+  isOpen(): boolean;
+  destroy(): void;
+}
+
+/** The panel's one stylesheet, injected once. */
+const WAGER_CSS = `
+#numero-wager { position: fixed; z-index: 82; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(92vw, 520px); max-height: 86vh; overflow: auto; box-sizing: border-box;
+  background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 8px;
+  font: 13px/1.45 monospace; padding: 10px 14px 14px; display: none; }
+#numero-wager[data-open="true"] { display: block; }
+#numero-wager h2 { font: 700 13px monospace; margin: 0 0 4px; color: #8fd8b0; letter-spacing: 0.05em; }
+#numero-wager .readout { color: #cfe8d8; margin: 2px 0 10px; }
+#numero-wager .guard { color: #f2d06b; margin: -6px 0 10px; min-height: 1em; }
+#numero-wager h3 { font: 700 11px monospace; margin: 10px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
+#numero-wager .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#numero-wager button { min-height: 44px; min-width: 44px; font: 600 13px monospace; color: #e8f5ee;
+  background: #0b5d3b; border: 1px solid #3a5a4a; border-radius: 6px; padding: 6px 10px; cursor: pointer;
+  touch-action: manipulation; }
+#numero-wager button:not(:disabled):hover { box-shadow: 0 0 0 1px #8fd8b0; }
+#numero-wager button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
+#numero-wager button:disabled { opacity: 0.35; cursor: default; }
+#numero-wager .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+#numero-wager .slots { display: flex; flex-wrap: wrap; gap: 6px; }
+#numero-wager .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; text-transform: lowercase; background: #0b5d3b;
+  color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; min-width: 0; min-height: 0; }
+`;
+
+/** Mount the wager builder: the hidden panel, its modal law, and the staging model's one home. */
+export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
+  const style = document.createElement("style");
+  style.id = "numero-wager-style";
+  style.textContent = WAGER_CSS;
+  document.head.appendChild(style);
+
+  const panel = document.createElement("div");
+  panel.id = "numero-wager";
+  panel.dataset.open = "false";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "close";
+  closeBtn.textContent = "Close"; // capitalized to match the accessible name — Label in Name (2.5.3); CSS keeps the lowercase look
+  closeBtn.setAttribute("aria-label", "Close the bet builder");
+  panel.appendChild(closeBtn);
+
+  const title = document.createElement("h2");
+  title.id = "numero-wager-title";
+  panel.appendChild(title);
+  panel.setAttribute("aria-labelledby", "numero-wager-title");
+
+  const readout = document.createElement("p");
+  readout.className = "readout";
+  panel.appendChild(readout);
+
+  const guard = document.createElement("p");
+  guard.className = "guard";
+  guard.setAttribute("aria-hidden", "true");
+  panel.appendChild(guard);
+
+  const denomsHead = document.createElement("h3");
+  denomsHead.textContent = "ADD CHIPS";
+  panel.appendChild(denomsHead);
+  const denomGroup = document.createElement("div");
+  denomGroup.className = "chips";
+  denomGroup.setAttribute("role", "group");
+  denomGroup.setAttribute("aria-label", "Chip denominations — add to the staged bet");
+  panel.appendChild(denomGroup);
+
+  const stagedHead = document.createElement("h3");
+  stagedHead.textContent = "STAGED BET — press a chip to remove it";
+  panel.appendChild(stagedHead);
+  const stagedGroup = document.createElement("div");
+  stagedGroup.className = "chips";
+  stagedGroup.setAttribute("role", "group");
+  stagedGroup.setAttribute("aria-label", "Staged chips — remove from the bet");
+  panel.appendChild(stagedGroup);
+
+  const actionsHead = document.createElement("h3");
+  actionsHead.textContent = "ACTIONS";
+  panel.appendChild(actionsHead);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  actions.setAttribute("role", "group");
+  actions.setAttribute("aria-label", "Commit or cancel the staged bet");
+  panel.appendChild(actions);
+
+  const slotsHead = document.createElement("h3");
+  slotsHead.textContent = "SAVE TO SLOT";
+  panel.appendChild(slotsHead);
+  const slots = document.createElement("div");
+  slots.className = "slots";
+  slots.setAttribute("role", "group");
+  slots.setAttribute("aria-label", "Save the staged composition to a bet slot");
+  panel.appendChild(slots);
+
+  const betHead = document.createElement("h3");
+  betHead.textContent = "BET A SAVED SLOT";
+  panel.appendChild(betHead);
+  const betSlots = document.createElement("div");
+  betSlots.className = "slots";
+  betSlots.setAttribute("role", "group");
+  betSlots.setAttribute("aria-label", "Press a saved slot — its composition goes to the circle");
+  panel.appendChild(betSlots);
+
+  const toolsHead = document.createElement("h3");
+  toolsHead.textContent = "RACK TOOLS";
+  panel.appendChild(toolsHead);
+  const tools = document.createElement("div");
+  tools.className = "actions";
+  tools.setAttribute("role", "group");
+  tools.setAttribute("aria-label", "Rack tools");
+  panel.appendChild(tools);
+
+  appRoot().appendChild(panel);
+
+  let model: WagerModelState = initialWagerState([]);
+  let mode: WagerPrompt = { kind: "bet" };
+
+  /** Reconcile the model with a board that changed underneath it (a break, a failed commit): staged chips that no longer stand physically are dropped. */
+  function refreshPool(): void {
+    const pool = new Map<number, number>();
+    for (const v of api.wagerPool()) pool.set(snap(v), (pool.get(snap(v)) ?? 0) + 1);
+    const staged: number[] = [];
+    for (const v of model.staged) {
+      const have = pool.get(snap(v)) ?? 0;
+      if (have > 0) {
+        pool.set(snap(v), have - 1);
+        staged.push(v);
+      }
+    }
+    model = { staged: staged.sort((a, b) => b - a), pool };
+  }
+
+  /** Repaint everything from the model — one render pass, no drift between views.
+   *  The focused button survives: the rebuild swaps button nodes, so its place
+   *  (group + index) is captured and restored — the keyboard never loses its
+   *  footing mid-build (the bar's roving-focus law, K1, in dialog form). */
+  function render(): void {
+    const active = document.activeElement as HTMLElement | null;
+    const hadFocus = !!active && panel.contains(active) && active.tagName === "BUTTON";
+    const focusSig = hadFocus ? focusSignature(active as HTMLButtonElement) : null;
+    const stakes = api.stakes();
+    const slotMode = mode.kind === "slot" ? (mode as { kind: "slot"; slot: number }).slot : undefined;
+    title.textContent = slotMode === undefined ? "BUILD YOUR BET" : `BUILD SLOT ${slotMode}`;
+    readout.textContent = `Staged ${formatMoney(stagedTotal(model))} · Spendable ${formatMoney(availableTotal(model))} · Table ${formatMoney(stakes.min)}–${formatMoney(stakes.max)}`;
+
+    denomGroup.textContent = "";
+    for (const entry of catalogue(model)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = formatMoney(entry.denom);
+      b.setAttribute("aria-label", `Add a ${formatMoney(entry.denom)} chip — ${entry.count} available`);
+      b.disabled = entry.count <= 0;
+      b.addEventListener("click", () => {
+        model = stageChip(model, entry.denom);
+        announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));
+        render();
+      });
+      denomGroup.appendChild(b);
+    }
+    if (catalogue(model).length === 0) {
+      const none = document.createElement("p");
+      none.textContent = "Nothing left to stage.";
+      denomGroup.appendChild(none);
+    }
+
+    stagedGroup.textContent = "";
+    const counts = new Map<number, number>();
+    for (const v of model.staged) counts.set(v, (counts.get(v) ?? 0) + 1);
+    for (const [denom, count] of counts) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const visible = count > 1 ? `${formatMoney(denom)} ×${count}` : formatMoney(denom);
+      b.textContent = visible;
+      b.setAttribute("aria-label", `${visible} — remove one ${formatMoney(denom)} chip from the staged bet`);
+      b.addEventListener("click", () => {
+        model = unstageChip(model, denom);
+        announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));
+        render();
+      });
+      stagedGroup.appendChild(b);
+    }
+    if (model.staged.length === 0) {
+      const none = document.createElement("p");
+      none.textContent = "Nothing staged.";
+      stagedGroup.appendChild(none);
+    }
+
+    const verdict = placeGuard(model, stakes.min, stakes.max);
+    guard.textContent = verdict.ok ? "" : (verdict.reason ?? "");
+
+    actions.textContent = "";
+    const place = document.createElement("button");
+    place.type = "button";
+    place.textContent = "Place bet";
+    place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))} goes to the circle`);
+    place.disabled = !verdict.ok;
+    place.addEventListener("click", () => {
+      if (api.placeWager(model.staged)) close();
+      else {
+        // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
+        refreshPool();
+        render();
+        announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
+      }
+    });
+    actions.appendChild(place);
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.textContent = "Clear staged";
+    clearBtn.setAttribute("aria-label", "Clear staged — every staged chip returns to the pool");
+    clearBtn.disabled = model.staged.length === 0;
+    clearBtn.addEventListener("click", () => {
+      model = clearStaged(model);
+      announce("Staged chips returned.");
+      render();
+    });
+    actions.appendChild(clearBtn);
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.setAttribute("aria-label", "Cancel — close the bet builder without placing a bet");
+    cancel.addEventListener("click", () => close());
+    actions.appendChild(cancel);
+
+    // the slot row: hidden while a named slot's save is the primary action
+    slots.textContent = "";
+    slotsHead.style.display = slotMode === undefined ? "" : "none";
+    slots.style.display = slotMode === undefined ? "" : "none";
+    if (slotMode === undefined) {
+      for (let n = 1; n <= 6; n++) {
+        const standing = api.slotValue(n);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `${n}`;
+        b.setAttribute(
+          "aria-label",
+          `${n} — save the staged ${formatMoney(stagedTotal(model))} to slot ${n}${standing > 0 ? `, replacing ${formatMoney(standing)}` : ""}`,
+        );
+        b.disabled = model.staged.length === 0;
+        b.addEventListener("click", () => {
+          if (api.stageIntoSlot(n, model.staged)) close();
+        });
+        slots.appendChild(b);
+      }
+    } else {
+      const n = slotMode as number;
+      const standing = api.slotValue(n);
+      const save = document.createElement("button");
+      save.type = "button";
+      save.textContent = `Save to slot ${n}`;
+      save.setAttribute(
+        "aria-label",
+        `Save to slot ${n} — the staged ${formatMoney(stagedTotal(model))}${standing > 0 ? `, replacing ${formatMoney(standing)}` : ""}`,
+      );
+      save.disabled = model.staged.length === 0;
+      save.addEventListener("click", () => {
+        if (api.stageIntoSlot(n, model.staged)) close();
+      });
+      actions.appendChild(save);
+    }
+
+    // the bet-a-slot row: the digit keys' button path — voice, switch, and touch all reach it
+    betSlots.textContent = "";
+    for (let n = 1; n <= 6; n++) {
+      const standing = api.slotValue(n);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = standing > 0 ? `${n} · ${formatMoney(standing)}` : `${n}`;
+      b.setAttribute(
+        "aria-label",
+        standing > 0 ? `Bet slot ${n} · ${formatMoney(standing)} — its composition goes to the circle` : `Slot ${n} is empty`,
+      );
+      b.disabled = standing <= 0;
+      b.addEventListener("click", () => {
+        api.betSlot(n);
+        close();
+      });
+      betSlots.appendChild(b);
+    }
+
+    tools.textContent = "";
+    const sweep = document.createElement("button");
+    sweep.type = "button";
+    sweep.textContent = "Sweep the felt";
+    sweep.setAttribute("aria-label", "Sweep the felt — the bet and any payouts return to the rack");
+    sweep.addEventListener("click", () => {
+      api.reclaimFelt();
+      announce("The felt sweeps — everything returns to the rack.");
+      render();
+    });
+    tools.appendChild(sweep);
+
+    const makeChange = document.createElement("button");
+    makeChange.type = "button";
+    makeChange.textContent = "Make change";
+    makeChange.setAttribute("aria-label", "Make change — break the largest rack chip into smaller denominations");
+    makeChange.addEventListener("click", () => {
+      api.breakLargestRackChip();
+      refreshPool(); // the break reshaped the pool — staged chips that still stand, stand
+      render();
+    });
+    tools.appendChild(makeChange);
+
+    const sortBtn = document.createElement("button");
+    sortBtn.type = "button";
+    sortBtn.textContent = "Sort rack";
+    sortBtn.setAttribute("aria-label", "Sort rack — denomination stacks, high to low");
+    sortBtn.addEventListener("click", () => {
+      api.sortRack();
+      refreshPool(); // the sort moved chips between stacks — the pool's denominations stand, but re-read anyway
+      render();
+    });
+    tools.appendChild(sortBtn);
+
+    // the focus restore: the same group, the same index — the rebuild never strands the keyboard
+    if (focusSig) {
+      const group = [...panel.querySelectorAll<HTMLElement>("[role='group'], .actions")].find(
+        (g) => groupSignature(g) === focusSig.group,
+      );
+      const target = (group?.children[focusSig.index] as HTMLElement | undefined) ?? undefined;
+      if (target && target.tagName === "BUTTON") target.focus();
+    }
+  }
+
+  function close(): void {
+    if (panel.dataset.open !== "true") return;
+    panel.dataset.open = "false";
+    closeModal(panel);
+  }
+
+  /** One group's stable signature — its aria-label, else its class. */
+  function groupSignature(g: HTMLElement): string {
+    return g.getAttribute("aria-label") ?? g.className;
+  }
+
+  /** The focused button's place: which group, which index. */
+  function focusSignature(b: HTMLButtonElement): { group: string; index: number } | null {
+    const parent = b.closest<HTMLElement>("[role='group'], .actions");
+    if (!parent) return null;
+    const index = [...parent.children].indexOf(b);
+    return index < 0 ? null : { group: groupSignature(parent), index };
+  }
+
+  closeBtn.addEventListener("click", () => close());
+
+  return {
+    open(m) {
+      if (panel.dataset.open === "true") return;
+      mode = m;
+      model = initialWagerState(api.wagerPool());
+      panel.dataset.open = "true";
+      render();
+      // the modal law: trap, restore, and stand the felt's keys down (A3)
+      openModal(panel, { onClose: () => close() });
+      const first = [...denomGroup.querySelectorAll<HTMLButtonElement>("button")].find((b) => !b.disabled);
+      (first ?? closeBtn).focus();
+      const stakes = api.stakes();
+      announce(
+        m.kind === "bet"
+          ? `Bet builder open. ${formatMoney(availableTotal(model))} spendable, table ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
+          : `Bet builder open for slot ${m.slot}. ${formatMoney(availableTotal(model))} spendable.`,
+        { important: true },
+      );
+    },
+    close,
+    isOpen: () => panel.dataset.open === "true",
+    destroy() {
+      close();
+      panel.remove();
+      style.remove();
+    },
+  };
+}

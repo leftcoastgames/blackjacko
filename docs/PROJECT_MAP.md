@@ -263,6 +263,7 @@ everything; the driver owns the game, the scene owns the table.
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
   - `preload()` — Load the deck's art files before the scene boots.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
+  - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
@@ -395,6 +396,7 @@ button, and the Correct!/Incorrect. flash. Felt depth — under cards/chips.
 - **class AccuracyTally** — Pure tallies: this shoe, last shoe, and the session — the reset law lives here.
   - `record(correct: boolean, mistake?: string)` — Fold one adjudicated decision into every tally; mistakes carry their phrase.
   - `endShoe()` — The shuffle beat: the running shoe freezes into "last", the new shoe starts clean. The mistake line survives.
+  - `reset()` — The retry's reset: every tally clears — the new buy-in starts a fresh accounting (the saved slots survive elsewhere).
   - `snapshot()` — The four lines' text, mistake first — dash when a scope has nothing to say.
 - **class AccuracyView** — The felt readout: four lines above the Book button plus the verdict stamp.
   - `ensure()` — Create the readout's four lines (idempotent — layout calls it freely).
@@ -510,10 +512,11 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
-  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets.
+  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets, a bare circle press opens the builder.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
   - `hitTest(px: number, py: number)` — True when a chip stack sits under the point — the cut flow's press discriminator.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
+  - `inBetSpot(px: number, py: number)` — True when a point sits inside the first betting spot's circle — the builder's tap door.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
   - `flipPiece(stack: ChipStack, originX: number, originY: number)` — The flipped coin goes home: its origin bay if the grab started in one, the rack otherwise.
@@ -567,6 +570,14 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `betFromSlot(n: number)` — Press a saved slot: the standing bet flies home, the slot takes the circle, the slot restages.
   - `saveSlots()` — Persist the six saved slots' remembered multisets; safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
+  - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
+  - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
+  - `composeAcrossPool(target: readonly number[])` — Compose an exact multiset across the spendable pool, breaking larger chips as ordered — the withdraw/mint law, one home.
+  - `placeWager(target: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the exact multiset flies to the circle.
+  - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, the new multiset flies in, the memory adopts it.
+  - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
+  - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
+  - `retrySession(bankroll: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
   - `exchangeIntoSlot(n: number, multiset: number[])` — Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape.
   - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.
@@ -1180,6 +1191,30 @@ and consumed by the felt, the driver, and the options tab.
 - `rulesetOf(cfg: TableConfig)` — Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset.
 - `cardCountOf(cfg: TableConfig)` — The table's true card count — deck count times deck size (52, or 48 Spanish).
 - `describeTable(cfg: TableConfig)` — The marquee line for a table config — the felt's announcement and the tab's summary.
+
+## src/ui/wager-model.ts
+
+The wager builder's pure model — staging arithmetic over the chip ladder:
+staged chips leave the spendable pool, unstaged chips return, and nothing
+can stage what the pool cannot cover. No DOM, no engine.
+
+- `initialWagerState(pool: readonly number[])` — Build the opening state from a spendable pool (the rack plus the saved slots).
+- `stageChip(m: WagerModelState, denom: number)` — Stage one chip of a denomination — a no-op when the pool has none left.
+- `unstageChip(m: WagerModelState, denom: number)` — Unstage one chip of a denomination — a no-op when none is staged.
+- `clearStaged(m: WagerModelState)` — Empty the stage — every staged chip returns to the pool.
+- `stagedTotal(m: WagerModelState)` — The staged wager's total.
+- `availableTotal(m: WagerModelState)` — The pool that remains — what can still be staged.
+- `poolValues(m: WagerModelState)` — The pool's values, high to low.
+- `catalogue(m: WagerModelState)` — The staging catalogue: every denomination present in the pool, highest first — the piece rides along when one stands.
+- `placeGuard(…)` — The place-bet guard: the staged wager must clear the table minimum and stay under the maximum.
+
+## src/ui/wager.ts
+
+The wager builder — the money layer's dialog (2.5.7): stage chips with
+buttons instead of a drag, place the bet, build the six saved slots, carry
+the rack tools — one focus-trapped modal serving every regime, like the Book.
+
+- `mountWagerPanel(api: WagerBoardApi)` — Mount the wager builder: the hidden panel, its modal law, and the staging model's one home.
 
 ## src/ui/wood.ts
 

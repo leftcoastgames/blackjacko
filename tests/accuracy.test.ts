@@ -60,4 +60,19 @@ describe("AccuracyTally — the referee's books", () => {
     t.record(false, "Standing 12 v 5 (TC -4)");
     expect(t.snapshot().mistake).toBe("Standing 12 v 5 (TC -4)");
   });
+
+  it("the retry's reset clears every scope at once — the new buy-in starts fresh", () => {
+    const t = new AccuracyTally();
+    t.record(true);
+    t.record(false, "Hitting 12 v 5");
+    t.endShoe();
+    t.record(false);
+    t.record(false);
+    t.reset();
+    const s = t.snapshot();
+    expect(s.shoe).toBe("—");
+    expect(s.last).toBe("—");
+    expect(s.session).toBe("—");
+    expect(s.mistake).toBe("—"); // the last mistake line forgets too
+  });
 });

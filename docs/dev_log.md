@@ -2449,3 +2449,37 @@ representative objects instead. Suite: 25 files / 368 tests.
 
 **Gates.** `npm run check` green. Landing 3 sits uncommitted for the
 operator's review; commit + push on the explicit go.
+
+### Addendum 81 — 2026-11-02: landing 4 — the modal law adopters
+
+**Landing 3 shipped first** — `1fc59f8` the domshell port, `47e735c` the
+addendum, pushed to both remotes.
+
+**The landing.** The Book, the options menu, and the shortcuts card all
+ride the modal law. `book.ts` ports whole (its own Escape handler dies —
+Escape belongs to the stack now; `Close` is capitalized to match its
+accessible name, Label in Name 2.5.3; an sr-only corner header names the
+charts for axe; the ids go numero). `menu.ts` ports whole — the biggest
+mechanical diff of the merge (670 unified lines, mostly bjfx→numero CSS
+renames) — and drops `setFeltMuted` for the modal stack: the felt's keys
+stand down while the menu is open via `anyModalOpen`, the Accessibility
+tab grows the single-key turn-off and haptic-ticks rows, the Options
+button joins the utility cluster beside Repeat, and every control carries
+an aria label. **The falsy-zero startTc fix re-applied to the ported
+menu** — the standing port obligation, discharged. `help.ts` lands new,
+verbatim-clean (its header already conformed).
+
+**Early wiring.** feltscene grew three lines — the import and a bare
+`mountHelp()` beside `mountBook` — so the ? key and the Shortcuts button
+are live now rather than dead code until landing 6. The payload's
+feltscene diff wires the same call; the port converges there.
+
+**Tests.** The Book's modal test joined `dom-shell.test.ts` with its
+walker title verbatim — "the book opens as a modal and stands the felt's
+keys down" — its felt-scoped key listener stood in by a
+`feltKeysMuted`-gated window listener until landing 5 mounts the real one
+with the control bar. Suite: 25 files / 369 tests; the map at 69 modules
+(help.ts joined the audit); a11y-lint at 44 files.
+
+**Gates.** `npm run check` green. Landing 4 sits uncommitted for the
+operator's review; commit + push on the explicit go.

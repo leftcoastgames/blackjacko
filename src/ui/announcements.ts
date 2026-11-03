@@ -5,6 +5,7 @@
  */
 import type { Action, PlayerView } from "../core/strategy/view.ts";
 import type { LineOutcome, RoundEvent } from "../core/resolver.ts";
+import { formatMoney } from "./chips/defs.ts";
 
 const RANK_WORDS = ["ace", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "jack", "queen", "king"];
 const SUIT_WORDS = ["spades", "hearts", "diamonds", "clubs"];
@@ -126,6 +127,41 @@ export function signedCount(n: number): string {
 /** The count line, spoken after each settle — the betting number for the next hand. */
 export function countPhrase(rc: number, tc: number): string {
   return `Count: running ${signedCount(rc)}, true ${signedCount(tc)}.`;
+}
+
+/** The bankroll line, spoken and registered — the money layer's standing truth (S3's refresh law). */
+export function bankrollPhrase(units: number): string {
+  return `Bankroll ${formatMoney(units)}.`;
+}
+
+/** The wager builder's staging line — one phrase for the readout, the speech, and the caption. */
+export function wagerStagedPhrase(staged: number, available: number): string {
+  return `Staged ${formatMoney(staged)}, ${formatMoney(available)} still spendable.`;
+}
+
+/** The placed wager's line — the builder's commit beat. */
+export function wagerPlacedPhrase(value: number): string {
+  return `Bet placed — ${formatMoney(value)} on the circle. Deal when ready.`;
+}
+
+/** The slot-save's line — the builder's commit beat for a saved composition. */
+export function wagerSlotSavedPhrase(n: number, value: number): string {
+  return `Slot ${n} saved at ${formatMoney(value)}. Press ${n} to bet it.`;
+}
+
+/** The make-change line — one chip broken into its exact change. */
+export function wagerMakeChangePhrase(denom: number): string {
+  return `One ${formatMoney(denom)} chip breaks into change.`;
+}
+
+/** The insurance refusal's line — an unaffordable hedge press is refused out loud, never a silent no-op (S7). */
+export function insuranceRefusalPhrase(): string {
+  return "The rack can't cover the hedge — insurance sits this one out.";
+}
+
+/** The retry's line — the new buy-in, spoken as the night continues. */
+export function retryPhrase(bankroll: number): string {
+  return `New buy-in — ${formatMoney(bankroll)} in red chips. The night continues.`;
 }
 
 /** The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes. */

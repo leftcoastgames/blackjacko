@@ -377,6 +377,13 @@ and outcome unions make a missed kind a compile error.
 - `phraseFor(e: RoundEvent)` — Phrase a RoundEvent for speech and captions; never empty for a known kind.
 - `signedCount(n: number)` — Speak a signed number the way a dealer would: "plus two", "minus one", "even".
 - `countPhrase(rc: number, tc: number)` — The count line, spoken after each settle — the betting number for the next hand.
+- `bankrollPhrase(units: number)` — The bankroll line, spoken and registered — the money layer's standing truth (S3's refresh law).
+- `wagerStagedPhrase(staged: number, available: number)` — The wager builder's staging line — one phrase for the readout, the speech, and the caption.
+- `wagerPlacedPhrase(value: number)` — The placed wager's line — the builder's commit beat.
+- `wagerSlotSavedPhrase(n: number, value: number)` — The slot-save's line — the builder's commit beat for a saved composition.
+- `wagerMakeChangePhrase(denom: number)` — The make-change line — one chip broken into its exact change.
+- `insuranceRefusalPhrase()` — The insurance refusal's line — an unaffordable hedge press is refused out loud, never a silent no-op (S7).
+- `retryPhrase(bankroll: number)` — The retry's line — the new buy-in, spoken as the night continues.
 - `promptPhrase(v: PlayerView)` — The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes.
 
 ## src/ui/book/accuracy.ts
@@ -739,10 +746,15 @@ art lives under public/assets/decks/english/ and ships with the build.
 ## src/ui/domshell.ts
 
 The DOM bridge — one side of the two-surface layout, and the home of the
-accessibility registry. Zones go to CSS variables; objects register their
-SR text here; the announcer and captions are one string, two sinks.
+accessibility registry: zones, the registry, the announcer and captions,
+and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 
-- `mountDomShell()` — Grab the shell elements and create the captions band; safe to re-call.
+- `spokenTranscript()` — The transcript so far, oldest first.
+- `appRoot()` — The app's one landmark: every mounted surface lands inside main (axe's region law).
+- `migrateStorage()` — One-time storage migration: blackjacko is retired — saved settings, slots, and tables survive the rename.
+- `flagOn(key: string)` — Read a persisted flag whose default is on.
+- `setFlag(key: string, on: boolean)` — Persist a flag without throwing where storage is absent.
+- `mountDomShell()` — Grab the shell elements and create the captions band; safe to re-call — a re-mount is a fresh shell (tests re-mount freely).
 - `zoneMap(l: TableLayout)` — Every named zone of a layout, as a plain map for var/probe iteration.
 - `applyZones(l: TableLayout)` — Apply the solved zones to CSS custom properties on the root element.
 - `caption(text: string)` — Print a caption only — an on-screen label that is not a game event (no speech).
@@ -750,24 +762,41 @@ SR text here; the announcer and captions are one string, two sinks.
 - `captionsEnabled()` — Whether the caption sink is printing.
 - `registerObject(id: string, role: string, sr: string)` — Register a game object's SR description; the kit calls this on creation.
 - `unregisterObject(id: string)` — Drop a game object from the registry.
-- `announce(text: string, opts: { speaker?: string; important?: boolean } = {})` — Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately.
+- `speakToRegions(line: string)` — Write one line into the dual live regions — the flip makes every line a fresh mutation.
+- `announce(text: string, opts: { speaker?: string; important?: boolean; record?: boolean } = {})` — Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately.
 - `armPacer()` — The pace beat: after it fires, the next queued line (if any) speaks.
 - `flushAnnouncements()` — The SR flush (the X key): drop everything pending — nothing speaks until the next line arrives.
+- `repeatAnnouncements()` — The repeat (the Z key / the Repeat button): re-speak the last few lines — never recorded twice.
+- `recentAnnouncements()` — The recent ring's current contents — tests and the help panel read it.
 - `setVerbose(full: boolean)` — The verbosity persistence: concise keeps only the decision-relevant narration.
 - `isVerbose()` — Whether the SR layer narrates everything (true) or only decision-relevant lines.
+- `singleKeysEnabled()` — Whether single-key shortcuts are on.
+- `setSingleKeysEnabled(on: boolean)` — Turn the single-key shortcuts on or off — persisted.
+- `hapticsEnabled()` — Whether haptic ticks are on.
+- `setHapticsEnabled(on: boolean)` — Turn haptic ticks on or off — persisted.
+- `hapticTick(ms = 12)` — One haptic tick — a short buzz where the platform supports it, silence elsewhere.
 - `getGameSpeed()` — The current game speed multiplier.
 - `setGameSpeed(v: number)` — Set the game speed (clamped 0.01–1), persist it, and tell the felt's clocks.
 - `onGameSpeed(fn: (v: number)` — Subscribe to game-speed changes; the felt applies them to its clocks.
+- `mountUtilityButtons()` — Mount the top-right utility cluster with its Repeat button; Options and Shortcuts join it from their owners. Returns the cluster element.
+- `utilityCluster()` — The utility cluster, when mounted.
 - `isFormTarget(e: KeyboardEvent)` — True when the key landed in a form field, not the felt.
-- `feltKeysMuted(e: KeyboardEvent)` — True when the felt's key listeners must stand down: the menu is open, or the key landed in a form field.
+- `feltKeysMuted(e: KeyboardEvent)` — True when the felt's key listeners must stand down: a dialog is open, the menu mutes, or the key landed in a form field.
 - `setFeltMuted(m: boolean)` — Flip the menu's mute of the felt's key listeners.
-- `setStateSummary(text: string)` — Replace the SR state panel summary text.
+- `anyModalOpen()` — True while any dialog is open — the felt's single-key scoping (2.1.4).
+- `topModal()` — The dialog currently on top, if any.
+- `focusablesOf(el: HTMLElement)` — Every focusable element inside a dialog, in reading order.
+- `onModalKey(e: KeyboardEvent)` — The modal stack's one keyboard law: Escape closes the top dialog, Tab never escapes it.
+- `openModal(el: HTMLElement, opts: { onClose?: ()` — Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus.
+- `closeModal(el: HTMLElement)` — Close a dialog: pop it, restore its invoker's focus, disarm when the stack empties.
+- `setStateSummary(text: string)` — Replace the SR state panel summary text (the legacy one-line door).
 - `showProbes(l: TableLayout)` — (Debug) Draw dashed probe divs for every zone, proving the shared solve.
 - `clearProbes()` — Remove the debug probe divs.
 - `showLowerThird(text: string, l: TableLayout)` — Show the lower-third credit once; later calls reposition it silently.
 - `reveal()` — The fade-in half of the television credit.
 - `hide()` — The fade-out half: after the hold, the credit leaves the screen.
-- `renderState()` — Re-render the SR state panel from the registry (debug entries stay silent).
+- `sectionOf(id: string, role: string)` — One registry entry's section — heading navigation for the state panel (S8).
+- `renderState()` — Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes.
 
 ## src/ui/fx/director.ts
 

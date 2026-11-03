@@ -10,7 +10,7 @@ import { sp21ChartFor } from "../../core/strategy/spanish21.ts";
 import { SP21_REDOUBLE } from "../../core/strategy/spanish21-woo.ts";
 import { SP21_I18, SP21_FAB4 } from "../../core/strategy/sp21-i18.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
-import { announce, feltKeysMuted } from "../domshell.ts";
+import { announce, openModal, closeModal, appRoot } from "../domshell.ts";
 
 /** The cell code's display ink — the book reads at a glance, not by squinting. */
 const CODE_INK: Record<string, string> = {
@@ -48,34 +48,34 @@ export interface BookHandle {
 
 /** The panel's one stylesheet, injected once. */
 const BOOK_CSS = `
-#bj-book { position: fixed; z-index: 80; overflow: auto; box-sizing: border-box; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
+#numero-book { position: fixed; z-index: 80; overflow: auto; box-sizing: border-box; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
   border-radius: 8px; font: 12px/1.45 monospace; padding: 10px 14px 14px; display: none; }
-#bj-book[data-open="true"] { display: block; }
-#bj-book .cols { display: grid; grid-template-columns: min-content min-content; justify-content: space-between; gap: 0 26px; align-items: start; }
-#bj-book h2 { font: 700 13px monospace; margin: 0 0 6px; color: #8fd8b0; letter-spacing: 0.05em; }
-#bj-book h3 { font: 700 11px monospace; margin: 12px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
-#bj-book table { border-collapse: collapse; margin: 4px 0; }
-#bj-book th, #bj-book td { border: 1px solid #2a3a32; padding: 2px 6px; text-align: center; font: 11px monospace; }
-#bj-book th { color: #8fd8b0; font-weight: 700; }
-#bj-book td.row-label { text-align: left; color: #cfe8d8; white-space: nowrap; }
-#bj-book .legend, #bj-book .cite { color: #9fb8a8; margin: 6px 0 0; }
-#bj-book .legend-tbl td:last-child { text-align: left; color: #cfe8d8; }
-#bj-book .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; background: #0b5d3b;
+#numero-book[data-open="true"] { display: block; }
+#numero-book .cols { display: grid; grid-template-columns: min-content min-content; justify-content: space-between; gap: 0 26px; align-items: start; }
+#numero-book h2 { font: 700 13px monospace; margin: 0 0 6px; color: #8fd8b0; letter-spacing: 0.05em; }
+#numero-book h3 { font: 700 11px monospace; margin: 12px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
+#numero-book table { border-collapse: collapse; margin: 4px 0; }
+#numero-book th, #numero-book td { border: 1px solid #2a3a32; padding: 2px 6px; text-align: center; font: 11px monospace; }
+#numero-book th { color: #8fd8b0; font-weight: 700; }
+#numero-book td.row-label { text-align: left; color: #cfe8d8; white-space: nowrap; }
+#numero-book .legend, #numero-book .cite { color: #9fb8a8; margin: 6px 0 0; }
+#numero-book .legend-tbl td:last-child { text-align: left; color: #cfe8d8; }
+#numero-book .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; text-transform: lowercase; background: #0b5d3b;
   color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-#bj-book button:focus-visible, #bj-book:focus-visible { outline: 2px solid #ffd700; }
+#numero-book button:focus-visible, #numero-book:focus-visible { outline: 2px solid #ffd700; }
 `;
 
-/** Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus. */
+/** Mount the strategy card: the hidden panel and its modal law; B toggles from the bus. */
 export function mountBook(ruleset: Ruleset): BookHandle {
-  if (document.getElementById("bj-book")) {
+  if (document.getElementById("numero-book")) {
     return { toggle: () => undefined, layout: () => undefined, setRuleset: () => undefined, destroy: () => undefined };
   }
   const style = document.createElement("style");
-  style.id = "bj-book-style";
+  style.id = "numero-book-style";
   style.textContent = BOOK_CSS;
   document.head.appendChild(style);
   const panel = document.createElement("div");
-  panel.id = "bj-book";
+  panel.id = "numero-book";
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
@@ -83,7 +83,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   const close = document.createElement("button");
   close.type = "button";
   close.className = "close";
-  close.textContent = "close";
+  close.textContent = "Close"; // capitalized to match the accessible name — Label in Name (2.5.3); CSS keeps the lowercase look
   close.setAttribute("aria-label", "Close the strategy card");
   close.addEventListener("click", () => toggle());
   panel.appendChild(close);
@@ -97,12 +97,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
       rs.spanish ? "Strategy card — Spanish 21 chart" : "Strategy card — basic strategy, Illustrious 18, and Fab 4",
     );
   };
-  document.body.appendChild(panel);
-  const onKey = (ev: KeyboardEvent): void => {
-    if (feltKeysMuted(ev)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
-    if (ev.key === "Escape" && panel.dataset.open === "true") toggle();
-  };
-  window.addEventListener("keydown", onKey);
+  appRoot().appendChild(panel);
   const layout = (l: TableLayout): void => {
     const s = l.safe; // the felt — the panel's edges are the felt's edges, exactly (ruled 2026-10-28)
     panel.style.left = `${s.x}px`;
@@ -114,8 +109,12 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     const open = panel.dataset.open !== "true";
     panel.dataset.open = open ? "true" : "false";
     if (open) {
+      // the modal law: trap, restore, and stand the felt's keys down — H can never resolve a prompt under the card (S4, A3)
+      openModal(panel, { onClose: () => toggle() });
       close.focus(); // the SR player learns the card opened — focus moves, nothing auto-dumps
       announce("Strategy card open — basic strategy, Illustrious 18, and Fab 4. Escape closes.", { important: true });
+    } else {
+      closeModal(panel);
     }
   };
   return {
@@ -123,7 +122,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     layout,
     setRuleset: (rs: Ruleset) => rebuild(rs),
     destroy: () => {
-      window.removeEventListener("keydown", onKey);
+      closeModal(panel);
       panel.remove();
       style.remove();
     },
@@ -175,7 +174,13 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const chartTable = (target: HTMLElement, rows: [string, string[]][]): void => {
     const table = document.createElement("table");
     const head = table.insertRow();
-    head.appendChild(document.createElement("th"));
+    const corner = document.createElement("th");
+    corner.setAttribute("scope", "col");
+    const cornerLabel = document.createElement("span");
+    cornerLabel.className = "sr-only";
+    cornerLabel.textContent = "Player hand against dealer upcard"; // the corner cell names itself (axe's empty-table-header)
+    corner.appendChild(cornerLabel);
+    head.appendChild(corner);
     for (const u of UP_HEADS) {
       const th = document.createElement("th");
       th.textContent = u;

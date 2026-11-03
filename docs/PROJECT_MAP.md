@@ -411,7 +411,7 @@ The strategy card — the Book button's overlay: the chart for the live
 ruleset (basic or derived Spanish 21), the Illustrious 18 and the Fab 4,
 and the citation. DOM tables over the core charts the sims and referee read.
 
-- `mountBook(ruleset: Ruleset)` — Mount the strategy card: the hidden panel and its keyboard door; B toggles from the bus.
+- `mountBook(ruleset: Ruleset)` — Mount the strategy card: the hidden panel and its modal law; B toggles from the bus.
 - `legendTable(pairs: readonly (readonly [string, string])` — The cell grammar as a two-column table — symbol | meaning (ruled 2026-10-30).
 - `buildContent(panel: HTMLDivElement, ruleset: Ruleset)` — Build the panel's body: charts on the left, the count tables and citation on the right.
 
@@ -715,7 +715,7 @@ The effects debug menu — a DOM cockpit over both directors: every effect
 and sound listed by family, each with an arm/disarm toggle and an immediate
 isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 
-- `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the panel, the keyboard hook.
+- `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the utility cluster beside it, the panel, the keyboard hook.
 - `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit.
 - `sectionHead(title: string, onAll: ()` — One section header with its all-on / all-off pair.
 - `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
@@ -958,6 +958,14 @@ The FX vocabulary — the event types the game emits, the categories the debug
 menu groups by, and the one shape every effect definition takes. Pure types
 and constants: no engine code, no DOM, so tests can build registries headless.
 
+
+## src/ui/help.ts
+
+The shortcuts card — one place lists every key, every button path, and the
+voice-control law (K5's discoverability). The ? key and the Shortcuts
+button open it; it rides the same modal law as every other dialog.
+
+- `mountHelp()` — Mount the shortcuts card: the hidden panel and its modal law.
 
 ## src/ui/input/bus.ts
 

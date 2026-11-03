@@ -2483,3 +2483,38 @@ with the control bar. Suite: 25 files / 369 tests; the map at 69 modules
 
 **Gates.** `npm run check` green. Landing 4 sits uncommitted for the
 operator's review; commit + push on the explicit go.
+
+### Addendum 82 — 2026-11-02: landing 5 — the input layer and the retry door's control surface
+
+**Landing 4 shipped first** — `78cc808` the modal law adopters, `2d2c177`
+the addendum, pushed to both remotes.
+
+**The landing.** The input/round layer ports. `controls.ts`: bust mode
+(`New Buy-In` on the bar, kind `retry` on the bus), refusal plumbing (a
+disabled bound key speaks its reason — never a silent no-op, S7/3.3.1),
+the roving focus on mode flips (K1), the single-keys gate, numero ids,
+`appRoot` mounting, `resolveButtons` exported. `bus.ts`: +retry.
+`human.ts`: the insurance question itself is spoken (S2) and an
+unaffordable hedge is refused out loud. `render.ts`: the cut prompt seats
+on pointerup (2.5.2 — nothing resolves on the down), tap seats the
+released row (T1), `pointerupoutside` edge-seats, `cutPromptLive`
+replaces the `promptSeat` callback, the bankroll registry refreshes with
+the paint, and the cut copy says "tap". `driver.ts`: the standing mystery
+resolved — main carried the real `port.decision` handler at 395 all
+along, shadowed by a duplicate no-op case at 365 (first case wins); the
+port deletes the no-op, the port hears the player's answer, and the
+round-driver test's exact sequence gains `"decision S"` (the felt's base
+port stays quiet — the FX tap owns the voice). The `isBusted?` dep lands
+optional — the retry door's control surface arrives now, its felt wiring
+(`chips.isBust()` + `retrySession`) at landing 6. **The ceremony-paint fix
+survived by construction**: main's driver was ported by hunks, not copied.
+
+**Tests.** `dom-shell.test.ts` grows the full harness (bus + the mounted
+control bar) and six verbatim-titled tests: roving focus ×2 (K1), the
+single-key turn-off ×2 (2.1.4), the refused press ×2 (S7 — the spoken
+insurance question included). Suite: 25 files / 375 tests.
+
+**Gates.** `npm run check` green first pass — the card-for-card replay
+battery held (the decision line is a non-card port op); the sim battery
+PASS, 31 verdicts. Landing 5 sits uncommitted for the operator's review;
+commit + push on the explicit go.

@@ -2518,3 +2518,74 @@ insurance question included). Suite: 25 files / 375 tests.
 battery held (the decision line is a non-card port op); the sim battery
 PASS, 31 verdicts. Landing 5 sits uncommitted for the operator's review;
 commit + push on the explicit go.
+
+### Addendum 83 — 2026-11-02: landing 6 — the money layer
+
+**Landing 5 shipped first** — `00492d1` the input layer, `125dfaa` the
+addendum, pushed to both remotes.
+
+**The landing.** The money layer ports. `wager-model.ts` — the pure
+staging model (header compressed to the 3-line law). `wager.ts` — the
+builder dialog: stage/place/slots/rack-tools in one focus-trapped modal
+(header 6→3), driving the board through the `WagerBoardApi` interface.
+`chips/board.ts` — the board surface (`wagerPool`/`slotValue`/
+`placeWager`/`stageIntoSlot`/`composeAcrossPool`/`breakLargestRackChip`/
+`isBust`/`retrySession`), the no-drag doors (`onWagerPrompt` — an empty
+circle or bay opens the builder), the touch-tuned click-vs-drag threshold,
+phrases + haptic ticks on money moves, and the `numero.chips.slots` key
+(the landing-3 sweep migrates it). `book/accuracy.ts` — the `reset()` the
+landing-order list omitted but `retrySession` requires (caught during the
+port; the row was in the changed-files table all along; a reset unit test
+joins ahead of the payload). `feltscene.ts` ports whole — `onWagerPrompt`
+into the ChipBoard deps, the builder wired, `isBusted` → `chips.isBust()`,
+the **Bet button** first in the utility cluster, the read-only `__numero`
+namespace, the bus retry handler → the burn-and-rain `retrySession`, and
+the Numero welcome copy (ruled).
+
+**Main's noUnusedLocals caught the payload twice** — an unread `help`
+field in feltscene and an unused `WagerHandle` import in dom-behavior (its
+tsconfig lacks the flag); the landing-4 bare `mountHelp()` stands.
+
+**Tests.** The payload's full `dom-behavior.test.ts` lands verbatim and
+**replaces** `dom-shell.test.ts` — every one of its thirteen tests exists
+verbatim in the payload's file (the anticipated dedupe, resolved by
+replacement; landing 3's state-panel order hardening reverts to the
+canonical form). `wager-model.test.ts` lands under node (pure model).
+Suite: 26 files / 390 tests; the map at 71 modules; a11y-lint at 46 files.
+
+**Gates.** `npm run check` green. **The honest risk, restated:** feltscene
+has no headless coverage — this landing's runtime verification is the e2e
+tier at the pre-tag gate. A hand-run (`npm run dev`: boot, open the
+builder from the empty circle and the Bet button, stage, save a slot, bust
+out to the retry door) is advised before proceeding. Landing 6 sits
+uncommitted for the operator's review; commit + push on the explicit go.
+
+### Addendum 84 — 2026-11-02: landing 6.5 — the page arrives early (the naked-bar incident)
+
+**The incident.** The operator's hand-run found the control bar gone —
+not mis-styled, absent: the bar's entire look and its fixed positioning
+live in index.html, and landing 5's numero ids left those selectors
+unmatched. An unstyled div appended after the fullscreen canvas sits
+below the fold. The dialogs were fine — they inject their own
+stylesheets; the control bar is the one module the page dresses.
+
+**The root cause, owned.** The landing-3 plan flagged the coupling ("the
+CSS renames are coupled to the controls/book/menu landings") and the
+sequencing deferred index.html wholesale to landing 8 anyway. The unit
+battery cannot see it: the DOM tests mount their own HTML and never read
+the page's CSS — this class of bug is exactly what the e2e pre-tag gate
+exists to catch.
+
+**The fix.** index.html ports whole, now — landing 6.5: `.numero-btn` +
+`#numero-controls` styles (the landed controls already set the
+`--numero-btn-*` vars), `main#numero-app`, the dual live-region children
+(the dual-region announcer fully active), canvas `touch-action: none`,
+`:focus-visible` gold rings, tap-highlight off, title Numero (ruled).
+**Landing 8 collapses to nothing** — vite.config landed at landing 1,
+feltscene's copy at landing 6, the page now: the ladder shortens to
+landing 7 (the matrix, the walker, the axe/sr/dom-contract battery) then
+the pre-tag gate.
+
+**Gates.** `npm run check` green. The operator's visual re-verification
+(reload the dev server) closes the incident. Nothing committed before the
+review.

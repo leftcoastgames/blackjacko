@@ -2350,3 +2350,38 @@ now pins the ceremony-end paint.
 the ported `menu.ts` must carry the falsy-zero fix, and the ported
 driver/feltscene must not regress the ceremony paint or the forced shoe.
 Nothing committed, nothing pushed.
+
+### Addendum 78 — 2026-11-02: the patch shipped, landing 1 — the scaffolding, and the vitest 5 environment ruling
+
+**The patch shipped.** Two commits, pushed to both remotes (github + gitea):
+`4344b7b` the startTc patch (six files), `6226e34` the merge rulings' docs
+(addenda 76–77, the caret-pins amendment).
+
+**Landing 1 — the scaffolding.** `package.json`: the six existing pins
+became caret ranges (the 2026-11-02 ruling) and four devDeps joined —
+`@playwright/test`, `axe-core`, `@axe-core/playwright`,
+`@guidepup/virtual-screen-reader` — with `npm run e2e` / `e2e:report`
+scripts. `.gitignore` gained the e2e artifacts. Vitest moved to its own
+`vitest.config.ts` (node default, the dom-canvas setupFile, include
+tests/**, and the `experimental/**` exclude carried over — the payload's
+suite must never enter the battery); `vite.config.ts` is pure vite again
+(`base "/"` + `server.host`, per the ruling). `tsconfig` grew
+`DOM.Iterable`, `vite/client` types, `useDefineForClassFields`, and
+`verbatimModuleSyntax` — main's stricter flags all held; typecheck green on
+the first pass. Gate: 24 files, 360 tests, 68 modules, a11y-lint 43 files.
+
+**The vitest 5 environment ruling.** vitest 5 dropped
+`environmentMatchGlobs` — the payload's glob-based jsdom selection cannot
+port. The mechanism now is the per-file `// @vitest-environment jsdom`
+docblock, the house pattern fx-wiring and fx-registry already use. Found
+the hard way: accuracy, cardstack, and wood statically reach Phaser through
+the domshell→config import chain and failed under node once the install
+perturbed the run — the three now carry the docblock explicitly and the
+suite is deterministic. (How they ever passed under plain node stands
+unexplained — worker scheduling luck is the honest guess; the docblock ends
+the question.) INVENTORY records the port obligation for the payload's
+jsdom-riding test files.
+
+**Landing 1 is uncommitted** — the diff waits for the operator's explicit
+go. Playwright's browser download (`npx playwright install chromium`) stays
+unran until the e2e landing, on approval.

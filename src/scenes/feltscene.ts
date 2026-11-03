@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, getGameSpeed, onGameSpeed, registerObject, showLowerThird } from "../ui/domshell.ts";
+import { announce, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
@@ -21,7 +21,6 @@ import type { RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
-import { mountHelp } from "../ui/help.ts";
 import { TableRenderer } from "../ui/round/render.ts";
 import { ChipBoard } from "../ui/chips/board.ts";
 import { chipPort } from "../ui/chips/wire.ts";
@@ -31,6 +30,9 @@ import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
+import { mountWagerPanel, type WagerHandle } from "../ui/wager.ts";
+import { mountHelp } from "../ui/help.ts";
+import { retryPhrase } from "../ui/announcements.ts";
 import { Shoe } from "../core/shoe.ts";
 import type { Deck } from "../ui/decks/deck.ts";
 
@@ -74,6 +76,7 @@ export class FeltScene extends Phaser.Scene {
   private chips?: ChipBoard;
   private human?: HumanStrategy;
   private book?: ReturnType<typeof mountBook>;
+  private wager?: WagerHandle;
   private accuracy?: AccuracyTally;
   private accuracyView?: AccuracyView;
   /** the decision referee — its play tier follows the live table (Spanish judges with its I18) */
@@ -173,9 +176,22 @@ export class FeltScene extends Phaser.Scene {
         sfx,
         announce,
         stakes: () => this.table,
+        onWagerPrompt: (mode) => this.wager?.open(mode),
       });
       chips.boot(COREYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
       this.chips = chips;
+      // the wager builder — the money layer's no-drag door (WCAG 2.5.7): one dialog serves every regime
+      this.wager = mountWagerPanel({
+        wagerPool: () => chips.wagerPool(),
+        slotValue: (n) => chips.slotValue(n),
+        placeWager: (target) => chips.placeWager(target),
+        stageIntoSlot: (n, target) => chips.stageIntoSlot(n, target),
+        betSlot: (n) => chips.betFromSlot(n),
+        breakLargestRackChip: () => chips.breakLargestRackChip(),
+        sortRack: () => chips.sortRack(),
+        stakes: () => ({ min: this.table.min, max: this.table.max }),
+        reclaimFelt: () => chips.reclaimFelt(),
+      });
       this.bus.on((c) => {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
       });
@@ -266,6 +282,7 @@ export class FeltScene extends Phaser.Scene {
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
       wager: () => chips.prepareDeal(),
+      isBusted: () => chips.isBust(),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
         const rs = rulesetOf(this.table);
@@ -280,8 +297,29 @@ export class FeltScene extends Phaser.Scene {
       driver.stageTableForBoot();
       void driver.runOpening();
       this.book = mountBook(ruleset);
-      mountHelp(); // the shortcuts card: the ? key and the corner button
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
+      mountHelp(); // the shortcuts card: the ? key and the corner button
+      // the Bet door in the utility cluster: the money layer's permanent, name-addressable
+      // entrance — open even when a bet stands on the circle (D would deal) — the bankroll
+      // tap's hidden gesture could never serve keyboard, voice, or switch (K4)
+      const cluster = utilityCluster();
+      if (cluster) {
+        const betBtn = document.createElement("button");
+        betBtn.type = "button";
+        betBtn.id = "numero-bet-btn";
+        betBtn.textContent = "Bet";
+        betBtn.setAttribute("aria-label", "Bet — open the bet builder");
+        betBtn.addEventListener("click", () => this.wager?.open({ kind: "bet" }));
+        cluster.insertBefore(betBtn, cluster.firstChild); // Bet first — it is the table's front door
+      }
+      // the e2e/debug namespace (mirrors DEBUG.replay's console logs): the journeys read the
+      // live layout, the money layer, and the accuracy tallies — no state is mutated through it
+      (window as unknown as { __numero?: object }).__numero = {
+        layout: () => this.layout,
+        bankroll: () => this.chips?.bankroll() ?? 0,
+        isBust: () => this.chips?.isBust() ?? false,
+        accuracy: () => this.accuracy?.snapshot() ?? null,
+      };
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)
         chips.sortRack();
@@ -290,12 +328,29 @@ export class FeltScene extends Phaser.Scene {
     this.bus.on((c) => {
       if (c.kind === "book") this.book?.toggle();
       if (c.kind === "deal") this.render?.requestCutSkip();
+      // the session-bust retry (C1): the new buy-in — $200 in forty reds, fresh accuracy,
+      // the saved slots and every setting survive
+      if (c.kind === "retry") this.retrySession();
     });
-    announce(`Welcome to blackjacko. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Drag chips to the betting circle, then deal.`, { important: true });
+    announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
     if (this.deck && this.layout) {
       showLowerThird(this.deck.creditLines().join("\n"), this.layout);
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
     }
+  }
+
+  /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
+  private retrySession(): void {
+    if (!this.chips) return;
+    this.chips.retrySession(COREYS.bankroll);
+    this.accuracy?.reset();
+    this.accuracyView?.layout(
+      this.layout as TableLayout,
+      this.accuracy?.snapshot() ?? { mistake: "—", shoe: "—", last: "—", session: "—" },
+    );
+    this.render?.setBankroll(this.chips.bankroll());
+    this.controls?.setMode("idle");
+    announce(retryPhrase(COREYS.bankroll), { important: true });
   }
 
   /** Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport. */

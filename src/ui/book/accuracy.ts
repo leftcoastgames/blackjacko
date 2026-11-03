@@ -51,6 +51,14 @@ export class AccuracyTally {
     this.shoe = { hit: 0, total: 0 };
   }
 
+  /** The retry's reset: every tally clears — the new buy-in starts a fresh accounting (the saved slots survive elsewhere). */
+  reset(): void {
+    this.shoe = { hit: 0, total: 0 };
+    this.last = null;
+    this.session = { hit: 0, total: 0 };
+    this.lastMistake = null;
+  }
+
   /** The four lines' text, mistake first — dash when a scope has nothing to say. */
   snapshot(): AccuracySnapshot {
     const pct = (t: Tally | null): string =>

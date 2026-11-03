@@ -24,47 +24,62 @@
         height: 100%;
         display: block;
       }
-      .bj-btn {
+      /* the felt owns every touch: a drag must move chips, never the page
+         (Phaser sets no touch-action of its own — WCAG 2.5.7's price) */
+      #game canvas {
+        touch-action: none;
+      }
+      .numero-btn {
         display: inline-flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 0.3em;
         box-sizing: border-box;
-        background: var(--bjz-btn-paper, #ffffff);
-        color: var(--bjz-btn-ink, #1a1a1a);
-        border: 1px solid var(--bjz-btn-ink, #1a1a1a);
+        background: var(--numero-btn-paper, #ffffff);
+        color: var(--numero-btn-ink, #1a1a1a);
+        border: 1px solid var(--numero-btn-ink, #1a1a1a);
         border-radius: 6%;
         padding: 2%;
-        font: 600 var(--bjz-btn-font, 13px) system-ui, sans-serif;
+        font: 600 var(--numero-btn-font, 13px) system-ui, sans-serif;
         cursor: pointer;
         min-width: 0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         flex: 0 0 auto;
-        width: var(--bjz-btn-w, 64px);
-        height: var(--bjz-btn-h, 90px);
+        width: var(--numero-btn-w, 64px);
+        height: var(--numero-btn-h, 90px);
+        /* taps act on release without the legacy 300ms wait, and never
+           double-tap-zoom the page (pointer gestures stay the felt's) */
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
       }
-      .bj-btn kbd {
-        background: var(--bjz-btn-ink, #1a1a1a);
-        color: var(--bjz-btn-paper, #ffffff);
+      .numero-btn kbd {
+        background: var(--numero-btn-ink, #1a1a1a);
+        color: var(--numero-btn-paper, #ffffff);
         border-radius: 0.3em;
         padding: 0.05em 0.4em;
         font: 700 0.8em monospace;
       }
-      .bj-btn:not(:disabled):hover {
-        box-shadow: 0 0 0 1px var(--bjz-btn-ink, #1a1a1a);
+      .numero-btn:not(:disabled):hover {
+        box-shadow: 0 0 0 1px var(--numero-btn-ink, #1a1a1a);
       }
-      .bj-btn:disabled {
+      /* the keyboard's beacon: focus is always visible, never just hover
+         (WCAG 2.4.7) — gold ring, offset so it reads on paper and felt */
+      .numero-btn:focus-visible {
+        outline: 3px solid #ffd700;
+        outline-offset: 2px;
+      }
+      .numero-btn:disabled {
         opacity: 0.35;
         cursor: default;
       }
-      .bj-prompt {
+      .numero-prompt {
         position: absolute;
         transform: translateX(-50%);
         pointer-events: none;
-        font: 600 var(--bjz-text-size, 16px) monospace;
+        font: 600 var(--numero-text-size, 16px) monospace;
         color: #ffffff;
         -webkit-text-stroke: 2px #000000;
         paint-order: stroke fill;
@@ -75,7 +90,7 @@
         border-radius: 0.2em;
         z-index: 5;
       }
-      #bj-controls {
+      #numero-controls {
         position: fixed;
         display: flex;
         flex-wrap: nowrap;
@@ -83,13 +98,13 @@
         align-items: center;
         z-index: 35;
       }
-      #bj-controls.flipped {
+      #numero-controls.flipped {
         flex-direction: row-reverse;
       }
-      #bj-actions {
+      #numero-actions {
         display: flex;
         flex-wrap: nowrap;
-        gap: var(--bjz-btn-gap, 8px);
+        gap: var(--numero-btn-gap, 8px);
         align-items: center;
         min-width: 0;
       }
@@ -107,11 +122,17 @@
     </style>
   </head>
   <body>
-    <div id="game"></div>
-    <!-- The accessibility layer: the announcer speaks, the state panel mirrors
-         the table. Action controls land here in pt4; the counts in pt6. -->
-    <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
-    <div id="sr-state" role="status" class="sr-only"></div>
+    <!-- one landmark for the whole app: every mounted surface lands inside main (axe's region law) -->
+    <main id="numero-app">
+      <div id="game"></div>
+      <!-- The accessibility layer: the announcer speaks, the state panel mirrors
+           the table. Action controls land here in pt4; the counts in pt6. -->
+      <!-- Two alternating live-region children: the same line written to the
+           same node twice can be dropped by reader diffing — the swap makes
+           every line a fresh mutation, aria-atomic makes each speak whole. -->
+      <div id="sr-announcer" aria-live="polite" aria-atomic="true" class="sr-only"><span id="sr-announcer-a"></span><span id="sr-announcer-b"></span></div>
+      <div id="sr-state" class="sr-only"></div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

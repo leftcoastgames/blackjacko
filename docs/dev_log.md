@@ -2283,3 +2283,70 @@ its MERGE_NOTES.md to read first).
 **Gate:** `npm run check` green — 24 test files, 358 tests, 68 modules
 mapped, a11y lint holds (43 files). Paperwork only; no `src/` changes; the
 audit's clean pass re-wrote PROJECT_MAP. Nothing committed, nothing pushed.
+
+### Addendum 76 — 2026-11-02: the 0.2.0 merge opens — four rulings, the inventory landed
+
+**The rulings (operator).** (1) **Phaser 4.2.1** — the a11y payload's
+Phaser 3.90 pin is rejected; payload code translates to main's engine,
+which in practice means cutting `src/types/phaser-filters.d.ts`: its
+`Camera.filters.internal` bridge exists because Phaser 3.90's typings lack
+the property — Phaser 4.2.1's provide it natively, and the call sites
+(`fx/helpers.ts` 277/289, 301/315) are byte-identical in both trees. (2)
+**Caret pins** — the exact-pin law is superseded; dependency versions use
+caret ranges (`instructions.md` §7 amended; upgrades stay deliberate
+acts). (3) **Two-tier gates** — `npm run check` stays the every-landing
+gate; the Playwright e2e suite is the **pre-tag gate** for this update
+(run before `v0.2.0`, not at every landing); `npm run e2e` becomes its
+script. (4) **CI scaffolding cut** — `.github/`, CODEOWNERS, the PR
+template do not port; their capabilities live in main's own infra.
+
+**The inventory.** The payload forked from post-web-export main — every
+main `src/`/`tests/` file present, zero deletions, `public/` identical,
+and every diff context matches: no drift. Full inventory (the cut list,
+the port list file-by-file, open questions, landing order) at
+`experimental/numero-0.2.0-a11y/INVENTORY.md` (git-ignored working
+artifact; the absorption summary lands here at version close). Shape: 10
+new modules/scaffolds (the feature matrix + its walker, the wager builder
+and its pure model, the shortcuts card, the e2e tier), 23 files changed,
+~2.6k unified diff lines; the suite grows 24 → 31 test files. One core
+touch (`resolver.ts` splitValue — presentation data; the card stream
+untouched). The headliners: the modal stack, the dual-region announcer +
+repeat ring, the numero.* storage law with one-time migration, the no-drag
+wager builder (2.5.7), the bust retry door (C1), pointerup cut (2.5.2),
+roving focus (K1). Nothing committed, nothing pushed.
+
+### Addendum 77 — 2026-11-02: the startTc patch — the forced count finally lands on the felt
+
+**The inventory's open questions, ruled.** Branding: Numero for the game
+(`numero.*` ids/storage, the one-time migration, the welcome copy, the
+harness banner), repo stays blackjacko. Vite: main's `base "/"` and
+`server.host` stand. Storage finality: the sweep retires the old keys
+outright. The `decision S` port line: ported with its emitting surface as
+one landing.
+
+**The bug, diagnosed.** Two defects behind "the starting true count
+misbehaves": (1) the options field parsed `0` through
+`Number(v) || draft.startTc` — falsy zero kept the stale draft and the
+re-render wrote it back ("I set 0, it returns to 10 or 1"); (2) deeper, the
+forced count never reached the felt at all: `makeShoe` forced
+pre-ceremony (splice + `knownRemoval`), but `runCutCeremony` then called
+`shoe.shuffle()`, whose `count.reset()` wiped the removals — `startTc ≠ 0`
+only shrank the deck. And the HUD's ceremony-end paint fired only under
+burn, so stale counts rode through the initial bet.
+
+**The patch (three landings, `npm run check` green each, the sim battery
+PASS).** Core: the shoe remembers its forced removals — they survive its
+own `shuffle()` (re-seen after the reset) and `reconstruct()` (excluded
+from the rebuilt queue, kept counted); the card stream is untouched (no rng
+consumed), so the card-for-card replay battery holds as-is. Driver: the
+ceremony-end `updateCounts` fires unconditionally — the starting RC/TC
+lands at the cut's close, while the player still sets the bet (`startTc 0`
+clears to +0/+0; ≠ 0 shows the forced opening). Menu: `0` is a valid draft;
+only an empty or non-finite field keeps the standing value. Tests: +2 core
+(shuffle survival, reconstruct exclusion — suite at 360) and the cut test
+now pins the ceremony-end paint.
+
+**Paperwork.** INVENTORY.md records the rulings and the port obligation:
+the ported `menu.ts` must carry the falsy-zero fix, and the ported
+driver/feltscene must not regress the ceremony paint or the forced shoe.
+Nothing committed, nothing pushed.

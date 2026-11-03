@@ -71,5 +71,5 @@ Every `src/` file is audited by **`scripts/projectmap.ts`** against the knkn-lin
 - **tsc is the only type court.** Vitest strips types via esbuild, so a green test run proves nothing about types; `npm run typecheck` is part of every gate.
 - Strict mode is non-negotiable. The codebase treats `noUncheckedIndexedAccess`-grade indexing discipline (`cards[i] as number`) as the norm — match it.
 - The repo runs TypeScript directly on Node 24 (type stripping, `.ts` import extensions, `NodeNext` + `noEmit`). Keep that shape: no build step in the dev loop until Vite arrives with the Phaser front-end.
-- **Exact pins.** Dependency versions in `package.json` are exact; upgrades are deliberate acts, never side effects.
+- **Caret pins.** Dependency versions in `package.json` use caret ranges (ruled 2026-11-02, superseding the exact-pin law — dev_log Addendum 76); upgrades are deliberate acts, never side effects.
 - **Core purity.** `src/core/` and `src/sim/` never import Phaser, DOM, or Node-only modules beyond the harness's needs. Enforcement: `grep -rni phaser src/core/` returns nothing. Phaser renders; the core decides — the game must stay portable to any future presentation.

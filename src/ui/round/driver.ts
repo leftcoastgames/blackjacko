@@ -138,6 +138,8 @@ export class RoundDriver {
       betUnits: number;
       /** the live wager door (the chip board); absent means the fixed unit bet */
       wager?: WagerProvider;
+      /** the session-bust gate — a refused deal that was a bust flips the bar to the retry door */
+      isBusted?: () => boolean;
       /** mid-hand shoe exhaustion: the felt's reconstruction ceremony over the rebuilt count */
       onExhaustion?: (live: readonly number[]) => Promise<number>;
       /** the furniture commit: the felt adopts its staged table the moment the swap lands, before the new shoe is built (ruled 2026-10-29) */
@@ -186,9 +188,10 @@ export class RoundDriver {
     }
     const stake = this.resolveStake();
     if (stake <= 0) {
-      // the wager door refused the deal (no bet, thin bankroll, table limits)
+      // the wager door refused the deal: a bust flips the bar to the retry door,
+      // anything else (no bet, table limits) reopens the idle bar
       this.state = "idle";
-      this.deps.controls.setMode("idle");
+      this.deps.controls.setMode(this.deps.isBusted?.() === true ? "bust" : "idle");
       return;
     }
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
@@ -361,8 +364,6 @@ export class RoundDriver {
       case "hole-revealed":
         await this.deps.port.revealHole(e.card);
         this.deps.port.updateCounts(rc, tc, dealt, cutAt);
-        break;
-      case "decision":
         break;
       case "line-created":
         this.hands = Math.max(this.hands, e.line + 1);

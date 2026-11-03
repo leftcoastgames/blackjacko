@@ -85,7 +85,8 @@ export class TableRenderer implements RenderPort {
   private insuranceLineText?: Phaser.GameObjects.Text;
   private insuranceLinePhase: "hidden" | "shown" = "hidden";
   private cutDebugText?: Phaser.GameObjects.Text;
-  private promptSeat?: () => void;
+  /** the cut prompt is live — presses belong to it; the release seats (2.5.2) */
+  private cutPromptLive = false;
   /** the discard pile: settled cards, face down, count-true (spec E15) */
   private discards: Phaser.GameObjects.Image[] = [];
   /** the ceremony deck's post-shuffle order: slot → sprite; row truth after the waterfall (spec E15) */
@@ -122,8 +123,8 @@ export class TableRenderer implements RenderPort {
     scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
     scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (this.chipHit?.(p.x, p.y)) return; // a chip gesture: neither seat the cut nor skip a beat
-      if (this.promptSeat) this.promptSeat();
-      else this.runner.skip();
+      if (this.cutPromptLive) return; // the prompt owns this press — the release seats it (WCAG 2.5.2)
+      this.runner.skip();
     });
     let commandAt = Number.NEGATIVE_INFINITY; // any command press blacks out skips for the grace — the first beat must show (ruled 2026-10-30)
     // capture phase: judge command-ness before the controls' listener fires the command and flips the bar to busy
@@ -618,6 +619,8 @@ export class TableRenderer implements RenderPort {
   setBankroll(units: number): void {
     this.bankroll = units;
     this.bankrollText?.setText(`Bankroll ${formatMoney(units)}`);
+    // the registry's entry refreshes with the paint — the SR layer never goes stale (S3, 4.1.2)
+    registerObject("bankroll", "text", `Bankroll ${formatMoney(units)} units.`);
   }
 
   /** The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent). */
@@ -680,7 +683,7 @@ export class TableRenderer implements RenderPort {
         return this.finishCut(cards);
       }
       this.announce?.(
-        "Cut the deck. Arrow keys or the pointer place the red card; click or Enter sets the cut. D deals with a standard cut.",
+        "Cut the deck. Arrow keys or the pointer place the red card; tap, click, or Enter sets the cut. D deals with a standard cut.",
         { important: true },
       );
       caption("Cut the cards.");
@@ -700,7 +703,7 @@ export class TableRenderer implements RenderPort {
       this.cutDebugText?.destroy();
       this.cutDebugText = undefined;
       this.ceremonyOrder = undefined;
-      this.promptSeat = undefined;
+      this.cutPromptLive = false;
       this.cutOut = false;
       this.dealt = 0;
       this.cutFloor?.destroy(); // the safety net: no exit path leaves the floor card behind (spec E15)
@@ -1140,7 +1143,7 @@ export class TableRenderer implements RenderPort {
     return { sprites, x: g.x, y: g.y, w: g.w, h: g.h, step: g.step, n: rows };
   }
 
-  /** The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it. */
+  /** The prompt: carry the red card (bottom-center on the pointer); the release — tap, click, or Enter — sinks it (WCAG 2.5.2: nothing resolves on the down). */
   private cutPrompt(deck: CenterDeck, cards: number): Promise<number> {
     const lo = Math.ceil(cards * 0.1);
     const hi = Math.floor(cards * 0.9);
@@ -1152,10 +1155,17 @@ export class TableRenderer implements RenderPort {
       const finish = (v: number): void => {
         if (done) return;
         done = true;
-        this.promptSeat = undefined;
+        this.cutPromptLive = false;
         window.removeEventListener("keydown", onKey);
         this.scene.input.off("pointermove", onMove);
+        this.scene.input.off("pointerup", onUp);
+        this.scene.input.off("pointerupoutside", onUp);
         resolve(v);
+      };
+      /** The pointer's own row — the released row is the cut row, so a stationary tap seats exactly where it landed (T1). */
+      const atFromPointer = (p: Phaser.Input.Pointer): number => {
+        const k = Math.min(deck.n - 1, Math.max(0, Math.round(deck.n - 1 - (p.y - deck.y) / deck.step)));
+        return Math.min(hi, Math.max(lo, (k + 1) * this.ceremonyGroup));
       };
       const onKey = (e: KeyboardEvent): void => {
         if (feltKeysMuted(e)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
@@ -1174,15 +1184,20 @@ export class TableRenderer implements RenderPort {
       };
       const onMove = (p: Phaser.Input.Pointer): void => {
         if (this.cutSkipAll) return;
-        // the pointer lives in stripe space: the clicked row is the one whose top edge is under it (spec E15)
-        const k = Math.min(deck.n - 1, Math.max(0, Math.round(deck.n - 1 - (p.y - deck.y) / deck.step)));
-        at = Math.min(hi, Math.max(lo, (k + 1) * this.ceremonyGroup)); // the cut sinks into row k's top edge — in front of everything below it
+        // the pointer lives in stripe space: the pointed row is the one whose top edge is under it (spec E15)
+        at = atFromPointer(p);
         floater.setPosition(p.x, p.y - deck.h / 2 - deck.h * CARD.hoverFrac); // the card hovers above the pointer; the slot still reads the pointer's stripe
         this.cutDebug(deck, at);
       };
-      this.promptSeat = () => finish(at);
+      const onUp = (p: Phaser.Input.Pointer): void => {
+        if (this.cutSkipAll) return finish(Math.round(cards / 2));
+        finish(atFromPointer(p));
+      };
+      this.cutPromptLive = true;
       window.addEventListener("keydown", onKey);
       this.scene.input.on("pointermove", onMove);
+      this.scene.input.on("pointerup", onUp);
+      this.scene.input.on("pointerupoutside", onUp); // a drag released off the felt seats at the edge row, never strands the prompt
     });
   }
 

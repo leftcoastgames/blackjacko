@@ -6,10 +6,11 @@
 import type { TableLayout } from "../../layout/table.ts";
 import type { Command, CommandKind } from "./bus.ts";
 import type { CommandBus } from "./bus.ts";
-import { registerObject, feltKeysMuted } from "../domshell.ts";
+import { registerObject, feltKeysMuted, singleKeysEnabled, announce, appRoot } from "../domshell.ts";
+import { insuranceRefusalPhrase } from "../announcements.ts";
 
-/** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), or cut (the end-of-shoe flow). */
-export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut";
+/** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), cut (the end-of-shoe flow), or bust (the bank is under the minimum — the retry door). */
+export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut" | "bust";
 
 /** Legality flags the round driver passes alongside the play mode. */
 export interface ControlLegality {
@@ -52,6 +53,7 @@ export const CONTROL_SPECS: Spec[] = [
       play: { label: "Double", key: "D", kind: "double" },
       cut: { label: "Standard Cut", key: "D", kind: "deal" },
       rescue: { label: "Redouble", key: "D", kind: "redouble" },
+      bust: { label: "New Buy-In", key: "D", kind: "retry" },
     },
   },
   {
@@ -98,6 +100,8 @@ export interface ResolvedButton {
   take?: boolean;
   /** the screen-reader phrase when it carries more than the label (the insurance pair's context) */
   sr?: string;
+  /** why a disabled press was refused — spoken so no press is ever a silent no-op (S7, 3.3.1) */
+  refusal?: string;
   enabled: boolean;
 }
 
@@ -143,6 +147,11 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
             : "Yes — take insurance"
           : "No"
         : undefined;
+    // the unaffordable hedge: its refusal speaks, so the Y press is never a silent no-op (S7)
+    const refusal =
+      binding?.kind === "insurance" && binding.take === true && legal.afford === false
+        ? insuranceRefusalPhrase()
+        : undefined;
     return {
       id: spec.id,
       label: binding?.label ?? spec.base.label,
@@ -150,6 +159,7 @@ export function resolveButtons(mode: ControlMode, legal: ControlLegality = {}): 
       kind: binding?.kind ?? "hit",
       take: binding?.take,
       sr,
+      refusal,
       enabled,
     };
   });
@@ -172,13 +182,13 @@ export interface ControlsHandle {
 /** Mount the control bar: the Book alone left, the five actions right, keyboard map, SR registration. */
 export function mountControls(bus: CommandBus): ControlsHandle {
   const bar = document.createElement("div");
-  bar.id = "bj-controls";
+  bar.id = "numero-controls";
   const group = document.createElement("div");
-  group.id = "bj-actions";
+  group.id = "numero-actions";
   bar.append(group);
   // the insurance/even-money question: standing furniture above its Yes/No pair (ruled 2c.7)
   const prompt = document.createElement("div");
-  prompt.className = "bj-prompt";
+  prompt.className = "numero-prompt";
   prompt.setAttribute("aria-hidden", "true");
   prompt.style.visibility = "hidden";
   bar.appendChild(prompt);
@@ -196,7 +206,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   const hidePrompt = (): void => {
     prompt.style.visibility = "hidden";
   };
-  document.body.appendChild(bar);
+  appRoot().appendChild(bar);
 
   const buttons = new Map<string, HTMLButtonElement>();
   let mode: ControlMode = "idle";
@@ -225,10 +235,19 @@ export function mountControls(bus: CommandBus): ControlsHandle {
     }
   }
 
+  /** The roving focus (K1): a mode flip that disables the focused button moves focus to the first live one — the Book as the fallback — so the keyboard never loses its place. */
+  function roveFocus(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !bar.contains(active)) return; // focus was never on the bar — leave it be
+    if (active instanceof HTMLButtonElement && !active.disabled) return;
+    const first = [...group.querySelectorAll<HTMLButtonElement>("button")].find((b) => !b.disabled);
+    (first ?? book).focus();
+  }
+
   for (const [i, spec] of CONTROL_SPECS.entries()) {
     const b = document.createElement("button");
-    b.className = "bj-btn";
-    b.id = `bj-btn-${spec.id}`;
+    b.className = "numero-btn";
+    b.id = `numero-btn-${spec.id}`;
     b.type = "button";
     b.disabled = true;
     const kbd = document.createElement("kbd");
@@ -246,8 +265,8 @@ export function mountControls(bus: CommandBus): ControlsHandle {
 
   // the Book: always enabled, alone on the panel's outer side (spec E14)
   const book = document.createElement("button");
-  book.className = "bj-btn";
-  book.id = `bj-btn-${BOOK.id}`;
+  book.className = "numero-btn";
+  book.id = `numero-btn-${BOOK.id}`;
   book.type = "button";
   const bookKbd = document.createElement("kbd");
   const bookSpan = document.createElement("span");
@@ -264,10 +283,11 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   registerObject("control book", "button", "Book — open the strategy card (key B). It arrives in pt6.");
 
   const onKey = (e: KeyboardEvent): void => {
-    if (feltKeysMuted(e)) return; // the menu mutes the felt's keys (ruled 2026-10-30)
+    if (feltKeysMuted(e)) return; // a dialog is open, or the key landed in a form — the felt's shortcuts stand down (2.1.4 scoping)
     if (e.repeat) return;
     const target = e.target as HTMLElement | null;
-    if (target?.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+    if (target?.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return; // button activation is never a shortcut
+    if (!singleKeysEnabled()) return; // the 2.1.4 turn-off: bare-letter shortcuts are off; buttons carry everything
     if (e.key.toLowerCase() === BOOK.key.toLowerCase()) {
       e.preventDefault();
       bus.emit({ kind: BOOK.kind });
@@ -279,8 +299,13 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       bus.emit({ kind: "bet", slot: Number(e.key) });
       return;
     }
-    const r = resolveButtons(mode, legal).find((x) => x.enabled && x.key.toLowerCase() === e.key.toLowerCase());
-    if (!r) return;
+    const all = resolveButtons(mode, legal).find((x) => x.key.toLowerCase() === e.key.toLowerCase());
+    const r = all?.enabled ? all : undefined;
+    if (!r) {
+      // a bound key whose button is disabled: the press is refused out loud, never a silent no-op (S7, 3.3.1)
+      if (all) announce(all.refusal ?? `${all.label} is not available right now.`, { important: true });
+      return;
+    }
     e.preventDefault();
     emit(r);
   };
@@ -292,6 +317,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       mode = m;
       legal = l;
       render();
+      roveFocus(); // the focused button may have just died — the keyboard keeps its place (K1)
       if (m === "insurance") showPrompt(insurancePromptLines(l.evenMoney === true).join("\n"));
       else hidePrompt();
     },
@@ -300,8 +326,9 @@ export function mountControls(bus: CommandBus): ControlsHandle {
     },
     handles(key: string): boolean {
       const k = key.toLowerCase();
-      if (k === BOOK.key.toLowerCase()) return true; // the Book never sleeps
       if (k === "enter" || k === " ") return true; // button activation is a command
+      if (!singleKeysEnabled()) return false; // shortcuts off: only buttons command
+      if (k === BOOK.key.toLowerCase()) return true; // the Book never sleeps
       if ((mode === "idle" || mode === "cut") && /^[1-6]$/.test(k)) return true; // the saved bet slots
       return resolveButtons(mode, legal).some((b) => b.enabled && b.key.toLowerCase() === k);
     },
@@ -318,10 +345,10 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       prompt.style.fontSize = `${l.metrics.textSize}px`;
       if (mode === "insurance") showPrompt(insurancePromptLines(legal?.evenMoney === true).join("\n"));
       // the one-size law (spec E14): the buttons ARE the cards — one solver value
-      bar.style.setProperty("--bjz-btn-w", `${l.metrics.cardW}px`);
-      bar.style.setProperty("--bjz-btn-h", `${l.metrics.cardH}px`);
-      bar.style.setProperty("--bjz-btn-font", `${Math.max(9, l.metrics.cardH * 0.14)}px`);
-      bar.style.setProperty("--bjz-btn-gap", `${l.metrics.buttonGap}px`);
+      bar.style.setProperty("--numero-btn-w", `${l.metrics.cardW}px`);
+      bar.style.setProperty("--numero-btn-h", `${l.metrics.cardH}px`);
+      bar.style.setProperty("--numero-btn-font", `${Math.max(9, l.metrics.cardH * 0.14)}px`);
+      bar.style.setProperty("--numero-btn-gap", `${l.metrics.buttonGap}px`);
     },
     destroy() {
       window.removeEventListener("keydown", onKey);

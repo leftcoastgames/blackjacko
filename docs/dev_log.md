@@ -2385,3 +2385,29 @@ jsdom-riding test files.
 **Landing 1 is uncommitted** — the diff waits for the operator's explicit
 go. Playwright's browser download (`npx playwright install chromium`) stays
 unran until the e2e landing, on approval.
+
+### Addendum 79 — 2026-11-02: landing 2 — the spoken pair phrase gets its number
+
+**The landing.** `src/core/resolver.ts` ports the payload's four hunks
+byte-for-byte (`diff`-verified empty): `Line.splitValue` — the pair's card
+value stamped at split — `newLine` initializes it 0, `splitLine` stamps
+both lines, and the view's `splitOf` reads the stamp (`splitValue ||
+(splitAces ? 11 : 0)`). Presentation data only; the card stream is
+untouched. Plus one main-side hardening the payload does not ship:
+`promptPhrase` now guards `splitOf > 0` — an unstamped view falls back to
+the total, and the announcer can never say "a pair of undefineds", which
+the old `splitOf = splitAces ? 11 : 0` produced for **every non-ace split**
+(a live spoken bug this landing fixes). Port obligation recorded: landing
+3's announcements port carries the guard.
+
+**Tests.** Two, ahead of the payload (which ships none for this):
+`resolver.test.ts` captures the views through an 8-8 split and asserts both
+fresh lines carry `splitOf === 8`; `a11y.test.ts` pins the phrase —
+"a pair of eights", "a pair of aces", and never "undefined". Suite at 24
+files / 362 tests.
+
+**Gates.** Core purity holds (`grep -rni phaser src/core/ src/sim/` silent);
+`npm run check` green; the sim battery PASS — anchors vs Wizard of Odds,
+fresh-shoe variants, the rule sweep — the stream untouched, as designed.
+Landing 2 sits uncommitted for the operator's review; commit + push on the
+explicit go.

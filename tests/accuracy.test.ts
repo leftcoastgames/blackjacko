@@ -2,6 +2,7 @@
  * The accuracy tally's law: decisions fold into all three scopes, the shoe
  * reset freezes "last" and cleans "this shoe", and the session never resets.
  */
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { AccuracyTally } from "../src/ui/book/accuracy.ts";
 

@@ -262,6 +262,26 @@ describe('splits & doubles', () => {
     expect(shoe.dealtCount()).toBe(9);
   });
 
+  it('a split stamps both lines with the pair value — splitOf feeds the spoken pair phrase (ruled 2026-11-02)', async () => {
+    const views: PlayerView[] = [];
+    const s = strat((v) => {
+      views.push(v);
+      if (isPair(v) && v.canSplit) return 'P';
+      return 'D';
+    });
+    const deal = [
+      c(EIGHT, SPADES), c(SIX, DIAMONDS), c(EIGHT, HEARTS), c(NINE, CLUBS),
+      c(FIVE, DIAMONDS), c(TEN, SPADES), // parent: 8+5=13, double -> 23 bust (-2)
+      c(SIX, CLUBS), c(SEVEN, DIAMONDS), // child: 8+6=14, double -> 21 (+2)
+      c(TEN, HEARTS), // dealer 6+9=15 -> draw -> bust
+    ];
+    const { result } = await run(BJ(), deal, s);
+    expect(result.hands).toBe(2);
+    const fresh = views.filter((v) => v.fromSplit && v.cardCount === 2);
+    expect(fresh.length).toBe(2); // parent and child, each freshly split
+    for (const v of fresh) expect(v.splitOf).toBe(8); // the pair's value, never 0 — "a pair of eights", not "undefineds"
+  });
+
   it('split aces take one card each (no hit)', async () => {
     const s = strat((v) => {
       if (isPair(v) && v.canSplit) return 'P';

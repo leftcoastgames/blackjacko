@@ -4,7 +4,9 @@
  * visual event can ever ship unvoiced, and none can leak what it must not.
  */
 import { describe, it, expect } from "vitest";
-import { phraseFor } from "../src/ui/announcements.ts";
+import { phraseFor, promptPhrase } from "../src/ui/announcements.ts";
+import { blackjackRuleset } from "../src/core/rules.ts";
+import type { PlayerView } from "../src/core/strategy/view.ts";
 import type { RoundEvent } from "../src/core/resolver.ts";
 
 const EVENTS: RoundEvent[] = [
@@ -43,5 +45,18 @@ describe("announcement map (spec E8)", () => {
   it("speaks the settled outcome with its net", () => {
     expect(phraseFor({ kind: "line-settled", line: 0, net: 1.5, outcome: "blackjack" })).toMatch(/blackjack, plus 1\.5 units/);
     expect(phraseFor({ kind: "line-settled", line: 1, net: -2, outcome: "bust" })).toMatch(/bust, minus 2 units/);
+  });
+
+  it("the split prompt names the pair's rank — the pair value rides the view (ruled 2026-11-02)", () => {
+    const base = {
+      ruleset: blackjackRuleset(),
+      cards: [], total: 16, soft: false, cardCount: 2, doubled: false, doubles: 0,
+      upcard: 0, up: 11,
+      canDouble: false, canRedouble: false, canSplit: false, canSurrender: false, canRescue: false,
+      tc: 0, rawTc: 0, runningCount: 0, decksRemaining: 6,
+    };
+    expect(promptPhrase({ ...base, fromSplit: true, splitOf: 8 } as PlayerView)).toMatch(/a pair of eights/);
+    expect(promptPhrase({ ...base, fromSplit: true, splitOf: 11 } as PlayerView)).toMatch(/a pair of aces/);
+    expect(promptPhrase({ ...base, fromSplit: true, splitOf: 0 } as PlayerView)).not.toMatch(/undefined/);
   });
 });

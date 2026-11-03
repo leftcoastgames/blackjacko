@@ -109,7 +109,7 @@ LS/rescue, resplitMax, aces per ruleset) → dealer turn → settle; the hole co
 - `wagerOf(line: Line)` — The line's live wager: the stake doubled once per double/redouble.
 - `playRound(env: RoundEnv)` — Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point.
 - `canSplit(line: Line, lines: Line[], rules: Ruleset)` — Split legality: pair, not doubled, under resplitMax, aces honor rsa on a resplit.
-- `splitLine(line: Line, lines: Line[], betUnits: number)` — Pop the pair's second card into a child line; both lines carry fromSplit/splitAces.
+- `splitLine(line: Line, lines: Line[], betUnits: number)` — Pop the pair's second card into a child line; both lines carry fromSplit/splitAces and the pair's value.
 - `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11'; restricted ranges are hard totals only).
 - `canRedouble(line: Line, rules: Ruleset)` — Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap.
 - `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.

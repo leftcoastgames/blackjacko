@@ -130,8 +130,9 @@ export function countPhrase(rc: number, tc: number): string {
 
 /** The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes. */
 export function promptPhrase(v: PlayerView): string {
+  // the pair value is stamped at split (resolver law) — an unstamped view falls back to the total, never "undefineds"
   const hand =
-    v.fromSplit && v.cardCount === 2
+    v.fromSplit && v.cardCount === 2 && v.splitOf > 0
       ? `a pair of ${RANK_WORDS[v.splitOf === 11 ? 0 : v.splitOf - 1]}s`
       : v.soft
         ? `soft ${v.total}`

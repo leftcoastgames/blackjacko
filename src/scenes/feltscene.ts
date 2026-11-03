@@ -21,6 +21,7 @@ import type { RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
+import { mountHelp } from "../ui/help.ts";
 import { TableRenderer } from "../ui/round/render.ts";
 import { ChipBoard } from "../ui/chips/board.ts";
 import { chipPort } from "../ui/chips/wire.ts";
@@ -279,6 +280,7 @@ export class FeltScene extends Phaser.Scene {
       driver.stageTableForBoot();
       void driver.runOpening();
       this.book = mountBook(ruleset);
+      mountHelp(); // the shortcuts card: the ? key and the corner button
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)

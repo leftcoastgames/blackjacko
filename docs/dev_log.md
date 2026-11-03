@@ -2234,3 +2234,52 @@ homepage cell — noted, not done unless ruled in.
 at 0.1.0": bj21.dunaway.io, personal infra, knkn shape.** Not the 0.1.0 gate
 itself — P6's battery list, the mid-flight-switch replay law, and the tag
 remain open. Nothing committed.
+
+### Addendum 75 — 2026-11-02: the 0.1.0 tag, the sandbox retired, the merge pattern ruled
+
+**0.1.0 closes.** `v0.1.0` lands on `acb1ec2` (the web export) — the ritual's
+last open piece (Addendum 73's "the tag remains open"). The repo version
+field follows the ladder (ROADMAP §2): `package.json` 0.0.1 → 0.1.0.
+
+**The sandbox retired.** `experimental/blackjacko` — the `effects-testing`
+clone (2 unpushed commits: the juice harness, the chip system) — deleted
+after the port inventory proved full absorption: 13 of 13 feature areas in
+main; the 6-effect/5-recipe cut list stands as Addendum 46's record; the
+auto-re-bet → saved-slots and payout-parking divergences were the
+operator's own rulings. Nothing upstream depended on the branch.
+
+**The merge pattern (operator, ruled 2026-11-02).** The old roadmap demotes
+to a retained guide. Future work is automated outside the repo and merges
+one update at a time, each major feature merge earning a version. The
+ladder: **0.2.0** the a11y overhaul (`numero-0.2.0-a11y`) → **0.3.0** the
+soundscape and studio (`blackjack-soundscape` + `numero-0.2.0-studio` — the
+studio exists to facilitate content creation to promote the game; it ships
+with the soundscape so the visual and audio polish is complete for the web
+demo and the marketing) → **0.4.0** the side bet roster and the levels
+finalization (`numero-sp21-sidebets`) → **0.5.0** the meta patch → polish
+to **1.0.0, targeted end of 2026** — a real date, ruling the old "dates:
+none" law. `instructions.md` gains §1a; ROADMAP's banner demotes; the old
+current_plan's preserved-roadmap copy retires — the ladder lives in
+ROADMAP.md itself now (the prior plan backed up out of the repo).
+
+**Erratum E20 — the heat overhaul (the operator's design, ruled 2026-11-02).**
+The S8 backoff design is superseded: backoff dropped entirely — no
+barring-from-property, no BAR-as-lives, no property-select fail state, no
+COUNTERMEASURE track as separate architecture. Every heat-meter max-out now
+**stacks a heat effect** onto the player — an escalating series that can
+**softlock a level from being possible** if unmitigated. The promo chips
+are the mitigation lever — the meta's help half answers the heat half.
+0.5.0 is the complete-game gate; everything after is polish. Retained
+unless re-ruled: the watched-only accrual table, the heat chips
+(Camouflage/Boring Bob/Team Player), the diegetic presentation. The
+heat-effect roster and the mitigation mechanics are design-pending — they
+land with the 0.5.0 merge, ruled then.
+
+**Staged.** Four payloads extracted under `experimental/`, one folder each
+(archives stay put): `numero-0.2.0-a11y/` (8.9 MB), `blackjack-soundscape/`
+(229 MB), `numero-0.2.0-studio/` (9.1 MB), `numero-sp21-sidebets/` (1.4 MB,
+its MERGE_NOTES.md to read first).
+
+**Gate:** `npm run check` green — 24 test files, 358 tests, 68 modules
+mapped, a11y lint holds (43 files). Paperwork only; no `src/` changes; the
+audit's clean pass re-wrote PROJECT_MAP. Nothing committed, nothing pushed.

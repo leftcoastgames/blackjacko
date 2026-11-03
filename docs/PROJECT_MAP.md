@@ -142,11 +142,11 @@ Dealing does NOT update the count — exposure events do; the caller (HandResolv
 owns when cards become "seen" (the hole card stays uncounted until revealed).
 
 - **class Shoe** — The dealt shoe: Fisher-Yates queue, cut card, count engine, CSM recycle; testing helpers included.
-  - `shuffle()` — Fisher-Yates over the full shoe; resets count to fresh-shoe state.
+  - `shuffle()` — Fisher-Yates over the full shoe; resets count to fresh-shoe state, then re-sees any forced removals — a forced opening survives its own shuffle.
   - `cut(at: number)` — The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%.
-  - `forceTc(tc: number)` — Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30).
+  - `forceTc(tc: number)` — Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen and remembered — the removals survive every shuffle and rebuild (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30).
   - `deal()` — Pop the next card (reshuffles first if a deep-split round exhausts the shoe — ~1e-8/round).
-  - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set.
+  - `reconstruct(live: readonly number[], seen: readonly number[], at: number)` — Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards and the forced removals (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set, forced removals included.
   - `dealSpecific(card: number)` — Deal a specific card (testing): swaps the wanted card to the front.
   - `dealRank(rankIdx: number)` — Deal the next card of a given rank (testing only).
   - `dealTenValue()` — Deal the next ten-value card (testing only).

@@ -700,7 +700,11 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   stc.step = "1";
   stc.value = String(draft.startTc);
   stc.setAttribute("aria-label", "Starting true count — the next shuffle removes cards to force it");
-  stc.addEventListener("change", () => { draft.startTc = Math.min(24, Math.max(-24, Number(stc.value) || draft.startTc)); stage(); });
+  stc.addEventListener("change", () => {
+    const n = Number(stc.value); // zero is a valid draft — only an empty or non-finite field keeps the standing value (the falsy-zero bug, ruled 2026-11-02)
+    if (stc.value.trim() !== "" && Number.isFinite(n)) draft.startTc = Math.min(24, Math.max(-24, Math.trunc(n)));
+    stage();
+  });
   row("Starting true count (next shuffle)", stc, "bjfx-starttc");
 
   const burn = document.createElement("input");

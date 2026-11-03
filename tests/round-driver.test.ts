@@ -376,6 +376,7 @@ describe("the end-of-shoe flow (spec E15)", () => {
     expect(t.shoe.cuts).toEqual([6]); // 6 of 12 — the clamp keeps it
     expect(t.shoe.cutIndex).toBe(6); // the pen is the house's — the player's rotation never moves it (E15)
     expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // the round played, once, after the flow
+    expect(t.port.log.lastIndexOf("counts")).toBeGreaterThan(t.port.log.indexOf("cutflow 12")); // the starting RC/TC paints at the ceremony's close, while the bet is set (ruled 2026-11-02)
   });
 
   it("the shoe's end flows straight into the ritual — then the felt opens for bets (ruled 2026-10-28)", async () => {

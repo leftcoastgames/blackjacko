@@ -209,6 +209,33 @@ describe("Shoe.forceTc — the forced opening true count (ruled 2026-10-30)", ()
     expect(shoe.count.trueCount()).toBeGreaterThanOrEqual(24);
     expect(shoe.cards.length).toBeGreaterThan(0);
   });
+
+  it("the forced opening survives its own shuffle — removals stay seen, the multiset holds", () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 6 }), mulberry32(3));
+    shoe.forceTc(10);
+    const rc = shoe.count.runningCount();
+    const seen = shoe.count.cardsSeen();
+    const queueBefore = [...shoe.cards].sort((a, b) => a - b);
+    shoe.shuffle();
+    expect(shoe.count.runningCount()).toBe(rc);
+    expect(shoe.count.cardsSeen()).toBe(seen);
+    expect(shoe.count.trueCount()).toBeGreaterThanOrEqual(10);
+    expect([...shoe.cards].sort((a, b) => a - b)).toEqual(queueBefore); // the same multiset, a new order
+  });
+
+  it("reconstruct keeps forced removals out of the rebuilt queue and keeps them counted", () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 6 }), mulberry32(3));
+    shoe.forceTc(10);
+    const removals = 312 - shoe.total;
+    const rcForced = shoe.count.runningCount();
+    const c1 = shoe.deal();
+    const c2 = shoe.deal();
+    shoe.reconstruct([c1, c2], [c1, c2], Math.floor((312 - removals) / 2));
+    const tags = tagTable('hilo');
+    expect(shoe.count.runningCount()).toBe(rcForced + tags[cardRankIdx(c1)] + tags[cardRankIdx(c2)]);
+    expect(shoe.count.cardsSeen()).toBe(removals + 2);
+    expect(shoe.cards.length).toBe(312 - removals - 2); // the forced removals never re-enter play
+  });
 });
 
 describe("the player's cut (spec E15)", () => {

@@ -21,6 +21,8 @@ export class Shoe {
   cutIndex: number;
   /** cards removed from play by known-removal (Hot Hand / Cold Deck, later stages) */
   private deadCards = 0;
+  /** the cards forceTc removed from play — known removals that survive every shuffle and rebuild */
+  private forcedRemovals: number[] = [];
   readonly discards: number[] = [];
 
   constructor(ruleset: Ruleset, rng: RngFn) {
@@ -36,7 +38,7 @@ export class Shoe {
     this.shuffle();
   }
 
-  /** Fisher-Yates over the full shoe; resets count to fresh-shoe state. */
+  /** Fisher-Yates over the full shoe; resets count to fresh-shoe state, then re-sees any forced removals — a forced opening survives its own shuffle. */
   shuffle(): void {
     const a = this.cards;
     for (let i = a.length - 1; i > 0; i--) {
@@ -49,6 +51,7 @@ export class Shoe {
     this.deadCards = 0;
     this.discards.length = 0;
     this.count.reset();
+    if (this.forcedRemovals.length > 0) this.count.expose(...this.forcedRemovals);
   }
 
   /** The player's cut (spec E15): cards in front of `at` move to the back, in order — the card at `at` deals first. Pen (cutIndex) is the house's: unchanged. Fresh shoe only; clamped to 10-90%. */
@@ -61,7 +64,7 @@ export class Shoe {
     this.cards.push(...front);
   }
 
-  /** Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30). */
+  /** Force the shoe's opening floored TC: removes tagged cards from the shuffled queue, counted as seen and remembered — the removals survive every shuffle and rebuild (S12). Deterministic — the queue order is the rng. Monkey aces carry −2 (ruled 2026-10-30). */
   forceTc(tc: number): void {
     if (tc === 0 || this.pos !== 0) return;
     const system = this.ruleset.countSystem === 'monkey' ? 'monkey' : 'hilo';
@@ -76,6 +79,7 @@ export class Shoe {
       this.total -= 1;
       this.cutIndex = Math.floor(this.cards.length * this.ruleset.pen);
       this.count.knownRemoval(removed);
+      this.forcedRemovals.push(removed);
     }
   }
 
@@ -94,11 +98,12 @@ export class Shoe {
 
   exhaustionEvents = 0;
 
-  /** Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set. */
+  /** Vegas mid-hand exhaustion: rebuild the queue from the full deck minus the live cards and the forced removals (discards return, table cards stay out), seeded shuffle, then the player's cut rotation; the count re-derives to exactly the seen set, forced removals included. */
   reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
     this.exhaustionEvents++;
     const liveCount = new Map<number, number>();
     for (const c of live) liveCount.set(c, (liveCount.get(c) ?? 0) + 1);
+    for (const c of this.forcedRemovals) liveCount.set(c, (liveCount.get(c) ?? 0) + 1);
     const rebuilt: number[] = [];
     for (const c of buildDeck(this.ruleset.decks, this.ruleset.spanish)) {
       const n = liveCount.get(c) ?? 0;
@@ -110,6 +115,7 @@ export class Shoe {
     this.deadCards = 0;
     this.discards.length = 0;
     this.count.reset();
+    if (this.forcedRemovals.length > 0) this.count.expose(...this.forcedRemovals);
     if (seen.length > 0) this.count.expose(...seen);
     this.cut(at); // the player's rotation — clamped to 10–90% per E15
   }

@@ -416,6 +416,7 @@ describe("the round driver (spec E14)", () => {
       "counts",
       "card dealer hole L0",
       "counts",
+      "decision S", // the port hears the player's answer — the felt's base port stays quiet, the FX tap owns the voice
       "reveal 32",
       "counts",
       "card dealer hit L0",

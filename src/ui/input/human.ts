@@ -8,7 +8,7 @@ import { isNatural } from "../../core/hand.ts";
 import { caption, announce } from "../domshell.ts";
 import type { CommandBus } from "./bus.ts";
 import { insurancePrompt, type ControlsHandle } from "./controls.ts";
-import { promptPhrase } from "../announcements.ts";
+import { promptPhrase, insuranceRefusalPhrase } from "../announcements.ts";
 
 const PLAY_ACTIONS: Partial<Record<string, Action>> = {
   hit: "H",
@@ -80,6 +80,8 @@ export class HumanStrategy implements Strategy {
     const evenMoney = isNatural(view.playerCards);
     this.insuranceView = view;
     this.controls.setMode("insurance", { evenMoney, afford: this.funds?.insurance() ?? true });
+    // the question itself must reach the SR player — captions alone are aria-hidden (S2, 4.1.3)
+    announce(insurancePrompt(evenMoney), { important: true });
     caption(insurancePrompt(evenMoney));
     return new Promise((resolve) => {
       this.resolveInsurance = resolve;
@@ -135,9 +137,15 @@ export class HumanStrategy implements Strategy {
   /** Route one bus command to a pending insurance or play promise — the referee checks each choice. */
   private onCommand(c: { kind: string; take?: boolean }): void {
     if (this.resolveInsurance && c.kind === "insurance") {
+      const view = this.insuranceView;
+      if (c.take === true && !(this.funds?.insurance() ?? true)) {
+        // an unaffordable hedge is refused out loud, never a silent no-op (S7)
+        if (view) caption(insuranceRefusalPhrase());
+        announce(insuranceRefusalPhrase());
+        return;
+      }
       const resolve = this.resolveInsurance;
       this.resolveInsurance = undefined;
-      const view = this.insuranceView;
       this.insuranceView = undefined; // the prompt closed — refreshMode sleeps until the next one
       if (view) this.adjudicate?.insurance(view, c.take ?? false);
       resolve(c.take ?? false);

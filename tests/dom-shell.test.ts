@@ -14,11 +14,15 @@ import {
   recentAnnouncements,
   registerObject,
   setSingleKeysEnabled,
+  singleKeysEnabled,
   feltKeysMuted,
   anyModalOpen,
 } from "../src/ui/domshell.ts";
 import { mountBook } from "../src/ui/book/book.ts";
 import { blackjackRuleset } from "../src/core/rules.ts";
+import { CommandBus } from "../src/ui/input/bus.ts";
+import { mountControls, resolveButtons, type ControlsHandle } from "../src/ui/input/controls.ts";
+import { HumanStrategy, type FundsGate } from "../src/ui/input/human.ts";
 
 /** The shell's static HTML, exactly as index.html ships it. */
 function mountShellHtml(): void {
@@ -40,15 +44,25 @@ function spoken(): string {
   return document.getElementById("sr-announcer")?.textContent ?? "";
 }
 
+let bus: CommandBus;
+let controls: ControlsHandle;
+let seen: { kind: string; take?: boolean; slot?: number }[];
+
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   mountShellHtml();
   mountDomShell();
   setSingleKeysEnabled(true);
+  bus = new CommandBus();
+  seen = [];
+  bus.on((c) => seen.push(c as { kind: string; take?: boolean; slot?: number }));
+  controls = mountControls(bus);
+  controls.setMode("idle");
 });
 
 afterEach(() => {
+  controls.destroy();
   vi.useRealTimers();
 });
 
@@ -168,5 +182,104 @@ describe("the Book under the modal law (S4)", () => {
     press("h"); // the card closed — the felt hears it again
     expect(seen).toEqual(["h"]);
     book.destroy();
+  });
+});
+
+describe("the roving focus (K1)", () => {
+  it("a mode flip that kills the focused button moves focus to the Book — and never yanks a live one", () => {
+    const deal = document.getElementById("numero-btn-deal-double") as HTMLButtonElement;
+    deal.focus();
+    controls.setMode("busy"); // every action dies
+    expect(document.activeElement?.id).toBe("numero-btn-book"); // the Book is the fallback
+    controls.setMode("play", { double: true, split: true, surrender: true });
+    expect(document.activeElement?.id).toBe("numero-btn-book"); // the Book still lives — focus is never stolen
+    // but a dead focused action does move: idle kills Hit, and Deal (first live) takes the focus
+    (document.getElementById("numero-btn-hit-take") as HTMLButtonElement).focus();
+    controls.setMode("idle");
+    expect(document.activeElement?.id).toBe("numero-btn-deal-double");
+  });
+
+  it("focus outside the bar is never stolen", () => {
+    const outside = document.createElement("button");
+    outside.id = "outside";
+    document.body.appendChild(outside);
+    outside.focus();
+    controls.setMode("busy");
+    expect(document.activeElement?.id).toBe("outside");
+  });
+});
+
+describe("the single-key turn-off (2.1.4)", () => {
+  it("off: bare letters do nothing, buttons keep commanding", () => {
+    setSingleKeysEnabled(false);
+    press("d");
+    press("b");
+    expect(seen).toEqual([]);
+    // the button still works — the law's other half
+    (document.getElementById("numero-btn-deal-double") as HTMLButtonElement).click();
+    expect(seen.map((c) => c.kind)).toEqual(["deal"]);
+    setSingleKeysEnabled(true);
+  });
+
+  it("off persists, and the bar's handles() follows", () => {
+    setSingleKeysEnabled(false);
+    expect(singleKeysEnabled()).toBe(false);
+    expect(controls.handles("d")).toBe(false);
+    expect(controls.handles("Enter")).toBe(true); // button activation is always a command
+    setSingleKeysEnabled(true);
+    expect(controls.handles("d")).toBe(true);
+  });
+});
+
+describe("the refused press (S7, 3.3.1)", () => {
+  it("an unaffordable insurance Y speaks its refusal and never resolves the prompt", async () => {
+    const funds: FundsGate = { double: () => true, split: () => true, insurance: () => false };
+    const human = new HumanStrategy(bus, controls, funds);
+    const answer = human.insurance({
+      ruleset: blackjackRuleset({ decks: 1 }),
+      upcard: 11,
+      betUnits: 1,
+      tc: 3,
+      rawTc: 3,
+      playerCards: [8, 6],
+    });
+    // the question itself is spoken (S2) — captions alone are aria-hidden
+    expect(spoken()).toMatch(/would you like to buy insurance\?/i);
+    // the Yes button sits out (the afford law)
+    expect(resolveButtons("insurance", { afford: false }).find((b) => b.id === "hit-take")?.enabled).toBe(false);
+    // the Y press: refused out loud, the prompt stands
+    press("y");
+    expect(spoken()).toMatch(/can't cover the hedge/i);
+    vi.advanceTimersByTime(10);
+    // No resolves it
+    press("n");
+    await expect(answer).resolves.toBe(false);
+    human.dispose();
+  });
+
+  it("a play prompt speaks the hand, and a disabled key press is never silent", () => {
+    const human = new HumanStrategy(bus, controls, { double: () => true, split: () => true, insurance: () => true });
+    void human.play({
+      total: 16,
+      soft: false,
+      cardCount: 2,
+      cards: [10, 6],
+      up: 10,
+      canDouble: true,
+      canSplit: false,
+      canSurrender: true,
+      canRescue: false,
+      canRedouble: false,
+      doubled: false,
+      fromSplit: false,
+      splitOf: 0,
+      tc: null,
+    } as Parameters<HumanStrategy["play"]>[0]);
+    expect(spoken()).toMatch(/your hand: 16, dealer shows ten/i);
+    press("p"); // split is disabled on 10-6 — a refusal, not silence
+    expect(spoken()).toMatch(/split is not available/i);
+    press("h"); // hit resolves the prompt
+    expect(seen.map((c) => c.kind)).toContain("hit");
+    human.dispose();
   });
 });

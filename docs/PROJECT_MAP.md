@@ -1105,7 +1105,7 @@ engine, and every animation through the skippable runner.
   - `selectChunk(order: number[])` — Select a random chunk and commit its new slots to the order — the mutation is sequential, order-safe (spec E15).
   - `flyChunkCard(…)` — Fly one card of a strip-out: chunk cards make the orthogonal round trip behind the deck; displaced cards drop once.
   - `spawnCenterDeck(atHome = false)` — The ceremony deck: real backs at the ruled compression, center-screen — the shuffle and the cut share it (spec E15).
-  - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); click or Enter sinks it.
+  - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); the release — tap, click, or Enter — sinks it (WCAG 2.5.2: nothing resolves on the down).
   - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
   - `atRows(at: number)` — The cut's card position in rows — the sprite row a card position lands in (ruled 2026-10-29).
   - `cutBoundaryY(deck: CenterDeck, row: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).

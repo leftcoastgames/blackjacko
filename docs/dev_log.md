@@ -2792,3 +2792,38 @@ restage line at organize needs a hand-run to observe (the probe's synthetic defi
 into pullValueLoose's color-up semantics — noted honestly).
 
 **Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47).
+
+### 90 — the stationary rack (2026-11-03)
+
+**The ruling (the operator, verbatim):** "the chips don't move at all unless the player moves
+them. New chips found new stacks in empty spots when necessary, but everything else remains
+stationary unless the player specifically clicks a button that causes the rack to organize
+itself. That's what slowly accumulating chaos means."
+
+**What it replaced:** Addendum 88's clamp+crowd+near collision pass — the operator's traced
+pattern proved it rotated the rack in a cascade on any reflow (each crowded stack re-solving to
+the cell another had just vacated), and an end-of-hand reflow made every hand a shuffle.
+
+**The laws, as landed:**
+- **Stationary** — `restackTray` is clamp-only: a stack moves when the rails move past it and
+  never otherwise. The collision pass is deleted; overlap after a shrink is honest chaos —
+  organize fixes it.
+- **Placeholders** — an emptied rack stack no longer retires: it stands (unpickable, holding its
+  cell via the reservations, remembering its denomination) and the homecoming law refills it in
+  place. The like-search serves partial stacks first, then placeholders, then remembered cells,
+  then the solver. Organize sweeps placeholders — compaction stays the player's act.
+- **The saved shape survives** — `colorUpStack` gained a target: slot restages color the bay
+  back to the player's saved multiset instead of the minimal breakdown, and `rememberSlot` stops
+  eroding the memory (nit 1: "not refilled correctly when the refill requires a color-down" —
+  the exchange's docstring had promised the saved shape; the code finally does).
+
+**Verification:** a live probe across a played hand with the window untouched: footprints
+identical, zero window resizes (the end-of-hand mover hunt closes — no hidden trigger fired;
+the rotation was the reflow cascade, now structurally gone). Shrink moved only genuinely
+displaced stacks; back at full width everything sits inside the tray; organize re-packs.
+`npm run check` green (31 files / 442 tests / a11y-lint 47); touch e2e 3/3.
+
+**The follow-up nit (same landing):** a stack that colors down in place — `breakRackChip` and
+`breakSpendable` splice the change pieces at the broken chip's index — left the pile unsorted,
+low denominations sitting low. Both breaks now `reseat()` immediately: the pile sorts itself,
+lowest on top, right where the break landed.

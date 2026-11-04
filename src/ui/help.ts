@@ -4,10 +4,13 @@
  * button open it; it rides the same modal law as every other dialog.
  */
 import { announce, openModal, closeModal, singleKeysEnabled, utilityCluster, feltKeysMuted, anyModalOpen, appRoot } from "./domshell.ts";
+import type { TableLayout } from "../layout/table.ts";
 
 /** The help card's handle. */
 export interface HelpHandle {
   toggle(): void;
+  /** Reflow the card into the felt's frame — the safe rect, exactly like the Book. */
+  layout(l: TableLayout): void;
   destroy(): void;
 }
 
@@ -57,6 +60,18 @@ export function mountHelp(): HelpHandle {
   panel.id = "numero-help";
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
+  let frame: TableLayout | null = null;
+  /** The Book's framing law on the card: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
+  const applyFrame = (): void => {
+    if (!frame) return;
+    const s = frame.safe;
+    panel.style.left = `${s.x}px`;
+    panel.style.top = `${s.y}px`;
+    panel.style.width = `${s.w}px`;
+    panel.style.height = `${s.h}px`;
+    panel.style.maxHeight = `${s.h}px`;
+    panel.style.transform = "none";
+  };
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-label", "Shortcuts and controls");
   const close = document.createElement("button");
@@ -101,6 +116,7 @@ export function mountHelp(): HelpHandle {
     const open = panel.dataset.open !== "true";
     panel.dataset.open = open ? "true" : "false";
     if (open) {
+      applyFrame();
       openModal(panel, { onClose: () => toggle() });
       close.focus();
       announce("Shortcuts card open. Escape closes.", { important: true });
@@ -133,6 +149,10 @@ export function mountHelp(): HelpHandle {
 
   return {
     toggle,
+    layout(l: TableLayout): void {
+      frame = l;
+      applyFrame();
+    },
     destroy() {
       window.removeEventListener("keydown", onKey);
       trigger.remove();

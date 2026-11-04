@@ -180,7 +180,7 @@ export const SETTLE_EFFECTS: FxDef[] = [
         c.setTint(0x777777);
         ctx.scene.tweens.add({ targets: c, angle: c.angle + Phaser.Math.Between(4, 9), duration: 420, ease: "Quad.easeIn" });
       }
-      ctx.sfx.play(o === "surrender" ? "lose-wah" : "lose-muffled");
+      ctx.sfx.play("lose-muffled");
     },
   },
   {
@@ -467,19 +467,6 @@ export const SETTLE_EFFECTS: FxDef[] = [
         angle: { min: 250, max: 290 },
       });
       ctx.sfx.play(hot ? "streak-note" : "cap-creak");
-    },
-  },
-  {
-    id: "all-in-desaturate-fx",
-    label: "All-in desaturation",
-    category: "settle",
-    desc: "Everything but the chips drains to grey, then floods back.",
-    defaultEnabled: false, // the all-in moment is real only with a live wager — the chip board arms it (pieces 5-7)
-    events: ["round-start"],
-    play: (ctx) => {
-      desaturate(ctx, 1600, 1);
-      ctx.sfx.play("all-in-hush");
-      ctx.scene.time.delayedCall(1400, () => ctx.sfx.play("hush-release"));
     },
   },
 ];

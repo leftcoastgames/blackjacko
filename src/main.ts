@@ -14,7 +14,7 @@ const applyDomZones = (): void => applyZones(solveTable(window.innerWidth, windo
 applyDomZones();
 window.addEventListener("resize", applyDomZones);
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
   backgroundColor: FELT.background,
@@ -25,3 +25,13 @@ new Phaser.Game({
   },
   scene: [FeltScene],
 });
+
+// the mobile rotation race: resize fires with stale dimensions (or not at all on some
+// Androids) — a settle, a forced parent re-measure, and the DOM zones re-solve fresh
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => {
+    game.scale.refresh();
+    applyDomZones();
+  }, 300);
+});
+window.visualViewport?.addEventListener("resize", applyDomZones);

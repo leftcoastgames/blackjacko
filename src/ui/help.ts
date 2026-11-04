@@ -3,7 +3,7 @@
  * voice-control law (K5's discoverability). The ? key and the Shortcuts
  * button open it; it rides the same modal law as every other dialog.
  */
-import { announce, openModal, closeModal, singleKeysEnabled, utilityCluster, feltKeysMuted, anyModalOpen, appRoot } from "./domshell.ts";
+import { announce, openModal, closeModal, singleKeysEnabled, utilityCluster, feltKeysMuted, anyModalOpen, appRoot, frameDialogPanel } from "./domshell.ts";
 import type { TableLayout } from "../layout/table.ts";
 
 /** The help card's handle. */
@@ -64,13 +64,7 @@ export function mountHelp(): HelpHandle {
   /** The Book's framing law on the card: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
   const applyFrame = (): void => {
     if (!frame) return;
-    const s = frame.safe;
-    panel.style.left = `${s.x}px`;
-    panel.style.top = `${s.y}px`;
-    panel.style.width = `${s.w}px`;
-    panel.style.height = `${s.h}px`;
-    panel.style.maxHeight = `${s.h}px`;
-    panel.style.transform = "none";
+    frameDialogPanel(panel, frame); // the one framing law: the felt's box minus the utility bar's strip (ruled 2026-11-03)
   };
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-label", "Shortcuts and controls");

@@ -2851,3 +2851,36 @@ operator's local file is seeded from Addendum 73's shape.
 
 **Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47); touch e2e 3/3; the live
 probe: footprints identical across a hand, the shrink leaves nothing outside the rails.
+
+### 92 — the mobile round: the one framing law, the Book joins the family, the rotation race (2026-11-03)
+
+**The lockout (nit 1).** With "show accessibility bar" off and no keyboard, the phone player
+was locked out of Options: the reveal law surfaced the bar while its dialogs stood open, but the
+cluster sat at z 80 under the builder's z 82 — the revealed bar's own buttons were untappable.
+
+**The framing law (the operator's design).** No z-order patch: `frameDialogPanel` in domshell is
+the one framing law for all four dialogs — anchored to the felt's bottom-left, full felt width,
+and the top sits at `max(felt top, bar bottom + 8px)` — the same 8px the buttons keep from the
+window's top. The bar's strip stays clear and clickable under every dialog; the menus read as
+the felt's box, exactly. The menu's stylesheet width/max-width caps (400px / 92vw) left with it,
+and box-sizing joined the menu's panel (the borders were pushing its right edge past the felt).
+The Book joins `UTILITY_DIALOG_IDS` — it reveals the bar like the rest of the family, "why not"
+(ruled). No recovery-path announcement: every menu now summons the bar.
+
+**The rotation race (nit 2).** The root was never the felt's resize chain — it was the shell:
+`main#numero-app` had no sizing, so `#game`'s percentage height resolved against an auto-height
+parent that hugged the canvas's boot dimensions — Phaser re-measured the same stale bounds on
+every rotation and the aspect locked at load. `#numero-app` is sized (100%×100%, relative), and
+main.ts adds the mobile belt-and-braces: `orientationchange` → a 300ms settle →
+`game.scale.refresh()` + `applyDomZones()`, plus a `visualViewport` resize listener. The felt's
+own resize chain was verified correct in Chromium; the orientation path is phone-hand-run
+verified (probe limitation, noted).
+
+**The boot-order hole the probe found.** The dialogs mounted *after* create's boot reflow, so
+their `frame` stayed null until the first resize — the panels fell back to their raw stylesheet
+positions (a 520px centered builder) until a resize happened to fire. create now closes with one
+frame pass after every dialog exists. The probe drives all four dialogs and asserts the felt's
+box ±1px with the bar's strip clear, and the reveal/re-hide law on the Book.
+
+**Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47); touch e2e 3/3; the frame
+probe all-OK across the four dialogs.

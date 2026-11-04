@@ -592,8 +592,8 @@ function onModalKey(e: KeyboardEvent): void {
   }
 }
 
-/** The utility-bar dialogs — the three whose triggers live in the cluster (Options, Shortcuts, the bet builder). */
-const UTILITY_DIALOG_IDS = new Set(["numero-fx-panel", "numero-help", "numero-wager"]);
+/** The utility-bar dialogs — the four whose reveals ride the bar: Options, Shortcuts, the bet builder, and the Book. */
+const UTILITY_DIALOG_IDS = new Set(["numero-fx-panel", "numero-help", "numero-wager", "numero-book"]);
 
 /** True while one of the utility bar's own dialogs sits on the stack — the bar's visibility rides it when the bar option is off. */
 function utilityDialogOpen(): boolean {
@@ -605,6 +605,25 @@ function syncUtilityBar(): void {
   const cluster = document.getElementById("numero-utilities");
   if (!cluster) return;
   cluster.style.display = utilitiesOn || utilityDialogOpen() ? "flex" : "none";
+}
+
+/** The dialogs' one framing law: the felt's box, exactly — except the top, which sits 8px below the utility bar when the bar dips into the felt. Window-anchored, so the bar's strip stays clear and clickable under every dialog (ruled 2026-11-03). */
+export function frameDialogPanel(panel: HTMLElement, l: TableLayout): void {
+  const s = l.safe;
+  const bar = document.getElementById("numero-utilities")?.getBoundingClientRect();
+  const barBottom = bar && bar.height > 0 ? bar.bottom : 8 + 36; // hidden: the cluster's own top offset + its button height
+  const top = Math.max(s.y, barBottom + 8);
+  const bottomEdge = window.innerHeight - (s.y + s.h);
+  const height = Math.max(120, window.innerHeight - bottomEdge - top);
+  panel.style.left = `${s.x}px`;
+  panel.style.width = `${s.w}px`;
+  panel.style.maxWidth = `${s.w}px`;
+  panel.style.height = `${height}px`;
+  panel.style.maxHeight = `${height}px`;
+  panel.style.bottom = `${bottomEdge}px`;
+  panel.style.top = `${top}px`;
+  panel.style.right = "auto";
+  panel.style.transform = "none";
 }
 
 /** Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus. One dialog at a time — opening a second closes the first (its onClose fires), so the dialogs switch like tabs (ruled 2026-11-03). */

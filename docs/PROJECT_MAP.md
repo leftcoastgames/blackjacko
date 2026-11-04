@@ -817,6 +817,7 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `onModalKey(e: KeyboardEvent)` — The modal stack's one keyboard law: Escape closes the top dialog, Tab never escapes it.
 - `utilityDialogOpen()` — True while one of the utility bar's own dialogs sits on the stack — the bar's visibility rides it when the bar option is off.
 - `syncUtilityBar()` — The visibility law: the option on means always visible; off means visible only while a utility dialog stands open.
+- `frameDialogPanel(panel: HTMLElement, l: TableLayout)` — The dialogs' one framing law: the felt's box, exactly — except the top, which sits 8px below the utility bar when the bar dips into the felt. Window-anchored, so the bar's strip stays clear and clickable under every dialog (ruled 2026-11-03).
 - `openModal(el: HTMLElement, opts: { onClose?: ()` — Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus. One dialog at a time — opening a second closes the first (its onClose fires), so the dialogs switch like tabs (ruled 2026-11-03).
 - `closeModal(el: HTMLElement)` — Close a dialog: pop it, restore its invoker's focus, disarm when the stack empties.
 - `setStateSummary(text: string)` — Replace the SR state panel summary text (the legacy one-line door).

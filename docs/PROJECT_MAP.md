@@ -636,8 +636,8 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — with the piece, everything does.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
-- `composeMultiset(target: readonly number[], pool: readonly number[])` — Plan an exact denomination-multiset pull from a pool: break larger pool chips only as needed; null when the pool cannot compose it.
-- `fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[])` — Take one denomination from the working tally, breaking the smallest larger chip whenever the exact is missing.
+- `composeMultiset(target: readonly number[], pool: readonly number[])` — Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it.
+- `fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[])` — Take one denomination from the working tally: break the smallest larger chip when the exact is missing, or compose the exact from smaller pool chips, largest first (the cage works both directions).
 
 ## src/ui/chips/drag.ts
 
@@ -672,7 +672,7 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
   - `gameOver(min: number)` — Derived game-over: the whole bank sits under the table minimum.
   - `multisetAt(place: Place)` — The denomination multiset at a place, high to low — persistence and slot laws read this.
   - `breakChip(id: number)` — Break one chip into its exact change at the same place; null when it has no change (the piece).
-  - `takeMultiset(target: readonly number[], from: Place, to: Place)` — Pull an exact denomination multiset from one place to another, breaking larger chips as needed; null (untouched) when impossible.
+  - `takeMultiset(target: readonly number[], from: Place, to: Place)` — Pull an exact denomination multiset from one place to another, composing from smaller chips or breaking larger ones as the pool allows; null (untouched) when genuinely impossible.
   - `takeValue(amount: number, from: Place, to: Place)` — Pull a value's minimal breakdown from one place to another — the withdraw law through the one composer.
   - `normalize(place: Place)` — The color-up law at one place: morph to the minimal multiset; null when already minimal or empty.
 - `slotPlace(slot: number)` — A saved bet slot's place (1–6).

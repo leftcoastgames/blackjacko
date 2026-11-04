@@ -61,14 +61,14 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     const since = await mark(page);
     await page.getByRole("button", { name: /^Bet — open the bet builder/ }).click();
     await heard(page, "Bet builder open.", { since });
-    await key(page, "Enter"); // stage a $5 (the first denomination button holds focus)
-    await heard(page, "Staged $5", { since });
-    await tabTo(page, /save the staged \$5 to slot 2/);
+    await key(page, "Enter"); // stage the focused $25 (the ladder's first enabled rung at the default table)
+    await heard(page, "Staged $25", { since });
+    await tabTo(page, /save the staged \$25 to slot 2/);
     await key(page, "Enter");
-    await heard(page, "Slot 2 saved at $5.", { since });
+    await heard(page, "Slot 2 saved at $25.", { since });
     await expect(page.locator("#numero-wager")).toBeHidden();
     await key(page, "2");
-    await heard(page, "Slot 2 — $5 to the circle.", { since });
+    await heard(page, "Slot 2 — $25 to the circle.", { since });
     await expect(await bankroll(page)).toBe(205);
   });
 
@@ -179,8 +179,8 @@ test.describe("the golden journey — touch", () => {
     // the no-drag bet: tap the Deal button, build with buttons, tap Place
     await page.getByRole("button", { name: /^Deal \(key D\)$/ }).tap();
     await heard(page, "Bet builder open.");
-    await page.getByRole("button", { name: /Add a \$5 chip/ }).tap();
-    await heard(page, "Staged $5");
+    await page.getByRole("button", { name: /Add a \$25 chip/ }).tap();
+    await heard(page, "Staged $25");
     await page.getByRole("button", { name: /^Place bet/ }).tap();
     await heard(page, "Bet placed");
     await expect(page.locator("#numero-wager")).toBeHidden();

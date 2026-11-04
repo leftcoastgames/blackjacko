@@ -202,7 +202,8 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       b.type = "button";
       b.textContent = formatMoney(entry.denom);
       b.setAttribute("aria-label", `Add a ${formatMoney(entry.denom)} chip — the cage makes the change`);
-      b.disabled = stagedTotal(model) + entry.denom > model.spendable + 1e-9;
+      // a chip is stageable only if the budget covers it AND the table could ever place it — staging an unplaceable chip is a trap
+      b.disabled = stagedTotal(model) + entry.denom > Math.min(model.spendable, stakes.max) + 1e-9;
       b.addEventListener("click", () => {
         model = stageChip(model, entry.denom);
         announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));

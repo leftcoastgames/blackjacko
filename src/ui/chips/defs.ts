@@ -124,7 +124,7 @@ export interface ComposePlan {
   picks: number[];
 }
 
-/** Plan an exact denomination-multiset pull from a pool: break larger pool chips only as needed; null when the pool cannot compose it. */
+/** Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it. */
 export function composeMultiset(target: readonly number[], pool: readonly number[]): ComposePlan | null {
   const want = tallyChips(target);
   const have = tallyChips(pool);
@@ -140,7 +140,7 @@ export function composeMultiset(target: readonly number[], pool: readonly number
   return { breaks, picks };
 }
 
-/** Take one denomination from the working tally, breaking the smallest larger chip whenever the exact is missing. */
+/** Take one denomination from the working tally: break the smallest larger chip when the exact is missing, or compose the exact from smaller pool chips, largest first (the cage works both directions). */
 function fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[]): boolean {
   let guard = 0;
   while (guard++ < 200) {
@@ -149,14 +149,39 @@ function fillDenom(denom: number, have: Map<number, number>, breaks: number[], p
       picks.push(denom);
       return true;
     }
+    // color-down: the smallest larger chip, broken into its best change
     const bigger = [...have.entries()]
       .filter(([v, n]) => v > denom + 1e-9 && n > 0)
       .map(([v]) => v as number)
       .sort((a, b) => a - b)[0];
-    if (bigger === undefined) return false;
-    have.set(bigger, (have.get(bigger) as number) - 1);
-    breaks.push(bigger);
-    for (const v of breakdown(bigger, bigger)) have.set(snap(v), (have.get(snap(v)) ?? 0) + 1);
+    if (bigger !== undefined) {
+      have.set(bigger, (have.get(bigger) as number) - 1);
+      breaks.push(bigger);
+      for (const v of breakdown(bigger, bigger)) have.set(snap(v), (have.get(snap(v)) ?? 0) + 1);
+      continue;
+    }
+    // color-up: compose the exact from the smaller pool chips, largest first —
+    // every ladder denomination is the exact sum of smaller ladder chips, so the
+    // greedy pass lands exactly; a shortfall means the pool genuinely can't cover it
+    const smaller = [...have.entries()]
+      .filter(([v, n]) => v < denom - 1e-9 && n > 0)
+      .sort((a, b) => (b[0] as number) - (a[0] as number));
+    let rem = denom;
+    const taken: number[] = [];
+    for (const [v, n] of smaller) {
+      const take = Math.min(n as number, Math.floor((rem + 1e-9) / (v as number)));
+      for (let i = 0; i < take && rem > 1e-9; i++) {
+        taken.push(v as number);
+        rem -= v as number;
+      }
+      if (rem <= 1e-9) break;
+    }
+    if (rem > 1e-9) return false;
+    for (const v of taken) {
+      have.set(v, (have.get(v) as number) - 1);
+      picks.push(v);
+    }
+    return true;
   }
   return false;
 }

@@ -740,6 +740,37 @@ round lock) land on the chip board after the felt's own animation.
 
 - `chipPort(inner: RenderPort, board: ChipBoard)` — Wrap one renderer: forward all, hook the chip board's money moments.
 
+## src/ui/credits/director.ts
+
+The credits director — one slot and the collision law (ruled 2026-11-04): a fire into a held
+slot is dropped UNLOGGED and stays eligible for its next natural trigger; the winner is logged
+at fire-time and shown. Timeline: in + hold, hide, out — the slot frees after the out-fade.
+
+- **class CreditsDirector** — The director: fire(id) is the whole API; everything else is the law's machinery.
+  - `seen(id: string)` — True when the id has already been credited this save.
+  - `fire(id: string)` — Fire a credit: free slot + unseen → show, log, hold; a held slot drops unlogged; a seen id never re-fires. True when this fire won the slot.
+  - `destroy()` — Tear down pending timers and release the slot (scene shutdown).
+
+## src/ui/credits/registry.ts
+
+The credits registry — one home for every non-generated asset's credit:
+id, kind, and the four lines (name, author, license, source). Pure data;
+the director fires it, the presenter shows it, the store remembers it.
+
+- **class CreditRegistry** — The registry: register at boot (decks now, songs and sounds with their landings), lookup by id.
+  - `register(c: Creditable)` — Register one creditable; re-registering an id overwrites (the roster is data).
+  - `get(id: string)` — The creditable for an id, or undefined when unregistered.
+  - `all()` — Every registered creditable in registration order (the future browser's read).
+- `creditableFromDeck(d: Deck)` — The creditable for a deck, straight from its manifest credit (id `deck:<deck id>`).
+
+## src/ui/credits/store.ts
+
+The credits seen-log's storage — the per-save record of what has already
+been credited. localStorage today (key `blackjacko.credits`); it migrates
+into the save when the 0.4.0 save ruling lands.
+
+- `localStorageStore(key = "blackjacko.credits")` — The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only).
+
 ## src/ui/debug/menu.ts
 
 The effects debug menu — a DOM cockpit over both directors: every effect
@@ -829,9 +860,9 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `setStateSummary(text: string)` — Replace the SR state panel summary text (the legacy one-line door).
 - `showProbes(l: TableLayout)` — (Debug) Draw dashed probe divs for every zone, proving the shared solve.
 - `clearProbes()` — Remove the debug probe divs.
-- `showLowerThird(text: string, l: TableLayout)` — Show the lower-third credit once; later calls reposition it silently.
+- `showLowerThird(text: string, l: TableLayout)` — Show one lower-third credit: content, position, fade-in — repeatable per call; the credits director owns the timeline.
 - `reveal()` — The fade-in half of the television credit.
-- `hide()` — The fade-out half: after the hold, the credit leaves the screen.
+- `hideLowerThird()` — The fade-out half: the director calls it at in+hold; the element leaves after the out fade.
 - `sectionOf(id: string, role: string)` — One registry entry's section — heading navigation for the state panel (S8).
 - `renderState()` — Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes.
 

@@ -6,6 +6,7 @@
 import { announce, openModal, closeModal, appRoot } from "./domshell.ts";
 import { formatMoney, snap } from "./chips/defs.ts";
 import type { WagerPrompt } from "./chips/board.ts";
+import type { TableLayout } from "../layout/table.ts";
 import { wagerStagedPhrase } from "./announcements.ts";
 import {
   availableTotal,
@@ -46,6 +47,8 @@ export interface WagerHandle {
   open(mode: WagerPrompt): void;
   close(): void;
   isOpen(): boolean;
+  /** Reflow the panel into the felt's frame — the safe rect, exactly like the Book. */
+  layout(l: TableLayout): void;
   destroy(): void;
 }
 
@@ -85,6 +88,18 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
+  let frame: TableLayout | null = null;
+  /** The Book's framing law on the builder: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
+  const applyFrame = (): void => {
+    if (!frame) return;
+    const s = frame.safe;
+    panel.style.left = `${s.x}px`;
+    panel.style.top = `${s.y}px`;
+    panel.style.width = `${s.w}px`;
+    panel.style.height = `${s.h}px`;
+    panel.style.maxHeight = `${s.h}px`;
+    panel.style.transform = "none";
+  };
 
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
@@ -402,6 +417,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       mode = m;
       model = initialWagerState(api.wagerPool());
       panel.dataset.open = "true";
+      applyFrame();
       render();
       // the modal law: trap, restore, and stand the felt's keys down (A3)
       openModal(panel, { onClose: () => close() });
@@ -417,6 +433,10 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     },
     close,
     isOpen: () => panel.dataset.open === "true",
+    layout(l: TableLayout): void {
+      frame = l;
+      applyFrame();
+    },
     destroy() {
       close();
       panel.remove();

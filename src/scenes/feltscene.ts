@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
@@ -76,7 +76,9 @@ export class FeltScene extends Phaser.Scene {
   private chips?: ChipBoard;
   private human?: HumanStrategy;
   private book?: ReturnType<typeof mountBook>;
+  private help?: ReturnType<typeof mountHelp>;
   private wager?: WagerHandle;
+  private menuLayout?: (l: TableLayout) => void;
   private accuracy?: AccuracyTally;
   private accuracyView?: AccuracyView;
   /** the decision referee — its play tier follows the live table (Spanish judges with its I18) */
@@ -250,8 +252,7 @@ export class FeltScene extends Phaser.Scene {
       };
       window.addEventListener("pointerdown", wake);
       window.addEventListener("keydown", wake);
-      mountDebugMenu({
-        fx,
+      const menu = mountDebugMenu({
         sfx,
         chips,
         table: {
@@ -259,6 +260,7 @@ export class FeltScene extends Phaser.Scene {
           set: (cfg) => this.applyTable(cfg),
         },
       });
+      this.menuLayout = (l) => menu.layout(l);
       this.controls?.setUiSounds((id: string) => sfx.play(id));
       driver = new RoundDriver({
         bus: this.bus,
@@ -298,7 +300,7 @@ export class FeltScene extends Phaser.Scene {
       void driver.runOpening();
       this.book = mountBook(ruleset);
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
-      mountHelp(); // the shortcuts card: the ? key and the corner button
+      this.help = mountHelp(); // the shortcuts card: the ? key and the corner button
       // the Bet door in the utility cluster: the money layer's permanent, name-addressable
       // entrance — open even when a bet stands on the circle (D would deal) — the bankroll
       // tap's hidden gesture could never serve keyboard, voice, or switch (K4)
@@ -358,7 +360,7 @@ export class FeltScene extends Phaser.Scene {
     const n = hands ?? this.render?.activeHands ?? 1;
     const sizeChanged = this.lastSize?.w !== w || this.lastSize?.h !== h;
     this.lastSize = { w, h };
-    this.layout = solveTable(w, h, { hands: n });
+    this.layout = solveTable(w, h, { hands: n, cardScale: cardScale() });
     if (sizeChanged) {
       if (this.wood) destroy(this, this.wood, "wood rail");
       this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, this.seed ?? sessionSeed());
@@ -385,6 +387,10 @@ export class FeltScene extends Phaser.Scene {
     }
     this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { mistake: "—", shoe: "—", last: "—", session: "—" });
     this.book?.layout(this.layout);
+    // the dialogs ride the felt's frame too — the safe rect, exactly (ruled 2026-11-03)
+    this.wager?.layout(this.layout);
+    this.help?.layout(this.layout);
+    this.menuLayout?.(this.layout);
   }
 
   /** The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14). */

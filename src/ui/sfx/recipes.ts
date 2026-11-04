@@ -301,8 +301,6 @@ export const SFX_DEFS: SfxDef[] = [
       e.tone({ freq: N(-3), dur: 0.16, type: "triangle", gain: 0.11 });
       e.tone({ at: 0.12, freq: N(-6), dur: 0.22, type: "triangle", gain: 0.11 });
     } },
-  { id: "lose-wah", label: "LOSE wah", category: "resolution", desc: "The comedy variant: a muted descending bend.", defaultEnabled: false,
-    play: (e) => e.sweep({ from: 420, to: 260, dur: 0.4, type: "square", gain: 0.07 }) },
   { id: "blackjack-fanfare", label: "BLACKJACK fanfare", category: "resolution", desc: "Five rising notes, a bell cascade, a noise splash — the crown jewel.", defaultEnabled: true,
     play: (e) => {
       runUp(e, 5, 0.06);
@@ -339,16 +337,6 @@ export const SFX_DEFS: SfxDef[] = [
       e.chime({ at: 0.06, freq: 2093, dur: 0.45, gain: 0.11 });
       tick(e, 0.1, 1800, 0.09);
     } },
-  { id: "all-in-hush", label: "All-in hush", category: "resolution", desc: "The lowpass closes to near-silence — everything is at stake.", defaultEnabled: true,
-    play: (e) => {
-      e.sweepFilter(280, 500);
-      e.duckDb(-8, 400);
-    } },
-  { id: "hush-release", label: "Hush release", category: "resolution", desc: "The filter and gain sweep back — the verdict landed.", defaultEnabled: true,
-    play: (e) => {
-      e.sweepFilter(20000, 350);
-      e.unduck(350);
-    } },
   { id: "lowbank-heartbeat", label: "Low bankroll heartbeat", category: "resolution", desc: "Slow sub double-thumps — the felt is worried for you.", defaultEnabled: true,
     play: (e) => {
       for (let i = 0; i < 2; i++) {
@@ -362,11 +350,6 @@ export const SFX_DEFS: SfxDef[] = [
     play: (e) => {
       e.thud({ gain: 0.22, freq: 55 });
       e.thud({ at: 0.18, gain: 0.15, freq: 50 });
-    } },
-  { id: "letterbox-whumm", label: "Letterbox whumm", category: "tension", desc: "The bars lock: deep saw drop plus a muffled latch.", defaultEnabled: true,
-    play: (e) => {
-      e.sweep({ from: 130, to: 38, dur: 0.6, type: "sawtooth", gain: 0.14 });
-      e.noise({ at: 0.5, dur: 0.07, gain: 0.14, type: "lowpass", freq: 300 });
     } },
   { id: "crowd-hush", label: "Crowd hush", category: "tension", desc: "The room ducks to silence before the reveal.", defaultEnabled: true,
     play: (e) => e.noise({ dur: 0.7, gain: 0.07, type: "lowpass", freq: 4200, to: 180 }) },

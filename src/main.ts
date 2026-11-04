@@ -6,11 +6,11 @@
 import Phaser from "phaser";
 import { FELT } from "./config.ts";
 import { FeltScene } from "./scenes/feltscene.ts";
-import { applyZones, mountDomShell } from "./ui/domshell.ts";
+import { applyZones, cardScale, mountDomShell } from "./ui/domshell.ts";
 import { solveTable } from "./layout/table.ts";
 
 mountDomShell();
-const applyDomZones = (): void => applyZones(solveTable(window.innerWidth, window.innerHeight));
+const applyDomZones = (): void => applyZones(solveTable(window.innerWidth, window.innerHeight, { cardScale: cardScale() }));
 applyDomZones();
 window.addEventListener("resize", applyDomZones);
 

@@ -2827,3 +2827,27 @@ displaced stacks; back at full width everything sits inside the tray; organize r
 `breakSpendable` splice the change pieces at the broken chip's index — left the pile unsorted,
 low denominations sitting low. Both breaks now `reseat()` immediately: the pile sorts itself,
 lowest on top, right where the break landed.
+
+### 91 — the flaky restage, the shape-true chore, and `npm run deploy` (2026-11-03)
+
+**The flaky color-down restage (the operator's repro: a double/split that sends the last of a
+denomination home, then the slot refill fails).** The finder and the breaker disagreed about
+where chips live: `smallestRackChipOver` scans the tray plus free piles, but `breakRackChip`
+scanned the tray only — a breakable chip standing anywhere else made the cage pull spin to its
+guard and return null from a rack that could cover it. All three break loops (`pullValueLoose`,
+`withdrawRack`, and the withdraw auto-draft's plan-breaks) now break through
+`findSpendable` + `breakSpendable` — one code path, the break lands wherever the chip stands —
+and the now-orphaned `breakRackChip` is deleted.
+
+**The chore's shape-true refill.** `tryRefillSlots` pulled the minimal delta and colored the bay
+to it — the memory eroded toward minimal. The chore now pulls the delta but colors the bay to
+the player's saved multiset (`exchangeIntoSlot` gained a shape parameter).
+
+**`npm run deploy`.** The Addendum 73 ritual is one deliberate command: the gate, the build, the
+rsync, the verify curl. The web target lives in the git-ignored `deploy.local.json` (the
+committed `deploy.local.example.json` carries placeholders only) — server info stays on the
+machine, never in the repo. A dirty tree deploys anyway; the log deserves the truth. The
+operator's local file is seeded from Addendum 73's shape.
+
+**Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47); touch e2e 3/3; the live
+probe: footprints identical across a hand, the shrink leaves nothing outside the rails.

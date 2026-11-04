@@ -1,0 +1,4 @@
+{
+  "target": "your-ssh-alias:/path/on/server/",
+  "verifyUrl": "https://your-site.example/"
+}

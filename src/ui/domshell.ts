@@ -30,7 +30,8 @@ const state = {
   pacerTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the SR verbosity: full narrates everything, concise keeps decision-relevant lines */
   verbose: true,
-  creditShown: false,
+  /** the lower-third's pending hide timeout — a new show cancels it (the director owns the timeline) */
+  creditHideTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the state panel's rebuild coalescing — the pending macrotask's timer id, undefined when idle */
   stateTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the dual-region flip: alternating children defeat reader diffing (S6) */
@@ -712,11 +713,12 @@ export function clearProbes(): void {
   state.probes = null;
 }
 
-/** Show the lower-third credit once; later calls reposition it silently. */
+/** Show one lower-third credit: content, position, fade-in — repeatable per call; the credits director owns the timeline. */
 export function showLowerThird(text: string, l: TableLayout): void {
   if (!state.lowerThird) {
     state.lowerThird = document.createElement("div");
     state.lowerThird.id = "numero-lower-third";
+    state.lowerThird.setAttribute("aria-hidden", "true"); // the SR state panel carries the credit — the div is sighted flavor
     Object.assign(state.lowerThird.style, {
       position: "fixed",
       display: "flex",
@@ -745,13 +747,17 @@ export function showLowerThird(text: string, l: TableLayout): void {
     right: l.axisFlip ? `${window.innerWidth - anchorX}px` : "auto",
     bottom: `${window.innerHeight - (p.y + p.h)}px`,
     maxWidth: `${l.axisFlip ? anchorX - l.safe.x : l.safe.x + l.safe.w - anchorX}px`,
-    fontSize: `${Math.max(11, Math.min(28, Math.round(p.h * 0.08)))}px`,
+    // the block stands about one deck-of-cards tall (ruled 2026-11-04): four lines of the pre-dial card height
+    fontSize: `${Math.max(12, Math.min(40, Math.round(l.metrics.baseCardH * 0.18)))}px`,
   });
-  if (state.creditShown) return;
-  state.creditShown = true;
+  if (state.creditHideTimer !== undefined) {
+    clearTimeout(state.creditHideTimer);
+    state.creditHideTimer = undefined;
+  }
+  state.lowerThird.style.transition = `opacity ${LOWER_THIRD.inMs}ms ease`;
+  state.lowerThird.style.display = "flex";
   state.lowerThird.textContent = text;
   requestAnimationFrame(reveal);
-  setTimeout(hide, LOWER_THIRD.inMs + LOWER_THIRD.holdMs);
 }
 
 /** The fade-in half of the television credit. */
@@ -760,11 +766,12 @@ function reveal(): void {
 }
 
 /** The fade-out half: after the hold, the credit leaves the screen. */
-function hide(): void {
+/** The fade-out half: the director calls it at in+hold; the element leaves after the out fade. */
+export function hideLowerThird(): void {
   if (!state.lowerThird) return;
   state.lowerThird.style.transition = `opacity ${LOWER_THIRD.outMs}ms ease`;
   state.lowerThird.style.opacity = "0";
-  setTimeout(() => {
+  state.creditHideTimer = setTimeout(() => {
     if (state.lowerThird) state.lowerThird.style.display = "none";
   }, LOWER_THIRD.outMs);
 }

@@ -3090,4 +3090,43 @@ PROJECT_MAP 76 modules); `npm run build:demo` and `npm run build` both
 clean by hand (the prune reports its no-op until the assets stage). No
 player-facing change — the e2e tier waits for the tag gate.
 
+## Addendum 99 — Landing 2: the credits core (2026-11-04)
+
+**The law lands.** `src/ui/credits/` — three modules:
+- `registry.ts` — the `Creditable` (id kind-prefixed `deck:` / `song:` /
+  `sound:` / `asset:`, plus the four lines name/author/license/source) and
+  the registry; `creditableFromDeck` converts a deck manifest's
+  `DeckCredit` (spec E8/E9's contract, already in every manifest).
+  Registered today: the english deck. Songs and sounds register with B4's
+  port, the new decks with B3's.
+- `store.ts` — the per-save seen-log under `blackjacko.credits` (the
+  `blackjacko.table` convention), the injected-storage seam (the
+  SfxDirector injected-engine precedent) keeping the tests headless; it
+  migrates when the 0.4.0 save ruling lands.
+- `director.ts` — the single slot: a fire into a held slot is dropped
+  UNLOGGED (it stays eligible for its next natural trigger), the winner is
+  logged at fire-time and shown, the slot frees after the out-fade;
+  `destroy()` for scene shutdown.
+
+**The presenter and the trigger.** `domshell.ts`'s lower-third grew from
+show-once to repeatable: the `creditShown` once-guard died (a
+`creditHideTimer` replaced it, so a new show cancels a pending hide), the
+div is now `aria-hidden` — the SR state panel owns the information, the
+div is sighted flavor, and `announce` is never touched — and the block
+rescales per the ruling: font derives from `metrics.baseCardH` (four lines
+stand about one pre-dial card tall) instead of the old player-zone clamp.
+The felt fires the active deck's credit on **the shoe's first exposed
+card**: the fresh-shoe ceremony arms it (`cutFlow` — reconstruct excluded,
+a rebuilt shoe is the same deck), and the port tap watches for the first
+non-hole `deal` landing. The boot-time visual retired; the browsed-map
+entry (`deck credit`) still registers at boot, silent by construction.
+
+**Gates:** `npm run check` green (33 files / 460 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); core purity holds. The auditor caught two real
+law breaks on the way in — a four-line module header and a multi-line
+method docstring on `fire` — fixed, gate green. Player-facing timing
+changed (the credit lands with the shoe's first card, not at boot); the
+e2e tier runs at the tag gate per the two-tier ruling.
+
+
 

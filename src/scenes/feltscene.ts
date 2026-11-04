@@ -7,8 +7,11 @@ import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
+import { CreditsDirector } from "../ui/credits/director.ts";
+import { CreditRegistry, creditableFromDeck } from "../ui/credits/registry.ts";
+import { localStorageStore } from "../ui/credits/store.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
 import { CUTSEQ_SALT } from "../config.ts";
@@ -85,6 +88,10 @@ export class FeltScene extends Phaser.Scene {
   private judge?: SimPlayer;
   /** the SP21 intro flag — once per session (ruled 2026-10-30) */
   private sp21IntroSeen = false;
+  /** the credits director — one slot, the collision law, the per-save seen-log */
+  private credits?: CreditsDirector;
+  /** armed by every fresh-shoe ceremony; the shoe's first exposed card fires the deck's credit */
+  private creditsArm = false;
 
   constructor() {
     super("felt");
@@ -228,13 +235,36 @@ export class FeltScene extends Phaser.Scene {
         },
       });
       chips.onRackChange(() => this.human?.refreshMode());
-      const fxPort = tapPort(this.render, (e) => fx.handle(e), COREYS.bankroll);
+      const creditsRegistry = new CreditRegistry();
+      if (this.deck) creditsRegistry.register(creditableFromDeck(this.deck));
+      this.credits = new CreditsDirector(creditsRegistry, localStorageStore(), {
+        show: (c) => {
+          if (!this.layout) return;
+          const lines = [c.name, c.author, c.license, c.source];
+          showLowerThird(lines.join("\n"), this.layout);
+          registerObject("deck credit", "text", `Deck: ${lines.join(", ")}.`);
+        },
+        hide: () => hideLowerThird(),
+      });
+      const fxPort = tapPort(
+        this.render,
+        (e) => {
+          fx.handle(e);
+          // the shoe's first exposed card fires the deck's credit (ruled 2026-11-04); the burn is unseen
+          if (this.creditsArm && e.type === "deal" && e.role !== "hole") {
+            this.creditsArm = false;
+            if (this.deck) this.credits?.fire(`deck:${this.deck.id}`);
+          }
+        },
+        COREYS.bankroll,
+      );
       const moneyPort = chipPort(fxPort, chips);
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
       const bookPort: RenderPort = {
         ...moneyPort,
         cutFlow: async (cards: number) => {
           accuracy.endShoe();
+          this.creditsArm = true; // the fresh ceremony arms the deck credit — the shoe's first exposed card fires it
           // the Spanish 21 intro plays once per session, before the first Spanish cut ceremony (ruled 2026-10-30)
           if (rulesetOf(this.table).spanish && !this.sp21IntroSeen) {
             this.sp21IntroSeen = true;
@@ -337,8 +367,8 @@ export class FeltScene extends Phaser.Scene {
       if (c.kind === "retry") this.retrySession();
     });
     announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
-    if (this.deck && this.layout) {
-      showLowerThird(this.deck.creditLines().join("\n"), this.layout);
+    if (this.deck) {
+      // the browsed-map entry registers at boot; the visual fires on the shoe's first card now (ruled 2026-11-04)
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
     }
     // every dialog is mounted — one more frame pass hands them their felt box

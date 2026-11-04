@@ -2924,3 +2924,28 @@ rFrac × chipScale)` — no tray-fit clamp (the independent-dial ruling accepts 
 extreme dials). Probe-verified: chipR back to true size at every dial pairing, the bay grid
 confined to the tray at defaults. The prior turn's dial-independence probe pinned the erratum's
 own formula — corrected here and re-proven.
+
+### 94 — the riffle/color-up collision (2026-11-03)
+
+**The report:** double-tapping a 20-stack colors it up to black, but the black chip is then
+undraggable and ignores the bankroll sort.
+
+**The root, probe-confirmed:** the double-tap is *tap-then-tap* — the first tap's new tap law
+fires the **riffle** (~1.3s of staggered tweens), and the second tap, inside the 400ms window,
+fires the **color-up** mid-riffle. The color-up legitimately rewrites the stack (takeAll, mint
+the minimal shape); the riffle's phase 3 then executed `stack.chips = order` — restoring its
+captured 20-chip landing order **over the rewritten model**: the minted black chip dropped from
+the stack (its sprite orphaned, floating), the spent-and-destroyed fives resurrected as invisible
+ghosts, the hit-body spread across the riffle scatter — undraggable, sort-inert, exactly as
+reported. Probe-confirmed before the fix: the post-color-up stack held `count: 20, homeDenom:
+100` (a black stamped onto ghost fives).
+
+**The fix:** riffleStack's phase 3 commits the landing order **only if the stack still holds
+exactly the riffled chips** — a concurrent rewrite wins, and the riffle may never resurrect
+chips the stack has since spent or burned. Post-fix probe: the color-up lands clean (the stack
+is one black chip, drag-refusals zero, the sort collects it), the color-down virtual bet places
+end-to-end ([$2.50, $0.50, $1, $1] staged virtually from a fives rack → "Bet placed — $5"), and
+the earlier "STUCK" drag reading was the probe's own drop point sitting above the tray — the
+stationary-rack law correctly returned the stack home.
+
+**Gates:** `npm run check` green (31 files / 443 tests / a11y-lint 47).

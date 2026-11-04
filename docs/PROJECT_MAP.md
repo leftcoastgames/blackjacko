@@ -508,14 +508,14 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
   - `trayArea()` — The tray's solver inputs: its rect and the bay band's keep-out line.
-  - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. `exclude`'s own ground stays taken, so a re-solve never re-places onto it.
+  - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. Placeholders hold their ground; `exclude`'s own cell stays taken so a re-solve never re-places onto it.
   - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
-  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one at its denomination's home, else the tightest free ground.
+  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground.
   - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
-  - `restackTray()` — Re-place the tray: clamp every stack inside the rails, then re-solve any collision the clamp created.
+  - `restackTray()` — The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03).
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
   - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
@@ -541,7 +541,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `pullSlotDenom(denom: number)` — Pull one chip of a denomination out of a saved bay — the ledger marks it held.
   - `pullDenom(denom: number)` — Pull one chip of a denomination out of the rack's spendable stacks — the ledger marks it held.
   - `breakRackChip(denom: number)` — Break one big rack chip into its best change below it, right where it stood — ledger and sprites together.
-  - `colorUpStack(stack: ChipStack)` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
+  - `colorUpStack(stack: ChipStack, saved?: readonly number[])` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
   - `beginRound()` — A round begins: the money locks as the cards start flying.

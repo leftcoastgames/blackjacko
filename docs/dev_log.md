@@ -2679,3 +2679,42 @@ the pre-tag gate.
 **Gates.** `npm run check` green. The operator's visual re-verification
 (reload the dev server) closes the incident. Nothing committed before the
 review.
+
+### 87 — the discard-hover hitch: the state panel's rebuild burst, coalesced (2026-11-03)
+
+**The report:** at the end of every hand the game briefly hangs exactly when the discarded
+cards hover above the tray. New since the accessibility merge.
+
+**The instrument (three attempts, honestly):** a Playwright probe driving one scripted round
+against the dev server. Long-task PerformanceObserver alone missed the beat (the hitch is
+sub-50 ms); rAF frame-gap recording starves in headless (frames are issued on demand); a
+4 ms-timer drift recorder starves too (hidden-page timer throttling). What worked: the
+longtask observer + a monkeypatched `window.__numeroSpoken.push` timestamping every spoken
+line, so each stall maps onto the narrative.
+
+**The attribution:** the pre-merge state panel was a single textContent write; the merged
+panel rebuilds its whole DOM (sections, every registered object). `registerObject`/
+`unregisterObject` each triggered a synchronous full rebuild — and the end-of-hand beat
+fires a burst (the sweep unregisters every card sprite, chips restack, the bankroll
+refreshes). Dozens of small rebuilds in one tick: each under the longtask threshold, together
+a visible stutter. Classic merge-introduced regression; the probe showed no longtask at the
+settle window in either run — the burst hides below the instrument, which is why measurement
+needed the narrative mapping to confirm the *absence* of a worse cause.
+
+**The fix (src/ui/domshell.ts):** the registry's rebuilds now coalesce to the next macrotask
+(`scheduleRenderState`, a `setTimeout(0)` guarded by the pending timer id, reset at
+`mountDomShell`). A burst costs one rebuild. The panel is a browsed map, not a live region,
+so the one-frame delay is a11y-safe. Chose the macrotask over rAF deliberately: identical
+coalescing for the (synchronous) burst, and it behaves under fake timers, real timers, and
+jsdom alike — the rAF version hung the state-panel test (fake timers never fire rAF), and the
+boolean-flag version leaked `renderQueued` across tests when `useRealTimers` discarded the
+pending timer. The test flushes with `vi.advanceTimersByTime(16)`.
+
+**Honest residue:** the probe also shows four ~50 ms longtasks at the deal/flip beats (after
+"Dealer shows", "hole card") — card-face texture generation, present in this form both before
+and after the fix; pre-merge behavior, not the reported hitch, left alone. The settle→
+"Round over" choreography timing is driver waits, not CPU, and is identical either way.
+
+**Gates:** `npm run check` green (30 files / 435 tests / a11y-lint 46); keyboard e2e 8/8; the
+probe re-run clean at the settle window. The temp probe is deleted; the incident stands as
+more evidence for the pre-tag e2e gate — hand-perceivable jank that no unit test can see.

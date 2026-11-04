@@ -5,7 +5,7 @@
  */
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
-import { captionsEnabled, cardScale, setCardScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot } from "../domshell.ts";
+import { captionsEnabled, cardScale, setCardScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -30,7 +30,7 @@ const MENU_CSS = `
 #numero-fx-btn { font: 700 12px monospace;
   background: #1a1a1a; color: #e8f5ee; border: 1px solid #e8f5ee; border-radius: 6px;
   padding: 6px 10px; cursor: pointer; }
-#numero-fx-panel { position: fixed; top: 44px; right: 8px; bottom: 8px; width: 400px; max-width: 92vw;
+#numero-fx-panel { position: fixed; top: 44px; right: 8px; bottom: 8px; box-sizing: border-box; z-index: 80;
   z-index: 80; background: rgba(10, 14, 12, 0.96); color: #e8f5ee; border: 1px solid #3a5a4a;
   border-radius: 8px; font: 12px/1.45 monospace; display: flex; flex-direction: column; }
 #numero-fx-panel[data-open="false"] { display: none; }
@@ -82,17 +82,10 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
   cluster.append(btn);
   appRoot().appendChild(panel);
   let frame: TableLayout | null = null;
-  /** The Book's framing law on the menu: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
+  /** The one framing law: the felt's box minus the utility bar's strip (ruled 2026-11-03). */
   const applyFrame = (): void => {
     if (!frame) return;
-    const s = frame.safe;
-    panel.style.left = `${s.x}px`;
-    panel.style.width = `${s.w}px`;
-    panel.style.height = `${s.h}px`; // the explicit box: every dialog is exactly the felt, content or not
-    panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
-    panel.style.maxHeight = `${s.h}px`;
-    panel.style.top = "auto";
-    panel.style.right = "auto";
+    frameDialogPanel(panel, frame);
   };
   let setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";

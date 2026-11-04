@@ -123,7 +123,8 @@ export class ChipBoard implements ChipMenuApi {
         if (want <= 0) continue;
         const have = this.slotStack(n)?.value ?? 0; // the bay's physical worth, not a lagging ledger
         if (have + 1e-9 >= want) continue;
-        if (this.exchangeIntoSlot(n, breakdown(want - have))) {
+        // the pull composes the delta; the color-up restores the player's saved shape, not the minimal one
+        if (this.exchangeIntoSlot(n, breakdown(want - have), memory)) {
           this.deps.announce(`Slot ${n} restages from the rack.`);
           break; // one restage per rack change — the next change continues the chore
         }
@@ -915,7 +916,11 @@ export class ChipBoard implements ChipMenuApi {
     const rack = this.moneyStacks().flatMap((s) => s.chips.map((c) => c.denom));
     const plan = composeMultiset(breakdown(amount), rack);
     if (!plan) return null;
-    for (const v of plan.breaks) this.breakRackChip(v);
+    for (const v of plan.breaks) {
+      const chip = this.findSpendable(v);
+      if (!chip) return null; // unreachable — the plan came from this pool
+      this.breakSpendable(chip); // the break lands wherever the chip stands (ruled 2026-11-03)
+    }
     const collected: Chip[] = [];
     for (const d of plan.picks) {
       const chip = this.pullDenom(d);
@@ -995,30 +1000,6 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Break one big rack chip into its best change below it, right where it stood — ledger and sprites together. */
-  private breakRackChip(denom: number): void {
-    for (const stack of this.trayStacks()) {
-      const idx = stack.chips.findIndex((c) => sameMoney(c.denom, denom));
-      if (idx < 0) continue;
-      const chips = stack.chips.splice(idx, 1);
-      const old = chips[0];
-      if (old) {
-        this.inv.destroy(old.invId);
-        kitDestroy(this.deps.scene, old.img, old.id);
-      }
-      const at = { x: stack.baseX, y: stack.baseY + slotRel(idx, this.geom()) };
-      for (const v of breakdown(denom, denom)) {
-        const chip = this.factory(v);
-        chip.img.setPosition(at.x, at.y);
-        stack.chips.splice(idx, 0, chip);
-      }
-      stack.reseat(); // the pile sorts itself — lowest on top, right where the break landed
-      this.syncStack(stack);
-      this.deps.sfx.play("chip-colorup");
-      this.notifyRack();
-      return;
-    }
-  }
-
   // --- the color-up ceremony ---
 
   /** Morph one stack to its minimal chips: the old dissolve, the new drop in. */
@@ -1792,8 +1773,8 @@ export class ChipBoard implements ChipMenuApi {
     this.notifyRack();
   }
 
-  /** Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape. */
-  private exchangeIntoSlot(n: number, multiset: number[]): boolean {
+  /** Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). */
+  private exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[]): boolean {
     const value = sumChips(multiset);
     if (value <= 0) return false;
     const pulled = this.pullValueLoose(value);
@@ -1803,7 +1784,7 @@ export class ChipBoard implements ChipMenuApi {
     home.slot = n;
     if (home.count === 0) home.setBase(a.x, a.y);
     // the saved shape, not the minimal one: the cage exchange colors the bay back to what the player saved
-    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, multiset));
+    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, shape ?? multiset));
     return true;
   }
 
@@ -1850,7 +1831,9 @@ export class ChipBoard implements ChipMenuApi {
       }
       const big = this.smallestRackChipOver(rest);
       if (big === null) break;
-      this.breakRackChip(big);
+      const chip = this.findSpendable(big);
+      if (!chip) break; // unreachable — the scan just found it
+      this.breakSpendable(chip); // the break lands wherever the chip stands — tray, parked pile, or bay (ruled 2026-11-03)
     }
     if (rest > 1e-9) {
       this.absorbChipsIntoTray(collected);

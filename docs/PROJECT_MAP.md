@@ -540,7 +540,6 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakSpendable(big: Chip)` — Break one spendable chip into its change right where it stood — tray, parked pile, or bay.
   - `pullSlotDenom(denom: number)` — Pull one chip of a denomination out of a saved bay — the ledger marks it held.
   - `pullDenom(denom: number)` — Pull one chip of a denomination out of the rack's spendable stacks — the ledger marks it held.
-  - `breakRackChip(denom: number)` — Break one big rack chip into its best change below it, right where it stood — ledger and sprites together.
   - `colorUpStack(stack: ChipStack, saved?: readonly number[])` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
@@ -587,7 +586,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
   - `retrySession(bankroll: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
-  - `exchangeIntoSlot(n: number, multiset: number[])` — Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape.
+  - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls).
   - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.
   - `pullValueLoose(amount: number)` — Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull.

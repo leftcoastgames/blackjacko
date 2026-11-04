@@ -2995,3 +2995,99 @@ The deploy re-ran at the tag — bj21.dunaway.io serves the 0.2.0 build.
 
 **Gates at the close:** `npm run check` green (31 files / 443 tests / a11y-lint 47); the full
 e2e 14/14 across keyboard, touch, and structure.
+
+## Addendum 97 — 0.3.0 opens: the scope ruling (2026-11-04)
+
+**The ruling.** The operator expanded the 0.3.0 merge beyond the two staged payloads into five
+arcs, sequenced: (1) the demo/full build seam — the web demo ships level-1 soundscape assets
+only, lazy-load is a full-game feature, the deploy script grows the split, and Itch/Steam/
+Google Play packaging is a documented seam now with the store builds later; (2) the credits
+system — every non-generated asset credited even where licenses don't require it, tracked
+per-save, deck credits on a shoe's first card, song credits on song start, sound credits on
+first play, the collision law (simultaneous credits show only the first and the loser stays
+unlogged, firing on its next trigger), the lower-third scaled to about deck-of-cards height;
+(3) the deck roster — all of `card images/` ports, Kenney cardsSmall pilots, the table settings
+tab grows the deck selector + randomize-every-shoe + Easy to Read Cards (default off,
+restricting the randomizer to the large-number sublist), the operator cutting large-text
+variants in Inkscape in parallel; (4) the soundscape — ported with the lazy-load retrofit,
+booted at level 1 (the Quiet Card Room matches Corey's default table exactly), the synth
+`src/ui/sfx/` layer staying the gameplay voice; (5) the studio — the fork's stale Phaser-3.90
+ui/core cut, `src/studio/`, the engine hooks, the dry-run script, and its 36 tests porting
+onto main.
+
+**The memory bank.** `docs/current_plan.md` rewritten for the expanded merge (the five arcs,
+the ladder row, the standing notes — soundscape loading RESOLVED, the credits browser surface
+and the store packaging carried as open items). `docs/merge-0.3.0-inventory.md` written —
+the Phase-A memo, ritual step 2, awaiting the operator's ratification before any porting.
+
+**Inventory findings worth keeping.**
+
+- The studio fork's base predates main's S12 `forcedRemovals` ruling: main's `Shoe.shuffle()`
+  already re-sees forced removals, so the wipe bug the payload's `onShoePrepared` placement
+  fixed **does not exist in main** — the makeShoe-applied `startTc` survives the ceremony's
+  shuffle here. The hook still ports, but as the studio's mount point (ScriptedShoe's access
+  to `pos`/`deadCards`/`ruleset`, the take-count application with reserved cards), not as a
+  bug fix. The payload's own post-ceremony `updateCounts` placement is rejected — main's
+  2026-11-02 ruling stands.
+- The resolver delta is exactly one line: the post-double re-prompt emitting its `decision`
+  event. The soundscape engine is ~2,988 lines / 11 files; the studio feature ~1,371 lines.
+- Tooling on this machine: Inkscape CLI and ImageMagick — the deck-sheet slicers can be
+  scripted. Kenney is CC0 per `card images/license reference.txt`; the Pixabay packs carry
+  the Pixabay license (attribution appreciated, not required — credited anyway per the
+  ruling). `scripts/build-deck.ts` consumes its source folder on success (the English
+  individuals are gone) — the generalized pipeline must not eat the packs it slices.
+- Level 1 of the escalation ladder ("The Quiet Card Room" — single deck, S17, 3:2) matches
+  `COREYS_DEFAULT` exactly; the demo boots there with no rules wiring.
+
+**Test-count drift, owned:** Addendum 96 recorded 443 tests; this session's baseline reads
+444 (31 files) with zero src changes from me — the count moved before this session opened,
+not during it. Recorded as the true 0.3.0 baseline.
+
+**Gates:** docs-only session; `npm run check` green (31 files / 444 tests / a11y-lint 47 /
+PROJECT_MAP 73 modules).
+
+## Addendum 98 — Landing 1: the build seam (2026-11-04)
+
+**The port.** The soundscape's pure data layer came off the payload:
+`src/ui/soundscape/types.ts` (the config types — verbatim but for the house
+header law) and `src/ui/soundscape/levels.ts` (the four-level escalation
+ladder — verbatim but for the header law, the `.ts` import extension, and
+`createLevelConfig`'s one-liner docstring). Payload fidelity kept
+deliberately, single quotes and all, so the operator's comb pass can diff
+against the payload cleanly. One new walk joined the data:
+`levelAssetKeys(level)` — playlist, bed layers, and event keys for one
+level; `escalationAssetKeys()` remains the all-levels ambience union.
+New beside them, `src/ui/soundscape/assets.ts`: the served-path layout
+(`audio/music/`, `audio/ambience/`, ogg and mp3 both) with
+`levelAudioFiles`, `allAudioFiles`, and `demoAudioFiles` — the demo level
+is index 0, the Quiet Card Room.
+
+**The seam.** `scripts/build.ts` — the build ritual as one command:
+`node scripts/build.ts demo|full` runs tsc, then `vite build` (`--mode
+demo` for the demo), then for the demo the audio prune — dist/audio
+trimmed to the demo level's files with kept/dropped reported, a graceful
+no-op until the assets stage. `npm run build` is now the full door,
+`npm run build:demo` the web-deploy door; deploy.ts switched to
+build:demo. The runtime half: `isDemoBuild()` in `src/config.ts` reads
+`import.meta.env.MODE` (the `vite/client` types were already wired) —
+B4's options tab reads it to offer all four levels in dev and full and
+level 1 only in the shipped demo. The mode string doesn't reach the demo
+bundle yet — the flag has no consumer, so the bundler tree-shakes it; the
+vitest test holds its semantics until B4 wires the first one.
+
+**The books.** The inventory memo RATIFIED — its four ✎ items stamped with
+the operator's rulings: the options `soundscape` tab (per-sound toggles, a
+play button each, a level switcher; soundscape objects only, the synth
+layer stands), all 144 files committed with dev serving everything and the
+web build excluding levels 2–4, the pixel aesthetic IN as a graphics-system
+law (clean nearest-neighbor pixels at card size, animation parity with
+vector art — B3 plans the pixel deck mode around it), the credits browser
+deferred until the title menu. `current_plan.md`'s standing notes updated,
+the fine-toothed-comb pass added before the tag.
+
+**Gates:** `npm run check` green (32 files / 453 tests / a11y-lint 50 /
+PROJECT_MAP 76 modules); `npm run build:demo` and `npm run build` both
+clean by hand (the prune reports its no-op until the assets stage). No
+player-facing change — the e2e tier waits for the tag gate.
+
+

@@ -1,7 +1,7 @@
 /**
  * One home for presentation constants: felt palette, card metrics, animation
- * timings, keybinds, and the debug flags the scenes read. Pure data — no
- * imports, no engine code — so the whole UI skin is tunable in one place.
+ * timings, keybinds, and the debug flags the scenes read. Pure data plus the
+ * one build-mode probe — no engine code — so the UI skin is tunable in one place.
  */
 
 /** The felt: table surface colors (camera background + readout ink). */
@@ -178,4 +178,10 @@ export const CHIPS = {
   /** the default chip art scale — the debug menu's slider breathes around it */
   scale: 1,
 } as const;
+
+/** True when this bundle is the web demo build (`vite build --mode demo`): the soundscape ships level 1 only. */
+export function isDemoBuild(): boolean {
+  return import.meta.env.MODE === "demo";
+}
+
 

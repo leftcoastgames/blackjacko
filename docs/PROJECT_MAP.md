@@ -13,9 +13,10 @@ executable: one row per player-facing feature, four regime cells
 ## src/config.ts
 
 One home for presentation constants: felt palette, card metrics, animation
-timings, keybinds, and the debug flags the scenes read. Pure data — no
-imports, no engine code — so the whole UI skin is tunable in one place.
+timings, keybinds, and the debug flags the scenes read. Pure data plus the
+one build-mode probe — no engine code — so the UI skin is tunable in one place.
 
+- `isDemoBuild()` — True when this bundle is the web demo build (`vite build --mode demo`): the soundscape ships level 1 only.
 
 ## src/core/card.ts
 
@@ -1202,6 +1203,35 @@ lowpass, compressor). Every arcade sound in the game composes from these.
 The recipe book — every arcade sound in the game, composed from the synth
 engine's eight primitives. One shared pentatonic ladder keeps escalation
 cohesive; each side bet speaks a motif pun only synthesis can pull off.
+
+
+## src/ui/soundscape/assets.ts
+
+The soundscape's asset layout: asset keys to served file paths, per level.
+The loader loads by these paths, the demo build prunes by them, and the
+tests pin them — one home for the music/ambience directory law.
+
+- `levelAudioFiles(level: number)` — One level's audio files as served paths — music under audio/music/, everything else under audio/ambience/, ogg and mp3 both; throws on a bad index.
+- `allAudioFiles()` — Every audio file the full game ships — all levels' files, deduplicated.
+- `demoAudioFiles()` — The demo build's audio files: the demo level's set only.
+
+## src/ui/soundscape/levels.ts
+
+The escalation ladder — four complete soundscape states, quiet card room to hostile pit; each is a plain
+SoundscapeConfig plus LevelInfo whose info.hostility (0..1) is the escalation meter the game's rules can share.
+The mix philosophy never changes — beds breathe and rotate, one-shots fire on variance timers; only density and playlist escalate.
+
+- `ev(…)` — Compact category builder - gaps + volume are the per-level dials.
+- `levelNames()` — Short names for HUDs (level number, name, hostility).
+- `escalationAssetKeys()` — Every ambience asset key referenced by any level (for preloaders).
+- `levelAssetKeys(level: number)` — One level's complete asset walk — playlist, bed layers, and event keys together; throws on a bad index.
+- `createLevelConfig(level: number)` — A fresh deep-enough copy of one level's config — mutating the copy never corrupts the level definitions.
+
+## src/ui/soundscape/types.ts
+
+Configuration types for the soundscape engine — everything it does is config-driven:
+playlists, ambience beds, event categories, escalation levels, and mix profiles are all
+plain data the operator retunes in one place, never engine code.
 
 
 ## src/ui/table/table.ts

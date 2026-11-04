@@ -48,7 +48,7 @@ function main(): void {
   console.log(`deploying ${head}${dirty ? " (dirty tree — deploying anyway; the log deserves the truth)" : ""}`);
   for (const step of [
     ["npm", ["run", "check"]],
-    ["npm", ["run", "build"]],
+    ["npm", ["run", "build:demo"]],
   ] as const) {
     if (!run(step[0], [...step[1]])) {
       console.error(`${step[0]} ${step[1].join(" ")} failed — deploying nothing.`);

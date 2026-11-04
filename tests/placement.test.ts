@@ -47,4 +47,16 @@ describe("the rack's placement solver", () => {
     const p = findFreeSpot(AREA, [near], R) as { x: number; y: number };
     expect(Math.hypot(p.x - near.x, p.y - near.y)).toBeGreaterThanOrEqual(R * 2);
   });
+
+  it("with `near`, re-solves locally — the nearest free cell wins over the reading order", () => {
+    const wide = { x: 0, y: 0, w: R * 40, h: R * 6 };
+    const occupied = { x: R * 30, y: R * 1.2, r: R }; // far right of the rack
+    const p = findFreeSpot(wide, [occupied], R, { near: { x: R * 30, y: R * 1.2 } }) as {
+      x: number;
+      y: number;
+    };
+    // the reading-order first fit would answer the tray's top-left; locality answers beside the stack
+    expect(p.x).toBeGreaterThan(R * 20);
+    expect(Math.hypot(p.x - occupied.x, p.y - occupied.y)).toBeLessThan(R * 5);
+  });
 });

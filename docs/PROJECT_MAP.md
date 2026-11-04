@@ -489,6 +489,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
   - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
+  - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
   - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
@@ -506,14 +507,15 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
-  - `freeSpotBeside(from: ChipStack)` — The first clear spot beside a stack — right along the rails, then down — so spill piles never overlap.
-  - `traySlots()` — The tray's slot base points: a footprint-sized grid, rows packed from the tray's top.
-  - `freeSlot()` — The first slot with no live stack, else the slot with the shortest pile.
-  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one in a free slot.
+  - `trayArea()` — The tray's solver inputs: its rect and the bay band's keep-out line.
+  - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. `exclude`'s own ground stays taken, so a re-solve never re-places onto it.
+  - `findTraySpot(exclude?: ChipStack)` — The tightest free ground in the tray, or null when the rack stands full.
+  - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
+  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one on the tightest free ground.
   - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
-  - `restackTray()` — Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails.
+  - `restackTray()` — Re-place the tray: clamp every stack inside the rails, then re-solve any collision the clamp created.
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
   - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
@@ -676,6 +678,14 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
 - `winningsPlace(line: number)` — A parked payout's place for one player line.
 - `placeKey(p: Place)` — A stable string key for a place — the one equality law.
 - `slotShortfall(memory: readonly number[], physical: readonly number[])` — What a slot still lacks against its remembered worth — 0 once covered; overage is the player's business.
+
+## src/ui/chips/placement.ts
+
+The rack's placement solver: every stack's base reserves a circle the width of
+its footprint, and automatic placements claim the tightest free ground by
+first-fit scan — pure math, no engine, testable headless.
+
+- `findFreeSpot(…)` — The tightest free ground for one footprint of radius r, or null when the rack stands full.
 
 ## src/ui/chips/riffle.ts
 

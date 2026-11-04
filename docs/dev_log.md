@@ -2915,3 +2915,12 @@ Five nits, three laws:
 **Verification:** the dial-independence probe (card 2.0 × chip 0.5 seeded): cardW = base×2,
 chipR = the chip-dial expectation exactly, the button var = base — all three OK; the wager
 battery re-lawed; `npm run check` green (31 files / 443 tests / a11y-lint 47); touch e2e 3/3.
+
+**Erratum (same day):** `chipR`'s decoupled formula grabbed the wrong base — the solve's old
+`min(baseCardW × 0.45, tray × 0.42)` tray-fit radius (~2.14× the art), not the board's true
+`cardW × rFrac` law. Every chip rendered huge by default and the bay grid ran off the felt's
+right side (the grid sizes in radii). The law is the board's own: `chipR = max(9, baseCardW ×
+rFrac × chipScale)` — no tray-fit clamp (the independent-dial ruling accepts honest overflow at
+extreme dials). Probe-verified: chipR back to true size at every dial pairing, the bay grid
+confined to the tray at defaults. The prior turn's dial-independence probe pinned the erratum's
+own formula — corrected here and re-proven.

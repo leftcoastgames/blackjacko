@@ -1,14 +1,14 @@
 /**
- * The tension batch — the overlay family that sticks to the field: letterbox
- * pressure, heartbeats, vignette breaths, the thermal count grade, dust motes,
- * spotlight focus, and the cut-card banner.
+ * The tension batch — the overlay family that sticks to the field: heartbeats,
+ * vignette breaths, the thermal count grade, dust motes, spotlight focus, and
+ * the cut-card banner.
  */
 import Phaser from "phaser";
 import type { FxContext, FxDef } from "../types.ts";
 import { isTenValue } from "../../../core/card.ts";
 import { betSpot, burst, dealerSpot, fxId, ripple, shoeSpot, stampText, vignettePulse, wash } from "../helpers.ts";
 import { image } from "../../kit.ts";
-import { darkHoleTexture, barTexture, glowTexture, sparkTexture } from "../textures.ts";
+import { darkHoleTexture, glowTexture, sparkTexture } from "../textures.ts";
 import { FX } from "../../../config.ts";
 
 /** The dealer-menace family's breath flag: one held breath per up card's draw window. */
@@ -163,42 +163,6 @@ export const TENSION_EFFECTS: FxDef[] = [
   makeHotShoe(),
   makeCutCardBanner(),
   makeHeartbeat(),
-  {
-    id: "letterbox-pressure",
-    label: "Table-limit letterbox",
-    category: "tension",
-    desc: "Cinematic bars close in, the camera leans, the heartbeat starts.",
-    defaultEnabled: false, // the camera law: never zoom or lean — disarmed by default, re-armable in the menu
-    events: ["manual"],
-    play: (ctx) => {
-      const l = ctx.layout();
-      const h = Math.round(l.height * 0.09);
-      const bars: Phaser.GameObjects.Image[] = [];
-      const barIds: string[] = [];
-      for (const [i, y] of [0, l.height - h].entries()) {
-        const id = fxId(`bar${i}`);
-        const bar = image(ctx.scene, barTexture(ctx.scene), l.width / 2, y + h / 2, { id, sr: "A cinematic letterbox bar." });
-        bar.setDisplaySize(l.width, h);
-        bar.setDepth(ctx.layer + 70);
-        bar.setAlpha(0);
-        ctx.transient(bar, id);
-        bars.push(bar);
-        barIds.push(id);
-      }
-      ctx.scene.tweens.add({ targets: bars, alpha: 1, duration: 420, ease: "Cubic.easeOut" });
-      const cam = ctx.scene.cameras.main;
-      const zoom = { z: 1 };
-      ctx.scene.tweens.add({ targets: zoom, z: 1.03, duration: 420, yoyo: true, hold: 2400, onUpdate: () => cam.setZoom(zoom.z), onComplete: () => cam.setZoom(1) });
-      ctx.sfx.play("letterbox-whumm");
-      ctx.scene.time.delayedCall(300, () => ctx.sfx.play("heartbeat-tension"));
-      ctx.scene.time.delayedCall(3600, () => {
-        for (const [i, b] of bars.entries()) {
-          const bid = barIds[i] as string;
-          ctx.scene.tweens.add({ targets: b, alpha: 0, duration: 380, onComplete: () => ctx.reap(b, bid, 0) });
-        }
-      });
-    },
-  },
   {
     id: "dust-motes",
     label: "Spotlight dust",

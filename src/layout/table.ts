@@ -30,6 +30,8 @@ export interface TableOptions {
   axisFlip?: boolean;
   /** active player lines 1..4 — splits and (future) multiple spots share slots */
   hands?: number;
+  /** the card art's scale multiplier (0.5–2, clamped) — 1 is the solved default (the Accessibility dial) */
+  cardScale?: number;
 }
 
 /** A point anchor for readouts and the caption band — solver-derived, one home. */
@@ -199,9 +201,10 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   // card size — height fit (96% of the band) vs width fit (the six-share with
   // self-consistent 6% gaps), whichever binds; the split trim is the only secondary,
   // and the buttons read the same value so the two can never diverge.
+  const cardScaleFit = Math.max(0.5, Math.min(2, opts.cardScale ?? 1));
   const heightFit = (controls.h * BTN_FILL) / CARD_BOX_ASPECT;
   const widthFit = controls.w / (BTN_COUNT + (BTN_COUNT - 1) * BTN_GAP_FRAC);
-  const cardW = Math.min(heightFit, widthFit, slots[0].w / HAND_W);
+  const cardW = Math.min(heightFit, widthFit, slots[0].w / HAND_W) * cardScaleFit;
   const cardH = cardW * CARD_BOX_ASPECT;
   const buttonGap = BTN_GAP_FRAC * cardW;
   const metrics: TableMetrics = {

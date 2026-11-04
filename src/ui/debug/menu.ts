@@ -3,17 +3,15 @@
  * and sound listed by family, each with an arm/disarm toggle and an immediate
  * isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
  */
-import type { EffectDirector } from "../fx/director.ts";
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
-import type { FxCategory, SfxCategory } from "../fx/types.ts";
-import { captionsEnabled, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot } from "../domshell.ts";
+import { captionsEnabled, cardScale, setCardScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot } from "../domshell.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
+import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
 
-/** The menu's dependencies: the two directors it drives, plus the live table when the felt is mounted. */
+/** The menu's dependencies: the sound director it drives, plus the chip board and the live table when the felt is mounted. */
 export interface DebugMenuDeps {
-  fx: EffectDirector;
   sfx: SfxDirector;
   /** the chip board's operator surface, when the money layer is mounted */
   chips?: ChipMenuApi;
@@ -26,30 +24,6 @@ export interface TableMenuApi {
   get(): TableConfig;
   set(cfg: TableConfig): void;
 }
-
-/** The VFX families in presentation order, with their menu headings. */
-const FX_SECTIONS: { cat: FxCategory; title: string }[] = [
-  { cat: "cards", title: "VFX — Cards" },
-  { cat: "settle", title: "VFX — Settlement" },
-  { cat: "chips", title: "VFX — Chips & Payouts" },
-  { cat: "tension", title: "VFX — Tension Overlays" },
-  { cat: "promo", title: "VFX — Promo Chips" },
-  { cat: "sidebets", title: "VFX — Side Bets" },
-];
-
-/** The SFX families in presentation order, with their menu headings. */
-const SFX_SECTIONS: { cat: SfxCategory; title: string }[] = [
-  { cat: "cards", title: "SFX — Cards" },
-  { cat: "chips", title: "SFX — Chips" },
-  { cat: "actions", title: "SFX — Actions" },
-  { cat: "dealer", title: "SFX — Dealer" },
-  { cat: "resolution", title: "SFX — Resolution" },
-  { cat: "tension", title: "SFX — Tension" },
-  { cat: "spanish21", title: "SFX — Spanish 21" },
-  { cat: "sidebets", title: "SFX — Side Bets" },
-  { cat: "promo", title: "SFX — Promo Chips" },
-  { cat: "ui", title: "SFX — UI" },
-];
 
 /** The one menu stylesheet, injected once — monospace ink on dark paper. */
 const MENU_CSS = `
@@ -74,28 +48,19 @@ const MENU_CSS = `
 #numero-fx-sp21-note { color: #9fb8a8; font-size: 11px; margin-top: -8px; }
 #numero-fx-acc .row input[type="range"], #numero-fx-table .row input[type="range"] { flex: 1 1 auto; }
 #numero-fx-table .row input[type="number"] { width: 72px; }
-#numero-fx-fx { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-#numero-fx-controls { padding: 8px 12px; border-bottom: 1px solid #3a5a4a; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#numero-fx-search { flex: 1 1 120px; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a;
-  border-radius: 4px; padding: 4px 8px; font: 12px monospace; }
-#numero-fx-list { overflow-y: auto; padding: 4px 0 12px; flex: 1 1 auto; min-height: 0; }
-.numero-fx-section { padding: 8px 12px 2px; display: flex; align-items: center; gap: 8px; }
-.numero-fx-section h3 { font: 700 11px monospace; color: #8fd8b0; margin: 0 auto 0 0; letter-spacing: 0.06em; }
 .numero-fx-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px; }
-.numero-fx-row[data-hit="false"] { display: none; }
 .numero-fx-row label { flex: 1 1 auto; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .numero-fx-row .fire { flex: 0 0 auto; font: 700 11px monospace; background: #0b5d3b; color: #e8f5ee;
   border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 .numero-fx-row .fire:hover { background: #12855a; }
-.numero-fx-mini { font: 700 10px monospace; background: transparent; color: #8fd8b0; border: 1px solid #3a5a4a;
-  border-radius: 4px; padding: 2px 6px; cursor: pointer; }
-.numero-fx-mini:hover { background: #14381f; }
+.numero-fx-section { padding: 8px 12px 2px; display: flex; align-items: center; gap: 8px; }
+.numero-fx-section h3 { font: 700 11px monospace; color: #8fd8b0; margin: 0 auto 0 0; letter-spacing: 0.06em; }
 #numero-fx-panel button:focus-visible, #numero-fx-panel input:focus-visible, #numero-fx-btn:focus-visible { outline: 2px solid #ffd700; }
 `;
 
-/** Mount the menu: the toggle button, the utility cluster beside it, the panel, the keyboard hook. */
-export function mountDebugMenu(deps: DebugMenuDeps): void {
-  if (document.getElementById("numero-fx-panel")) return;
+/** Mount the menu: the toggle button, the utility cluster beside it, the panel, the keyboard hook. Returns the panel's layout handle — the felt re-frames it on every reflow. */
+export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): void } {
+  if (document.getElementById("numero-fx-panel")) return { layout: () => undefined };
   const style = document.createElement("style");
   style.id = "numero-fx-style";
   style.textContent = MENU_CSS;
@@ -116,10 +81,23 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   panel.setAttribute("aria-label", "Options menu");
   cluster.append(btn);
   appRoot().appendChild(panel);
+  let frame: TableLayout | null = null;
+  /** The Book's framing law on the menu: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
+  const applyFrame = (): void => {
+    if (!frame) return;
+    const s = frame.safe;
+    panel.style.left = `${s.x}px`;
+    panel.style.width = `${s.w}px`;
+    panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
+    panel.style.maxHeight = `${s.h}px`;
+    panel.style.top = "auto";
+    panel.style.right = "auto";
+  };
   let setOpen = (open: boolean): void => {
     panel.dataset.open = open ? "true" : "false";
     deps.sfx.play(open ? "ui-menu-open" : "ui-menu-close");
     if (open) {
+      applyFrame(); // the framed menu: the panel's edges are the felt's edges, exactly (ruled 2026-10-28)
       // the modal law: trap, restore, and stand the felt's keys down while the menu stands (A3)
       openModal(panel, { onClose: () => setOpen(false) });
       deps.sfx.resume();
@@ -157,6 +135,12 @@ export function mountDebugMenu(deps: DebugMenuDeps): void {
   close.setAttribute("aria-label", "Close the options menu");
   close.addEventListener("click", () => setOpen(false));
   panel.querySelector("#numero-fx-head")?.appendChild(close);
+  return {
+    layout(l: TableLayout): void {
+      frame = l;
+      applyFrame();
+    },
+  };
 }
 
 /** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit. */
@@ -180,10 +164,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   accBtn.setAttribute("aria-label", "Accessibility — captions, speech, speed, shortcuts");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  fxBtn.className = "numero-fx-tab";
-  fxBtn.textContent = "FX";
-  fxBtn.setAttribute("aria-label", "FX — the effects test harness");
-  tabs.append(tableBtn, accBtn, fxBtn);
+  tabs.append(tableBtn, accBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -191,22 +172,16 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   tbl.id = "numero-fx-table";
   const acc = document.createElement("div");
   acc.id = "numero-fx-acc";
-  const fx = document.createElement("div");
-  fx.id = "numero-fx-fx";
-  fx.style.display = "none";
   acc.style.display = "none";
-  panel.append(tbl, acc, fx);
-  const setTab = (tab: "table" | "acc" | "fx"): void => {
+  panel.append(tbl, acc);
+  const setTab = (tab: "table" | "acc"): void => {
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
-    fx.style.display = tab === "fx" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
-    fxBtn.dataset.active = tab === "fx" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
-  fxBtn.addEventListener("click", () => setTab("fx"));
   setTab("table");
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
@@ -312,88 +287,60 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   hapticsRow.append(hap, hapLabel);
   acc.appendChild(hapticsRow);
 
-  // the FX pane: the harness, exactly as it was
-  const fxHead = document.createElement("div");
-  fxHead.id = "numero-fx-controls";
-  const panic = document.createElement("button");
-  panic.type = "button";
-  panic.className = "numero-fx-mini";
-  panic.textContent = "PANIC";
-  panic.title = "Destroy every live effect and stop ambient loops";
-  panic.setAttribute("aria-label", "PANIC — clear all live effects");
-  panic.addEventListener("click", () => deps.fx.panic());
-  fxHead.appendChild(panic);
-  const defaults = document.createElement("button");
-  defaults.type = "button";
-  defaults.className = "numero-fx-mini";
-  defaults.textContent = "DEFAULTS";
-  defaults.title = "Reset every effect and sound to its code default";
-  defaults.setAttribute("aria-label", "DEFAULTS — reset all arming to code defaults");
-  defaults.addEventListener("click", () => {
-    deps.fx.resetDefaults();
-    deps.sfx.resetDefaults();
-    syncBoxes(deps);
-  });
-  fxHead.appendChild(defaults);
-  const search = document.createElement("input");
-  search.type = "search";
-  search.id = "numero-fx-search";
-  search.placeholder = "filter…";
-  search.setAttribute("aria-label", "Filter effects and sounds");
-  fxHead.appendChild(search);
-  fx.appendChild(fxHead);
+  // the accessibility/utility bar's visibility — on, the corner buttons always stand; off,
+  // the bar hides and only re-appears while one of its dialogs stands open (ruled 2026-11-03)
+  const barRow = document.createElement("div");
+  barRow.className = "row";
+  const bar = document.createElement("input");
+  bar.type = "checkbox";
+  bar.id = "numero-fx-utilities";
+  bar.checked = utilityBarEnabled();
+  const barLabel = document.createElement("label");
+  barLabel.htmlFor = bar.id;
+  barLabel.textContent = "show accessibility bar";
+  bar.setAttribute("aria-label", "Show accessibility bar — Bet, Repeat, Options, and Shortcuts");
+  bar.addEventListener("change", () => setUtilityBarEnabled(bar.checked));
+  barRow.append(bar, barLabel);
+  acc.appendChild(barRow);
 
-  const list = document.createElement("div");
-  list.id = "numero-fx-list";
-  fx.appendChild(list);
+  // the chip rows: drag input, the riffle fidget, and the chip art scale — moved table-side here (ruled 2026-11-03)
+  if (deps.chips) {
+    const chipPrefs = loadChipPrefs();
+    const saveChipPrefsNow = (): void => saveChipPrefs(chipPrefs);
+    for (const row of chipAccessibilityRows(deps.chips, chipPrefs, saveChipPrefsNow)) acc.appendChild(row);
+  }
 
-  const rows: { el: HTMLDivElement; label: string }[] = [];
-  for (const section of FX_SECTIONS) {
-    list.appendChild(sectionHead(section.title, () => setAllFx(deps, section.cat, true), () => setAllFx(deps, section.cat, false)));
-    for (const def of deps.fx.list()) {
-      if (def.category !== section.cat) continue;
-      rows.push(fxRow(deps, def.id, def.label, def.desc));
-    }
-  }
-  for (const section of SFX_SECTIONS) {
-    list.appendChild(sectionHead(section.title, () => setAllSfx(deps, section.cat, true), () => setAllSfx(deps, section.cat, false)));
-    for (const def of deps.sfx.list()) {
-      if (def.category !== section.cat) continue;
-      rows.push(sfxRow(deps, def.id, def.label, def.desc));
-    }
-  }
-  if (deps.chips) rows.push(...chipSection(list, deps.chips));
-  for (const row of rows) list.appendChild(row.el);
-  search.addEventListener("input", () => {
-    const q = search.value.trim().toLowerCase();
-    for (const row of rows) row.el.dataset.hit = row.label.toLowerCase().includes(q) ? "true" : "false";
+  // the card scale: mirrors chip scale, for the cards — the felt re-solves on the resize the dial dispatches (ruled 2026-11-03)
+  const cardRow = document.createElement("div");
+  cardRow.className = "row";
+  const cardLabel = document.createElement("label");
+  cardLabel.textContent = "card scale";
+  cardLabel.htmlFor = "numero-fx-card-scale";
+  const cardSlider = document.createElement("input");
+  cardSlider.type = "range";
+  cardSlider.id = "numero-fx-card-scale";
+  cardSlider.min = "50";
+  cardSlider.max = "200";
+  cardSlider.step = "5";
+  cardSlider.value = String(Math.round(cardScale() * 100));
+  cardSlider.setAttribute("aria-label", "Card art scale percent");
+  const cardReadout = document.createElement("span");
+  cardReadout.textContent = `${Math.round(cardScale() * 100)}%`;
+  cardSlider.addEventListener("input", () => {
+    setCardScale(Number(cardSlider.value) / 100);
+    cardReadout.textContent = `${cardSlider.value}%`;
+    window.dispatchEvent(new Event("resize")); // the felt re-solves and repaints at the new scale
   });
-  return commitTable;
+  cardRow.append(cardLabel, cardSlider, cardReadout);
+  acc.appendChild(cardRow);
+
+  // the tray tools: the money layer's operator triggers, table-side (ruled 2026-11-03)
+  if (deps.chips) tbl.appendChild(trayToolsSection(deps.chips));
+
+  return commitTable;  return commitTable;
 }
 
-/** One section header with its all-on / all-off pair. */
-function sectionHead(title: string, onAll: () => void, offAll: () => void): HTMLDivElement {
-  const head = document.createElement("div");
-  head.className = "numero-fx-section";
-  const h = document.createElement("h3");
-  h.textContent = title;
-  const on = document.createElement("button");
-  on.type = "button";
-  on.className = "numero-fx-mini";
-  on.textContent = "all on";
-  on.setAttribute("aria-label", `${title}: arm all`);
-  on.addEventListener("click", onAll);
-  const off = document.createElement("button");
-  off.type = "button";
-  off.className = "numero-fx-mini";
-  off.textContent = "all off";
-  off.setAttribute("aria-label", `${title}: disarm all`);
-  off.addEventListener("click", offAll);
-  head.append(h, on, off);
-  return head;
-}
-
-/** The chip section's persisted operator prefs: drag, riffle, and the art scale. */
+/** The chip prefs, persisted and re-saved — the tray tools and the fidget rows share one book. */
 interface ChipPrefs {
   input: boolean;
   riffle: boolean;
@@ -414,31 +361,26 @@ function loadChipPrefs(): ChipPrefs {
   return { input: true, riffle: true, scale: 1 };
 }
 
-/** The chip board's operator section: triggers, the input toggles, the scale dial. */
-function chipSection(list: HTMLDivElement, api: ChipMenuApi): { el: HTMLDivElement; label: string }[] {
-  const prefs = loadChipPrefs();
-  api.setInputEnabled(prefs.input);
-  api.setRiffleEnabled(prefs.riffle);
-  api.setScale(prefs.scale);
-  const save = (): void => {
-    try {
-      localStorage.setItem(CHIP_PREFS_KEY, JSON.stringify(prefs));
-    } catch {
-      // same law as load: ignore absent storage
-    }
-  };
-  const rows: { el: HTMLDivElement; label: string }[] = [];
-  const headEl = document.createElement("div");
-  headEl.className = "numero-fx-section";
-  const headTitle = document.createElement("h3");
-  headTitle.textContent = "CHIPS — LIVE MONEY SYSTEM";
-  headEl.appendChild(headTitle);
-  list.appendChild(headEl);
+/** Persist the chip prefs (a nicety — defaults stand wherever storage is absent). */
+function saveChipPrefs(prefs: ChipPrefs): void {
+  try {
+    localStorage.setItem(CHIP_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // same law as load: ignore absent storage
+  }
+}
+
+/** The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots. */
+function trayToolsSection(api: ChipMenuApi): HTMLDivElement {
+  const section = document.createElement("div");
+  section.className = "numero-fx-section";
+  const h = document.createElement("h3");
+  h.textContent = "TRAY TOOLS";
+  section.appendChild(h);
   const trigger = (label: string, run: () => void): void => {
-    const el = document.createElement("div");
-    el.className = "numero-fx-row";
-    const name = document.createElement("label");
-    name.style.flex = "1 1 auto";
+    const row = document.createElement("div");
+    row.className = "numero-fx-row";
+    const name = document.createElement("span");
     name.textContent = label;
     const fire = document.createElement("button");
     fire.type = "button";
@@ -446,153 +388,79 @@ function chipSection(list: HTMLDivElement, api: ChipMenuApi): { el: HTMLDivEleme
     fire.textContent = "▶";
     fire.setAttribute("aria-label", `${label} — trigger now`);
     fire.addEventListener("click", run);
-    el.append(name, fire);
-    rows.push({ el, label: `chips ${label}` });
-    list.appendChild(el);
+    row.append(name, fire);
+    section.appendChild(row);
   };
   trigger("Grant $100 to tray", () => api.grant(100));
-  trigger("Payout demo $37.50", () => api.payoutDemo(37.5));
-  trigger("Payout demo $500", () => api.payoutDemo(500));
-  trigger("Loss demo $25", () => api.lossDemo());
-  trigger("Push nudge demo", () => api.pushDemo());
   trigger("Color-up now", () => api.colorUpNow());
-  trigger("Riffle demo (tray)", () => api.riffleDemo());
   trigger("Sweep table to tray", () => api.sweepTable());
   trigger("Clear saved bet slots", () => api.clearSlots());
-  const toggle = (label: string, read: () => boolean, write: (v: boolean) => void): void => {
+  return section;
+}
+
+/** The chip rows in the Accessibility pane: drag input, the riffle fidget, and the art scale. */
+function chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: () => void): HTMLDivElement[] {
+  api.setInputEnabled(prefs.input);
+  api.setRiffleEnabled(prefs.riffle);
+  api.setScale(prefs.scale);
+  const rows: HTMLDivElement[] = [];
+  const row = (children: HTMLElement[]): HTMLDivElement => {
     const el = document.createElement("div");
-    el.className = "numero-fx-row";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = read();
-    box.id = `numero-fx-c-${label.replace(/\s+/g, "-").toLowerCase()}`;
-    box.setAttribute("aria-label", label);
-    const name = document.createElement("label");
-    name.htmlFor = box.id;
-    name.style.flex = "1 1 auto";
-    name.textContent = label;
-    box.addEventListener("change", () => {
-      write(box.checked);
-      save();
-    });
-    el.append(box, name);
-    rows.push({ el, label: `chips ${label}` });
-    list.appendChild(el);
+    el.className = "row";
+    el.append(...children);
+    rows.push(el);
+    return el;
   };
-  toggle("Chip drag input", () => api.inputEnabled(), (v) => {
-    prefs.input = v;
-    api.setInputEnabled(v);
-  });
-  toggle("Wheel-riffle fidget", () => api.riffleEnabled(), (v) => {
-    prefs.riffle = v;
-    api.setRiffleEnabled(v);
-  });
-  const scaleRow = document.createElement("div");
-  scaleRow.className = "numero-fx-row";
-  const scaleName = document.createElement("label");
-  scaleName.style.flex = "1 1 auto";
-  scaleName.textContent = "Chip scale";
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.min = "50";
-  slider.max = "200";
-  slider.step = "5";
-  slider.value = String(Math.round(api.scale() * 100));
-  slider.className = "numero-fx-slider";
-  slider.setAttribute("aria-label", "Chip art scale percent");
-  const readout = document.createElement("span");
-  readout.textContent = `${Math.round(api.scale() * 100)}%`;
-  slider.addEventListener("input", () => {
-    const v = Number(slider.value) / 100;
-    prefs.scale = v;
-    api.setScale(v);
-    readout.textContent = `${slider.value}%`;
+  const drag = document.createElement("input");
+  drag.type = "checkbox";
+  drag.id = "numero-a11y-chip-drag";
+  drag.checked = prefs.input;
+  drag.setAttribute("aria-label", "Chip drag input");
+  const dragLabel = document.createElement("label");
+  dragLabel.htmlFor = drag.id;
+  dragLabel.textContent = "chip drag input";
+  drag.addEventListener("change", () => {
+    prefs.input = drag.checked;
+    api.setInputEnabled(drag.checked);
     save();
   });
-  scaleRow.append(scaleName, slider, readout);
-  rows.push({ el: scaleRow, label: "chips scale" });
-  list.appendChild(scaleRow);
+  row([drag, dragLabel]);
+  const riffle = document.createElement("input");
+  riffle.type = "checkbox";
+  riffle.id = "numero-a11y-riffle";
+  riffle.checked = prefs.riffle;
+  riffle.setAttribute("aria-label", "Wheel-riffle fidget");
+  const riffleLabel = document.createElement("label");
+  riffleLabel.htmlFor = riffle.id;
+  riffleLabel.textContent = "wheel-riffle fidget";
+  riffle.addEventListener("change", () => {
+    prefs.riffle = riffle.checked;
+    api.setRiffleEnabled(riffle.checked);
+    save();
+  });
+  row([riffle, riffleLabel]);
+  const scaleLabel = document.createElement("label");
+  scaleLabel.textContent = "chip scale";
+  scaleLabel.htmlFor = "numero-a11y-chip-scale";
+  const scale = document.createElement("input");
+  scale.type = "range";
+  scale.id = "numero-a11y-chip-scale";
+  scale.min = "50";
+  scale.max = "200";
+  scale.step = "5";
+  scale.value = String(Math.round(prefs.scale * 100));
+  scale.setAttribute("aria-label", "Chip art scale percent");
+  const readout = document.createElement("span");
+  readout.textContent = `${Math.round(prefs.scale * 100)}%`;
+  scale.addEventListener("input", () => {
+    const v = Number(scale.value) / 100;
+    prefs.scale = v;
+    api.setScale(v);
+    readout.textContent = `${scale.value}%`;
+    save();
+  });
+  row([scaleLabel, scale, readout]);
   return rows;
-}
-
-/** One VFX row: arm toggle plus the isolated trigger button. */
-function fxRow(deps: DebugMenuDeps, id: string, label: string, desc: string): { el: HTMLDivElement; label: string } {
-  const el = document.createElement("div");
-  el.className = "numero-fx-row";
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = deps.fx.isEnabled(id);
-  box.id = `numero-fx-v-${id}`;
-  box.setAttribute("aria-label", `Arm ${label} during play`);
-  const name = document.createElement("label");
-  name.htmlFor = box.id;
-  name.textContent = label;
-  name.title = `${id} — ${desc}`;
-  box.addEventListener("change", () => deps.fx.setEnabled(id, box.checked));
-  const fire = document.createElement("button");
-  fire.type = "button";
-  fire.className = "fire";
-  fire.textContent = "▶";
-  fire.title = `${label}: ${desc}`;
-  fire.setAttribute("aria-label", `${label} — trigger now`);
-  fire.addEventListener("click", () => {
-    deps.sfx.resume();
-    deps.fx.play(id);
-  });
-  el.append(box, name, fire);
-  return { el, label: `${label} ${id}` };
-}
-
-/** One SFX row: arm toggle plus the isolated play button. */
-function sfxRow(deps: DebugMenuDeps, id: string, label: string, desc: string): { el: HTMLDivElement; label: string } {
-  const el = document.createElement("div");
-  el.className = "numero-fx-row";
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = deps.sfx.isEnabled(id);
-  box.id = `numero-fx-s-${id}`;
-  box.setAttribute("aria-label", `Arm ${label} during play`);
-  const name = document.createElement("label");
-  name.htmlFor = box.id;
-  name.textContent = label;
-  name.title = `${id} — ${desc}`;
-  box.addEventListener("change", () => deps.sfx.setEnabled(id, box.checked));
-  const fire = document.createElement("button");
-  fire.type = "button";
-  fire.className = "fire";
-  fire.textContent = "♪";
-  fire.title = `${label}: ${desc}`;
-  fire.setAttribute("aria-label", `Play ${label} now`);
-  fire.addEventListener("click", () => {
-    deps.sfx.resume();
-    deps.sfx.play(id);
-  });
-  el.append(box, name, fire);
-  return { el, label: `${label} ${id}` };
-}
-
-/** Arm or disarm one whole VFX family. */
-function setAllFx(deps: DebugMenuDeps, cat: FxCategory, on: boolean): void {
-  for (const def of deps.fx.list()) {
-    if (def.category === cat) deps.fx.setEnabled(def.id, on);
-  }
-  syncBoxes(deps);
-}
-
-/** Arm or disarm one whole SFX family. */
-function setAllSfx(deps: DebugMenuDeps, cat: SfxCategory, on: boolean): void {
-  for (const def of deps.sfx.list()) {
-    if (def.category === cat) deps.sfx.setEnabled(def.id, on);
-  }
-  syncBoxes(deps);
-}
-
-/** Re-sync every checkbox with the directors after a bulk change. */
-function syncBoxes(deps: DebugMenuDeps): void {
-  for (const box of document.querySelectorAll<HTMLInputElement>("#numero-fx-panel input[type=checkbox]")) {
-    if (box.id.startsWith("numero-fx-v-")) box.checked = deps.fx.isEnabled(box.id.slice(7));
-    if (box.id.startsWith("numero-fx-s-")) box.checked = deps.sfx.isEnabled(box.id.slice(7));
-  }
 }
 
 /** The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30). */

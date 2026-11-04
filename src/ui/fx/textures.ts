@@ -234,15 +234,6 @@ export function whiteTexture(scene: Phaser.Scene): string {
   return "fx-white";
 }
 
-/** A hard-edged letterbox bar texture — the pressure frame's two rails. */
-export function barTexture(scene: Phaser.Scene): string {
-  ensure(scene, "fx-bar", 16, (s, n) => {
-    s.g.fillStyle = "#000000";
-    s.g.fillRect(0, 0, n, n);
-  });
-  return "fx-bar";
-}
-
 /** A darkness with a hole — the spotlight overlay: black field, clear center. */
 export function darkHoleTexture(scene: Phaser.Scene): string {
   ensure(scene, "fx-dark-hole", 512, (s, n) => {

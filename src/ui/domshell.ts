@@ -138,6 +138,16 @@ export function mountDomShell(): void {
     state.verbose = flagOn(VERBOSITY_KEY);
     singleKeys = flagOn(SINGLE_KEYS_KEY);
     haptics = flagOn(HAPTICS_KEY);
+    utilitiesOn = flagOn(UTILITIES_KEY);
+    try {
+      const rawScale = localStorage.getItem(CARD_SCALE_KEY);
+      if (rawScale !== null) {
+        const v = Number(rawScale);
+        if (Number.isFinite(v) && v > 0) cardScalePref = Math.max(0.5, Math.min(2, v));
+      }
+    } catch {
+      // storage is a nicety — the default stands
+    }
     const rawSpeed = localStorage.getItem(SPEED_KEY);
     if (rawSpeed !== null) {
       const v = Number(rawSpeed);
@@ -451,12 +461,48 @@ export function mountUtilityButtons(): HTMLElement {
   repeatBtn.addEventListener("click", () => repeatAnnouncements());
   cluster.appendChild(repeatBtn);
   appRoot().appendChild(cluster);
+  syncUtilityBar();
   return cluster;
 }
 
 /** The utility cluster, when mounted. */
 export function utilityCluster(): HTMLElement | null {
   return document.getElementById("numero-utilities");
+}
+
+/** The accessibility/utility bar's persisted visibility option — on is the default (the bar always stands). */
+const UTILITIES_KEY = "numero.utilities";
+let utilitiesOn = true;
+
+/** The card art's persisted scale — 1 renders the solved layout untouched; the dial lives in the Accessibility tab. */
+const CARD_SCALE_KEY = "numero.card-scale";
+let cardScalePref = 1;
+
+/** The card art's scale multiplier (0.5–2, clamped). */
+export function cardScale(): number {
+  return cardScalePref;
+}
+
+/** Set the card art scale, persist it, and let the felt re-solve on its next resize/flow. */
+export function setCardScale(v: number): void {
+  cardScalePref = Math.max(0.5, Math.min(2, v));
+  try {
+    localStorage.setItem(CARD_SCALE_KEY, String(cardScale));
+  } catch {
+    // storage is a nicety — the default stands
+  }
+}
+
+/** Whether the accessibility/utility bar shows: with the option on, always; off, only while one of its dialogs stands open. */
+export function utilityBarEnabled(): boolean {
+  return utilitiesOn;
+}
+
+/** Set the bar's visibility option, persist it, and re-sync the cluster (hidden while its dialogs are closed). */
+export function setUtilityBarEnabled(on: boolean): void {
+  utilitiesOn = on;
+  setFlag(UTILITIES_KEY, on);
+  syncUtilityBar();
 }
 
 /** The felt's standing mute (the options menu's legacy door). */
@@ -533,11 +579,33 @@ function onModalKey(e: KeyboardEvent): void {
   }
 }
 
-/** Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus. */
+/** The utility-bar dialogs — the three whose triggers live in the cluster (Options, Shortcuts, the bet builder). */
+const UTILITY_DIALOG_IDS = new Set(["numero-fx-panel", "numero-help", "numero-wager"]);
+
+/** True while one of the utility bar's own dialogs sits on the stack — the bar's visibility rides it when the bar option is off. */
+function utilityDialogOpen(): boolean {
+  return modals.some((m) => UTILITY_DIALOG_IDS.has(m.el.id));
+}
+
+/** The visibility law: the option on means always visible; off means visible only while a utility dialog stands open. */
+function syncUtilityBar(): void {
+  const cluster = document.getElementById("numero-utilities");
+  if (!cluster) return;
+  cluster.style.display = utilitiesOn || utilityDialogOpen() ? "flex" : "none";
+}
+
+/** Open a dialog the sanctioned way: push the stack (the felt's keys stand down), arm Escape/Tab, remember the invoker; the caller owns aria and initial focus. One dialog at a time — opening a second closes the first (its onClose fires), so the dialogs switch like tabs (ruled 2026-11-03). */
 export function openModal(el: HTMLElement, opts: { onClose?: () => void } = {}): void {
   if (modals.some((m) => m.el === el)) return;
+  while (modals.length > 0) {
+    const top = modals[modals.length - 1];
+    if (!top) break;
+    if (top.onClose) top.onClose();
+    else closeModal(top.el);
+  }
   if (modals.length === 0) window.addEventListener("keydown", onModalKey, true);
   modals.push({ el, invoker: document.activeElement as HTMLElement | null, onClose: opts.onClose });
+  syncUtilityBar();
 }
 
 /** Close a dialog: pop it, restore its invoker's focus, disarm when the stack empties. */
@@ -548,6 +616,7 @@ export function closeModal(el: HTMLElement): void {
   if (modals.length === 0) window.removeEventListener("keydown", onModalKey, true);
   const invoker = entry?.invoker;
   if (invoker && document.contains(invoker)) invoker.focus();
+  syncUtilityBar();
 }
 
 /** Replace the SR state panel summary text (the legacy one-line door). */

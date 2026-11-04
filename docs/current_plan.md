@@ -1,20 +1,26 @@
 # docs/current_plan.md — the active cycle: the merge campaign
 
-**Status:** active. **0.1.0 THE FELT is closed** — tagged `v0.1.0` on
-`acb1ec2` (the web export; bj21.dunaway.io live), repo version field at
-0.1.0. From here the project runs on the **merge pattern** (ruled
-2026-11-02, `docs/instructions.md` §1a): feature work is automated outside
-the repo by autonomous agents, staged as payloads under `experimental/`
-(git-ignored, never committed), and merged into main **one update at a
-time** — each major feature merge earning a version number and a tag.
+**Status:** active. **0.2.0 THE ACCESSIBILITY OVERHAUL is closed** — tagged
+`v0.2.0` (the web export; bj21.dunaway.io live), repo version field at
+0.2.0. The merge pattern continues (ruled 2026-11-02,
+`docs/instructions.md` §1a): feature work is automated outside the repo by
+autonomous agents, staged as payloads under `experimental/` (git-ignored,
+never committed), and merged into main **one update at a time** — each
+major feature merge earning a version number and a tag.
 `docs/ROADMAP.md` is retained as the guide (intent, exit-test thinking, the
 long ladder); it no longer sequences the future.
+
+**The next merge: 0.3.0 — the soundscape and studio.** Both payloads are
+staged and waiting (`blackjack-soundscape/`, `numero-0.2.0-studio/`). The
+open rulings at the merge's start: the soundscape's loading strategy (the
+old P4 intent: lazy-load + ATTRIBUTION honored) and the studio's role in
+the content pipeline.
 
 ## The ladder (authoritative)
 
 | Version | The merge | Payload(s) staged in `experimental/` |
 | --- | --- | --- |
-| **0.2.0** | the a11y overhaul | `numero-0.2.0-a11y/` (from `numero-0.2.0-a11y.tar.gz`) |
+| **0.2.0** | the a11y overhaul — **CLOSED** | `numero-0.2.0-a11y/` — retired (the Addendum-75 precedent: full absorption proven, every port obligation carried into the dev_log addenda 76–95) |
 | **0.3.0** | the soundscape and studio | `blackjack-soundscape/` (the ~229 MB bridge — music, ambience beds, one-shots, the escalation ladder, manifests) + `numero-0.2.0-studio/` (from `numero-0.2.0-studio.tar.gz`). The studio exists to facilitate content creation to promote the game; it ships with the soundscape so the visual and audio polish is complete for the web demo and the marketing. |
 | **0.4.0** | the side bet roster and the levels finalization | `numero-sp21-sidebets/` (from `numero-sp21-sidebets-branch.zip` — read its `MERGE_NOTES.md` first) |
 | **0.5.0** | **the meta patch** — promo chips help the player; the **E20 heat overhaul** harms the player. **The complete-game gate: the game must feel like a complete game. Everything after is polish.** | design pending — the heat-effect roster and the mitigation mechanics land with the merge, ruled as it begins |

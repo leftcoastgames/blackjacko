@@ -321,6 +321,7 @@ export class FeltScene extends Phaser.Scene {
         bankroll: () => this.chips?.bankroll() ?? 0,
         isBust: () => this.chips?.isBust() ?? false,
         accuracy: () => this.accuracy?.snapshot() ?? null,
+        tray: () => this.chips?.trayFootprints() ?? [],
       };
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)

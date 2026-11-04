@@ -88,6 +88,7 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
     const s = frame.safe;
     panel.style.left = `${s.x}px`;
     panel.style.width = `${s.w}px`;
+    panel.style.height = `${s.h}px`; // the explicit box: every dialog is exactly the felt, content or not
     panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
     panel.style.maxHeight = `${s.h}px`;
     panel.style.top = "auto";

@@ -2758,3 +2758,37 @@ INVENTORY notes the port obligation.
 
 **Gates:** `npm run check` green (31 files / 441 tests / a11y-lint 47); touch e2e 3/3; the live
 probe PASS. Temp probe deleted.
+
+### 89 — the rack's law: chaos accumulates (2026-11-03)
+
+**The report:** stacks still jumped between hands — contents identical, positions rotated —
+and window resizes re-sorted the rack the same way.
+
+**The root:** positional amnesia in the reservation rewrite. When a bet drained a denomination's
+stack to empty, the stack retired and its cell died; at settle the returning chips found no
+like stack and re-founded at the solver's first-fit cell — the leftmost free ground, in arrival
+order. Same contents, new layout, every hand. The resize churn was the sibling flaw:
+`restackTray`'s collision re-solve also answered first-fit, handing a moved stack whatever cell
+the reading order offered.
+
+**The fix, two laws:**
+- **Denomination homes** — the board keeps a `trayHomes` map (denomination → the cell its stack
+  stands at, updated on every serving stack and at every founding, refreshed by the sort). A
+  homecoming denomination re-founds at its remembered cell when the ground is still clear; the
+  solver answers only for genuinely new ground. Chips drop off the rack and drop back onto the
+  same spot; chaos accumulates naturally (the operator's ruling, verbatim).
+- **Locality** — `findFreeSpot` gained `near`: candidates order by distance from a point.
+  `restackTray`'s crowded branch re-solves at the nearest free cell — a resize nudges stacks the
+  minimum and preserves their reading order instead of scattering them.
+
+**Also in this landing:** the refill chore left `notifyRack` (Addendum 88's follow-up ruling) —
+rack changes fire the play bar's watchers only; the chore now runs at the organize tap and at
+boot. The orphaned `exchangeLock` came out with it.
+
+**Verification:** solver battery 7/7 (the `near` law pinned); a live probe asserted across a
+played hand: zero pre-existing stacks moved, no chore line during the hand, the organize tap
+sorted, resize moved every stack locally and left nothing overlapping. The coverable-deficit
+restage line at organize needs a hand-run to observe (the probe's synthetic deficit dissolved
+into pullValueLoose's color-up semantics — noted honestly).
+
+**Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47).

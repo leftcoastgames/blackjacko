@@ -137,7 +137,6 @@ export class ChipBoard implements ChipMenuApi {
   private refilling = false;
 
   /** The exchange lock: while a cage exchange is in flight, the refill chore is blind to its pulls. */
-  private exchangeLock = 0;
 
   /** Watch for rack-money changes; returns the unsubscribe function. */
   onRackChange(cb: () => void): () => void {
@@ -147,11 +146,9 @@ export class ChipBoard implements ChipMenuApi {
     };
   }
 
-  /** The rack moved — tell the play bar so its funds legality re-reads live, and let drained slots restage. */
+  /** The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03). */
   private notifyRack(): void {
     for (const cb of this.rackWatchers) cb();
-    // an exchange in flight is a refill already happening — the chore must never double it
-    if (this.exchangeLock === 0) this.tryRefillSlots();
   }
 
   /** Seed the buy-in as the house rack: all $5 reds from top center. */
@@ -383,10 +380,10 @@ export class ChipBoard implements ChipMenuApi {
     return out;
   }
 
-  /** The tightest free ground in the tray, or null when the rack stands full. */
-  private findTraySpot(exclude?: ChipStack): { x: number; y: number } | null {
+  /** The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full. */
+  private findTraySpot(exclude?: ChipStack, near?: { x: number; y: number }): { x: number; y: number } | null {
     const { area, keepOutBelow } = this.trayArea();
-    return findFreeSpot(area, this.trayReservations(exclude), this.geom().r, { keepOutBelow });
+    return findFreeSpot(area, this.trayReservations(exclude), this.geom().r, { keepOutBelow, near });
   }
 
   /** The first clear ground for a spill pile — the solver's tightest free spot, never overlapping. */
@@ -394,18 +391,38 @@ export class ChipBoard implements ChipMenuApi {
     return this.findTraySpot(from) ?? { x: from.baseX + this.geom().r * 2.6, y: from.baseY };
   }
 
-  /** The tray stack whose top chip matches the denomination and has room, else a fresh one on the tightest free ground. */
+  /** Where each denomination's stack stands — the homecoming law: chips return to their own ground, even after their stack retired (ruled 2026-11-03). */
+  private trayHomes = new Map<number, { x: number; y: number }>();
+
+  /** The tray stack whose top chip matches the denomination and has room, else a fresh one at its denomination's home, else the tightest free ground. */
   private trayTargetFor(denom: number): ChipStack {
     const like = this.trayStacks().find((s) => {
       const top = s.chips[s.chips.length - 1];
       return top !== undefined && sameMoney(top.denom, denom) && s.count < CHIPS.maxStack;
     });
-    if (like) return like;
-    const spot = this.findTraySpot();
+    if (like) {
+      this.trayHomes.set(denom, { x: like.baseX, y: like.baseY });
+      return like;
+    }
     const t = this.deps.layout().chipTray;
     const g = this.geom();
+    const reserved = this.trayReservations();
+    // the homecoming law: the denomination's remembered cell, if the ground is still clear
+    const home = this.trayHomes.get(denom);
+    if (
+      home &&
+      home.x >= t.x + g.r &&
+      home.x <= t.x + t.w - g.r &&
+      home.y >= t.y + g.r * 0.6 &&
+      home.y <= t.y + t.h - g.r * 0.4 &&
+      reserved.every((s) => Math.hypot(s.x - home.x, s.y - home.y) >= g.r * 2.15)
+    ) {
+      return this.newStack("tray", home.x, home.y);
+    }
+    const spot = this.findTraySpot();
     // a full rack lands its last stack mid-tray — the rails' clamp law takes it from there
     const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
+    this.trayHomes.set(denom, p); // the founding cell is the home
     return this.newStack("tray", p.x, p.y);
   }
 
@@ -450,7 +467,7 @@ export class ChipBoard implements ChipMenuApi {
         (s) => Math.hypot(s.x - stack.baseX, s.y - stack.baseY) < g.r * 2.2,
       );
       if (crowded) {
-        const spot = this.findTraySpot(stack);
+        const spot = this.findTraySpot(stack, { x: stack.baseX, y: stack.baseY });
         if (spot) stack.setBase(spot.x, spot.y);
       }
     }
@@ -1646,9 +1663,13 @@ export class ChipBoard implements ChipMenuApi {
       const t = this.deps.layout().chipTray;
       const g = this.geom();
       const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
+      this.trayHomes.set(group[0].denom, p); // the organized cell is the denomination's home
       const target = this.newStack("tray", p.x, p.y);
       void this.absorbInto(target, group);
     }
+    // the organize beat is the restage beat: drained bays take their value back here,
+    // by the player's own hand — never as a side effect of a hand settling (ruled 2026-11-03)
+    this.tryRefillSlots();
     this.deps.announce("The rack sorts.");
     this.deps.sfx.play("chip-colorup");
   }
@@ -1773,21 +1794,16 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Fill one saved slot by cage exchange: pull the value loosely, fly it to the bay, color it up to the saved shape. */
   private exchangeIntoSlot(n: number, multiset: number[]): boolean {
-    this.exchangeLock++; // the pulls here are this exchange's own work — the chore must not double them
-    try {
-      const value = sumChips(multiset);
-      if (value <= 0) return false;
-      const pulled = this.pullValueLoose(value);
-      if (!pulled) return false;
-      const a = this.slotAnchor(n);
-      const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
-      home.slot = n;
-      if (home.count === 0) home.setBase(a.x, a.y);
-      void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
-      return true;
-    } finally {
-      this.exchangeLock--;
-    }
+    const value = sumChips(multiset);
+    if (value <= 0) return false;
+    const pulled = this.pullValueLoose(value);
+    if (!pulled) return false;
+    const a = this.slotAnchor(n);
+    const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
+    home.slot = n;
+    if (home.count === 0) home.setBase(a.x, a.y);
+    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
+    return true;
   }
 
   /** Restore saved slots from storage: the memory loads, each slot restages by cage exchange. */

@@ -485,7 +485,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `geom()` — The live chip geometry — the one dial every sprite and slot reads.
   - `rememberSlot(n: number)` — One slot's content changed by hand (or by normalization): the memory becomes the bay's physical truth.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
-  - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live, and let drained slots restage.
+  - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
   - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
   - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
@@ -509,9 +509,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
   - `trayArea()` — The tray's solver inputs: its rect and the bay band's keep-out line.
   - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. `exclude`'s own ground stays taken, so a re-solve never re-places onto it.
-  - `findTraySpot(exclude?: ChipStack)` — The tightest free ground in the tray, or null when the rack stands full.
+  - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
-  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one on the tightest free ground.
+  - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room, else a fresh one at its denomination's home, else the tightest free ground.
   - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).

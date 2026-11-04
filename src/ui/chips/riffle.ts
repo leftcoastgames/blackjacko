@@ -77,8 +77,12 @@ export async function riffleStack(deps: RiffleDeps, stack: ChipStack): Promise<v
       });
     }),
   );
-  // phase 3 — the settle: commit the landing order, clear offsets, one squash pulse
-  stack.chips = order;
+  // phase 3 — the settle: commit the landing order only if the stack still holds
+  // exactly the riffled chips — a concurrent rewrite (a color-up mid-riffle) wins,
+  // and the riffle must never resurrect chips the stack has since spent or burned
+  const stillRiffled =
+    stack.chips.length === order.length && stack.chips.every((chip) => order.includes(chip));
+  if (stillRiffled) stack.chips = order;
   stack.clearOffsets();
   for (const chip of stack.chips) {
     deps.scene.tweens.add({

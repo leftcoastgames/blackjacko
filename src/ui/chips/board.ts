@@ -136,6 +136,24 @@ export class ChipBoard implements ChipMenuApi {
   private refilling = false;
 
   /** The exchange lock: while a cage exchange is in flight, the refill chore is blind to its pulls. */
+  /** The bays the last double/split drafted from — their own restage beat (ruled 2026-11-03). */
+  private draftedBays = new Set<number>();
+
+  /** The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03). */
+  private restageDraftedBays(): void {
+    const bays = [...this.draftedBays];
+    this.draftedBays.clear();
+    for (const n of bays) {
+      const memory = this.slotMemory[n - 1] ?? [];
+      const want = sumChips(memory);
+      if (want <= 0) continue;
+      const have = this.slotStack(n)?.value ?? 0;
+      if (have + 1e-9 >= want) continue;
+      if (this.exchangeIntoSlot(n, breakdown(want - have), memory)) {
+        this.deps.announce(`Slot ${n} restages from the rack.`);
+      }
+    }
+  }
 
   /** Watch for rack-money changes; returns the unsubscribe function. */
   onRackChange(cb: () => void): () => void {
@@ -172,6 +190,17 @@ export class ChipBoard implements ChipMenuApi {
   /** The tray stacks' base points — the e2e namespace's read-only view for layout assertions. */
   trayFootprints(): { x: number; y: number }[] {
     return this.trayStacks().map((s) => ({ x: s.baseX, y: s.baseY }));
+  }
+
+  /** TEMP diagnosis: the wedge state at a point — pick, settle membership, zone. Removed after the fix. */
+  debugProbeAt(px: number, py: number): unknown {
+    const picked = this.pickStack(px, py);
+    return {
+      picked: picked ? { count: picked.count, zone: picked.zone, homeDenom: picked.homeDenom ?? null } : null,
+      settling: [...this.settling].map((s) => ({ count: s.count, homeDenom: s.homeDenom ?? null })),
+      grabbable: picked ? this.grabbableZone(picked.zone) : false,
+      roundLocked: this.roundLocked,
+    };
   }
 
   /** Every stack riding the betting circle (mains and double dups). */
@@ -984,7 +1013,8 @@ export class ChipBoard implements ChipMenuApi {
       if (idx < 0) continue;
       const chips = stack.chips.splice(idx, 1);
       stack.sync();
-      if (stack.empty && stack.zone !== "tray") this.retire(stack); // an emptied rack stack stands as its denomination's placeholder (ruled 2026-11-03)
+      if (stack.empty && stack.zone !== "tray") this.retire(stack); // an emptied bay's stack object dies; the memory carries its shape
+      if (stack.slot !== undefined) this.draftedBays.add(stack.slot); // the double/split's restage beat books the drafted bay
       const chip = chips[0];
       if (!chip) return undefined;
       chip.ox = 0;
@@ -1183,6 +1213,7 @@ export class ChipBoard implements ChipMenuApi {
     const drafted = this.inv.totalAt(RACK) + 1e-9 < added;
     this.mintClones(main, added, line);
     this.layoutWagerBlock(line);
+    this.restageDraftedBays(); // a bay that funded the double restages at once (ruled 2026-11-03)
     if (drafted) this.deps.announce("The saved slot funds the double.");
     this.deps.sfx.play("act-double-echo");
   }
@@ -1193,6 +1224,7 @@ export class ChipBoard implements ChipMenuApi {
     if (!main) return;
     const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
     this.buildSideStack(main.value, this.betAnchor(line), line, true);
+    this.restageDraftedBays(); // a bay that funded the split restages at once (ruled 2026-11-03)
     if (drafted) this.deps.announce("The saved slot funds the split.");
     this.deps.sfx.play("act-split-zip");
   }

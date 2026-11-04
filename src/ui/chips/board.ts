@@ -276,6 +276,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The glue law: after any stack mutation, the ledger's places follow the physical stacks. */
   private syncStack(stack: ChipStack): void {
+    if (stack.zone === "tray" && stack.chips.length > 0) stack.homeDenom = stack.chips[stack.chips.length - 1].denom;
     this.inv.moveAll(stack.chips.map((c) => c.invId), this.placeOf(stack));
     if (stack.zone === "slot") {
       this.refreshBay(stack.slot);
@@ -365,13 +366,14 @@ export class ChipBoard implements ChipMenuApi {
     };
   }
 
-  /** Every footprint standing in the tray — the solver's reservation set. `exclude`'s own ground stays taken, so a re-solve never re-places onto it. */
+  /** Every footprint standing in the tray — the solver's reservation set. Placeholders hold their ground; `exclude`'s own cell stays taken so a re-solve never re-places onto it. */
   private trayReservations(exclude?: ChipStack): Reservation[] {
     const t = this.deps.layout().chipTray;
     const g = this.geom();
     const out: Reservation[] = [];
     for (const s of this.stacks) {
-      if (s === exclude || s.empty || s.zone === "drag" || s.zone === "slot") continue;
+      if (s === exclude || s.zone === "drag" || s.zone === "slot") continue;
+      if (s.empty && s.zone !== "tray") continue;
       const inTray =
         s.baseX >= t.x && s.baseX <= t.x + t.w && s.baseY >= t.y && s.baseY <= t.y + t.h;
       if (inTray) out.push({ x: s.baseX, y: s.baseY, r: g.r });
@@ -394,7 +396,7 @@ export class ChipBoard implements ChipMenuApi {
   /** Where each denomination's stack stands — the homecoming law: chips return to their own ground, even after their stack retired (ruled 2026-11-03). */
   private trayHomes = new Map<number, { x: number; y: number }>();
 
-  /** The tray stack whose top chip matches the denomination and has room, else a fresh one at its denomination's home, else the tightest free ground. */
+  /** The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground. */
   private trayTargetFor(denom: number): ChipStack {
     const like = this.trayStacks().find((s) => {
       const top = s.chips[s.chips.length - 1];
@@ -404,10 +406,13 @@ export class ChipBoard implements ChipMenuApi {
       this.trayHomes.set(denom, { x: like.baseX, y: like.baseY });
       return like;
     }
+    // the homecoming law, tier one: an emptied rack stack stands as its denomination's placeholder — refill it in place
+    const placeholder = this.trayStacks().find((s) => s.count === 0 && s.homeDenom === denom);
+    if (placeholder) return placeholder;
     const t = this.deps.layout().chipTray;
     const g = this.geom();
     const reserved = this.trayReservations();
-    // the homecoming law: the denomination's remembered cell, if the ground is still clear
+    // the homecoming law, tier two: the denomination's remembered cell, if the ground is still clear
     const home = this.trayHomes.get(denom);
     if (
       home &&
@@ -417,13 +422,17 @@ export class ChipBoard implements ChipMenuApi {
       home.y <= t.y + t.h - g.r * 0.4 &&
       reserved.every((s) => Math.hypot(s.x - home.x, s.y - home.y) >= g.r * 2.15)
     ) {
-      return this.newStack("tray", home.x, home.y);
+      const stack = this.newStack("tray", home.x, home.y);
+      stack.homeDenom = denom;
+      return stack;
     }
     const spot = this.findTraySpot();
     // a full rack lands its last stack mid-tray — the rails' clamp law takes it from there
     const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
     this.trayHomes.set(denom, p); // the founding cell is the home
-    return this.newStack("tray", p.x, p.y);
+    const stack = this.newStack("tray", p.x, p.y);
+    stack.homeDenom = denom;
+    return stack;
   }
 
   /** Spawn one fresh chip of a denomination, flying in from a point, auto-stacked. */
@@ -453,7 +462,7 @@ export class ChipBoard implements ChipMenuApi {
     for (const chip of chips) this.absorbChipIntoTray(chip);
   }
 
-  /** Re-place the tray: clamp every stack inside the rails, then re-solve any collision the clamp created. */
+  /** The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03). */
   private restackTray(): void {
     const tray = this.deps.layout().chipTray;
     const g = this.geom();
@@ -461,15 +470,6 @@ export class ChipBoard implements ChipMenuApi {
       const x = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, stack.baseX));
       const y = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, stack.baseY));
       if (x !== stack.baseX || y !== stack.baseY) stack.setBase(x, y);
-    }
-    for (const stack of this.trayStacks()) {
-      const crowded = this.trayReservations(stack).some(
-        (s) => Math.hypot(s.x - stack.baseX, s.y - stack.baseY) < g.r * 2.2,
-      );
-      if (crowded) {
-        const spot = this.findTraySpot(stack, { x: stack.baseX, y: stack.baseY });
-        if (spot) stack.setBase(spot.x, spot.y);
-      }
     }
   }
 
@@ -948,8 +948,8 @@ export class ChipBoard implements ChipMenuApi {
         chip.img.setPosition(at.x, at.y);
         stack.chips.splice(idx, 0, chip);
       }
+      stack.reseat(); // the pile sorts itself — lowest on top, right where the break landed
       this.syncStack(stack);
-      stack.sync();
       this.deps.sfx.play("chip-colorup");
       this.notifyRack();
       return;
@@ -963,7 +963,7 @@ export class ChipBoard implements ChipMenuApi {
       if (idx < 0) continue;
       const chips = stack.chips.splice(idx, 1);
       stack.sync();
-      if (stack.empty) this.retire(stack);
+      if (stack.empty && stack.zone !== "tray") this.retire(stack); // an emptied rack stack stands as its denomination's placeholder (ruled 2026-11-03)
       const chip = chips[0];
       if (!chip) return undefined;
       chip.ox = 0;
@@ -982,7 +982,7 @@ export class ChipBoard implements ChipMenuApi {
       if (idx < 0) continue;
       const chips = stack.chips.splice(idx, 1);
       stack.sync();
-      if (stack.empty) this.retire(stack);
+      if (stack.empty && stack.zone !== "tray") this.retire(stack); // an emptied rack stack stands as its denomination's placeholder (ruled 2026-11-03)
       const chip = chips[0];
       if (!chip) return undefined;
       chip.ox = 0;
@@ -1011,8 +1011,8 @@ export class ChipBoard implements ChipMenuApi {
         chip.img.setPosition(at.x, at.y);
         stack.chips.splice(idx, 0, chip);
       }
+      stack.reseat(); // the pile sorts itself — lowest on top, right where the break landed
       this.syncStack(stack);
-      stack.sync();
       this.deps.sfx.play("chip-colorup");
       this.notifyRack();
       return;
@@ -1022,10 +1022,10 @@ export class ChipBoard implements ChipMenuApi {
   // --- the color-up ceremony ---
 
   /** Morph one stack to its minimal chips: the old dissolve, the new drop in. */
-  private colorUpStack(stack: ChipStack): Promise<void> {
-    const target = breakdown(stack.value);
+  private colorUpStack(stack: ChipStack, saved?: readonly number[]): Promise<void> {
+    const target = saved ? [...saved] : breakdown(stack.value);
     if (sameMultiset(target, stack.chips.map((c) => c.denom)) || stack.empty) {
-      if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // already minimal — the memory settles to it
+      if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // the memory settles to the shape it reached
       return Promise.resolve();
     }
     const scene = this.deps.scene;
@@ -1802,7 +1802,8 @@ export class ChipBoard implements ChipMenuApi {
     const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
     home.slot = n;
     if (home.count === 0) home.setBase(a.x, a.y);
-    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
+    // the saved shape, not the minimal one: the cage exchange colors the bay back to what the player saved
+    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, multiset));
     return true;
   }
 

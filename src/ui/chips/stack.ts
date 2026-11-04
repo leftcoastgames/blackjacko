@@ -50,6 +50,8 @@ export class ChipStack {
   line = 0;
   /** the tray slot index — restacking and relayout key on it */
   slot = -1;
+  /** the tray placeholder's remembered denomination — an emptied rack stack keeps its cell for its own kind (ruled 2026-11-03) */
+  homeDenom?: number;
   /** the depth baseline — dragged stacks ride above every resting pile */
   depthBase: number = CHIPS.depth;
 

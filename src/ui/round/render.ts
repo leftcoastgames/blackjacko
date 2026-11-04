@@ -366,6 +366,7 @@ export class TableRenderer implements RenderPort {
         id: `hand ${line} card ${list.length + 1}`,
         debug: false,
       });
+      face.setDepth(10 + list.length); // the player's hand rides above the dealer's band — huge cards overlap by the seat, not the deal (ruled 2026-11-03)
       list.push(face);
       this.lines.set(line, list);
       await place(this.runner, face, from, to, ANIM.place);

@@ -487,11 +487,13 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `geom()` — The live chip geometry — the chip dial's own radius from the solve, immune to the card dial (ruled 2026-11-03).
   - `rememberSlot(n: number)` — One slot's content changed by hand (or by normalization): the memory becomes the bay's physical truth.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
+  - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
   - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
   - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
+  - `debugProbeAt(px: number, py: number)` — TEMP diagnosis: the wedge state at a point — pick, settle membership, zone. Removed after the fix.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
   - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.

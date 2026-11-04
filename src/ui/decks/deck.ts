@@ -19,6 +19,10 @@ export interface DeckManifest {
   credit: DeckCredit;
   page: { width: number; height: number };
   aspect: number;
+  /** pixel decks: textures load nearest-neighbor and never smooth (ruled 2026-11-04) */
+  pixel?: boolean;
+  /** the Easy to Read sublist — large numbers relative to card size (ruled 2026-11-04) */
+  easyToRead?: boolean;
   /** card byte (as a string key) -> art file name */
   faces: Record<string, string>;
   backs: string[];
@@ -37,6 +41,10 @@ export interface Deck {
   credit: DeckCredit;
   /** native height over width — cards render at this aspect, fit in their box */
   aspect: number;
+  /** pixel decks render nearest-neighbor, never smoothed */
+  pixel: boolean;
+  /** the Easy to Read sublist — the accessibility override draws from here */
+  easyToRead: boolean;
   backCount: number;
   faceFor(card: number): DeckFrame;
   backFor(index: number): DeckFrame;
@@ -51,6 +59,8 @@ export function deckFromManifest(dir: string, m: DeckManifest): Deck {
     name: m.name,
     credit: m.credit,
     aspect: m.aspect,
+    pixel: m.pixel === true,
+    easyToRead: m.easyToRead === true,
     backCount: m.backs.length,
     faceFor: (card: number) => ({ key: `${m.id}:${card}`, file: `${dir}/${m.faces[String(card)]}` }),
     backFor: (index: number) => ({

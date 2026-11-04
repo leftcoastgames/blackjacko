@@ -3128,5 +3128,48 @@ method docstring on `fire` — fixed, gate green. Player-facing timing
 changed (the credit lands with the shoe's first card, not at boot); the
 e2e tier runs at the tag gate per the two-tier ruling.
 
+## Addendum 100 — Landing 3a: the deck pipeline and the pixel pilots (2026-11-04)
+
+**The tilemaps cracked.** The kenney packs publish no grid, so the probe
+ran first: ImageMagick pixel dumps, connected-component analysis, and
+divisor-grid purity scoring — then the operator's eyes named the law:
+rows are suits (hearts, diamonds, clubs, spades), cols are ranks (A–K),
+col 13/14 carries the suit-only tile and the extras (blank, back, jokers),
+and the kenney-small and medium sheets' lower rows are other games'
+assets — irrelevant. Small is 14×6 cells of 16px, medium 15×10 of 32px,
+large 14×4 of 64px; large's art components came out a clean 42×60 ×56
+(52 faces + blank + back + two jokers).
+
+**The slicer.** `scripts/build-deck.ts` is now one dispatch per deck:
+`english` keeps its ruled consume-on-success ritual untouched, while
+`kenney-small|kenney-medium|kenney-large` slice their tilemaps — per-cell
+art extents computed, a union crop rect asserted against the cell, 52
+faces plus a back cropped via ImageMagick, manifest + calibration sheet
+emitted. Sources are **copied, never consumed**. A blank crop (one unique
+color) fails the build loudly — the blank-crop class dies at build time.
+
+**The transposition, owned.** The first slice shipped mis-identities: the
+face crop passed suit into x and rank into y, so A♠ showed 4♥ and the
+tail bytes slid into the dice rows and off the sheet. The operator's
+calibration pass caught every one of them — the ritual doing exactly its
+job — and the fix (one swapped line) is **checksum-proven across all 156
+faces** against their true sheet cells. The blade cuts both ways: the
+verification probes that first "found" mismatches on 4♣/K♣ had themselves
+mis-read the clubs row; the programmatic sweep settles it for good.
+
+**The decks.** kenney-small (16×16, square — the huge-numbers pilot,
+easyToRead: true), kenney-medium (20×29), kenney-large (42×60) — 52 faces
+plus a back each, manifests carrying `pixel: true` and the ETR flag.
+Small's sheet ships no back: the diamond-only tile stands in, flagged on
+the calibration sheet for the operator's eye. `DeckManifest`/`Deck` grew
+`pixel` and `easyToRead`, carried through `deckFromManifest`; english
+defaults off. The five-by-seven ruling stands confirmed: decks render
+native aspects letterboxed in the 5:7 card box — never stretched.
+
+**Gates:** `npm run check` green (34 files / 466 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); `build:demo` carries all four decks; purity
+holds. No player-facing change yet — the decks mount with Landing 3b.
+
+
 
 

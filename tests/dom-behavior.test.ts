@@ -183,7 +183,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     wager.open({ kind: "bet" });
     expect(spoken()).toMatch(/bet builder open/i);
     const addFive = [...document.querySelectorAll("#numero-wager .chips button")].find(
-      (b) => b.getAttribute("aria-label") === "Add a $5 chip — 5 available",
+      (b) => b.getAttribute("aria-label") === "Add a $5 chip — the cage makes the change",
     ) as HTMLButtonElement;
     expect(addFive).toBeDefined();
     vi.advanceTimersByTime(700); // let the opening line land before the staging beats

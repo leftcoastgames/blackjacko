@@ -5,7 +5,7 @@
  */
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
-import { captionsEnabled, cardScale, setCardScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
+import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -54,6 +54,11 @@ const MENU_CSS = `
   border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 .numero-fx-row .fire:hover { background: #12855a; }
 .numero-fx-section { padding: 8px 12px 2px; display: flex; align-items: center; gap: 8px; }
+.numero-fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.numero-fx-grid button { min-height: 44px; font: 600 11px monospace; background: #0b5d3b; color: #e8f5ee;
+  border: 1px solid #3a5a4a; border-radius: 6px; cursor: pointer; padding: 4px 6px; }
+.numero-fx-grid button:hover { background: #12855a; }
+.numero-fx-grid button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
 .numero-fx-section h3 { font: 700 11px monospace; color: #8fd8b0; margin: 0 auto 0 0; letter-spacing: 0.06em; }
 #numero-fx-panel button:focus-visible, #numero-fx-panel input:focus-visible, #numero-fx-btn:focus-visible { outline: 2px solid #ffd700; }
 `;
@@ -334,11 +339,10 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   return commitTable;  return commitTable;
 }
 
-/** The chip prefs, persisted and re-saved — the tray tools and the fidget rows share one book. */
+/** The chip prefs, persisted and re-saved — the fidget rows share one book. */
 interface ChipPrefs {
   input: boolean;
   riffle: boolean;
-  scale: number;
 }
 
 /** The chip prefs' storage key — defaults stand wherever storage is absent. */
@@ -348,11 +352,11 @@ const CHIP_PREFS_KEY = "numero.chip-prefs";
 function loadChipPrefs(): ChipPrefs {
   try {
     const raw = localStorage.getItem(CHIP_PREFS_KEY);
-    if (raw) return { input: true, riffle: true, scale: 1, ...(JSON.parse(raw) as Partial<ChipPrefs>) };
+    if (raw) return { input: true, riffle: true, ...(JSON.parse(raw) as Partial<ChipPrefs>) };
   } catch {
     // storage is a nicety — defaults stand
   }
-  return { input: true, riffle: true, scale: 1 };
+  return { input: true, riffle: true };
 }
 
 /** Persist the chip prefs (a nicety — defaults stand wherever storage is absent). */
@@ -364,39 +368,37 @@ function saveChipPrefs(prefs: ChipPrefs): void {
   }
 }
 
-/** The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots. */
+/** The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled). */
 function trayToolsSection(api: ChipMenuApi): HTMLDivElement {
   const section = document.createElement("div");
   section.className = "numero-fx-section";
   const h = document.createElement("h3");
   h.textContent = "TRAY TOOLS";
   section.appendChild(h);
+  const grid = document.createElement("div");
+  grid.className = "numero-fx-grid";
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", "Tray tools");
   const trigger = (label: string, run: () => void): void => {
-    const row = document.createElement("div");
-    row.className = "numero-fx-row";
-    const name = document.createElement("span");
-    name.textContent = label;
     const fire = document.createElement("button");
     fire.type = "button";
-    fire.className = "fire";
-    fire.textContent = "▶";
+    fire.textContent = label;
     fire.setAttribute("aria-label", `${label} — trigger now`);
     fire.addEventListener("click", run);
-    row.append(name, fire);
-    section.appendChild(row);
+    grid.appendChild(fire);
   };
   trigger("Grant $100 to tray", () => api.grant(100));
   trigger("Color-up now", () => api.colorUpNow());
   trigger("Sweep table to tray", () => api.sweepTable());
   trigger("Clear saved bet slots", () => api.clearSlots());
+  section.appendChild(grid);
   return section;
 }
 
-/** The chip rows in the Accessibility pane: drag input, the riffle fidget, and the art scale. */
+/** The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03). */
 function chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: () => void): HTMLDivElement[] {
   api.setInputEnabled(prefs.input);
   api.setRiffleEnabled(prefs.riffle);
-  api.setScale(prefs.scale);
   const rows: HTMLDivElement[] = [];
   const row = (children: HTMLElement[]): HTMLDivElement => {
     const el = document.createElement("div");
@@ -442,16 +444,14 @@ function chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: () => v
   scale.min = "50";
   scale.max = "200";
   scale.step = "5";
-  scale.value = String(Math.round(prefs.scale * 100));
+  scale.value = String(Math.round(chipScale() * 100));
   scale.setAttribute("aria-label", "Chip art scale percent");
   const readout = document.createElement("span");
-  readout.textContent = `${Math.round(prefs.scale * 100)}%`;
+  readout.textContent = `${Math.round(chipScale() * 100)}%`;
   scale.addEventListener("input", () => {
-    const v = Number(scale.value) / 100;
-    prefs.scale = v;
-    api.setScale(v);
+    setChipScale(Number(scale.value) / 100);
     readout.textContent = `${scale.value}%`;
-    save();
+    window.dispatchEvent(new Event("resize")); // the felt re-solves — chips ride their own dial now (ruled 2026-11-03)
   });
   row([scaleLabel, scale, readout]);
   return rows;

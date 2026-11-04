@@ -1,7 +1,8 @@
 /**
- * The wager model's law (WCAG 2.5.7's engine room): staging moves chips out
- * of the spendable pool and back, nothing stages what the pool cannot cover,
- * and the place guard reads the table's stakes exactly.
+ * The wager model's law (WCAG 2.5.7's engine room): every denomination stages
+ * virtually against the spendable budget — the cage breaks larger chips at
+ * commit — nothing stages past the budget, and the place guard reads the
+ * table's stakes exactly.
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -19,36 +20,40 @@ import {
 const BOOT_POOL = Array.from({ length: 40 }, () => 5);
 
 describe("wager model — staging arithmetic", () => {
-  it("the boot pool catalogues as forty $5 chips and nothing else", () => {
+  it("the catalogue lists the whole ladder against the boot budget", () => {
     const m = initialWagerState(BOOT_POOL);
-    expect(catalogue(m)).toEqual([{ denom: 5, count: 40 }]);
+    expect(catalogue(m).map((e) => e.denom)).toEqual([10000, 5000, 2500, 1000, 500, 100, 25, 5, 2.5, 1, 0.5]);
     expect(availableTotal(m)).toBe(200);
     expect(stagedTotal(m)).toBe(0);
   });
 
-  it("staging pulls from the pool and unstaging returns it", () => {
+  it("staging draws the budget down and unstaging returns it", () => {
     let m = initialWagerState(BOOT_POOL);
     m = stageChip(m, 5);
     m = stageChip(m, 5);
     m = stageChip(m, 5);
     expect(stagedTotal(m)).toBe(15);
     expect(availableTotal(m)).toBe(185);
-    expect(catalogue(m)).toEqual([{ denom: 5, count: 37 }]);
     m = unstageChip(m, 5);
     expect(stagedTotal(m)).toBe(10);
     expect(availableTotal(m)).toBe(190);
   });
 
-  it("staging a chip the pool cannot cover is a no-op", () => {
-    const m = initialWagerState([5, 5, 25]);
-    const staged = stageChip(m, 100);
-    expect(staged).toBe(m); // same state — nothing moved
-    const stagedTwice = stageChip(stageChip(m, 5), 5);
-    const gone = stageChip(stagedTwice, 5);
-    expect(stagedTotal(gone)).toBe(10); // only the two that existed
+  it("staging smaller than the rack holds is virtual — the cage makes the change at commit", () => {
+    const m = initialWagerState([25]); // one black chip, no small chips at all
+    const staged = stageChip(stageChip(stageChip(m, 1), 1), 1);
+    expect(stagedTotal(staged)).toBe(3); // three $1s staged from a rack that holds none
+    expect(availableTotal(staged)).toBe(22);
   });
 
-  it("clearStaged returns every staged chip to the pool", () => {
+  it("staging past the budget is a no-op", () => {
+    const m = initialWagerState([25]);
+    const staged = stageChip(stageChip(stageChip(stageChip(m, 25), 1), 1), 1);
+    expect(stagedTotal(staged)).toBe(25); // the $25 stages; the three $1s bounce off the budget
+    expect(stagedTotal(stageChip(staged, 25))).toBe(25); // over budget — nothing moved
+  });
+
+  it("clearStaged empties the stage against the unchanged budget", () => {
     let m = initialWagerState(BOOT_POOL);
     m = stageChip(m, 5);
     m = stageChip(m, 5);
@@ -57,10 +62,9 @@ describe("wager model — staging arithmetic", () => {
     expect(availableTotal(m)).toBe(200);
   });
 
-  it("mixed denominations catalogue high first — pieces ride along", () => {
+  it("the catalogue is the whole ladder, high first — the piece last", () => {
     const m = initialWagerState([25, 0.5, 5, 1, 1, 100]);
-    expect(catalogue(m).map((e) => e.denom)).toEqual([100, 25, 5, 1, 0.5]);
-    expect(catalogue(m).find((e) => e.denom === 1)?.count).toBe(2);
+    expect(catalogue(m).map((e) => e.denom)).toEqual([10000, 5000, 2500, 1000, 500, 100, 25, 5, 2.5, 1, 0.5]);
   });
 });
 

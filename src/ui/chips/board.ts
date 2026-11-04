@@ -12,7 +12,7 @@ import { destroy as kitDestroy, image as kitImage, rect, text, circle } from "..
 import { findFreeSpot, type RackArea, type Reservation } from "./placement.ts";
 import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
-import { bakeChip, bakeHalf, chipGeom, chipKey, halfGeom, halfKey, type ChipGeom } from "./art.ts";
+import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { riffleStack } from "./riffle.ts";
@@ -54,8 +54,6 @@ export interface ChipMenuApi {
   clearSlots(): void;
   inputEnabled(): boolean;
   setInputEnabled(v: boolean): void;
-  scale(): number;
-  setScale(v: number): void;
   riffleEnabled(): boolean;
   setRiffleEnabled(v: boolean): void;
 }
@@ -68,7 +66,6 @@ export class ChipBoard implements ChipMenuApi {
   private roundLocked = false;
   private inputOn = true;
   private riffleOn = true;
-  private artScale: number = CHIPS.scale;
   /** one flip at a time — a mid-tween click waits for the spring back */
   /** the stacks currently mid-flight — one flight per stack; clicks on a flying coin resolve as drops */
   private flippingStacks = new Set<ChipStack>();
@@ -84,6 +81,7 @@ export class ChipBoard implements ChipMenuApi {
       locked: () => !this.inputOn,
       tryGrab: (x, y) => this.tryGrab(x, y),
       hover: (x, y) => this.hover(x, y),
+      tapAt: (x, y) => this.tapAt(x, y),
       dropDrag: (h, x, y) => this.dropDrag(h, x, y),
       cancelDrag: (h) => this.cancelDrag(h),
       riffleOnWheel: () => this.riffleOn,
@@ -94,9 +92,9 @@ export class ChipBoard implements ChipMenuApi {
     this.paintSpots();
   }
 
-  /** The live chip geometry — the one dial every sprite and slot reads. */
+  /** The live chip geometry — the chip dial's own radius from the solve, immune to the card dial (ruled 2026-11-03). */
   geom(): ChipGeom {
-    return chipGeom(this.deps.layout().metrics.cardW, this.artScale);
+    return chipGeomOfR(this.deps.layout().metrics.chipR);
   }
 
   /** Rack-money observers — the play bar's legality reads the rack live. */
@@ -233,7 +231,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The half-dollar piece's live geometry — its own dial, smaller and slimmer. */
   private halfGeom(): ChipGeom {
-    return halfGeom(this.deps.layout().metrics.cardW, this.artScale);
+    return halfGeomOfR(this.deps.layout().metrics.chipR * (CHIPS.halfRFrac / CHIPS.rFrac));
   }
 
   /** Drop a stack object from the board entirely (chips already moved or destroyed). */
@@ -529,58 +527,32 @@ export class ChipBoard implements ChipMenuApi {
   /** the glow's current target: stack, mode (chip/pile), and chip count (ruled 2026-10-30) */
   private glowTarget?: { stack: ChipStack; mode: "chip" | "pile"; len: number };
 
-  /** Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets, a bare circle press opens the builder. */
+  /** Resolve a grab at a world point into a held stack, or null — pure: the tap's context actions live in tapAt (ruled 2026-11-03). */
   private tryGrab(px: number, py: number): DragHandle | null {
     const picked = this.pickStack(px, py);
-    if (!picked) {
-      if (!this.roundLocked) {
-        const bay = this.bayAt(px, py);
-        if (bay !== undefined) this.betFromSlot(bay);
-        else if (this.inBetSpot(px, py)) {
-          // the pointer player's no-drag door: a tap on the empty circle builds the bet with buttons (WCAG 2.5.7)
-          this.deps.announce("The betting circle — opening the bet builder.");
-          this.deps.onWagerPrompt?.({ kind: "bet" });
-        }
-      }
-      return null;
-    }
+    if (!picked) return null;
     // mid-hand: the tray, the bays, parked winnings, and loose coins fidget freely — the at-risk money freezes
-    if (picked && !this.grabbableZone(picked.zone)) return null;
+    if (!this.grabbableZone(picked.zone)) return null;
     // a settling stack refuses the grab: its chips are mid-flight home, and a tap mid-sort
     // must never freeze one in the air (the mobile law, 2026-11-03)
     if (this.settling.has(picked)) return null;
-    // the double-click law: color the picked stack up in place (a value-preserving swap); pieces flip instead
-    const now = performance.now();
-    const top = picked.chips[picked.chips.length - 1];
-    const dbl =
-      this.lastClick !== undefined &&
-      now - this.lastClick.t < 400 &&
-      Math.hypot(px - this.lastClick.x, py - this.lastClick.y) <= this.geom().r;
-    this.lastClick = { x: px, y: py, t: now };
-    // a lone piece stays a fidget (double-click grabs/flips it); any multi-chip pile colors up
-    if (dbl && top && !(isPiece(top.denom) && picked.count === 1)) {
-      this.clearGlow(); // the color-up swaps the chips — the old silhouettes die with them (ruled 2026-10-30)
-      void this.colorUpStack(picked).then(() => this.hover(px, py)); // the glow rebuilds over the new denominations (ruled 2026-10-30)
-      return null;
-    }
-    const best = picked;
-    const g = this.geom();
     hapticTick(); // the grab's tick — the hand knows the pile is held
-    const drag = this.newStack("drag", best.baseX, best.baseY);
-    if (best.hitTopFace(px, py) && best.count > 1) {
-      const chip = best.takeTop();
+    const drag = this.newStack("drag", picked.baseX, picked.baseY);
+    if (picked.hitTopFace(px, py) && picked.count > 1) {
+      const chip = picked.takeTop();
       if (!chip) {
         this.retire(drag);
         return null;
       }
+      const g = this.geom();
       drag.setBase(chip.img.x, chip.img.y - slotRel(0, g));
       drag.addChips([chip]);
     } else {
-      drag.addChips(best.takeAll());
-      this.retire(best);
+      drag.addChips(picked.takeAll());
+      this.retire(picked);
     }
     this.syncStack(drag);
-    this.syncStack(best);
+    this.syncStack(picked);
     drag.sync();
     return {
       stack: drag,
@@ -591,6 +563,50 @@ export class ChipBoard implements ChipMenuApi {
       originX: drag.baseX,
       originY: drag.baseY,
     };
+  }
+
+  /** The tap law: a quick tap acts — a bay or its stack bets the saved slot, a rack stack riffles, a lone piece flips, a bare circle opens the builder; a double-tap colors a rack stack up (ruled 2026-11-03). */
+  tapAt(px: number, py: number): void {
+    if (this.roundLocked) return;
+    const picked = this.pickStack(px, py);
+    if (picked) {
+      if (!this.grabbableZone(picked.zone)) return;
+      if (this.settling.has(picked)) return;
+      const now = performance.now();
+      const dbl =
+        this.lastClick !== undefined &&
+        now - this.lastClick.t < 400 &&
+        Math.hypot(px - this.lastClick.x, py - this.lastClick.y) <= this.geom().r;
+      this.lastClick = { x: px, y: py, t: now };
+      if (dbl && picked.zone === "tray" && picked.count >= 2) {
+        this.clearGlow(); // the color-up swaps the chips — the old silhouettes die with them (ruled 2026-10-30)
+        void this.colorUpStack(picked).then(() => this.hover(px, py)); // the glow rebuilds over the new denominations (ruled 2026-10-30)
+        return;
+      }
+      if (picked.zone === "slot") {
+        this.betFromSlot(picked.slot); // a tap on the bay bets the saved slot
+        return;
+      }
+      if ((picked.zone === "tray" || picked.zone === "free") && picked.count >= 2) {
+        void riffleStack({ scene: this.deps.scene, sfx: this.deps.sfx }, picked); // a tap riffles the stack
+        return;
+      }
+      const top = picked.chips[picked.chips.length - 1];
+      if (top && isPiece(top.denom) && picked.count === 1) {
+        this.flipPiece(picked, picked.baseX, picked.baseY); // a lone piece taps to its flip
+      }
+      return;
+    }
+    const bay = this.bayAt(px, py);
+    if (bay !== undefined) {
+      this.betFromSlot(bay);
+      return;
+    }
+    if (this.inBetSpot(px, py)) {
+      // the no-drag door: a tap on the empty circle builds the bet with buttons (WCAG 2.5.7)
+      this.deps.announce("The betting circle — opening the bet builder.");
+      this.deps.onWagerPrompt?.({ kind: "bet" });
+    }
   }
 
   /** The stack under a point, nearest-center first — the one grab and break share. */
@@ -2023,26 +2039,14 @@ export class ChipBoard implements ChipMenuApi {
     if (!v) this.releaseDrag();
   }
 
-  /** The chip art scale dial. */
-  scale(): number {
-    return this.artScale;
-  }
-
-  /** Set the chip art scale and re-place every sprite. */
-  setScale(v: number): void {
-    this.artScale = Math.max(0.5, Math.min(2, v));
-    for (const stack of this.stacks) stack.sync();
-    this.relayout();
+  /** Toggle the wheel-riffle fidget. */
+  setRiffleEnabled(v: boolean): void {
+    this.riffleOn = v;
   }
 
   /** True while the wheel-riffle fidget is switched on. */
   riffleEnabled(): boolean {
     return this.riffleOn;
-  }
-
-  /** Toggle the wheel-riffle fidget. */
-  setRiffleEnabled(v: boolean): void {
-    this.riffleOn = v;
   }
 
   /** Tear the whole board down (scene shutdown). */

@@ -149,6 +149,11 @@ export function mountDomShell(): void {
         const v = Number(rawScale);
         if (Number.isFinite(v) && v > 0) cardScalePref = Math.max(0.5, Math.min(2, v));
       }
+      const rawChipScale = localStorage.getItem(CHIP_SCALE_KEY);
+      if (rawChipScale !== null) {
+        const v = Number(rawChipScale);
+        if (Number.isFinite(v) && v > 0) chipScalePref = Math.max(0.5, Math.min(2, v));
+      }
     } catch {
       // storage is a nicety — the default stands
     }
@@ -490,6 +495,25 @@ let utilitiesOn = true;
 /** The card art's persisted scale — 1 renders the solved layout untouched; the dial lives in the Accessibility tab. */
 const CARD_SCALE_KEY = "numero.card-scale";
 let cardScalePref = 1;
+
+/** The chip art's persisted scale — independent of the card dial (ruled 2026-11-03); the dial lives in the Accessibility tab. */
+const CHIP_SCALE_KEY = "numero.chip-scale";
+let chipScalePref = 1;
+
+/** The chip art's scale multiplier (0.5–2, clamped). */
+export function chipScale(): number {
+  return chipScalePref;
+}
+
+/** Set the chip art scale, persist it, and let the felt re-solve on its next resize/flow. */
+export function setChipScale(v: number): void {
+  chipScalePref = Math.max(0.5, Math.min(2, v));
+  try {
+    localStorage.setItem(CHIP_SCALE_KEY, String(chipScale));
+  } catch {
+    // storage is a nicety — the default stands
+  }
+}
 
 /** The card art's scale multiplier (0.5–2, clamped). */
 export function cardScale(): number {

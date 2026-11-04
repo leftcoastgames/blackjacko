@@ -345,10 +345,11 @@ export function mountControls(bus: CommandBus): ControlsHandle {
       prompt.style.fontSize = `${l.metrics.textSize}px`;
       if (mode === "insurance") showPrompt(insurancePromptLines(legal?.evenMoney === true).join("\n"));
       // the one-size law (spec E14): the buttons ARE the cards — one solver value
-      bar.style.setProperty("--numero-btn-w", `${l.metrics.cardW}px`);
-      bar.style.setProperty("--numero-btn-h", `${l.metrics.cardH}px`);
-      bar.style.setProperty("--numero-btn-font", `${Math.max(9, l.metrics.cardH * 0.14)}px`);
-      bar.style.setProperty("--numero-btn-gap", `${l.metrics.buttonGap}px`);
+      // the buttons anchor to the pre-dial card size — immune to both dials (ruled 2026-11-03)
+      bar.style.setProperty("--numero-btn-w", `${l.metrics.baseCardW}px`);
+      bar.style.setProperty("--numero-btn-h", `${l.metrics.baseCardH}px`);
+      bar.style.setProperty("--numero-btn-font", `${Math.max(9, l.metrics.baseCardH * 0.14)}px`);
+      bar.style.setProperty("--numero-btn-gap", `${l.metrics.baseCardW * 0.06}px`);
     },
     destroy() {
       window.removeEventListener("keydown", onKey);

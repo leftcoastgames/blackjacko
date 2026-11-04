@@ -32,6 +32,8 @@ export interface TableOptions {
   hands?: number;
   /** the card art's scale multiplier (0.5–2, clamped) — 1 is the solved default (the Accessibility dial) */
   cardScale?: number;
+  /** the chip art's scale dial — independent of the card dial (ruled 2026-11-03) */
+  chipScale?: number;
 }
 
 /** A point anchor for readouts and the caption band — solver-derived, one home. */
@@ -44,6 +46,10 @@ export interface Point {
 export interface TableMetrics {
   cardW: number;
   cardH: number;
+  /** the card width before the card-scale dial — the DOM buttons and the chip solver anchor here (ruled 2026-11-03) */
+  baseCardW: number;
+  /** the card height before the card-scale dial — the button font's base */
+  baseCardH: number;
   stackDX: number;
   stackDY: number;
   chipR: number;
@@ -202,17 +208,21 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   // self-consistent 6% gaps), whichever binds; the split trim is the only secondary,
   // and the buttons read the same value so the two can never diverge.
   const cardScaleFit = Math.max(0.5, Math.min(2, opts.cardScale ?? 1));
+  const chipScaleFit = Math.max(0.5, Math.min(2, opts.chipScale ?? 1));
   const heightFit = (controls.h * BTN_FILL) / CARD_BOX_ASPECT;
   const widthFit = controls.w / (BTN_COUNT + (BTN_COUNT - 1) * BTN_GAP_FRAC);
-  const cardW = Math.min(heightFit, widthFit, slots[0].w / HAND_W) * cardScaleFit;
+  const baseCardW = Math.min(heightFit, widthFit, slots[0].w / HAND_W); // the pre-dial width — the buttons and the chips anchor here, immune to the card dial (ruled 2026-11-03)
+  const cardW = baseCardW * cardScaleFit;
   const cardH = cardW * CARD_BOX_ASPECT;
   const buttonGap = BTN_GAP_FRAC * cardW;
   const metrics: TableMetrics = {
     cardW,
     cardH,
+    baseCardW,
+    baseCardH: baseCardW * CARD_BOX_ASPECT,
     stackDX: STACK_DX * cardW,
     stackDY: STACK_DY * cardH,
-    chipR: Math.min(cardW * 0.45, chipTray.w * 0.42),
+    chipR: Math.min(baseCardW * 0.45, chipTray.w * 0.42) * chipScaleFit,
     dealerGap: DEALER_GAP * cardW,
     dealerFits: Math.max(
       1,

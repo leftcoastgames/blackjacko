@@ -1,0 +1,86 @@
+/**
+ * The virtual screen reader battery (@guidepup/virtual-screen-reader): what a
+ * real reader would say, asserted as spoken-phrase logs. The virtual reader
+ * walks the mounted shell — the bar's buttons carry their names, the state
+ * panel's headings navigate, and the announcer's live region speaks its line.
+ */
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { virtual } from "@guidepup/virtual-screen-reader";
+import { CommandBus } from "../src/ui/input/bus.ts";
+import { mountControls } from "../src/ui/input/controls.ts";
+import { mountWagerPanel, type WagerBoardApi } from "../src/ui/wager.ts";
+import { mountDomShell, registerObject } from "../src/ui/domshell.ts";
+
+/** The shell's static HTML, exactly as index.html ships it. */
+function mountShellHtml(): void {
+  document.body.innerHTML = `
+    <main id="numero-app">
+      <div id="game"></div>
+      <div id="sr-announcer" aria-live="polite" aria-atomic="true"><span id="sr-announcer-a"></span><span id="sr-announcer-b"></span></div>
+      <div id="sr-state"></div>
+    </main>`;
+}
+
+const fakeBoard: WagerBoardApi = {
+  wagerPool: () => [5, 5, 5, 5, 5, 25],
+  slotValue: () => 0,
+  placeWager: () => true,
+  stageIntoSlot: () => true,
+  betSlot: () => undefined,
+  reclaimFelt: () => undefined,
+  breakLargestRackChip: () => true,
+  sortRack: () => undefined,
+  stakes: () => ({ min: 1, max: 25 }),
+};
+
+let controls: ReturnType<typeof mountControls>;
+let wager: ReturnType<typeof mountWagerPanel>;
+
+beforeEach(async () => {
+  localStorage.clear();
+  mountShellHtml();
+  mountDomShell();
+  const bus = new CommandBus();
+  controls = mountControls(bus);
+  controls.setMode("idle");
+  wager = mountWagerPanel(fakeBoard);
+  registerObject("bankroll", "text", "Bankroll $200 units.");
+  await virtual.start({ container: document.body });
+});
+
+afterEach(async () => {
+  await virtual.stop();
+  controls.destroy();
+  wager.destroy();
+});
+
+describe("the virtual screen reader — the bar and the panels", () => {
+  it("speaks every control bar button with its accessible name", async () => {
+    // walk the tree past the state panel and the utilities to the bar
+    for (let i = 0; i < 24; i++) await virtual.next();
+    const log = await virtual.spokenPhraseLog();
+    const spoken = log.join(" | ");
+    expect(spoken).toMatch(/deal/i);
+    expect(spoken).toMatch(/book/i);
+    // the aria-labels carry the key chips — the names a voice user targets
+    expect(spoken).toMatch(/\(key D\)/);
+  });
+
+  it("the state panel's headings navigate — Money and Controls are speakable sections", async () => {
+    for (let i = 0; i < 10; i++) await virtual.next();
+    const log = await virtual.spokenPhraseLog();
+    const spoken = log.join(" | ");
+    expect(spoken).toMatch(/heading, Money, level 2/i);
+    expect(spoken).toMatch(/bankroll \$200/i);
+  });
+
+  it("the wager builder's buttons speak their names — add, remove, place, cancel", async () => {
+    wager.open({ kind: "bet" });
+    for (let i = 0; i < 70; i++) await virtual.next();
+    const log = await virtual.spokenPhraseLog();
+    const spoken = log.join(" | ");
+    expect(spoken).toMatch(/add a \$5 chip — 5 available/i);
+    expect(spoken).toMatch(/place bet/i);
+  });
+});

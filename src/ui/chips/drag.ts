@@ -14,6 +14,8 @@ export interface DragHost {
   hover(px: number, py: number): void;
   /** Resolve a grab at a world point into a held stack, or null. */
   tryGrab(px: number, py: number): DragHandle | null;
+  /** A quick tap (press and release without drag travel) — the host dispatches the context action (ruled 2026-11-03). */
+  tapAt(px: number, py: number): void;
   /** Resolve a drop: the host owns zone rules and merge animations. */
   dropDrag(handle: DragHandle, px: number, py: number): void;
   /** Return a held pile home — the nowhere-drop and lock-release path. */
@@ -24,6 +26,15 @@ export interface DragHost {
   riffle(stack: ChipStack): void;
   /** Right-click: break the stack's top chip into its best change. */
   breakAt(px: number, py: number): void;
+}
+
+/** The pointer travel that separates a tap from a drag (CSS px — the touch-tuned click slop). */
+const TAP_TRAVEL = 10;
+
+/** A press pending its verdict: armed until pointer travel separates the drag from the tap. */
+interface PendingPress {
+  worldX: number;
+  worldY: number;
 }
 
 /** One live grab: the held stack, the grab offset, and the click law's memory. */
@@ -39,9 +50,10 @@ export interface DragHandle {
   originY: number;
 }
 
-/** Pointer gesture state: follow, hover, and the riffle queue. */
+/** Pointer gesture state: the live grab, the armed press, hover, and the riffle queue. */
 export class ChipDragger {
   private handle: DragHandle | null = null;
+  private pending: PendingPress | null = null;
   private riffling = false;
   private riffleQueue = 0;
   private movers: (() => void)[] = [];
@@ -65,29 +77,42 @@ export class ChipDragger {
     ];
   }
 
-  /** A press: the left button grabs, the right breaks the top chip into change. */
+  /** A press: the left button arms the pending gesture, the right breaks the top chip into change. */
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.host.locked()) return;
     if (p.rightButtonDown()) {
       this.host.breakAt(p.worldX, p.worldY);
       return;
     }
-    if (this.handle) return;
-    const handle = this.host.tryGrab(p.worldX, p.worldY);
-    if (!handle) return;
-    this.handle = handle;
-    this.scene.input.setDefaultCursor("grabbing");
+    if (this.handle || this.pending) return;
+    this.pending = { worldX: p.worldX, worldY: p.worldY };
   }
 
-  /** A move: the hovered chip wears the ring; a held pile's base chases the pointer. */
+  /** A move: the hovered chip wears the ring; past the tap threshold the grab materializes and the pile chases. */
   private onMove(p: Phaser.Input.Pointer): void {
     this.host.hover(p.worldX, p.worldY);
-    if (!this.handle) return;
-    this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
+    if (this.handle) {
+      this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
+      return;
+    }
+    if (this.pending && Math.hypot(p.worldX - this.pending.worldX, p.worldY - this.pending.worldY) > TAP_TRAVEL) {
+      const at = this.pending;
+      this.pending = null;
+      const handle = this.host.tryGrab(at.worldX, at.worldY); // the drag begins where the finger landed
+      if (!handle) return;
+      this.handle = handle;
+      this.scene.input.setDefaultCursor("grabbing");
+      this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
+    }
   }
 
-  /** A release: the host resolves the drop target. */
+  /** A release: a still-armed press is a tap (the host acts); a live grab resolves its drop. */
   private onUp(p: Phaser.Input.Pointer): void {
+    if (this.pending) {
+      this.pending = null;
+      this.host.tapAt(p.worldX, p.worldY);
+      return;
+    }
     if (!this.handle) return;
     const handle = this.handle;
     this.handle = null;

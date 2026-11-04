@@ -25,7 +25,11 @@ export interface ChipGeom {
 
 /** Solve the chip geometry from the shared card width and the operator's scale dial. */
 export function chipGeom(cardW: number, scale = 1): ChipGeom {
-  const r = Math.max(9, cardW * CHIPS.rFrac * scale);
+  return chipGeomOfR(Math.max(9, cardW * CHIPS.rFrac * scale));
+}
+
+/** The chip geometry from a solved radius — the board reads the solver's chipR directly. */
+export function chipGeomOfR(r: number): ChipGeom {
   const band = r * CHIPS.bandFrac;
   return { r, band, w: r * 2, h: r * 2 + band, originY: (PAD + BAKE_R) / (PAD * 2 + BAKE_R * 2 + bandOf(BAKE_R)) };
 }
@@ -161,7 +165,11 @@ const HALF_BAKE_R = 36;
 
 /** The half-dollar piece's display geometry: slightly smaller, slimmer than any chip. */
 export function halfGeom(cardW: number, scale = 1): ChipGeom {
-  const r = Math.max(7, cardW * CHIPS.halfRFrac * scale);
+  return halfGeomOfR(Math.max(7, cardW * CHIPS.halfRFrac * scale));
+}
+
+/** The half-piece geometry from a solved radius — the piece rides the chip dial at its own fraction. */
+export function halfGeomOfR(r: number): ChipGeom {
   const band = r * CHIPS.halfBandFrac;
   return { r, band, w: r * 2, h: r * 2 + band, originY: (PAD + HALF_BAKE_R) / (PAD * 2 + HALF_BAKE_R * 2 + HALF_BAKE_R * 0.3) };
 }

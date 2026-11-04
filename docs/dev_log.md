@@ -2949,3 +2949,23 @@ the earlier "STUCK" drag reading was the probe's own drop point sitting above th
 stationary-rack law correctly returned the stack home.
 
 **Gates:** `npm run check` green (31 files / 443 tests / a11y-lint 47).
+
+### 95 — the seat's layering and the drafted-bay restage (2026-11-03)
+
+**The seat's layering (the phone ruling: huge cards must layer by seat).** The dealt cards all
+sat at Phaser's default depth 0 — insertion order painted, so the dealer's later cards and the
+up-card (explicitly depth 2 for its hole landing) rode over the player's hand. The player's
+cards now take depth 10 + their hand index — every player card above the dealer's band (hole 0,
+hits 0, up 2), within-hand order preserved, splits each riding their own rising index. The cut
+card (4) stays beneath, the counts/bankroll (100) and the chips (150) above, untouched.
+
+**The drafted-bay restage (the double/split funding gap).** When the double or split drafted
+from a bay — the rack unable to cover, the bay drained toward its memory — nothing refilled it
+until the organize tap. The bay's own consumption now triggers its own restage: `pullSlotDenom`
+books the drafted bay, and `onDouble`/`onSplit` end with `restageDraftedBays()` — the delta
+pulled loosely from the rack, the bay colored back to the player's saved shape (the color-down
+and the color-up are both the exchange's job), announced, only when the rack can cover it. The
+stationary-rack ruling stands: no rack change stirs value on its own — this is the slot's own
+consumption triggering its own refill at its own beat.
+
+**Gates:** `npm run check` green (31 files / 443 tests / a11y-lint 47); touch e2e 3/3.

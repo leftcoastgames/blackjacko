@@ -280,7 +280,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   });
   book.addEventListener("mouseenter", () => uiPlay?.("ui-hover"));
   bar.prepend(book);
-  registerObject("control book", "button", "Book — open the strategy card (key B). It arrives in pt6.");
+  registerObject("control book", "button", "Book — open the strategy card (key B).");
 
   const onKey = (e: KeyboardEvent): void => {
     if (feltKeysMuted(e)) return; // a dialog is open, or the key landed in a form — the felt's shortcuts stand down (2.1.4 scoping)

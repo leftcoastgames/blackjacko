@@ -10,7 +10,7 @@ import { sp21ChartFor } from "../../core/strategy/spanish21.ts";
 import { SP21_REDOUBLE } from "../../core/strategy/spanish21-woo.ts";
 import { SP21_I18, SP21_FAB4 } from "../../core/strategy/sp21-i18.ts";
 import { FAB_4, ILLUSTRIOUS_18, idxFor, insuranceIndexFor } from "../../core/strategy/i18.ts";
-import { announce, openModal, closeModal, appRoot } from "../domshell.ts";
+import { announce, openModal, closeModal, appRoot, frameDialogPanel } from "../domshell.ts";
 
 /** The cell code's display ink — the book reads at a glance, not by squinting. */
 const CODE_INK: Record<string, string> = {
@@ -99,12 +99,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   };
   appRoot().appendChild(panel);
   const layout = (l: TableLayout): void => {
-    const s = l.safe; // the felt — the panel's edges are the felt's edges, exactly (ruled 2026-10-28)
-    panel.style.left = `${s.x}px`;
-    panel.style.width = `${s.w}px`;
-    panel.style.height = `${s.h}px`; // the explicit box: every dialog is exactly the felt, content or not
-    panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
-    panel.style.maxHeight = `${s.h}px`;
+    frameDialogPanel(panel, l); // the one framing law: the felt's box minus the utility bar's strip (ruled 2026-11-03)
   };
   const toggle = (): void => {
     const open = panel.dataset.open !== "true";

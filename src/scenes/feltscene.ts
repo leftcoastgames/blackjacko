@@ -340,6 +340,9 @@ export class FeltScene extends Phaser.Scene {
       showLowerThird(this.deck.creditLines().join("\n"), this.layout);
       registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
     }
+    // every dialog is mounted — one more frame pass hands them their felt box
+    // (the boot reflow near the top of create ran before any of them existed)
+    this.reflow(this.scale.gameSize.width, this.scale.gameSize.height);
   }
 
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */

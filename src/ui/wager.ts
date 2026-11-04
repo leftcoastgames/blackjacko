@@ -3,7 +3,7 @@
  * buttons instead of a drag, place the bet, build the six saved slots, carry
  * the rack tools — one focus-trapped modal serving every regime, like the Book.
  */
-import { announce, openModal, closeModal, appRoot } from "./domshell.ts";
+import { announce, openModal, closeModal, appRoot, frameDialogPanel } from "./domshell.ts";
 import { formatMoney, snap } from "./chips/defs.ts";
 import type { WagerPrompt } from "./chips/board.ts";
 import type { TableLayout } from "../layout/table.ts";
@@ -92,13 +92,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   /** The Book's framing law on the builder: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
   const applyFrame = (): void => {
     if (!frame) return;
-    const s = frame.safe;
-    panel.style.left = `${s.x}px`;
-    panel.style.top = `${s.y}px`;
-    panel.style.width = `${s.w}px`;
-    panel.style.height = `${s.h}px`;
-    panel.style.maxHeight = `${s.h}px`;
-    panel.style.transform = "none";
+    frameDialogPanel(panel, frame); // the one framing law: the felt's box minus the utility bar's strip (ruled 2026-11-03)
   };
 
   const closeBtn = document.createElement("button");

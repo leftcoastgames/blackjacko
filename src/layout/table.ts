@@ -222,7 +222,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     baseCardH: baseCardW * CARD_BOX_ASPECT,
     stackDX: STACK_DX * cardW,
     stackDY: STACK_DY * cardH,
-    chipR: Math.min(baseCardW * 0.45, chipTray.w * 0.42) * chipScaleFit,
+    chipR: Math.max(9, baseCardW * CHIPS.rFrac * chipScaleFit), // the board's true chip radius — the tray-fit variant was double the art (erratum, 2026-11-03)
     dealerGap: DEALER_GAP * cardW,
     dealerFits: Math.max(
       1,

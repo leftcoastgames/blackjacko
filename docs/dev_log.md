@@ -2969,3 +2969,29 @@ stationary-rack ruling stands: no rack change stirs value on its own — this is
 consumption triggering its own refill at its own beat.
 
 **Gates:** `npm run check` green (31 files / 443 tests / a11y-lint 47); touch e2e 3/3.
+
+## Addendum 96 — 0.2.0 THE ACCESSIBILITY OVERHAUL closes (2026-11-03)
+
+**The tag.** `v0.2.0` lands on the mobile-nits close — the a11y merge era, complete: the seven
+landings (scaffolding through the money layer), the pre-tag-gate fixes, the seat-layering and
+stationary-rack rounds, the dial decoupling, the compose both-directions law, and the
+riffle/color-up collision guard. The tier-2 gate ran at the close per the two-tier ruling — the
+full e2e (14 journeys, three projects) caught the ladder's staging ripple (the keyboard
+journeys pinned the old $5 economics; the builder now focuses the first enabled rung, the chip
+buttons disable past the table max, and the journeys re-pin to the $25 reality) — the gate doing
+its job at exactly the moment it exists for.
+
+**The phone verdict.** The operator's hand-run: "everything is looking crispy." The rotation,
+the dials, the tap law, the saved-slot restages, the seat layering — all verified on the device.
+
+**The sandbox retires.** `experimental/numero-0.2.0-a11y` is deleted — the Addendum-75
+precedent: full absorption proven (the seven landings plus every nit round), every port
+obligation carried into addenda 76–95, the INVENTORY's working notes superseded by the log.
+The 0.3.0 payloads (`blackjack-soundscape`, `numero-0.2.0-studio`) stand staged and waiting.
+
+**The version ladder.** package.json 0.1.0 → 0.2.0; `current_plan.md` rewritten for the 0.3.0
+merge (the soundscape's loading strategy and the studio's pipeline role are the open rulings).
+The deploy re-ran at the tag — bj21.dunaway.io serves the 0.2.0 build.
+
+**Gates at the close:** `npm run check` green (31 files / 443 tests / a11y-lint 47); the full
+e2e 14/14 across keyboard, touch, and structure.

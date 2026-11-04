@@ -31,8 +31,15 @@ describe("composeMultiset — the exact composer", () => {
     expect(plan?.picks).toEqual([25]);
   });
 
-  it("refuses an impossible composition even when the sum suffices — no green from reds", () => {
-    expect(composeMultiset([25], [5, 5, 5, 5, 5])).toBeNull();
+  it("composes a larger chip from smaller pool chips — the color-up direction (ruled 2026-11-03: the cage works both directions)", () => {
+    const plan = composeMultiset([25], [5, 5, 5, 5, 5]);
+    expect(plan).not.toBeNull();
+    expect(plan?.breaks).toEqual([]);
+    expect(plan?.picks.sort((a, b) => b - a)).toEqual([5, 5, 5, 5, 5]);
+  });
+
+  it("refuses a denomination beyond every chip's reach — no $2.50 from a lone dollar, even broken", () => {
+    expect(composeMultiset([2.5], [1])).toBeNull();
   });
 
   it("refuses when the pool cannot cover the target's sum", () => {
@@ -136,12 +143,14 @@ describe("ChipInventory — breaking, composing, color-up", () => {
     expect(inv.totalAt(RACK)).toBe(55);
   });
 
-  it("takeMultiset fails whole on a strict-composition miss and leaves the rack untouched", () => {
+  it("takeMultiset composes the color-up through the ledger, and fails whole on a genuine miss", () => {
     const inv = new ChipInventory();
     inv.spawnMany([5, 5, 5, 5, 5], RACK);
-    const before = inv.multisetAt(RACK);
-    expect(inv.takeMultiset([25], RACK, slotPlace(1))).toBeNull();
-    expect(inv.multisetAt(RACK)).toEqual(before);
+    const taken = inv.takeMultiset([25], RACK, slotPlace(1));
+    expect(taken?.map((c) => c.denom).sort((a, b) => b - a)).toEqual([5, 5, 5, 5, 5]);
+    expect(inv.multisetAt(slotPlace(1))).toEqual([5, 5, 5, 5, 5]);
+    expect(inv.takeMultiset([100], RACK, slotPlace(1))).toBeNull(); // the sum can't cover
+    expect(inv.multisetAt(slotPlace(1))).toEqual([5, 5, 5, 5, 5]);
   });
 
   it("the slot law: the bet places even when the refill cannot", () => {

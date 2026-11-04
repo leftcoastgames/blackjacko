@@ -82,8 +82,9 @@ export async function tabTo(page: Page, matcher: RegExp, max = 10): Promise<void
 export async function betWithKeyboard(page: Page): Promise<void> {
   await key(page, "d"); // Deal with an empty circle opens the builder (WCAG 2.5.7)
   await heard(page, "Bet builder open.");
-  // the boot rack is forty $5 reds: one denomination button, focused on open
-  await key(page, "Enter"); // stage a $5
+  // the ladder's first enabled rung (the $25) holds focus; one Tab reaches the $5 — the journeys' $5 economics stay honest
+  await key(page, "Tab");
+  await key(page, "Enter"); // stage the focused $5
   await heard(page, "Staged $5");
   await tabTo(page, /^Place bet/); // past the staged chip's remove button
   await key(page, "Enter"); // place it

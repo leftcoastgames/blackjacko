@@ -139,7 +139,7 @@ export class ChipInventory {
     return { destroyed, added };
   }
 
-  /** Pull an exact denomination multiset from one place to another, breaking larger chips as needed; null (untouched) when impossible. */
+  /** Pull an exact denomination multiset from one place to another, composing from smaller chips or breaking larger ones as the pool allows; null (untouched) when genuinely impossible. */
   takeMultiset(target: readonly number[], from: Place, to: Place): InvChip[] | null {
     const plan = composeMultiset(target, this.multisetAt(from));
     if (!plan) return null;

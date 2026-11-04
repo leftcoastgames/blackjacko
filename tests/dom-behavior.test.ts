@@ -428,6 +428,7 @@ describe("the storage migration (the naming sweep's kindness)", () => {
 describe("the state panel's sections (S8)", () => {
   it("renders navigable headings — Money, Table, Controls — never one run-on line", () => {
     registerObject("bankroll", "text", "Bankroll $200 units.");
+    vi.advanceTimersByTime(16); // the coalesced rebuild flushes on the next macrotask
     const panel = document.getElementById("sr-state") as HTMLElement;
     const headings = [...panel.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings).toContain("Money");

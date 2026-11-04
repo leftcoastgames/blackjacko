@@ -77,10 +77,10 @@ describe("the virtual screen reader — the bar and the panels", () => {
 
   it("the wager builder's buttons speak their names — add, remove, place, cancel", async () => {
     wager.open({ kind: "bet" });
-    for (let i = 0; i < 70; i++) await virtual.next();
+    for (let i = 0; i < 110; i++) await virtual.next();
     const log = await virtual.spokenPhraseLog();
     const spoken = log.join(" | ");
-    expect(spoken).toMatch(/add a \$5 chip — 5 available/i);
+    expect(spoken).toMatch(/add a \$5 chip — the cage makes the change/i);
     expect(spoken).toMatch(/place bet/i);
   });
 });

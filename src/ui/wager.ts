@@ -4,7 +4,7 @@
  * the rack tools — one focus-trapped modal serving every regime, like the Book.
  */
 import { announce, openModal, closeModal, appRoot, frameDialogPanel } from "./domshell.ts";
-import { formatMoney, snap } from "./chips/defs.ts";
+import { formatMoney, sumChips } from "./chips/defs.ts";
 import type { WagerPrompt } from "./chips/board.ts";
 import type { TableLayout } from "../layout/table.ts";
 import { wagerStagedPhrase } from "./announcements.ts";
@@ -175,19 +175,12 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   let model: WagerModelState = initialWagerState([]);
   let mode: WagerPrompt = { kind: "bet" };
 
-  /** Reconcile the model with a board that changed underneath it (a break, a failed commit): staged chips that no longer stand physically are dropped. */
+  /** Reconcile the model with a board that changed underneath it (a break, a failed commit): the budget re-reads live, and staged chips beyond it drop highest-first. */
   function refreshPool(): void {
-    const pool = new Map<number, number>();
-    for (const v of api.wagerPool()) pool.set(snap(v), (pool.get(snap(v)) ?? 0) + 1);
-    const staged: number[] = [];
-    for (const v of model.staged) {
-      const have = pool.get(snap(v)) ?? 0;
-      if (have > 0) {
-        pool.set(snap(v), have - 1);
-        staged.push(v);
-      }
-    }
-    model = { staged: staged.sort((a, b) => b - a), pool };
+    const spendable = sumChips(api.wagerPool());
+    let staged = [...model.staged].sort((a, b) => b - a);
+    while (staged.length > 0 && sumChips(staged) > spendable + 1e-9) staged.shift();
+    model = { staged, spendable };
   }
 
   /** Repaint everything from the model — one render pass, no drift between views.
@@ -208,19 +201,14 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = formatMoney(entry.denom);
-      b.setAttribute("aria-label", `Add a ${formatMoney(entry.denom)} chip — ${entry.count} available`);
-      b.disabled = entry.count <= 0;
+      b.setAttribute("aria-label", `Add a ${formatMoney(entry.denom)} chip — the cage makes the change`);
+      b.disabled = stagedTotal(model) + entry.denom > model.spendable + 1e-9;
       b.addEventListener("click", () => {
         model = stageChip(model, entry.denom);
         announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));
         render();
       });
       denomGroup.appendChild(b);
-    }
-    if (catalogue(model).length === 0) {
-      const none = document.createElement("p");
-      none.textContent = "Nothing left to stage.";
-      denomGroup.appendChild(none);
     }
 
     stagedGroup.textContent = "";

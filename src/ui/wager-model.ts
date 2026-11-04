@@ -1,33 +1,28 @@
 /**
  * The wager builder's pure model — staging arithmetic over the chip ladder:
- * staged chips leave the spendable pool, unstaged chips return, and nothing
- * can stage what the pool cannot cover. No DOM, no engine.
+ * every denomination stages virtually against the spendable budget (the cage
+ * breaks larger chips at commit), and nothing stages past the budget. No DOM.
  */
-import { formatMoney, snap, sumChips } from "./chips/defs.ts";
+import { DENOMS, formatMoney, snap, sumChips } from "./chips/defs.ts";
 
-/** The staged state: the staged multiset plus the pool that remains. */
+/** The staged state: the staged multiset plus the spendable budget it draws against. */
 export interface WagerModelState {
   /** staged denomination values, highest first for display */
   staged: number[];
-  /** the spendable pool after staging, denomination → count */
-  pool: Map<number, number>;
+  /** the spendable value when the builder opened — the staging budget's ceiling */
+  spendable: number;
 }
 
 /** Build the opening state from a spendable pool (the rack plus the saved slots). */
 export function initialWagerState(pool: readonly number[]): WagerModelState {
-  const counts = new Map<number, number>();
-  for (const v of pool) counts.set(snap(v), (counts.get(snap(v)) ?? 0) + 1);
-  return { staged: [], pool: counts };
+  return { staged: [], spendable: sumChips(pool) };
 }
 
-/** Stage one chip of a denomination — a no-op when the pool has none left. */
+/** Stage one chip of a denomination — any chip on the ladder, virtually; a no-op past the budget. */
 export function stageChip(m: WagerModelState, denom: number): WagerModelState {
   const d = snap(denom);
-  const have = m.pool.get(d) ?? 0;
-  if (have <= 0) return m;
-  const pool = new Map(m.pool);
-  pool.set(d, have - 1);
-  return { staged: [...m.staged, d].sort((a, b) => b - a), pool };
+  if (stagedTotal(m) + d > m.spendable + 1e-9) return m;
+  return { staged: [...m.staged, d].sort((a, b) => b - a), spendable: m.spendable };
 }
 
 /** Unstage one chip of a denomination — a no-op when none is staged. */
@@ -37,14 +32,12 @@ export function unstageChip(m: WagerModelState, denom: number): WagerModelState 
   if (idx < 0) return m;
   const staged = [...m.staged];
   staged.splice(idx, 1);
-  const pool = new Map(m.pool);
-  pool.set(d, (pool.get(d) ?? 0) + 1);
-  return { staged, pool };
+  return { staged, spendable: m.spendable };
 }
 
-/** Empty the stage — every staged chip returns to the pool. */
+/** Empty the stage — the whole budget is spendable again. */
 export function clearStaged(m: WagerModelState): WagerModelState {
-  return initialWagerState([...m.staged, ...poolValues(m)]);
+  return { staged: [], spendable: m.spendable };
 }
 
 /** The staged wager's total. */
@@ -52,33 +45,22 @@ export function stagedTotal(m: WagerModelState): number {
   return sumChips(m.staged);
 }
 
-/** The pool that remains — what can still be staged. */
+/** The pool that remains — the budget less what's staged. */
 export function availableTotal(m: WagerModelState): number {
-  return sumChips(poolValues(m));
+  return m.spendable - stagedTotal(m);
 }
 
-/** The pool's values, high to low. */
-function poolValues(m: WagerModelState): number[] {
-  const out: number[] = [];
-  for (const [denom, count] of m.pool) {
-    for (let i = 0; i < count; i++) out.push(denom);
-  }
-  return out.sort((a, b) => b - a);
-}
-
-/** One catalogue row: a denomination and how many stand in the pool, high denominations first. */
+/** The add-chips row's ladder: every casino denomination high first, the half-dollar piece last. */
 export interface WagerCatalogueEntry {
   denom: number;
   count: number;
 }
 
-/** The staging catalogue: every denomination present in the pool, highest first — the piece rides along when one stands. */
-export function catalogue(m: WagerModelState): WagerCatalogueEntry[] {
-  const out: WagerCatalogueEntry[] = [];
-  for (const [denom, count] of m.pool) {
-    if (count > 0) out.push({ denom, count });
-  }
-  return out.sort((a, b) => b.denom - a.denom);
+
+/** The add-chips row's ladder: every casino denomination high first, the half-dollar piece last. */
+export function catalogue(_m: WagerModelState): WagerCatalogueEntry[] {
+  const ladder = [...DENOMS.map((d) => d.value), 0.5].sort((a, b) => b - a);
+  return ladder.map((denom) => ({ denom, count: 1 }));
 }
 
 /** The place-bet guard: the staged wager must clear the table minimum and stay under the maximum. */

@@ -465,12 +465,14 @@ classic vector cylinder: circle face, striped band, half-circle bulge;
 stacked chips tile perfectly because the bulge is the face's lower half.
 
 - `chipGeom(cardW: number, scale = 1)` — Solve the chip geometry from the shared card width and the operator's scale dial.
+- `chipGeomOfR(r: number)` — The chip geometry from a solved radius — the board reads the solver's chipR directly.
 - `bandOf(r: number)` — The band's baked height at the bakery's fixed resolution.
 - `chipKey(value: number)` — The texture key for one denomination — stable across the whole session.
 - `wallPath(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, band: number)` — Draw the side wall: the band rect closed by the bottom half-circle bulge.
 - `paintFace(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, value: number)` — Draw one denomination's face: rings, dash print, money, and metal gleams.
 - `bakeChip(scene: Phaser.Scene, value: number)` — Bake one denomination's cylinder; safe to call repeatedly — one texture per key.
 - `halfGeom(cardW: number, scale = 1)` — The half-dollar piece's display geometry: slightly smaller, slimmer than any chip.
+- `halfGeomOfR(r: number)` — The half-piece geometry from a solved radius — the piece rides the chip dial at its own fraction.
 - `halfKey(side: "heads" | "tails")` — The half-dollar piece's texture keys — two silver shades, heads and tails.
 - `bakeHalf(scene: Phaser.Scene, side: "heads" | "tails")` — Bake one side of the half-dollar piece: silver, blank, slimmer than any chip.
 - `bakeAllChips(scene: Phaser.Scene)` — Bake every denomination once — the felt calls this before the first chip spawns.
@@ -482,7 +484,7 @@ bankroll, the single-stack betting circle, payouts flying in from top
 center, losses flying off, the deal-time color-up, and make-change.
 
 - **class ChipBoard** — One board owns every stack; the felt asks it for wagers and settle flights.
-  - `geom()` — The live chip geometry — the one dial every sprite and slot reads.
+  - `geom()` — The live chip geometry — the chip dial's own radius from the solve, immune to the card dial (ruled 2026-11-03).
   - `rememberSlot(n: number)` — One slot's content changed by hand (or by normalization): the memory becomes the bay's physical truth.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
@@ -521,7 +523,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
-  - `tryGrab(px: number, py: number)` — Attempt a grab at a point: top face takes the top chip, body takes the pile, a bare bay press bets, a bare circle press opens the builder.
+  - `tryGrab(px: number, py: number)` — Resolve a grab at a world point into a held stack, or null — pure: the tap's context actions live in tapAt (ruled 2026-11-03).
+  - `tapAt(px: number, py: number)` — The tap law: a quick tap acts — a bay or its stack bets the saved slot, a rack stack riffles, a lone piece flips, a bare circle opens the builder; a double-tap colors a rack stack up (ruled 2026-11-03).
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
   - `hitTest(px: number, py: number)` — True when a chip stack sits under the point — the cut flow's press discriminator.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
@@ -609,10 +612,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `sweepTable()` — Sweep every table stack back into the tray — the operator's broom.
   - `inputEnabled()` — True while chip interaction is switched on.
   - `setInputEnabled(v: boolean)` — Toggle chip interaction — the FX reviewer's silence mode.
-  - `scale()` — The chip art scale dial.
-  - `setScale(v: number)` — Set the chip art scale and re-place every sprite.
-  - `riffleEnabled()` — True while the wheel-riffle fidget is switched on.
   - `setRiffleEnabled(v: boolean)` — Toggle the wheel-riffle fidget.
+  - `riffleEnabled()` — True while the wheel-riffle fidget is switched on.
   - `dispose()` — Tear the whole board down (scene shutdown).
 - `sameMultiset(a: number[], b: number[])` — True when two denomination lists carry the same multiset of values.
 
@@ -642,10 +643,10 @@ The chip drag controller — the felt's pointer law: a stack's body hefts
 the whole pile, the top chip's face plucks just that chip; while a pile
 is held, the mouse wheel riffles it. One listener set, manual hit-tests.
 
-- **class ChipDragger** — Pointer gesture state: follow, hover, and the riffle queue.
-  - `onDown(p: Phaser.Input.Pointer)` — A press: the left button grabs, the right breaks the top chip into change.
-  - `onMove(p: Phaser.Input.Pointer)` — A move: the hovered chip wears the ring; a held pile's base chases the pointer.
-  - `onUp(p: Phaser.Input.Pointer)` — A release: the host resolves the drop target.
+- **class ChipDragger** — Pointer gesture state: the live grab, the armed press, hover, and the riffle queue.
+  - `onDown(p: Phaser.Input.Pointer)` — A press: the left button arms the pending gesture, the right breaks the top chip into change.
+  - `onMove(p: Phaser.Input.Pointer)` — A move: the hovered chip wears the ring; past the tap threshold the grab materializes and the pile chases.
+  - `onUp(p: Phaser.Input.Pointer)` — A release: a still-armed press is a tap (the host acts); a live grab resolves its drop.
   - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle per notch.
   - `playRiffle()` — Run one riffle now, draining the queue when it lands.
   - `cancelActive()` — Force-release the live grab, if any (locks and deal demand the felt).
@@ -746,8 +747,8 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit.
 - `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
 - `saveChipPrefs(prefs: ChipPrefs)` — Persist the chip prefs (a nicety — defaults stand wherever storage is absent).
-- `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots.
-- `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input, the riffle fidget, and the art scale.
+- `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).
+- `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03).
 - `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
 
 ## src/ui/decks/deck.ts
@@ -804,6 +805,8 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `onGameSpeed(fn: (v: number)` — Subscribe to game-speed changes; the felt applies them to its clocks.
 - `mountUtilityButtons()` — Mount the top-right utility cluster with its Repeat button; Options and Shortcuts join it from their owners. Returns the cluster element.
 - `utilityCluster()` — The utility cluster, when mounted.
+- `chipScale()` — The chip art's scale multiplier (0.5–2, clamped).
+- `setChipScale(v: number)` — Set the chip art scale, persist it, and let the felt re-solve on its next resize/flow.
 - `cardScale()` — The card art's scale multiplier (0.5–2, clamped).
 - `setCardScale(v: number)` — Set the card art scale, persist it, and let the felt re-solve on its next resize/flow.
 - `utilityBarEnabled()` — Whether the accessibility/utility bar shows: with the option on, always; off, only while one of its dialogs stands open.
@@ -1214,17 +1217,16 @@ and consumed by the felt, the driver, and the options tab.
 ## src/ui/wager-model.ts
 
 The wager builder's pure model — staging arithmetic over the chip ladder:
-staged chips leave the spendable pool, unstaged chips return, and nothing
-can stage what the pool cannot cover. No DOM, no engine.
+every denomination stages virtually against the spendable budget (the cage
+breaks larger chips at commit), and nothing stages past the budget. No DOM.
 
 - `initialWagerState(pool: readonly number[])` — Build the opening state from a spendable pool (the rack plus the saved slots).
-- `stageChip(m: WagerModelState, denom: number)` — Stage one chip of a denomination — a no-op when the pool has none left.
+- `stageChip(m: WagerModelState, denom: number)` — Stage one chip of a denomination — any chip on the ladder, virtually; a no-op past the budget.
 - `unstageChip(m: WagerModelState, denom: number)` — Unstage one chip of a denomination — a no-op when none is staged.
-- `clearStaged(m: WagerModelState)` — Empty the stage — every staged chip returns to the pool.
+- `clearStaged(m: WagerModelState)` — Empty the stage — the whole budget is spendable again.
 - `stagedTotal(m: WagerModelState)` — The staged wager's total.
-- `availableTotal(m: WagerModelState)` — The pool that remains — what can still be staged.
-- `poolValues(m: WagerModelState)` — The pool's values, high to low.
-- `catalogue(m: WagerModelState)` — The staging catalogue: every denomination present in the pool, highest first — the piece rides along when one stands.
+- `availableTotal(m: WagerModelState)` — The pool that remains — the budget less what's staged.
+- `catalogue(_m: WagerModelState)` — The add-chips row's ladder: every casino denomination high first, the half-dollar piece last.
 - `placeGuard(…)` — The place-bet guard: the staged wager must clear the table minimum and stay under the maximum.
 
 ## src/ui/wager.ts

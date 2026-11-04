@@ -2884,3 +2884,34 @@ box ±1px with the bar's strip clear, and the reveal/re-hide law on the Book.
 
 **Gates:** `npm run check` green (31 files / 442 tests / a11y-lint 47); touch e2e 3/3; the frame
 probe all-OK across the four dialogs.
+
+### 93 — the mobile nits round (2026-11-03)
+
+Five nits, three laws:
+
+- **The tray tools go 2×2** — the Table tab's four operator triggers become a grid of full-cell
+  buttons (the phone's thumbs ruled); the name+▶ rows leave with a `numero-fx-grid` stylesheet.
+- **The builder stages every chip on the ladder** (nit 2, "a way to easily bet smaller chip
+  denominations than what you have available"): the ADD CHIPS row lists all ten denominations
+  plus the half-dollar piece, always. The model's law changed — staging is **virtual** against
+  the spendable budget (the cage breaks larger chips at commit, the compose-across-pool law it
+  already served); `refreshPool` reconciles by value, dropping staged chips beyond the budget
+  highest-first instead of dropping physically-absent denominations. The wager-model battery is
+  re-lawed to the budget arithmetic, and the dom-behavior/sr suites ride the new aria labels.
+- **The tap law (nit 3)** — the dragger arms a pending press instead of grabbing on pointerdown;
+  past ~10px of travel the grab materializes where the finger landed; a still-armed release is a
+  **tap**, dispatched by what stood under it: a bay or its stack **bets the saved slot**, a rack
+  stack **riffles**, a lone piece **flips**, a bare circle opens the builder, and a double-tap
+  still colors a rack stack up. Betting a saved slot is one tap now. `tryGrab` is pure (the
+  bare-press side effects moved out of it — an aborted drag over a bay can no longer bet).
+- **The dials decouple (nits 4+5)** — metrics gained `baseCardW/baseCardH` (pre-dial); `chipR`
+  now derives from the base × the **chip dial** (solveTable gained `chipScale`), so the card
+  dial stops scaling the chips; the board's geometry re-bases on the solved `chipR` (art.ts
+  gained radius-based constructors; the board's `artScale`/`setScale` retired — the chip dial
+  moved to the card dial's law: a domshell pref read at mount, the menu row writes it and
+  dispatches the resize; the old chip-pref scale field dies, one reset noted). The control bar's
+  buttons re-base on `baseCardW/baseCardH` — immune to both dials, fitting the screen at 200%.
+
+**Verification:** the dial-independence probe (card 2.0 × chip 0.5 seeded): cardW = base×2,
+chipR = the chip-dial expectation exactly, the button var = base — all three OK; the wager
+battery re-lawed; `npm run check` green (31 files / 443 tests / a11y-lint 47); touch e2e 3/3.

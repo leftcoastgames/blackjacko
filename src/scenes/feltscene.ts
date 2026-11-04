@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { englishDeck } from "../ui/decks/english.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
@@ -364,7 +364,7 @@ export class FeltScene extends Phaser.Scene {
     const n = hands ?? this.render?.activeHands ?? 1;
     const sizeChanged = this.lastSize?.w !== w || this.lastSize?.h !== h;
     this.lastSize = { w, h };
-    this.layout = solveTable(w, h, { hands: n, cardScale: cardScale() });
+    this.layout = solveTable(w, h, { hands: n, cardScale: cardScale(), chipScale: chipScale() });
     if (sizeChanged) {
       if (this.wood) destroy(this, this.wood, "wood rail");
       this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, this.seed ?? sessionSeed());

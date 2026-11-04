@@ -2560,6 +2560,96 @@ builder from the empty circle and the Bet button, stage, save a slot, bust
 out to the retry door) is advised before proceeding. Landing 6 sits
 uncommitted for the operator's review; commit + push on the explicit go.
 
+### Addendum 85 — 2026-11-02: landing 7 — the matrix, the walker, the battery, the journeys
+
+**Landings 5 and 6 shipped first** — `00492d1` the input layer with
+`125dfaa` its addendum, then `2d4a35f` the money layer, `ae1a4f4` the
+naked-bar page (landing 6.5), `d230168` the addendum — all pushed to
+both remotes.
+
+**The landing.** The last port. `src/a11y/feature-matrix.ts` — the
+regime matrix, fifteen feature rows × four regimes, each cell naming
+the exact tests that prove the claim (header compressed to the 3-line
+law; the payload ships no auditor). The walker —
+`tests/feature-matrix.test.ts` — walks the matrix on every `npm test`
+and fails the build on dangling references, orphan journeys, or an
+unjustified na. The battery joins: `axe.test.ts` (axe-core over every
+mounted shell state; contrast disabled honestly — jsdom cannot compute
+canvas ink, `contrast.test.ts` owns it), `sr.test.ts` (guidepup's
+virtual screen reader, spoken-phrase logs), and `dom-contract.test.ts`
+(the drift-killer — `Record<CommandKind, …>` tables make a new command
+without its regimes a compile error). And the e2e tier landed with it:
+`e2e/helpers.ts`, `e2e/journey.spec.ts`, `playwright.config.ts`,
+`scripts/find-e2e-seeds.ts` — the walker's `readdirSync(e2e)` requires
+the tier on disk, so the journeys land now and run at the pre-tag gate.
+
+**The walker passed first run** — no dangling matrix references, no
+orphan journeys: every cell's title exists in the specs, and every
+journey backs a row. The enforcement idea works.
+
+**Adaptations.** sr and dom-contract carry their `// @vitest-environment
+jsdom` docblocks (vitest 5 dropped the globs); sr's unused `announce`
+import was trimmed (noUnusedLocals — the payload's tsconfig lacks the
+flag; second such catch, after landing 6's two). Suite: 30 files /
+435 tests; the map at 72 modules (a11y joined the audit); a11y-lint at
+46 files.
+
+**Gates.** `npm run check` green. Landing 7 sits uncommitted for the
+operator's review; commit + push on the explicit go. What remains of
+the ladder is the **pre-tag gate**: `npx playwright install chromium`
+(machine download — approval owed), `npm run e2e`, `npm run check`,
+the hand-run list — then the version close (bump to 0.2.0, tag
+`v0.2.0`, the plan rewrite) on the operator's explicit go.
+
+### Addendum 86 — 2026-11-02: the pre-tag gate — the e2e tier's first green run and what it caught
+
+**Landing 7 shipped uncommitted-pending-review; the operator ran the
+pre-tag gate's first `npm run e2e`** (chromium installed on the machine —
+the approval spent). Three keyboard journeys failed; the diagnosis ran
+through probe scripts, the failure snapshots, and the runner's own
+transcript dumps.
+
+**Root cause one — the auto-deal (the felt's law, the journey's blind
+spot).** The first D press with an empty circle opens the builder **and
+queues the deal**; placing the bet fires it — the round starts and the
+play prompt speaks while the journey is still inside `betWithKeyboard`.
+`playRound`'s watermark was taken after the bet — the prompt preceded it —
+the scan waited for a second prompt that never comes, and the game sat in
+play mode awaiting an answer the journey never sent (the operator's
+snapshot: the play-mode bar, cards dealt, hole down).
+
+**Root cause two — the reload cascade (infra the unit battery cannot
+see).** Vite's dev watcher watches the whole tree; playwright's trace and
+report writes into `test-results/`/`playwright-report/` triggered full
+page reloads of the connected game — mid-journey — resetting the spoken
+transcript and the felt. The failures cascaded: each failing journey's
+artifact writes reloaded the next journey's page. **The fix: `vite.config`
+ignores the e2e artifact directories** (`.gitignore` had them; vite's
+watcher did not).
+
+**The fixes.** `e2e/helpers.ts`: `playRound` gained `{ since }` — the
+watermark rides from before the bet (the journeys pass it) — and every
+answer waits for its bound button to ENABLE before the key press (a key
+that races the bar's mode/legality is refused — "Stand is not available
+right now."). `e2e/journey.spec.ts`: the three journeys pass their
+pre-bet marks; the touch bust retries its tap-cut until "Cut set." lands
+(the pointer arming can race the prompt's announce on a cold page) and
+blurs the min field explicitly before the Close (the field's `change`
+must fire for the staged batch); a failure-dump `afterEach` prints the
+spoken transcript on every journey failure (permanent — the gate's best
+friend). `vite.config.ts`: the watcher ignores
+`test-results/`/`playwright-report/`/`axe-report/`. The duplicate Close
+tap in the touch bust was restored to the payload's blur+Close, with the
+blur made explicit. A stray "It arrives in pt6" artifact in the Book
+button's SR text was tidied.
+
+**Gates.** The full `npm run e2e`: **42/42 resolved — 14 passed across
+keyboard/touch/structure (the 28 project-gated skips are the designed
+behavior), zero failures.** `npm run check` green: 30 files / 435 tests /
+72 modules / a11y-lint 46. The keyboard project re-verified 8/8 after the
+cleanup edits. The pre-tag gate's remaining items: `npm run check` (✓),
+the hand-run list, then the version close on the operator's explicit go.
+
 ### Addendum 84 — 2026-11-02: landing 6.5 — the page arrives early (the naked-bar incident)
 
 **The incident.** The operator's hand-run found the control bar gone —

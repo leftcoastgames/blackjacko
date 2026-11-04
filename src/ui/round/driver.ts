@@ -83,6 +83,7 @@ export type Announce = (text: string, opts?: { speaker?: string; important?: boo
 
 /** The events whose phrases are decision-relevant — they jump the SR queue in concise mode. */
 const IMPORTANT_EVENTS = new Set([
+  "round-start",
   "line-settled",
   "round-end",
   "insurance-settled",

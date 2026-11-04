@@ -31,6 +31,8 @@ const state = {
   /** the SR verbosity: full narrates everything, concise keeps decision-relevant lines */
   verbose: true,
   creditShown: false,
+  /** the state panel's rebuild coalescing — the pending macrotask's timer id, undefined when idle */
+  stateTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the dual-region flip: alternating children defeat reader diffing (S6) */
   announceFlip: false,
   /** the last spoken lines — the repeat key's ring (Z / the Repeat button) */
@@ -123,6 +125,8 @@ export function mountDomShell(): void {
   state.queue = [];
   state.speaking = false;
   state.recent = [];
+  if (state.stateTimer) clearTimeout(state.stateTimer);
+  state.stateTimer = undefined;
   if (modals.length > 0) {
     window.removeEventListener("keydown", onModalKey, true);
     modals.length = 0;
@@ -262,13 +266,22 @@ export function captionsEnabled(): boolean {
 /** Register a game object's SR description; the kit calls this on creation. */
 export function registerObject(id: string, role: string, sr: string): void {
   state.objects.set(id, { role, sr });
-  renderState();
+  scheduleRenderState();
 }
 
 /** Drop a game object from the registry. */
 export function unregisterObject(id: string): void {
   state.objects.delete(id);
-  renderState();
+  scheduleRenderState();
+}
+
+/** The state panel is a browsed map, not a live region — rebuilds coalesce to the next macrotask, so a burst of registrations costs one rebuild, not one per call (the end-of-hand sweep re-registers dozens at once). */
+function scheduleRenderState(): void {
+  if (state.stateTimer !== undefined) return;
+  state.stateTimer = setTimeout(() => {
+    state.stateTimer = undefined;
+    renderState();
+  }, 0);
 }
 
 /** Write one line into the dual live regions — the flip makes every line a fresh mutation. */

@@ -776,6 +776,7 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `captionsEnabled()` — Whether the caption sink is printing.
 - `registerObject(id: string, role: string, sr: string)` — Register a game object's SR description; the kit calls this on creation.
 - `unregisterObject(id: string)` — Drop a game object from the registry.
+- `scheduleRenderState()` — The state panel is a browsed map, not a live region — rebuilds coalesce to the next macrotask, so a burst of registrations costs one rebuild, not one per call (the end-of-hand sweep re-registers dozens at once).
 - `speakToRegions(line: string)` — Write one line into the dual live regions — the flip makes every line a fresh mutation.
 - `announce(text: string, opts: { speaker?: string; important?: boolean; record?: boolean } = {})` — Announce to the SR layer (paced, coalescing, importance-aware) and print the caption immediately.
 - `armPacer()` — The pace beat: after it fires, the next queued line (if any) speaks.

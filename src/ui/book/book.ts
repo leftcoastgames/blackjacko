@@ -102,6 +102,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     const s = l.safe; // the felt — the panel's edges are the felt's edges, exactly (ruled 2026-10-28)
     panel.style.left = `${s.x}px`;
     panel.style.width = `${s.w}px`;
+    panel.style.height = `${s.h}px`; // the explicit box: every dialog is exactly the felt, content or not
     panel.style.bottom = `${window.innerHeight - (s.y + s.h)}px`;
     panel.style.maxHeight = `${s.h}px`;
   };

@@ -9,6 +9,7 @@ import { insuranceLineY, type TableLayout } from "../../layout/table.ts";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, image as kitImage, rect, text, circle } from "../kit.ts";
+import { findFreeSpot, type RackArea, type Reservation } from "./placement.ts";
 import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeom, chipKey, halfGeom, halfKey, type ChipGeom } from "./art.ts";
@@ -172,6 +173,11 @@ export class ChipBoard implements ChipMenuApi {
     return this.stacks.filter((s) => s.zone === "tray");
   }
 
+  /** The tray stacks' base points — the e2e namespace's read-only view for layout assertions. */
+  trayFootprints(): { x: number; y: number }[] {
+    return this.trayStacks().map((s) => ({ x: s.baseX, y: s.baseY }));
+  }
+
   /** Every stack riding the betting circle (mains and double dups). */
   private betStacks(): ChipStack[] {
     return this.stacks.filter((s) => s.zone === "bet");
@@ -289,6 +295,7 @@ export class ChipBoard implements ChipMenuApi {
   /** Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled. */
   private absorbChip(stack: ChipStack, chip: Chip, delay: number): Promise<void> {
     if (Math.abs(chip.ox) < 0.5 && Math.abs(chip.oy) < 0.5) return Promise.resolve();
+    this.settling.add(stack); // the stack refuses grabs until its last chip lands
     return new Promise((resolve) => {
       this.deps.scene.tweens.add({
         targets: chip,
@@ -299,12 +306,16 @@ export class ChipBoard implements ChipMenuApi {
         ease: "Cubic.easeOut",
         onUpdate: () => stack.sync(),
         onComplete: () => {
+          this.settling.delete(stack);
           stack.reseat(); // the composition changed — the pile re-seats, smallest on top
           resolve();
         },
       });
     });
   }
+
+  /** Stacks with chips still mid-flight — grabs against them are refused, not raced. */
+  private settling = new Set<ChipStack>();
 
   /** Move live chips into a stack, animating each from its current sprite position. */
   private absorbInto(target: ChipStack, chips: Chip[], clink = true): Promise<void> {
@@ -345,88 +356,57 @@ export class ChipBoard implements ChipMenuApi {
     return Promise.all(jobs).then(() => target.sync());
   }
 
-  // --- the tray grid ---
+  // --- the tray's ground ---
 
-  /** The first clear spot beside a stack — right along the rails, then down — so spill piles never overlap. */
-  private freeSpotBeside(from: ChipStack): { x: number; y: number } {
-    const g = this.geom();
-    const step = g.r * 2.4;
-    const tray = this.deps.layout().chipTray;
-    // bay spills come home to the rack: the walk starts at the rack grid's first slot
-    const start = from.zone === "slot" ? (this.traySlots()[0] ?? { x: from.baseX, y: from.baseY }) : { x: from.baseX, y: from.baseY };
-    const clear = (x: number, y: number): boolean =>
-      !this.stacks.some(
-        (s) => s !== from && !s.empty && s.zone !== "drag" && Math.hypot(s.baseX - x, s.baseY - y) < g.r * 2.2,
-      );
-    let y = start.y;
-    for (let guard = 0; guard < 24; guard++) {
-      for (let i = 1; i <= 6; i++) {
-        const x = Math.min(start.x + step * i, tray.x + tray.w - g.r);
-        if (clear(x, y)) return { x, y };
-      }
-      y += step;
-      if (y > tray.y + tray.h - g.r) y = tray.y + g.r; // wrapped to the tray's top — the scan continues
-    }
-    return { x: start.x + step, y: start.y };
+  /** The tray's solver inputs: its rect and the bay band's keep-out line. */
+  private trayArea(): { area: RackArea; keepOutBelow: number } {
+    const t = this.deps.layout().chipTray;
+    const bays = this.slotBays();
+    return {
+      area: { x: t.x, y: t.y, w: t.w, h: t.h },
+      keepOutBelow: Math.min(...bays.map((b) => b.y)),
+    };
   }
 
-  /** The tray's slot base points: a footprint-sized grid, rows packed from the tray's top. */
-  private traySlots(): { x: number; y: number }[] {
-    const l = this.deps.layout();
-    const t = l.chipTray;
+  /** Every footprint standing in the tray — the solver's reservation set. `exclude`'s own ground stays taken, so a re-solve never re-places onto it. */
+  private trayReservations(exclude?: ChipStack): Reservation[] {
+    const t = this.deps.layout().chipTray;
     const g = this.geom();
-    const inset = Math.min(t.w, t.h) * CHIPS.tray.insetFrac;
-    const cols = CHIPS.tray.cols;
-    const rows = 2;
-    // the grid spaces by the bottom chip's footprint only — tall stacks overlay upward (ruled 2026-10-28)
-    const cellW = g.r * 2.6;
-    const cellH = g.r * 2.6;
-    const gridW = cols * cellW;
-    const x0 = t.x + (t.w - gridW) / 2; // the tightened grid centers horizontally
-    const y0 = t.y + inset; // and packs from the tray's top
-    const out: { x: number; y: number }[] = [];
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        out.push({
-          x: x0 + cellW * (col + 0.5),
-          y: y0 + cellH * (row + 1),
-        });
-      }
+    const out: Reservation[] = [];
+    for (const s of this.stacks) {
+      if (s === exclude || s.empty || s.zone === "drag" || s.zone === "slot") continue;
+      const inTray =
+        s.baseX >= t.x && s.baseX <= t.x + t.w && s.baseY >= t.y && s.baseY <= t.y + t.h;
+      if (inTray) out.push({ x: s.baseX, y: s.baseY, r: g.r });
     }
+    if (exclude) out.push({ x: exclude.baseX, y: exclude.baseY, r: g.r });
     return out;
   }
 
-  /** The first slot with no live stack, else the slot with the shortest pile. */
-  private freeSlot(): number {
-    const slots = this.traySlots();
-    for (let i = 0; i < slots.length; i++) {
-      if (!this.trayStacks().some((s) => s.slot === i)) return i;
-    }
-    let best = 0;
-    let bestCount = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < slots.length; i++) {
-      const count = this.trayStacks().filter((s) => s.slot === i).reduce((acc, s) => acc + s.count, 0);
-      if (count < bestCount) {
-        best = i;
-        bestCount = count;
-      }
-    }
-    return best;
+  /** The tightest free ground in the tray, or null when the rack stands full. */
+  private findTraySpot(exclude?: ChipStack): { x: number; y: number } | null {
+    const { area, keepOutBelow } = this.trayArea();
+    return findFreeSpot(area, this.trayReservations(exclude), this.geom().r, { keepOutBelow });
   }
 
-  /** The tray stack whose top chip matches the denomination and has room, else a fresh one in a free slot. */
+  /** The first clear ground for a spill pile — the solver's tightest free spot, never overlapping. */
+  private freeSpotBeside(from: ChipStack): { x: number; y: number } {
+    return this.findTraySpot(from) ?? { x: from.baseX + this.geom().r * 2.6, y: from.baseY };
+  }
+
+  /** The tray stack whose top chip matches the denomination and has room, else a fresh one on the tightest free ground. */
   private trayTargetFor(denom: number): ChipStack {
     const like = this.trayStacks().find((s) => {
       const top = s.chips[s.chips.length - 1];
       return top !== undefined && sameMoney(top.denom, denom) && s.count < CHIPS.maxStack;
     });
     if (like) return like;
-    const slot = this.freeSlot();
-    const slots = this.traySlots();
-    const p = (slots[Math.min(slot, slots.length - 1)] ?? { x: 0, y: 0 }) as { x: number; y: number };
-    const fresh = this.newStack("tray", p.x, p.y);
-    fresh.slot = slot;
-    return fresh;
+    const spot = this.findTraySpot();
+    const t = this.deps.layout().chipTray;
+    const g = this.geom();
+    // a full rack lands its last stack mid-tray — the rails' clamp law takes it from there
+    const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
+    return this.newStack("tray", p.x, p.y);
   }
 
   /** Spawn one fresh chip of a denomination, flying in from a point, auto-stacked. */
@@ -456,24 +436,23 @@ export class ChipBoard implements ChipMenuApi {
     for (const chip of chips) this.absorbChipIntoTray(chip);
   }
 
-  /** Re-place the tray: slotted stacks re-seat, free stacks clamp inside the rails. */
+  /** Re-place the tray: clamp every stack inside the rails, then re-solve any collision the clamp created. */
   private restackTray(): void {
-    const slots = this.traySlots();
     const tray = this.deps.layout().chipTray;
     const g = this.geom();
     for (const stack of this.trayStacks()) {
-      if (stack.slot < 0) {
-        stack.setBase(
-          Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, stack.baseX)),
-          Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, stack.baseY)),
-        );
-        continue;
+      const x = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, stack.baseX));
+      const y = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, stack.baseY));
+      if (x !== stack.baseX || y !== stack.baseY) stack.setBase(x, y);
+    }
+    for (const stack of this.trayStacks()) {
+      const crowded = this.trayReservations(stack).some(
+        (s) => Math.hypot(s.x - stack.baseX, s.y - stack.baseY) < g.r * 2.2,
+      );
+      if (crowded) {
+        const spot = this.findTraySpot(stack);
+        if (spot) stack.setBase(spot.x, spot.y);
       }
-      const p = (slots[Math.min(Math.max(stack.slot, 0), slots.length - 1)] ?? { x: stack.baseX, y: stack.baseY }) as {
-        x: number;
-        y: number;
-      };
-      stack.setBase(p.x, p.y);
     }
   }
 
@@ -549,6 +528,9 @@ export class ChipBoard implements ChipMenuApi {
     }
     // mid-hand: the tray, the bays, parked winnings, and loose coins fidget freely — the at-risk money freezes
     if (picked && !this.grabbableZone(picked.zone)) return null;
+    // a settling stack refuses the grab: its chips are mid-flight home, and a tap mid-sort
+    // must never freeze one in the air (the mobile law, 2026-11-03)
+    if (this.settling.has(picked)) return null;
     // the double-click law: color the picked stack up in place (a value-preserving swap); pieces flip instead
     const now = performance.now();
     const top = picked.chips[picked.chips.length - 1];
@@ -1657,19 +1639,16 @@ export class ChipBoard implements ChipMenuApi {
       if (last && last.length < CHIPS.maxStack && last[0].denom === chip.denom) last.push(chip);
       else stacks.push([chip]);
     }
-    // the slots: the tray lattice in reading order, extended downward as needed
-    const slots = this.traySlots();
-    const cols = CHIPS.tray.cols;
-    while (slots.length < stacks.length) {
-      const i = slots.length;
-      slots.push({ x: slots[i - cols]!.x, y: slots[i - cols]!.y + this.geom().r * 2.6 });
-    }
-    // the assignment: stack i stands at slot i
-    stacks.forEach((group, i) => {
-      const slot = slots[i] as { x: number; y: number };
-      const target = this.newStack("tray", slot.x, slot.y);
+    // the placement: each denomination group claims the tightest free ground in order —
+    // columns emerge from the tray's real width, and the bays' floor band stays clear
+    for (const group of stacks) {
+      const spot = this.findTraySpot();
+      const t = this.deps.layout().chipTray;
+      const g = this.geom();
+      const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
+      const target = this.newStack("tray", p.x, p.y);
       void this.absorbInto(target, group);
-    });
+    }
     this.deps.announce("The rack sorts.");
     this.deps.sfx.play("chip-colorup");
   }
@@ -1889,11 +1868,8 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The operator's reset: every saved slot empties, its chips go home, storage clears. */
   clearSlots(): void {
-    for (const stack of this.slotStacks()) {
-      const chips = stack.takeAll();
-      this.retire(stack);
-      this.absorbChipsIntoTray(chips);
-    }
+    // the memory dies first: the homeward flights fire the refill chore, and a live
+    // memory would pull the value straight back into the bays the player just cleared
     this.slotMemory = [[], [], [], [], [], []];
     try {
       localStorage.removeItem(SLOT_STORE_KEY);
@@ -1901,6 +1877,11 @@ export class ChipBoard implements ChipMenuApi {
       // absent — nothing to clear
     }
     this.saveSlots();
+    for (const stack of this.slotStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
   }
 
   /** Paint the six bays: outlined wells with their number and staged value. */
@@ -2012,11 +1993,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Riffle a demo pile in the tray — eight chips, then it vanishes. */
   riffleDemo(): void {
-    const slots = this.traySlots();
-    const p = (slots[slots.length - 1] ?? { x: this.betAnchor(0).x, y: this.betAnchor(0).y }) as {
-      x: number;
-      y: number;
-    };
+    const p = this.findTraySpot() ?? this.betAnchor(0);
     const stack = this.newStack("free", p.x, p.y);
     const demo = [25, 5, 25, 1, 5, 25, 1, 5];
     for (const v of demo) stack.addTop(v);

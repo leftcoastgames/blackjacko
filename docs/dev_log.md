@@ -2718,3 +2718,43 @@ and after the fix; pre-merge behavior, not the reported hitch, left alone. The s
 **Gates:** `npm run check` green (30 files / 435 tests / a11y-lint 46); keyboard e2e 8/8; the
 probe re-run clean at the settle window. The temp probe is deleted; the incident stands as
 more evidence for the pre-tag e2e gate — hand-perceivable jank that no unit test can see.
+
+### 88 — the nit round: the rack's reservation solver, the dialogs' one box, the settling guard (2026-11-03)
+
+**The reports:** (1) "clear saved bet slots" cleared the bays and then they refilled themselves;
+(2) the options menu still rendered a different size from the other three dialogs; (3) the rack
+sorted into exactly three columns at every window width; (4) new-denomination stacks landed on
+ground already standing and were hidden underneath; (5) on mobile, a tap during the sort grabbed
+a chip mid-flight and froze it in the air.
+
+**The roots:** (1) `clearSlots` flew the bays home *before* wiping `slotMemory` — each landing
+fired the refill chore, which still saw the old memories and pulled the value straight back;
+the wipe now runs first. (2) the menu and the Book framed with `maxHeight` alone — content
+decided the box; all four dialogs now carry the explicit `height`. (3)+(4) the tray was a fixed
+3-column, 2-row lattice (`CHIPS.tray.cols`), and `sortRack` never stamped the slot indexes the
+occupancy check read — the model lied about what ground was taken, so fresh stacks spawned on
+occupied ground and drew underneath. (5) `tryGrab` raced the absorb tweens — a tap took a chip
+whose flight was still alive.
+
+**The rewrite — the reservation law (the operator's design):** `src/ui/chips/placement.ts`, a
+pure solver with no engine: every stack's base reserves a circle the width of its footprint,
+and automatic placements claim the tightest free ground by first-fit scan — row-major from the
+closest corner, cell = 2r + gap, clearance = r + s.r + gap/2, the bays' floor band kept out.
+The lattice (`traySlots`), `freeSlot`, and the spill walk die; `sortRack`, `trayTargetFor`,
+`freeSpotBeside`, and `restackTray` (clamp, then re-solve any collision) all ride the solver.
+Columns now emerge from the tray's real width — wide windows pack more, narrow ones wrap sooner.
+Six unit tests pin the solver headless; the e2e namespace grew a read-only `tray()` accessor,
+and a live probe asserted the invariant in the browser: after the bankroll sort, no two
+footprints overlap (tightest pair 47px ≥ 2r=41px, packed down from 93px pre-sort) and none
+stand in the bays.
+
+**The settling guard:** `absorbChip` marks its stack settling until the last chip lands;
+`tryGrab` refuses a settling pick — a tap mid-sort is a harmless nudge, never a frozen chip.
+
+**Residue honestly stated:** the solver's fallback when the rack stands truly full parks the
+last stack at the tray's top-center for the clamp law to take; manual drops still clamp without
+re-solving (free placement stays the player's); the payload's board still carries the lattice —
+INVENTORY notes the port obligation.
+
+**Gates:** `npm run check` green (31 files / 441 tests / a11y-lint 47); touch e2e 3/3; the live
+probe PASS. Temp probe deleted.

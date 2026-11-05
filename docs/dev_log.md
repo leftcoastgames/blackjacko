@@ -3564,6 +3564,39 @@ fonts (the chip baker's), and the license reference. The vector
 decks' rebuild source lives outside the repo in the operator's split
 folder, by design.
 
+## Addendum 110 — the mid-cycle deploy; the soundscape's audio stages (2026-11-05)
+
+**The deploy.** The operator ordered a deploy of the current build
+mid-cycle. The gate ran the **full e2e matrix first** (three projects,
+14 passed / 0 failed / 28 project-skipped — the deploy-grade oracle
+beyond `npm run check`), then `npm run deploy` shipped `1e26d99` to
+bj21.dunaway.io (18.5 MB, verify 200): the nine-deck roster, the
+credits lower-third, Easy to Read Cards, lazy deck residency, the
+universal chip switch, the storage key law. **Mid-cycle law**: the
+version field stays 0.2.0 and no tag lands — tags happen at merge
+closes; the soundscape ships with 0.3.0.
+
+**The staging.** The soundscape's audio moved into `public/audio/`
+per `assets.ts`'s served layout (`audio/music/`, `audio/ambience/`):
+**144 files, 228 MB**, the operator's "levels 2–4 ALSO committed"
+ruling honored — every level, plus the two files no level references
+(`music_airport_lounge` ogg+mp3, a never-wired candidate; flagged,
+kept, excluded from the demo by the prune since nothing references
+it). The demo build now prunes to exactly **level 1's 54 files**.
+
+**The prune's first real run caught a real bug.** Until this landing
+the prune was a provable no-op; with real assets it dropped *all*
+144 — the keep-set comparison never matched (`dist/` prefix vs
+serve-root paths). Fixed: the comparison runs from the serve root,
+and a kept-nothing guard now fails the build loudly instead of
+shipping an empty demo. Proven both doors: demo keeps 54, full
+keeps 144.
+
+Gates: check green (37 files / 487 tests / a11y-lint 53 / map 79),
+`build:demo` prune proof, `build` full-set proof. Next: the engine
+port (B4-2).
+
+
 
 
 

@@ -9,6 +9,7 @@ import { isDemoBuild, COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../confi
 import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
+import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
 import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry, type RosterEntry } from "../ui/decks/roster.ts";
@@ -232,6 +233,11 @@ export class FeltScene extends Phaser.Scene {
         keysFor: (lvl) => levelAssetKeys(lvl),
         ensureAudio: (keys) => this.ensureAudio(keys),
       });
+      // the persisted tab prefs apply before the unlock so the first beat is already the player's mix
+      const savedPrefs = localStoragePrefs().read();
+      if (savedPrefs.music !== undefined) soundscape.setMusicEnabled(savedPrefs.music);
+      if (savedPrefs.ambience !== undefined) soundscape.setAmbienceEnabled(savedPrefs.ambience);
+      for (const [name, on] of Object.entries(savedPrefs.categories ?? {})) soundscape.setCategoryEnabled(name, on);
       soundscape.start();
       this.events.once(Phaser.Scenes.Events.DESTROY, () => soundscape.destroy());
       // the physical money layer: the board seeds the rack, answers the wager

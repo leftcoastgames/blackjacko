@@ -47,9 +47,9 @@ const MENU_CSS = `
 .numero-fx-tab { font: 700 12px monospace; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .numero-fx-tab[data-active="true"] { background: #14381f; }
 #numero-fx-close { flex: 0 0 auto; font: 700 12px monospace; background: #0b5d3b; color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-#numero-fx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
-#numero-fx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
-#numero-fx-audio { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+#numero-fx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
+#numero-fx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
+#numero-fx-audio { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
 #numero-fx-acc .row, #numero-fx-table .row, #numero-fx-audio .row { display: flex; align-items: center; gap: 10px; }
 #numero-fx-acc .row label, #numero-fx-table .row label, #numero-fx-audio .row label { flex: 0 0 auto; cursor: pointer; }
 #numero-fx-game { display: flex; gap: 6px; }

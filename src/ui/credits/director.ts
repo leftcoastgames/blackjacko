@@ -6,7 +6,7 @@
  * out-fade.
  */
 
-import { LOWER_THIRD, SOUND_CREDIT_COOLDOWN_MS } from "../../config.ts";
+import { LOWER_THIRD, CREDIT_COOLDOWN_MS } from "../../config.ts";
 import type { Creditable, CreditRegistry } from "./registry.ts";
 import type { CreditsStore } from "./store.ts";
 
@@ -27,7 +27,8 @@ function classOf(kind: Creditable["kind"]): number {
 export class CreditsDirector {
   private held = false;
   private showingClass = 0;
-  private lastLowAt = 0;
+  /** Each kind-class's own cooldown clock — a fire inside its kind's window defers to the next trigger (ruled 2026-11-05: the throttle is per kind, universal across kinds). */
+  private lastShownAt: Record<number, number> = {};
   private hideTimer?: ReturnType<typeof setTimeout>;
   private freeTimer?: ReturnType<typeof setTimeout>;
 
@@ -43,13 +44,13 @@ export class CreditsDirector {
     return this.store.read().includes(id);
   }
 
-  /** Fire a credit under the priority law: a higher class preempts a held slot, an equal-or-lower class drops unlogged (staying eligible), and the low class throttles to one credit per cooldown. True when this fire won the slot. */
+  /** Fire a credit under the priority law: a higher class preempts a held slot, an equal-or-lower class drops unlogged (staying eligible), and every kind throttles to one credit per its own cooldown window. True when this fire won the slot. */
   fire(id: string): boolean {
     const c = this.registry.get(id);
     if (!c) return false;
     const cls = classOf(c.kind);
     const now = Date.now();
-    if (cls < 3 && now - this.lastLowAt < SOUND_CREDIT_COOLDOWN_MS) return false;
+    if (now - (this.lastShownAt[cls] ?? 0) < CREDIT_COOLDOWN_MS) return false;
     const seen = this.store.read();
     if (seen.includes(id)) return false;
     if (this.held) {
@@ -62,7 +63,7 @@ export class CreditsDirector {
     this.store.write([...seen, id]);
     this.held = true;
     this.showingClass = cls;
-    if (cls < 3) this.lastLowAt = now;
+    this.lastShownAt[cls] = now;
     this.presenter.show(c);
     this.hideTimer = setTimeout(() => {
       this.presenter.hide();

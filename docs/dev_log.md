@@ -3713,3 +3713,14 @@ Gates: 496 tests (the director's priority and throttle laws pinned;
 the first-track-now law pinned in the soundscape suite), keyboard e2e
 8/8, the repro probe clean on the rebuild, the order probe showing
 Song alone pre-cut and Sound + Deck after.
+
+**Follow-up (same day): the pane scrollbars; the per-kind cooldown.**
+Every options pane carries `overflow-y: auto; min-height: 0` now — the
+table pane's overflow scrolls instead of spilling past the panel (the
+probe proved the law at a short viewport: the table scrolls, the shorter
+panes fit bar-free). The credit cooldown went **per kind**: each class
+keeps its own 12s clock, so kinds never throttle each other and songs
+still always show on track changes (ruled via the operator's fork).
+`SOUND_CREDIT_COOLDOWN_MS` renamed to `CREDIT_COOLDOWN_MS`; a per-kind
+clock test joined (a song defers inside the song window, a deck fires
+inside the sound window).

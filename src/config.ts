@@ -52,8 +52,8 @@ export const LOWER_THIRD = {
   outMs: 1000,
 } as const;
 
-/** The low-class credit cooldown (ruled 2026-11-05): sounds show at most once per this window. */
-export const SOUND_CREDIT_COOLDOWN_MS = 12000;
+/** The credit cooldown (ruled 2026-11-05, per kind): every kind shows at most once per this window. */
+export const CREDIT_COOLDOWN_MS = 12000;
 
 /**
  * The count-true stacks (ruled): one sprite per group of cards, pixels of

@@ -6,7 +6,7 @@
  * only after the out-fade.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { LOWER_THIRD, SOUND_CREDIT_COOLDOWN_MS } from "../src/config.ts";
+import { LOWER_THIRD, CREDIT_COOLDOWN_MS } from "../src/config.ts";
 import { creditableFromDeck, CreditRegistry, type Creditable } from "../src/ui/credits/registry.ts";
 import { CreditsDirector, type CreditPresenter } from "../src/ui/credits/director.ts";
 import { deckFromManifest } from "../src/ui/decks/deck.ts";
@@ -107,7 +107,7 @@ describe("the director's collision law", () => {
     h.registry.register(C2);
     expect(h.director.fire("sound:one")).toBe(true);
     expect(h.director.fire("sound:two")).toBe(false); // inside the cooldown window
-    vi.advanceTimersByTime(SOUND_CREDIT_COOLDOWN_MS);
+    vi.advanceTimersByTime(CREDIT_COOLDOWN_MS);
     expect(h.director.fire("sound:two")).toBe(true);
     expect(h.shown.at(-1)).toEqual(C2);
   });
@@ -134,5 +134,30 @@ describe("the director's collision law", () => {
     h.director.fire("deck:english");
     h.director.destroy();
     expect(h.director.fire("song:one")).toBe(true);
+  });
+});
+
+describe("the per-kind cooldown clocks", () => {
+  it("each kind throttles its own repetition; kinds never throttle each other", () => {
+    const h = harness();
+    const D2: Creditable = { id: "deck:kenney", kind: "deck", name: "D2", author: "d", license: "CC0", source: "s" };
+    const S2: Creditable = { id: "song:two", kind: "song", name: "S2", author: "b", license: "CC-BY 4.0", source: "s" };
+    const SND: Creditable = { id: "sound:one", kind: "sound", name: "SND", author: "c", license: "CC0", source: "s" };
+    h.registry.register(A);
+    h.registry.register(D2);
+    h.registry.register(B);
+    h.registry.register(S2);
+    h.registry.register(SND);
+    // the song wins its slot; the deck is held-out by priority, the sound by its own cooldown
+    expect(h.director.fire("song:one")).toBe(true);
+    expect(h.director.fire("sound:one")).toBe(false);
+    // a different song inside the song clock defers — the song kind throttles its own repetition
+    expect(h.director.fire("song:two")).toBe(false);
+    // a deck inside the sound's window still fires: kinds never throttle each other
+    vi.advanceTimersByTime(CREDIT_COOLDOWN_MS + 1);
+    expect(h.director.fire("deck:kenney")).toBe(true);
+    // the song's clock has also run out by now — the second song shows on its trigger
+    expect(h.director.fire("song:two")).toBe(true);
+    expect(h.shown.at(-1)).toEqual(S2);
   });
 });

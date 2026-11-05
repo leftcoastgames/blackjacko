@@ -3775,3 +3775,25 @@ manifest edit gets the credit law audited automatically (exit nonzero on
 FAIL); the online verifier stays a deliberate act. The credits verification
 and cleanup pass is complete.
 
+## Addendum 116 — the build-discrimination framework
+
+The demo seam grew into the feature framework: `src/features.ts` is the
+registry (FeatureId: "ladder", "studio" pre-registered) and one question —
+`featureEnabled(id)` — reads `VITE_FEATURES_EXCLUDE`, which vite bakes
+statically at build time. `scripts/build.ts` carries the two named profiles:
+**local** (no excludes, everything rides, no trim — the complete-game door)
+and **website** (excludes the ladder, trims dist/audio to the website
+ambience's 54 files), the exclude list riding the vite spawn's env. The
+vocabulary follows the operator's law — `npm run build` is the local door,
+`build:website` replaces `build:demo` and the deploy rides it, `isDemoBuild`
+is dead (its one consumer in the felt boot now asks `featureEnabled("ladder")`),
+and the assets renames (websiteAudioFiles, WEBSITE_LEVEL) carry the ruling:
+**the website level is Corey's Table — the full game's sandbox mode — sharing
+level 1's ambience, not ladder level 1** (the sandbox wiring itself is 0.4.0's;
+the framework excludes progression content, and the studio joins the website
+excludes when it lands). Verified by hand: local ships all 144 audio files,
+the website exactly 54 (kept 54, dropped 90), both doors clean, the keyboard
+e2e 8/8 through the new import. Future features join the registry in one line
+and the website profile by one word.
+
+

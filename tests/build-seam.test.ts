@@ -1,12 +1,13 @@
 /**
  * The build seam's contract: the per-level key walk, the asset layout mapping,
- * and the demo set — the demo build ships exactly level 1's audio files, the
- * full build ships every level's, and the runtime flag never lies.
+ * and the website set — the website build ships exactly the website ambience's
+ * audio files, the local build ships every level's, and the feature registry
+ * discriminates the builds.
  */
 import { describe, it, expect } from "vitest";
 import { ESCALATION_LEVELS, escalationAssetKeys, levelAssetKeys } from "../src/ui/soundscape/levels.ts";
-import { allAudioFiles, demoAudioFiles, levelAudioFiles } from "../src/ui/soundscape/assets.ts";
-import { isDemoBuild } from "../src/config.ts";
+import { allAudioFiles, websiteAudioFiles, levelAudioFiles } from "../src/ui/soundscape/assets.ts";
+import { featureEnabled, parseExcluded } from "../src/features.ts";
 
 describe("levelAssetKeys", () => {
   it("covers every playlist, bed, and event key of its level", () => {
@@ -61,14 +62,14 @@ describe("the audio layout", () => {
     }
   });
 
-  it("the demo set is exactly the demo level's files", () => {
-    expect(demoAudioFiles()).toEqual(levelAudioFiles(0));
+  it("the website set is exactly the website ambience's files", () => {
+    expect(websiteAudioFiles()).toEqual(levelAudioFiles(0));
   });
 
-  it("later levels' files sit outside the demo set", () => {
-    const demo = new Set(demoAudioFiles());
+  it("later levels' files sit outside the website set", () => {
+    const site = new Set(websiteAudioFiles());
     const last = levelAudioFiles(ESCALATION_LEVELS.length - 1);
-    expect(last.some((f) => !demo.has(f))).toBe(true);
+    expect(last.some((f) => !site.has(f))).toBe(true);
   });
 
   it("allAudioFiles covers every level's files", () => {
@@ -79,8 +80,16 @@ describe("the audio layout", () => {
   });
 });
 
-describe("the build-mode flag", () => {
-  it("the vitest environment is not the demo build", () => {
-    expect(isDemoBuild()).toBe(false);
+describe("the feature registry", () => {
+  it("parses the exclude list — commas, whitespace, empty, absent", () => {
+    expect(parseExcluded(undefined)).toEqual([]);
+    expect(parseExcluded("")).toEqual([]);
+    expect(parseExcluded("ladder")).toEqual(["ladder"]);
+    expect(parseExcluded(" ladder , studio ")).toEqual(["ladder", "studio"]);
+  });
+
+  it("vitest runs the full game — every feature rides by default", () => {
+    expect(featureEnabled("ladder")).toBe(true);
+    expect(featureEnabled("studio")).toBe(true);
   });
 });

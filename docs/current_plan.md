@@ -115,8 +115,14 @@ The spec's S8 backoff design is superseded:
   vector decks ride the transposed english stack pair (0.7/1.15 — the
   Debug offsets rig is closed "for now", living in git history).
 - Open items carried: full-game packaging for Itch/Steam/Google Play (the
-  seam landed with Landing 1 — `build:demo`/`build:full` via
-  `scripts/build.ts`; the store builds come later); redouble indices
+  seam landed with Landing 1 and grew 2026-11-05 into the **feature
+  framework**: `src/features.ts` + the two profiles — `npm run build` is the
+  **local door** (everything rides), `build:website` excludes the ladder and
+  trims audio to the website ambience; **the website level is Corey's Table,
+  the full game's sandbox mode, sharing level 1's ambience — not ladder level
+  1** (ruled 2026-11-05; the sandbox wiring is 0.4.0's); future features join
+  the registry one line each, the website profile by one word — the studio
+  joins its excludes when it lands); redouble indices
   (E4's derivation path or a sourced table); save storage (ruled at the
   merge that lands the save — the credits seen-log rides localStorage
   until then).

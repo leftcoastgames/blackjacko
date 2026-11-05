@@ -5,7 +5,8 @@
  */
 import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
-import { isDemoBuild, COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
+import { featureEnabled } from "../features.ts";
+import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
 import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
@@ -231,7 +232,7 @@ export class FeltScene extends Phaser.Scene {
       // created once, self-waits the autoplay unlock, lazy-loads per level;
       // the demo build clamps the ladder to the Quiet Card Room (ruled 2026-11-04)
       const soundscape = new BlackjackSoundscape(this, ESCALATION_LEVELS[0], {
-        levels: isDemoBuild() ? [ESCALATION_LEVELS[0]] : ESCALATION_LEVELS,
+        levels: featureEnabled("ladder") ? ESCALATION_LEVELS : [ESCALATION_LEVELS[0]],
         keysFor: (lvl) => levelAssetKeys(lvl),
         ensureAudio: (keys) => this.ensureAudio(keys),
       });

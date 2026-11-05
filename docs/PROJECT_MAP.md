@@ -792,6 +792,7 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).
 - `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03).
 - `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
+- `buildSoundscapeSection(pane: HTMLDivElement, sc: BlackjackSoundscape)` — The soundscape pane: the room switcher (hidden when only one room exists), the music and ambience toggles, and a mute-and-play row per event category.
 
 ## src/ui/decks/deck.ts
 
@@ -1316,6 +1317,8 @@ volume/rate/detune/pan variance, category overlap caps, and music ducking.
   - `trigger(name: string)` — Manual trigger (debug panel / scripted moments like a hot streak).
   - `setProfile(gapScale: number, eventVolume: number)` — Apply profile multipliers to all categories.
   - `reconfigure(configs: EventCategoryConfig[])` — Live retarget to a new event mix - matching categories reschedule, new ones spawn in.
+  - `isEnabled(name: string)` — True while a category's toggle is on.
+  - `sampleKey(name: string)` — One random variant key from a category — the tuning tab's play buttons.
   - `setMasterVolume(v: number)` — The ambience master volume multiplier.
   - `setEnabled(name: string, enabled: boolean)` — Per-category toggle - cancels or reschedules its timer.
   - `schedule(c: CategoryRuntime, delaySec?: number)` — Queue one category next fire.
@@ -1376,6 +1379,8 @@ profiles, tab suspend, the autoplay unlock, and main's lazy-load seams.
   - `categories()` — The event category names - the tuning tab rows.
   - `nextEventIn(category: string)` — Seconds until the category next fire, null when idle.
   - `fireCount(category: string)` — Lifetime fires for one category.
+  - `isCategoryEnabled(category: string)` — True while a category's toggle is on.
+  - `categorySampleKey(category: string)` — One random sample key from a category — the tuning tab's play buttons.
   - `setCategoryEnabled(category: string, enabled: boolean)` — Per-category toggle - the tuning tab checkboxes.
   - `isWebAudio()` — Whether the backend supports detune and pan.
   - `suspend()` — Pause the whole soundscape (tab hidden).
@@ -1420,6 +1425,14 @@ between tracks, and wall-clock position tracking that survives pauses.
   - `releaseSlot(slot: ChannelSlot)` — Stop, destroy, and empty one slot.
   - `applyVolumes()` — Write every slot composite volume through the adapter.
   - `tick()` — Called by the manager's central tick.
+
+## src/ui/soundscape/prefs.ts
+
+The soundscape tab's persisted prefs — the music and ambience toggles and
+the per-category switches. localStorage under `numero.soundscape` today;
+the 0.4.0 save ruling absorbs it with the rest of the numero.* family.
+
+- `localStoragePrefs(key = "numero.soundscape")` — The felt's store: localStorage under `numero.soundscape`, failure-tolerant (private mode keeps prefs in memory only).
 
 ## src/ui/soundscape/sound-adapter.ts
 

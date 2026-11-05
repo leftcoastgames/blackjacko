@@ -96,3 +96,44 @@ describe("the lazy-load chain", () => {
     manager.destroy();
   });
 });
+
+describe("the soundscape prefs", () => {
+  it("round-trip through localStorage and stay failure-tolerant without it", async () => {
+    const { localStoragePrefs } = await import("../src/ui/soundscape/prefs.ts");
+    const mem = new Map<string, string>();
+    const real = globalThis.localStorage;
+    globalThis.localStorage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+    } as Storage;
+    try {
+      const store = localStoragePrefs("numero.soundscape.test");
+      store.write({ music: false, ambience: true, categories: { card: false, clink: true } });
+      const read = store.read();
+      expect(read.music).toBe(false);
+      expect(read.categories?.card).toBe(false);
+      expect(read.categories?.clink).toBe(true);
+    } finally {
+      globalThis.localStorage = real;
+    }
+    // without storage: reads come back empty, writes no-op — the session just forgets
+    const bare = localStoragePrefs("numero.soundscape.test");
+    expect(bare.read()).toEqual({});
+    bare.write({ music: true });
+    expect(bare.read()).toEqual({});
+  });
+
+  it("the manager applies a category toggle and samples from the category", async () => {
+    const loads: string[][] = [];
+    const manager = makeManager(loads);
+    const cat = manager.categories[0]; // the quiet room ships six: card, chips, clink, laugh, bar, chatter
+    expect(manager.categories).toHaveLength(6);
+    expect(manager.isCategoryEnabled(cat)).toBe(true);
+    manager.setCategoryEnabled(cat, false);
+    expect(manager.isCategoryEnabled(cat)).toBe(false);
+    const sample = manager.categorySampleKey(cat);
+    expect(sample).toBeTruthy();
+    expect(sample!.startsWith(cat + "_")).toBe(true);
+    manager.destroy();
+  });
+});

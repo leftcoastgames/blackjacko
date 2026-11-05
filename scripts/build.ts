@@ -32,7 +32,8 @@ function pruneDemoAudio(): void {
         walk(path);
         continue;
       }
-      const rel = path.split(sep).join("/");
+      // compare from the serve root — keep set paths look like `audio/music/x.ogg`
+      const rel = path.split(sep).join("/").replace(/^dist\//, "");
       if (keep.has(rel)) {
         kept++;
       } else {
@@ -42,6 +43,10 @@ function pruneDemoAudio(): void {
     }
   };
   walk(audioDir);
+  if (keep.size > 0 && kept === 0) {
+    console.error(`build: the demo prune kept nothing of ${keep.size} expected files — the path law is broken; failing the build.`);
+    process.exit(1);
+  }
   console.log(`build: demo audio prune — kept ${kept}, dropped ${dropped} (the demo ships level ${DEMO_LEVEL + 1} only).`);
 }
 

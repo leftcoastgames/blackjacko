@@ -3796,4 +3796,25 @@ the website exactly 54 (kept 54, dropped 90), both doors clean, the keyboard
 e2e 8/8 through the new import. Future features join the registry in one line
 and the website profile by one word.
 
+## Addendum 117 — the interrupted-tween round
+
+One root class, two convicted sites. **The stuck credit**: the lower-third's
+`hide()` nulled its reference and relied on the out-tween's `onComplete` to
+destroy the text — but a re-fire mid-fade `remove()`s that tween, which never
+fires `onComplete`, and the destroy branch skipped on the nulled reference:
+the text orphaned at exactly the alpha it had reached (the operator's stuck
+"wine glass clink deeper", later credits stacking unreadably on top). The
+reference now holds until the tween's own completion destroys the text, a
+`hiding` guard stops double-hides, and `clear()` destroys whatever remains —
+an orphan is impossible by construction. **The frozen bust cards**: the
+`bust-scatter` settle effect's end state was alpha 0.15 at a random arc that
+could still be on the felt — cards sat frozen at low opacity until the
+end-of-hand sweep. The fling now ends `setVisible(false)` (gone, wherever the
+arc landed) and `endRound`'s ghost-card reset restores visibility before the
+count-true sweep. Verified live: a probe-driven bust shows the felt clean at
+both beats — and the same frames carry the hostname source law rendering on
+the credit block (freesound.org, seated above the Last Mistake line) exiting
+with no orphan. Gates: check green, keyboard e2e 8/8.
+
+
 

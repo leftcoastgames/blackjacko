@@ -227,6 +227,8 @@ export const SETTLE_EFFECTS: FxDef[] = [
           duration: 620,
           delay: 120,
           ease: "Quad.easeIn",
+          // the fling ends gone — whatever arc the card took, nothing sits frozen at partial alpha (ruled 2026-11-05)
+          onComplete: () => c.setVisible(false),
         });
       }
       ctx.sfx.play("player-bust-splat");

@@ -42,6 +42,12 @@ export class CreditRegistry {
   }
 }
 
+/** The four display lines for a credit — the source line shows the site's hostname when it is a URL. */
+export function creditLines(c: Creditable): string[] {
+  const m = c.source.match(/^https?:\/\/([^/?#]+)/);
+  return [c.name, c.author, c.license, m ? m[1] : c.source];
+}
+
 /** The creditable for a deck, straight from its manifest credit (id `deck:<deck id>`). */
 export function creditableFromDeck(d: Deck): Creditable {
   return { id: `deck:${d.id}`, kind: "deck", name: d.credit.name, author: d.credit.author, license: d.credit.license, source: d.credit.source };

@@ -7,9 +7,11 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { LOWER_THIRD, CREDIT_COOLDOWN_MS } from "../src/config.ts";
-import { creditableFromDeck, CreditRegistry, type Creditable } from "../src/ui/credits/registry.ts";
+import { creditableFromDeck, CreditRegistry, creditLines, type Creditable } from "../src/ui/credits/registry.ts";
 import { CreditsDirector, type CreditPresenter } from "../src/ui/credits/director.ts";
 import { deckFromManifest } from "../src/ui/decks/deck.ts";
+import { rosterDecks, deckOf } from "../src/ui/decks/roster.ts";
+import { soundscapeCreditables } from "../src/ui/soundscape/credits.ts";
 import type { CreditsStore } from "../src/ui/credits/store.ts";
 
 const DECK_MANIFEST = {
@@ -134,6 +136,45 @@ describe("the director's collision law", () => {
     h.director.fire("deck:english");
     h.director.destroy();
     expect(h.director.fire("song:one")).toBe(true);
+  });
+});
+
+describe("the credit laws (every creditable the game serves)", () => {
+  const CANONICAL = new Set(["CC0 1.0", "CC-BY 4.0", "CC-BY 3.0", "Pixabay Content License", "Mixkit Stock Music Free License"]);
+  const DENIED = ["deleted_user", "deleted user", "unknown", "anonymous", "n/a"];
+
+  /** The registry, populated exactly as the felt populates it at boot. */
+  function served(): Creditable[] {
+    const reg = new CreditRegistry();
+    for (const entry of rosterDecks()) reg.register(creditableFromDeck(deckOf(entry)));
+    for (const c of soundscapeCreditables()) reg.register(c);
+    reg.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" });
+    return reg.all();
+  }
+
+  it("every creditable carries four non-empty, whitespace-clean lines", () => {
+    const bad = served().filter((c) => creditLines(c).some((l) => l.length === 0 || l !== l.trim()));
+    expect(bad.map((c) => c.id)).toEqual([]);
+  });
+
+  it("every license sits in the canonical set", () => {
+    const off = served().filter((c) => !CANONICAL.has(c.license));
+    expect(off.map((c) => `${c.id}: ${c.license}`)).toEqual([]);
+  });
+
+  it("no denied tokens appear in any author line", () => {
+    const hit = served().filter((c) => DENIED.some((d) => c.author.toLowerCase().includes(d)));
+    expect(hit.map((c) => c.id)).toEqual([]);
+  });
+
+  it("every source line is a url", () => {
+    const bare = served().filter((c) => !/^https?:\/\//.test(c.source));
+    expect(bare.map((c) => c.id)).toEqual([]);
+  });
+
+  it("creditLines shows the hostname for url sources and raw text otherwise", () => {
+    expect(creditLines({ id: "t:t", kind: "asset", name: "n", author: "a", license: "l", source: "https://freesound.org/people/Kodack/sounds/1/" })[3]).toBe("freesound.org");
+    expect(creditLines({ id: "t:t", kind: "asset", name: "n", author: "a", license: "l", source: "kenney.nl" })[3]).toBe("kenney.nl");
   });
 });
 

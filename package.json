@@ -14,7 +14,7 @@
     "e2e:report": "playwright show-report",
     "typecheck": "tsc --noEmit",
     "map": "node scripts/projectmap.ts",
-    "check": "npm run typecheck && npm test && npm run map && node scripts/a11y-lint.ts",
+    "check": "npm run typecheck && npm test && npm run map && node scripts/a11y-lint.ts && node --experimental-strip-types scripts/verify-credits.ts",
     "deploy": "node scripts/deploy.ts",
     "sim": "node src/sim/cli.ts",
     "verify": "node src/sim/cli.ts --suite verify"

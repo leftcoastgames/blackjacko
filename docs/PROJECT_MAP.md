@@ -782,6 +782,7 @@ the director fires it, the presenter shows it, the store remembers it.
   - `register(c: Creditable)` — Register one creditable; re-registering an id overwrites (the roster is data).
   - `get(id: string)` — The creditable for an id, or undefined when unregistered.
   - `all()` — Every registered creditable in registration order (the future browser's read).
+- `creditLines(c: Creditable)` — The four display lines for a credit — the source line shows the site's hostname when it is a URL.
 - `creditableFromDeck(d: Deck)` — The creditable for a deck, straight from its manifest credit (id `deck:<deck id>`).
 
 ## src/ui/credits/store.ts

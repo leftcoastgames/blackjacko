@@ -4,7 +4,7 @@
  * fire on track start, sounds on first play — the director's law from here.
  */
 
-import manifest from "./manifest.json";
+import manifest from "./manifest.json" with { type: "json" };
 import { ESCALATION_LEVELS, levelAssetKeys } from "./levels.ts";
 import type { Creditable } from "../credits/registry.ts";
 

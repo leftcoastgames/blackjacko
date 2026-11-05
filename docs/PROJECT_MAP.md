@@ -508,7 +508,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
   - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs.
-  - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls.
+  - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild: a fresh GameObject per texture, because setTexture glitched on staged chips (ruled 2026-11-05).
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
@@ -750,14 +750,16 @@ round lock) land on the chip board after the felt's own animation.
 
 ## src/ui/credits/director.ts
 
-The credits director — one slot and the collision law (ruled 2026-11-04): a fire into a held
-slot is dropped UNLOGGED and stays eligible for its next natural trigger; the winner is logged
-at fire-time and shown. Timeline: in + hold, hide, out — the slot frees after the out-fade.
+The credits director — one slot holding the ruled laws: kind priority with
+preemption and yield, the per-kind 12s cooldown, the per-save seen-log.
+Timeline: in + hold, hide, out — the slot frees after the out-fade.
 
 - **class CreditsDirector** — The director: fire(id) is the whole API; everything else is the law's machinery.
   - `seen(id: string)` — True when the id has already been credited this save.
-  - `fire(id: string)` — Fire a credit: free slot + unseen → show, log, hold; a held slot drops unlogged; a seen id never re-fires. True when this fire won the slot.
+  - `fire(id: string)` — Fire a credit under the priority law: a higher class preempts a held slot, an equal-or-lower class drops unlogged (staying eligible), and every kind throttles to one credit per its own cooldown window. True when this fire won the slot.
   - `destroy()` — Tear down pending timers and release the slot (scene shutdown).
+  - `clearTimers()` — Cancel the timeline's pending timers.
+- `classOf(kind: Creditable["kind"])` — The kind's priority class — songs outrank decks, decks outrank sounds and assets.
 
 ## src/ui/credits/lower-third.ts
 
@@ -788,7 +790,7 @@ The credits seen-log's storage — the per-save record of what has already
 been credited. localStorage today (key `blackjacko.credits`); it migrates
 into the save when the 0.4.0 save ruling lands.
 
-- `localStorageStore(key = "numero.credits")` — The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only).
+- `localStorageStore(key = "numero.credits")` — The felt's store: localStorage under `numero.credits`, failure-tolerant (private mode keeps the log in memory only).
 
 ## src/ui/debug/menu.ts
 
@@ -803,7 +805,6 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).
 - `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03).
 - `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
-- `buildSoundscapeSection(pane: HTMLDivElement, sc: BlackjackSoundscape)` — The soundscape pane: the room switcher (hidden when only one room exists), the music and ambience toggles, and a mute-and-play row per event category.
 
 ## src/ui/decks/deck.ts
 
@@ -1423,7 +1424,7 @@ between tracks, and wall-clock position tracking that survives pauses.
   - `positionSecOf(slot: ChannelSlot)` — Wall-clock playback position of one slot.
   - `refillQueue()` — Reshuffle the playlist, avoiding an immediate repeat of the last track.
   - `nextKey()` — Pop the next track, refilling the queue when it runs dry.
-  - `start()` — Begin the rotation - the first track fades in.
+  - `start()` — Begin the rotation — the first track starts now; the band takes five only between tracks.
   - `skip()` — Skip to the next track with a quick fade (immediate, no gap).
   - `stop(fadeSec = 2)` — Fade out and stop the rotation.
   - `destroy()` — Release both slots and every timer.

@@ -1,0 +1,98 @@
+/**
+ * The soundscape's runtime laws, headless through the injected adapter: the
+ * path law, the demo clamp, the lazy-load chain, and the level guards.
+ */
+import { describe, expect, it } from "vitest";
+import { BlackjackSoundscape } from "../src/ui/soundscape/manager.ts";
+import { ESCALATION_LEVELS, levelAssetKeys } from "../src/ui/soundscape/levels.ts";
+import { audioPathFor } from "../src/ui/soundscape/assets.ts";
+import type { SoundAdapter } from "../src/ui/soundscape/sound-adapter.ts";
+
+/** A minimal sound stub — the channels create, play, and destroy through it. */
+const stubSound = () => ({
+  duration: 180,
+  volume: 1,
+  isPlaying: false,
+  once: () => {},
+  play: () => true,
+  stop: () => {},
+  destroy: () => {},
+});
+
+/** An adapter that never locks and hands out stub sounds — the headless seam. */
+const fakeAdapter = (loads: string[][]): SoundAdapter =>
+  ({
+    locked: false,
+    onceUnlocked: (cb: () => void) => cb(),
+    create: () => stubSound(),
+    setVolume: () => {},
+    playOneShot: () => null,
+    isWebAudio: true,
+  }) as unknown as SoundAdapter;
+
+/** One manager under test with its load recorder — the caller destroys it. */
+function makeManager(loads: string[][], levels = ESCALATION_LEVELS) {
+  const manager = new BlackjackSoundscape({} as never, ESCALATION_LEVELS[0], {
+    levels,
+    adapter: fakeAdapter(loads),
+    keysFor: (lvl) => levelAssetKeys(lvl),
+    ensureAudio: async (keys) => {
+      loads.push(keys);
+    },
+  });
+  return manager;
+}
+
+/** One macrotask — enough for the load chain's microtasks to settle. */
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+describe("soundscape path law", () => {
+  it("routes music_ keys under audio/music and everything else under audio/ambience, both formats", () => {
+    expect(audioPathFor("music_smooth_lovin", "ogg")).toBe("audio/music/music_smooth_lovin.ogg");
+    expect(audioPathFor("music_smooth_lovin", "mp3")).toBe("audio/music/music_smooth_lovin.mp3");
+    expect(audioPathFor("bed_casino_floor", "ogg")).toBe("audio/ambience/bed_casino_floor.ogg");
+    expect(audioPathFor("cheer_short", "mp3")).toBe("audio/ambience/cheer_short.mp3");
+  });
+});
+
+describe("the demo clamp", () => {
+  it("a one-level ladder cannot leave level 1 — setLevel past the end is a warned no-op", async () => {
+    const loads: string[][] = [];
+    const manager = makeManager(loads, [ESCALATION_LEVELS[0]]);
+    expect(manager.levelCount).toBe(1);
+    manager.setLevel(3);
+    await settle();
+    expect(manager.levelIndex).toBe(0);
+    expect(loads).toHaveLength(0); // out of range: no load, no transition
+    manager.destroy();
+  });
+});
+
+describe("the lazy-load chain", () => {
+  it("start loads the boot level's keys, setLevel loads the target's before the transition", async () => {
+    const loads: string[][] = [];
+    const manager = makeManager(loads);
+    expect(manager.levelCount).toBe(4);
+    manager.start();
+    await settle();
+    expect(loads[0]).toEqual(levelAssetKeys(0));
+    const infos: string[] = [];
+    manager.onLevelChange = (info) => infos.push(info.name);
+    manager.setLevel(3);
+    await settle();
+    expect(loads[1]).toEqual(levelAssetKeys(3));
+    expect(manager.levelIndex).toBe(3);
+    expect(infos).toHaveLength(1);
+    manager.destroy();
+  });
+
+  it("an out-of-range setLevel neither loads nor transitions", async () => {
+    const loads: string[][] = [];
+    const manager = makeManager(loads);
+    manager.setLevel(9);
+    await settle();
+    expect(loads).toHaveLength(0);
+    expect(manager.levelIndex).toBe(0);
+    manager.destroy();
+  });
+});

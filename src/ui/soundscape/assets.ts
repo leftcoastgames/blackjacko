@@ -41,3 +41,9 @@ export function allAudioFiles(): string[] {
 export function demoAudioFiles(): string[] {
   return levelAudioFiles(DEMO_LEVEL);
 }
+
+/** One key's served path per extension — music_ keys live under audio/music/, everything else under audio/ambience/; the runtime loader pairs ogg and mp3 through this. */
+export function audioPathFor(key: string, ext: "ogg" | "mp3"): string {
+  const dir = key.startsWith("music_") ? "music" : "ambience";
+  return `audio/${dir}/${key}.${ext}`;
+}

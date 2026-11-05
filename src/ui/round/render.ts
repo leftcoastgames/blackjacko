@@ -522,6 +522,7 @@ export class TableRenderer implements RenderPort {
       img.setAlpha(1);
       img.setAngle(0);
       img.clearTint();
+      img.setVisible(true); // the settle effects end invisible — the sweep restores them (ruled 2026-11-05)
     }
     const backKey = this.deck.backFor(this.backIdx).key;
     const base = this.discards.length;

@@ -777,8 +777,8 @@ becomes opaque and reversing on the way out (ruled 2026-11-05: 1s/3s/1s).
 
 - **class CreditLowerThird** — One credit lower-third: felt text one line-slot above the Last Mistake line, sliding and fading per the ruled timings.
   - `show(content: string, l: TableLayout)` — Place and tween the credit in — a fire during a live credit cancels and restarts cleanly.
-  - `hide()` — Tween the credit out in reverse; the text dies on arrival.
-  - `clear()` — Kill every tween and the live text — the reset a re-fire runs first.
+  - `hide()` — Tween the credit out in reverse — the reference holds until the tween's own completion destroys the text, so a removed out-tween never orphans it.
+  - `clear()` — Kill every tween and the live text — the reset a re-fire runs first; the out-tween's target dies here too.
 
 ## src/ui/credits/registry.ts
 

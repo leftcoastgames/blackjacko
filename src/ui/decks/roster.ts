@@ -21,15 +21,15 @@ export function deckAssets(entry: RosterEntry): { key: string; file: string; svg
 }
 
 import { deckFromManifest, type Deck, type DeckManifest } from "./deck.ts";
-import atlasnyeManifest from "./atlasnye-manifest.json";
-import englishManifest from "./english-manifest.json";
-import kenneyLarge from "./kenney-large-manifest.json";
-import kenneyMedium from "./kenney-medium-manifest.json";
-import kenneySmall from "./kenney-small-manifest.json";
-import kenneyVector from "./kenney-vector-manifest.json";
-import ocaAce from "./oca-ace-manifest.json";
-import ocaEnglish from "./oca-english-manifest.json";
-import ocaSwiss from "./oca-swiss-manifest.json";
+import atlasnyeManifest from "./atlasnye-manifest.json" with { type: "json" };
+import englishManifest from "./english-manifest.json" with { type: "json" };
+import kenneyLarge from "./kenney-large-manifest.json" with { type: "json" };
+import kenneyMedium from "./kenney-medium-manifest.json" with { type: "json" };
+import kenneySmall from "./kenney-small-manifest.json" with { type: "json" };
+import kenneyVector from "./kenney-vector-manifest.json" with { type: "json" };
+import ocaAce from "./oca-ace-manifest.json" with { type: "json" };
+import ocaEnglish from "./oca-english-manifest.json" with { type: "json" };
+import ocaSwiss from "./oca-swiss-manifest.json" with { type: "json" };
 
 /** One roster entry: the manifest's law plus the dir its art resolves against. */
 export interface RosterEntry {

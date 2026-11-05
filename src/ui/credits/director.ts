@@ -1,9 +1,7 @@
 /**
- * The credits director — one slot and the ruled laws: kind priority (song 3 >
- * deck 2 > sound/asset 1) with preemption, the unlogged-drop retrigger for
- * yielders, a 12s cooldown on the low class (ruled 2026-11-05), and the
- * per-save seen-log. Timeline: in + hold, hide, out — the slot frees after the
- * out-fade.
+ * The credits director — one slot holding the ruled laws: kind priority with
+ * preemption and yield, the per-kind 12s cooldown, the per-save seen-log.
+ * Timeline: in + hold, hide, out — the slot frees after the out-fade.
  */
 
 import { LOWER_THIRD, CREDIT_COOLDOWN_MS } from "../../config.ts";

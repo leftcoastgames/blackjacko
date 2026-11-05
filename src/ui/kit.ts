@@ -77,8 +77,9 @@ export function text(
 
 /** Options for a kit-created image. */
 export interface KitImageOptions {
-  id: string;
-  sr: string;
+  /** the browsed-map id — registration happens only when both id and sr are given (rebuilds re-skin silently) */
+  id?: string;
+  sr?: string;
   debug?: boolean;
 }
 
@@ -91,7 +92,7 @@ export function image(
   opts: KitImageOptions,
 ): Phaser.GameObjects.Image {
   const img = scene.add.image(x, y, key);
-  registerObject(opts.id, opts.debug ? "debug" : "image", opts.sr);
+  if (opts.id && opts.sr) registerObject(opts.id, opts.debug ? "debug" : "image", opts.sr);
   return img;
 }
 

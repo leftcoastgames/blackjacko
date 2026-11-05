@@ -11,6 +11,7 @@ import type { TableLayout } from "../../layout/table.ts";
 /** One credit lower-third: felt text one line-slot above the Last Mistake line, sliding and fading per the ruled timings. */
 export class CreditLowerThird {
   private t: Phaser.GameObjects.Text | null = null;
+  private hiding = false;
   private tweens: Phaser.Tweens.Tween[] = [];
   private home = 0;
   private slide = 0;
@@ -45,10 +46,13 @@ export class CreditLowerThird {
     );
   }
 
-  /** Tween the credit out in reverse; the text dies on arrival. */
+  /** Tween the credit out in reverse — the reference holds until the tween's own completion destroys the text, so a removed out-tween never orphans it. */
   hide(): void {
-    if (!this.t) return;
+    if (!this.t || this.hiding) return;
+    this.hiding = true;
     const t = this.t;
+    for (const tw of this.tweens) tw.remove(); // any in-flight in-tween dies; only the out runs from here
+    this.tweens = [];
     this.tweens.push(
       this.scene.tweens.add({
         targets: t,
@@ -56,13 +60,15 @@ export class CreditLowerThird {
         alpha: 0,
         duration: 1000, // LOWER_THIRD.outMs
         ease: "Sine.easeIn",
-        onComplete: () => t.destroy(),
+        onComplete: () => {
+          t.destroy();
+          if (this.t === t) this.t = null;
+        },
       }),
     );
-    this.t = null;
   }
 
-  /** Kill every tween and the live text — the reset a re-fire runs first. */
+  /** Kill every tween and the live text — the reset a re-fire runs first; the out-tween's target dies here too. */
   private clear(): void {
     for (const tw of this.tweens) tw.remove();
     this.tweens = [];
@@ -70,5 +76,6 @@ export class CreditLowerThird {
       this.t.destroy();
       this.t = null;
     }
+    this.hiding = false;
   }
 }

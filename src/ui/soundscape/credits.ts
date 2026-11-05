@@ -15,6 +15,7 @@ interface ManifestFile {
   title: string;
   artist: string;
   source: string;
+  source_url: string;
   license: string;
 }
 
@@ -37,7 +38,7 @@ export function soundscapeCreditables(): Creditable[] {
       name: f.title,
       author: f.artist,
       license: f.license,
-      source: f.source,
+      source: f.source_url, // the page that serves the file and lists the credit — the canonical source law
     });
   }
   return out;

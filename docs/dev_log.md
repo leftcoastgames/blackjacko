@@ -3724,3 +3724,32 @@ still always show on track changes (ruled via the operator's fork).
 `SOUND_CREDIT_COOLDOWN_MS` renamed to `CREDIT_COOLDOWN_MS`; a per-kind
 clock test joined (a song defers inside the song window, a deck fires
 inside the sound window).
+
+## Addendum 114 — the credits online verification pass
+
+The deploy shipped mid-cycle first (full e2e matrix 14/0 green, verify 200),
+and its gate caught what filtered greps had let through: the credits director's
+module docstring had drifted past three content lines in the bug round, and the
+chip re-skin was creating outside the kit. Both fixed (the kit image grows
+optional registration, the rebuild rides kitImage), the manifest json imports
+grew their type: json attribute so node-run scripts can walk the roster, and
+everything re-committed clean before anything shipped.
+
+Phase 2, the online law (scripts/verify-credits-online.ts): every creditable's
+source URL fetched through a Playwright browser context, the page-derived
+author and license compared against the registry — verdicts only, no judgment.
+The first run exposed the corpus gap: only the decks carried URL sources; the
+71 soundscape creditables still credited bare names. The ruled source law
+applied — soundscapeCreditables() now maps the manifest's per-file source_url
+(the page that serves the file and lists the credit), growing the corpus to 81
+URLs and making every credit verifiable in place.
+
+The findings, all deterministic: 74 pages confirmed author and license live;
+the two Commons decks stay API-verified; the three pixabay pages sit behind a
+Cloudflare wall even for browsers (ruled UNVERIFIABLE — the credit stands as
+gathered, the author being the pen-name per R2); the two deleted-account
+sounds report SPECIAL under R1. Exactly one real drift: slot_spin and
+slot_spin_alt credited CC-BY 4.0 but their freesound pages license CC-BY 3.0 —
+confirmed by extracting the version straight from the pages' creativecommons
+links, corrected in the manifest to the page's own law. Final report: zero
+mismatches (results/credits-online.md).

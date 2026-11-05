@@ -247,6 +247,20 @@ export class AmbientEventSpawner {
   }
 
   /** The ambience master volume multiplier. */
+  /** True while a category's toggle is on. */
+  isEnabled(name: string): boolean {
+    return this.categories.get(name)?.cfg.enabled ?? false;
+  }
+
+  /** One random variant key from a category — the tuning tab's play buttons. */
+  sampleKey(name: string): string | null {
+    const c = this.categories.get(name);
+    if (!c || c.variants.length === 0) return null;
+    const v = pickWeighted(c.variants, (v) => v.weight);
+    return v.key;
+  }
+
+  /** The ambience master volume multiplier. */
   setMasterVolume(v: number): void {
     for (const c of this.categories.values()) c.masterVolume = v;
   }

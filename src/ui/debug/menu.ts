@@ -8,6 +8,7 @@ import type { ChipMenuApi } from "../chips/board.ts";
 import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
 import { etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
 import type { BlackjackSoundscape } from "../soundscape/manager.ts";
+import { localStoragePrefs } from "../soundscape/prefs.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -172,9 +173,14 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   accBtn.className = "numero-fx-tab";
   accBtn.textContent = "Accessibility";
   accBtn.setAttribute("aria-label", "Accessibility — captions, speech, speed, shortcuts");
+  const scBtn = document.createElement("button");
+  scBtn.type = "button";
+  scBtn.className = "numero-fx-tab";
+  scBtn.textContent = "Soundscape";
+  scBtn.setAttribute("aria-label", "Soundscape — rooms, music, ambience, and event toggles");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  tabs.append(tableBtn, accBtn);
+  tabs.append(tableBtn, accBtn, scBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -183,18 +189,25 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   const acc = document.createElement("div");
   acc.id = "numero-fx-acc";
   acc.style.display = "none";
-  panel.append(tbl, acc);
-  const setTab = (tab: "table" | "acc"): void => {
+  const scp = document.createElement("div");
+  scp.id = "numero-fx-sc";
+  scp.style.display = "none";
+  panel.append(tbl, acc, scp);
+  const setTab = (tab: "table" | "acc" | "sc"): void => {
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
+    scp.style.display = tab === "sc" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
+    scBtn.dataset.active = tab === "sc" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
+  scBtn.addEventListener("click", () => setTab("sc"));
   setTab("table");
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
+  if (deps.soundscape) buildSoundscapeSection(scp, deps.soundscape);
 
   // the accessibility pane: volume, mute, captions — every row persisted
   const volumeRow = document.createElement("div");
@@ -724,4 +737,90 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
     api.set(draft);
     summary.textContent = `Now dealing: ${describeTable(draft)}.`;
   };
+}
+
+/** The soundscape pane: the room switcher (hidden when only one room exists), the music and ambience toggles, and a mute-and-play row per event category. */
+function buildSoundscapeSection(pane: HTMLDivElement, sc: BlackjackSoundscape): void {
+  const prefs = localStoragePrefs();
+  if (sc.levelCount > 1) {
+    const levelRow = document.createElement("div");
+    levelRow.className = "row";
+    const levelLabel = document.createElement("label");
+    levelLabel.htmlFor = "numero-fx-level";
+    levelLabel.textContent = "room";
+    const level = document.createElement("select");
+    level.id = "numero-fx-level";
+    level.setAttribute("aria-label", "Soundscape room");
+    sc.levelInfos.forEach((info, i) => {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = info.name;
+      if (i === sc.levelIndex) opt.selected = true;
+      level.append(opt);
+    });
+    level.addEventListener("change", () => sc.setLevel(Number(level.value)));
+    levelRow.append(levelLabel, level);
+    pane.appendChild(levelRow);
+  }
+  const musicRow = document.createElement("div");
+  musicRow.className = "row";
+  const music = document.createElement("input");
+  music.type = "checkbox";
+  music.id = "numero-fx-music";
+  music.checked = sc.isMusicEnabled;
+  const musicLabel = document.createElement("label");
+  musicLabel.htmlFor = "numero-fx-music";
+  musicLabel.textContent = "music";
+  const skip = document.createElement("button");
+  skip.type = "button";
+  skip.textContent = "skip track";
+  skip.setAttribute("aria-label", "Skip to the next music track");
+  skip.addEventListener("click", () => sc.nextTrack());
+  music.addEventListener("change", () => {
+    sc.setMusicEnabled(music.checked);
+    prefs.write({ ...prefs.read(), music: music.checked });
+  });
+  musicRow.append(music, musicLabel, skip);
+  pane.appendChild(musicRow);
+  const ambRow = document.createElement("div");
+  ambRow.className = "row";
+  const amb = document.createElement("input");
+  amb.type = "checkbox";
+  amb.id = "numero-fx-amb";
+  amb.checked = sc.isAmbienceEnabled;
+  const ambLabel = document.createElement("label");
+  ambLabel.htmlFor = "numero-fx-amb";
+  ambLabel.textContent = "ambience";
+  amb.addEventListener("change", () => {
+    sc.setAmbienceEnabled(amb.checked);
+    prefs.write({ ...prefs.read(), ambience: amb.checked });
+  });
+  ambRow.append(amb, ambLabel);
+  pane.appendChild(ambRow);
+  for (const name of sc.categories) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.id = `numero-fx-cat-${name}`;
+    box.checked = sc.isCategoryEnabled(name);
+    const label = document.createElement("label");
+    label.htmlFor = box.id;
+    label.textContent = name;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.textContent = "play";
+    play.setAttribute("aria-label", `Play a ${name} sample`);
+    play.addEventListener("click", () => {
+      const key = sc.categorySampleKey(name);
+      if (key) sc.playKeyOnce(key, 0.6);
+    });
+    box.addEventListener("change", () => {
+      sc.setCategoryEnabled(name, box.checked);
+      const p = prefs.read();
+      prefs.write({ ...p, categories: { ...p.categories, [name]: box.checked } });
+    });
+    row.append(box, label, play);
+    pane.appendChild(row);
+  }
 }

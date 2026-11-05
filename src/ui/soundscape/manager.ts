@@ -407,6 +407,17 @@ export class BlackjackSoundscape {
   }
 
   /** Per-category toggle - the tuning tab checkboxes. */
+  /** True while a category's toggle is on. */
+  isCategoryEnabled(category: string): boolean {
+    return this.spawner.isEnabled(category);
+  }
+
+  /** One random sample key from a category — the tuning tab's play buttons. */
+  categorySampleKey(category: string): string | null {
+    return this.spawner.sampleKey(category);
+  }
+
+  /** Per-category toggle - the tuning tab checkboxes. */
   setCategoryEnabled(category: string, enabled: boolean): void {
     this.spawner.setEnabled(category, enabled);
   }

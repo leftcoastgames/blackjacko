@@ -262,7 +262,7 @@ export class ChipBoard implements ChipMenuApi {
         // rebuild, never setTexture: the old image dies, the new one carries the live state — the chip's
         // browsed-map entry (chip-<seq>) already exists and survives untouched
         const img = chip.img;
-        const fresh = this.deps.scene.add.image(img.x, img.y, key);
+        const fresh = kitImage(this.deps.scene, key, img.x, img.y, {}); // the kit law; registration survives untouched
         fresh.setDisplaySize(img.displayWidth, img.displayHeight);
         fresh.setOrigin(img.originX, img.originY);
         fresh.setDepth(img.depth);

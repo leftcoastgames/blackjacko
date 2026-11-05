@@ -6,8 +6,8 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/build.ts full",
-    "build:demo": "node scripts/build.ts demo",
+    "build": "node scripts/build.ts local",
+    "build:website": "node scripts/build.ts website",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",

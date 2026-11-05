@@ -16,7 +16,6 @@ One home for presentation constants: felt palette, card metrics, animation
 timings, keybinds, and the debug flags the scenes read. Pure data plus the
 one build-mode probe — no engine code — so the UI skin is tunable in one place.
 
-- `isDemoBuild()` — True when this bundle is the web demo build (`vite build --mode demo`): the soundscape ships level 1 only.
 
 ## src/core/card.ts
 
@@ -242,6 +241,15 @@ Strategy contract: the resolver asks a Strategy what to do; the resolver
 owns legality (canDouble/canSplit/... flags) and clamps illegal picks with
 standard fallbacks (D->H, Ds->S).
 
+
+## src/features.ts
+
+The feature registry — the build-discrimination face: profiles bake the
+exclude list into VITE_FEATURES_EXCLUDE, and the runtime asks one question
+here. Dev, tests, and the local build exclude nothing: everything rides.
+
+- `parseExcluded(raw: string | undefined)` — Parse a raw exclude list ("ladder,studio") into ids — empty and absent mean nothing excluded.
+- `featureEnabled(id: FeatureId)` — True when the feature rides this build — the one question consumers ask.
 
 ## src/layout/table.ts
 
@@ -1292,12 +1300,12 @@ crossfades so the room never sounds quite the same twice.
 ## src/ui/soundscape/assets.ts
 
 The soundscape's asset layout: asset keys to served file paths, per level.
-The loader loads by these paths, the demo build prunes by them, and the
+The loader loads by these paths, the website build trims by them, and the
 tests pin them — one home for the music/ambience directory law.
 
 - `levelAudioFiles(level: number)` — One level's audio files as served paths — music under audio/music/, everything else under audio/ambience/, ogg and mp3 both; throws on a bad index.
 - `allAudioFiles()` — Every audio file the full game ships — all levels' files, deduplicated.
-- `demoAudioFiles()` — The demo build's audio files: the demo level's set only.
+- `websiteAudioFiles()` — The website build's audio files: the website ambience's set only.
 - `audioPathFor(key: string, ext: "ogg" | "mp3")` — One key's served path per extension — music_ keys live under audio/music/, everything else under audio/ambience/; the runtime loader pairs ogg and mp3 through this.
 
 ## src/ui/soundscape/config.ts

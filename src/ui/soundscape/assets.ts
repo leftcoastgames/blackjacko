@@ -1,13 +1,13 @@
 /**
  * The soundscape's asset layout: asset keys to served file paths, per level.
- * The loader loads by these paths, the demo build prunes by them, and the
+ * The loader loads by these paths, the website build trims by them, and the
  * tests pin them — one home for the music/ambience directory law.
  */
 
 import { ESCALATION_LEVELS, levelAssetKeys } from "./levels.ts";
 
-/** The demo build's soundscape level: the Quiet Card Room, index 0 (ruled 2026-11-04). */
-export const DEMO_LEVEL = 0;
+/** The website build's ambience: the Quiet Card Room's set, index 0 (ruled 2026-11-05: the website level is Corey's Table sandbox — it shares level 1's ambience; it is not ladder level 1). */
+export const WEBSITE_LEVEL = 0;
 
 /** The two audio formats every file ships in — the loader offers both, Phaser picks per browser. */
 const FORMATS = ["ogg", "mp3"] as const;
@@ -37,9 +37,9 @@ export function allAudioFiles(): string[] {
   return [...files];
 }
 
-/** The demo build's audio files: the demo level's set only. */
-export function demoAudioFiles(): string[] {
-  return levelAudioFiles(DEMO_LEVEL);
+/** The website build's audio files: the website ambience's set only. */
+export function websiteAudioFiles(): string[] {
+  return levelAudioFiles(WEBSITE_LEVEL);
 }
 
 /** One key's served path per extension — music_ keys live under audio/music/, everything else under audio/ambience/; the runtime loader pairs ogg and mp3 through this. */

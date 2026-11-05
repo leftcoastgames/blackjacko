@@ -759,6 +759,17 @@ at fire-time and shown. Timeline: in + hold, hide, out — the slot frees after 
   - `fire(id: string)` — Fire a credit: free slot + unseen → show, log, hold; a held slot drops unlogged; a seen id never re-fires. True when this fire won the slot.
   - `destroy()` — Tear down pending timers and release the slot (scene shutdown).
 
+## src/ui/credits/lower-third.ts
+
+The credit lower-third as felt-native text — the same monospace, size, and
+color as the accuracy readout it joins, tweening in from the left as it
+becomes opaque and reversing on the way out (ruled 2026-11-05: 1s/3s/1s).
+
+- **class CreditLowerThird** — One credit lower-third: felt text one line-slot above the Last Mistake line, sliding and fading per the ruled timings.
+  - `show(content: string, l: TableLayout)` — Place and tween the credit in — a fire during a live credit cancels and restarts cleanly.
+  - `hide()` — Tween the credit out in reverse; the text dies on arrival.
+  - `clear()` — Kill every tween and the live text — the reset a re-fire runs first.
+
 ## src/ui/credits/registry.ts
 
 The credits registry — one home for every non-generated asset's credit:
@@ -876,9 +887,6 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `setStateSummary(text: string)` — Replace the SR state panel summary text (the legacy one-line door).
 - `showProbes(l: TableLayout)` — (Debug) Draw dashed probe divs for every zone, proving the shared solve.
 - `clearProbes()` — Remove the debug probe divs.
-- `showLowerThird(text: string, l: TableLayout)` — Show one lower-third credit: content, position, fade-in — repeatable per call; the credits director owns the timeline.
-- `reveal()` — The fade-in half of the television credit.
-- `hideLowerThird()` — The fade-out half: the director calls it at in+hold; the element leaves after the out fade.
 - `sectionOf(id: string, role: string)` — One registry entry's section — heading navigation for the state panel (S8).
 - `renderState()` — Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes.
 

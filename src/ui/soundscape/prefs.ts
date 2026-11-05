@@ -9,6 +9,10 @@ export interface SoundscapePrefs {
   music?: boolean;
   ambience?: boolean;
   categories?: Record<string, boolean>;
+  /** The music master volume 0..1 — absent means the 0.5 default (ruled 2026-11-05). */
+  musicVol?: number;
+  /** The ambience master volume 0..1 — absent means full. */
+  ambVol?: number;
 }
 
 /** The storage seam: read the prefs, write them back. Injected so tests run headless. */

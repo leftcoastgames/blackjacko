@@ -194,11 +194,16 @@ function buildStack(
     const y = axis === "down" ? planted + i * perCard : cy;
     if (i === cutIdx) {
       // the cut card is a real Image (baked texture, center-origin) — it moves like every card;
-      // rows wear it rotated, exactly like the backs
-      const g = cutCard(scene, x, y, axis === "down" ? fitted.w : fitted.h, axis === "down" ? fitted.h : fitted.w, {
+      // rows wear it rotated, exactly like the backs; pixel decks wear their own baked cut card,
+      // letterboxed to the deck's aspect like every other card in the stack (ruled 2026-11-04)
+      const bw = axis === "down" ? fitted.w : fitted.h;
+      const bh = axis === "down" ? fitted.h : fitted.w;
+      const fw = Math.min(bw, bh / deck.aspect);
+      const g = cutCard(scene, x, y, fw, fw * deck.aspect, {
         id: `${opts.id} cut card`,
         sr: "The cut card.",
         debug: true,
+        pixelKey: deck.pixel && deck.cutCard ? `${deck.id}:cut` : undefined,
       });
       if (axis !== "down") g.setAngle(90);
       g.setDepth(axis === "down" ? 10 + (plan.total - 1 - i) : 10 + i).setVisible(visible);

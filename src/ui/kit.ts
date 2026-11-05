@@ -163,9 +163,9 @@ export function cutCard(
   y: number,
   w: number,
   h: number,
-  opts: { id: string; sr: string; debug?: boolean },
+  opts: { id: string; sr: string; debug?: boolean; pixelKey?: string },
 ): Phaser.GameObjects.Image {
-  const key = "cut-card";
+  const key = opts.pixelKey && scene.textures.exists(opts.pixelKey) ? opts.pixelKey : "cut-card";
   if (!scene.textures.exists(key)) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;

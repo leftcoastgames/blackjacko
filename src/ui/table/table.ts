@@ -23,6 +23,12 @@ export interface TableConfig {
   sp21Rescue: boolean;
   /** burn cards: one face-down card at every shoe start and before every hand — unseen, uncounted */
   burn: boolean;
+  /** the card deck's roster id — resolved through the Easy to Read override at every fresh shoe */
+  deckId: string;
+  /** fixed deals the chosen deck every shoe; random draws a fresh one per shoe (seed-derived) */
+  deckMode: "fixed" | "random";
+  /** Easy to Read Cards: the override rewrites the deck to the large-number sublist (ruled 2026-11-04) */
+  easyToRead: boolean;
   /** the forced opening true count — low cards (or high cards, for negatives) leave the next shuffle, counted as seen */
   startTc: number;
   pen: number;
@@ -42,13 +48,16 @@ export const COREYS_DEFAULT: TableConfig = {
   sp21Surrender: true,
   sp21Rescue: true,
   burn: false,
+  deckId: "english",
+  deckMode: "fixed",
+  easyToRead: false,
   startTc: 0,
   pen: 0.75,
   min: 1,
   max: 25,
 };
 
-const TABLE_KEY = "blackjacko.table";
+const TABLE_KEY = "numero.table";
 
 /** Load the persisted table, merged over the defaults; absent or malformed, the defaults stand. */
 export function loadTable(): TableConfig {

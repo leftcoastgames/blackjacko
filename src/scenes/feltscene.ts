@@ -17,7 +17,7 @@ import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, ro
 import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
 import { DENOMS } from "../ui/chips/defs.ts";
 import { CreditsDirector } from "../ui/credits/director.ts";
-import { CreditRegistry, creditableFromDeck } from "../ui/credits/registry.ts";
+import { CreditRegistry, creditableFromDeck, creditLines } from "../ui/credits/registry.ts";
 import { soundscapeCreditables } from "../ui/soundscape/credits.ts";
 import { localStorageStore } from "../ui/credits/store.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
@@ -342,7 +342,7 @@ export class FeltScene extends Phaser.Scene {
       this.credits = new CreditsDirector(creditsRegistry, creditsStore, {
         show: (c) => {
           if (!this.layout) return;
-          const lines = [c.name, c.author, c.license, c.source];
+          const lines = creditLines(c);
           lowerThird.show(lines.join("\n"), this.layout);
           const kindLabel = c.kind === "deck" ? "Deck" : c.kind === "song" ? "Song" : c.kind === "sound" ? "Sound" : "Asset";
           registerObject(`${c.kind} credit`, "text", `${kindLabel}: ${lines.join(", ")}.`);
@@ -486,7 +486,7 @@ export class FeltScene extends Phaser.Scene {
     announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
     if (this.deck) {
       // the browsed-map entry registers at boot; the visual fires on the shoe's first card now (ruled 2026-11-04)
-      registerObject("deck credit", "text", `Deck: ${this.deck.creditLines().join(", ")}.`);
+      registerObject("deck credit", "text", `Deck: ${creditLines(creditableFromDeck(this.deck)).join(", ")}.`);
     }
     // every dialog is mounted — one more frame pass hands them their felt box
     // (the boot reflow near the top of create ran before any of them existed)

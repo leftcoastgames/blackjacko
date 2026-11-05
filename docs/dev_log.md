@@ -3753,3 +3753,25 @@ slot_spin_alt credited CC-BY 4.0 but their freesound pages license CC-BY 3.0 —
 confirmed by extracting the version straight from the pages' creativecommons
 links, corrected in the manifest to the page's own law. Final report: zero
 mismatches (results/credits-online.md).
+
+## Addendum 115 — phase 4: the credit laws pinned, the pass closed
+
+The display-source law landed: `creditLines()` in the registry derives the
+site's hostname from the source URL (freesound.org, mixkit.co,
+commons.wikimedia.org — the true hostnames; the operator ruled hostnames over
+friendly names), and both display surfaces — the felt lower-third and the
+browsed-map entries — now ride that one helper. The probe caught the second
+home: the deck credit's browsed-map entry was still joining the Deck's own
+raw-source lines, so the drifted `Deck.creditLines` method retired (one home,
+one law) and the leak died — verified live: hostname source lines on song and
+deck credits, no full URL anywhere in a credit entry.
+
+Phase 4's pins joined the suite: canonical-license membership, the deny-list
+(no deleted/unknown/anonymous tokens in author lines), URL-shaped sources, and
+the four clean lines — asserted across every creditable the game serves
+(roster + soundscape + the font asset, populated exactly as the felt does).
+The offline auditor rides `npm run check` now: every future deck import or
+manifest edit gets the credit law audited automatically (exit nonzero on
+FAIL); the online verifier stays a deliberate act. The credits verification
+and cleanup pass is complete.
+

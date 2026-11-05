@@ -3669,3 +3669,20 @@ bed credits permanently; beds have no natural retrigger). Saved mixes
 stand (a muted ambience never wakes). One headless test pins the
 music-only start; the live probe shows the ruled order landing: Song
 alone pre-cut, Sound and Deck after.
+
+**Follow-up (same day): the credit joins the table; the Audio tab; music
+at half.** The lower-third retired its Georgia box — the credit is now
+felt-native canvas text (`CreditLowerThird`): the same monospace, size,
+and #e8d9a8 as the accuracy readout it sits one line-slot above (the
+Last Mistake line's own 1.3 law), black-stroked, depth −15, tweening in
+from the left as it becomes opaque and reversing on the way out. The
+timings re-ruled to 1s in, 3s hold, 1s out (E9 amended by this entry —
+the spec line wants the operator's stamp). The kit's text registration
+goes optional (the credit is pure sighted flavor; the browsed map owns
+the information). Music defaults to half (the boot applies 0.5 unless a
+saved dial says otherwise), and Options grows the **Audio** tab: three
+dials — game sounds (the volume and mute rows move here, ids unchanged),
+music, ambience — persisted in the tab's prefs and applied before the
+unlock. Live-proven: the dial at 50 at boot, a turn to 30 landing live
+and persisting; the credit screenshot at /tmp/credit-canvas.png. Gates:
+495 tests, keyboard e2e 8/8, a11y-lint 63 files, map 89 modules.

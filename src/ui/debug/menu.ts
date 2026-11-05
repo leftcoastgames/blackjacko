@@ -48,8 +48,9 @@ const MENU_CSS = `
 #numero-fx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
 #numero-fx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
 #numero-fx-sc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
-#numero-fx-acc .row, #numero-fx-table .row, #numero-fx-sc .row { display: flex; align-items: center; gap: 10px; }
-#numero-fx-acc .row label, #numero-fx-table .row label, #numero-fx-sc .row label { flex: 0 0 auto; cursor: pointer; }
+#numero-fx-audio { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+#numero-fx-acc .row, #numero-fx-table .row, #numero-fx-sc .row, #numero-fx-audio .row { display: flex; align-items: center; gap: 10px; }
+#numero-fx-acc .row label, #numero-fx-table .row label, #numero-fx-sc .row label, #numero-fx-audio .row label { flex: 0 0 auto; cursor: pointer; }
 #numero-fx-game { display: flex; gap: 6px; }
 #numero-fx-sp21-note { color: #9fb8a8; font-size: 11px; margin-top: -8px; }
 #numero-fx-acc .row input[type="range"], #numero-fx-table .row input[type="range"] { flex: 1 1 auto; }
@@ -179,9 +180,14 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   scBtn.className = "numero-fx-tab";
   scBtn.textContent = "Soundscape";
   scBtn.setAttribute("aria-label", "Soundscape — rooms, music, ambience, and event toggles");
+  const audioBtn = document.createElement("button");
+  audioBtn.type = "button";
+  audioBtn.className = "numero-fx-tab";
+  audioBtn.textContent = "Audio";
+  audioBtn.setAttribute("aria-label", "Audio — game sounds, music, and ambience volumes");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  tabs.append(tableBtn, accBtn, scBtn);
+  tabs.append(tableBtn, accBtn, audioBtn, scBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -193,18 +199,24 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   const scp = document.createElement("div");
   scp.id = "numero-fx-sc";
   scp.style.display = "none";
-  panel.append(tbl, acc, scp);
-  const setTab = (tab: "table" | "acc" | "sc"): void => {
+  const aud = document.createElement("div");
+  aud.id = "numero-fx-audio";
+  aud.style.display = "none";
+  panel.append(tbl, acc, scp, aud);
+  const setTab = (tab: "table" | "acc" | "sc" | "audio"): void => {
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
     scp.style.display = tab === "sc" ? "flex" : "none";
+    aud.style.display = tab === "audio" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
     scBtn.dataset.active = tab === "sc" ? "true" : "false";
+    audioBtn.dataset.active = tab === "audio" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
   scBtn.addEventListener("click", () => setTab("sc"));
+  audioBtn.addEventListener("click", () => setTab("audio"));
   setTab("table");
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
@@ -225,7 +237,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   vol.setAttribute("aria-label", "Master volume");
   vol.addEventListener("input", () => deps.sfx.setVolume(Number(vol.value) / 100));
   volumeRow.append(volLabel, vol);
-  acc.appendChild(volumeRow);
+  aud.appendChild(volumeRow);
   const muteRow = document.createElement("div");
   muteRow.className = "row";
   const mute = document.createElement("input");
@@ -237,7 +249,47 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   muteLabel.textContent = "mute all sound";
   mute.addEventListener("change", () => deps.sfx.setMuted(mute.checked));
   muteRow.append(mute, muteLabel);
-  acc.appendChild(muteRow);
+  aud.appendChild(muteRow);
+  // the soundscape masters — the dials live only while the engine is mounted, and persist in the tab's own prefs
+  if (deps.soundscape) {
+    const scPrefs = localStoragePrefs();
+    const musicRow = document.createElement("div");
+    musicRow.className = "row";
+    const musicLabel = document.createElement("label");
+    musicLabel.textContent = "music";
+    musicLabel.htmlFor = "numero-fx-musicvol";
+    const musicVol = document.createElement("input");
+    musicVol.type = "range";
+    musicVol.id = "numero-fx-musicvol";
+    musicVol.min = "0";
+    musicVol.max = "100";
+    musicVol.value = String(Math.round(deps.soundscape.musicVolumeLevel * 100));
+    musicVol.setAttribute("aria-label", "Music volume");
+    musicVol.addEventListener("input", () => {
+      deps.soundscape?.setMusicVolume(Number(musicVol.value) / 100);
+      scPrefs.write({ ...scPrefs.read(), musicVol: Number(musicVol.value) / 100 });
+    });
+    musicRow.append(musicLabel, musicVol);
+    aud.appendChild(musicRow);
+    const ambRow = document.createElement("div");
+    ambRow.className = "row";
+    const ambLabel = document.createElement("label");
+    ambLabel.textContent = "ambience";
+    ambLabel.htmlFor = "numero-fx-ambvol";
+    const ambVol = document.createElement("input");
+    ambVol.type = "range";
+    ambVol.id = "numero-fx-ambvol";
+    ambVol.min = "0";
+    ambVol.max = "100";
+    ambVol.value = String(Math.round(deps.soundscape.ambienceVolumeLevel * 100));
+    ambVol.setAttribute("aria-label", "Ambience volume");
+    ambVol.addEventListener("input", () => {
+      deps.soundscape?.setAmbienceVolume(Number(ambVol.value) / 100);
+      scPrefs.write({ ...scPrefs.read(), ambVol: Number(ambVol.value) / 100 });
+    });
+    ambRow.append(ambLabel, ambVol);
+    aud.appendChild(ambRow);
+  }
   const capRow = document.createElement("div");
   capRow.className = "row";
   const cap = document.createElement("input");

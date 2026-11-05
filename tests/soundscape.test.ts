@@ -108,11 +108,13 @@ describe("the soundscape prefs", () => {
     } as Storage;
     try {
       const store = localStoragePrefs("numero.soundscape.test");
-      store.write({ music: false, ambience: true, categories: { card: false, clink: true } });
+      store.write({ music: false, ambience: true, categories: { card: false, clink: true }, musicVol: 0.5, ambVol: 0.8 });
       const read = store.read();
       expect(read.music).toBe(false);
       expect(read.categories?.card).toBe(false);
       expect(read.categories?.clink).toBe(true);
+      expect(read.musicVol).toBe(0.5);
+      expect(read.ambVol).toBe(0.8);
     } finally {
       globalThis.localStorage = real;
     }

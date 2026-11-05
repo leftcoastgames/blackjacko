@@ -11,7 +11,8 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, utilityCluster } from "../ui/domshell.ts";
+import { CreditLowerThird } from "../ui/credits/lower-third.ts";
 import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry, type RosterEntry } from "../ui/decks/roster.ts";
 import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
 import { DENOMS } from "../ui/chips/defs.ts";
@@ -245,10 +246,13 @@ export class FeltScene extends Phaser.Scene {
       soundscape.onLevelChange = (info) => {
         for (const k of levelAssetKeys(info.index)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
       };
-      // the persisted tab prefs apply before the unlock so the first beat is already the player's mix
+      // the persisted tab prefs apply before the unlock so the first beat is already the player's mix —
+      // music dials at half by default (ruled 2026-11-05) unless a saved dial says otherwise
       const savedPrefs = localStoragePrefs().read();
       if (savedPrefs.music !== undefined) soundscape.setMusicEnabled(savedPrefs.music);
       if (savedPrefs.ambience !== undefined) soundscape.setAmbienceEnabled(savedPrefs.ambience);
+      soundscape.setMusicVolume(savedPrefs.musicVol ?? 0.5);
+      soundscape.setAmbienceVolume(savedPrefs.ambVol ?? 1);
       for (const [name, on] of Object.entries(savedPrefs.categories ?? {})) soundscape.setCategoryEnabled(name, on);
       // the boot choreography (ruled 2026-11-05): music leads so its credit always
       // shows; the ambience fades in while the player does the cut ceremony — waking
@@ -333,15 +337,16 @@ export class FeltScene extends Phaser.Scene {
       for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
       for (const c of soundscapeCreditables()) creditsRegistry.register(c);
       creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0", source: "kenney.nl" });
+      const lowerThird = new CreditLowerThird(this); // the credit as felt-native text — one line-slot above Last Mistake
       this.credits = new CreditsDirector(creditsRegistry, localStorageStore(), {
         show: (c) => {
           if (!this.layout) return;
           const lines = [c.name, c.author, c.license, c.source];
-          showLowerThird(lines.join("\n"), this.layout);
+          lowerThird.show(lines.join("\n"), this.layout);
           const kindLabel = c.kind === "deck" ? "Deck" : c.kind === "song" ? "Song" : c.kind === "sound" ? "Sound" : "Asset";
           registerObject(`${c.kind} credit`, "text", `${kindLabel}: ${lines.join(", ")}.`);
         },
-        hide: () => hideLowerThird(),
+        hide: () => lowerThird.hide(),
       });
 
       const fxPort = tapPort(

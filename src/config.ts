@@ -45,11 +45,11 @@ export const CAPTIONS = {
   maxWidthPct: 0.8,
 } as const;
 
-/** The lower-third credit (television style, spec E9): fade timings. */
+/** The lower-third credit (felt-native, re-ruled 2026-11-05): slide-fade in, hold, reverse out. */
 export const LOWER_THIRD = {
-  inMs: 600,
-  holdMs: 5000,
-  outMs: 800,
+  inMs: 1000,
+  holdMs: 3000,
+  outMs: 1000,
 } as const;
 
 /**

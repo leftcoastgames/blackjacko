@@ -1,11 +1,11 @@
 {
   "id": "kenney-small",
-  "name": "Kenney Pixel — Small",
+  "name": "Kenney Pixel — Small playing cards",
   "credit": {
-    "name": "Kenney Pixel — Small playing cards",
+    "name": "Kenney Pixel — Small playing cards playing cards",
     "author": "Kenney",
-    "license": "CC0",
-    "source": "kenney.nl"
+    "license": "CC0 1.0",
+    "source": "https://kenney.nl"
   },
   "page": {
     "width": 16,

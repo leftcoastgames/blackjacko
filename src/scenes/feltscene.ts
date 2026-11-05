@@ -337,7 +337,7 @@ export class FeltScene extends Phaser.Scene {
       const creditsStore = localStorageStore();
       for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
       for (const c of soundscapeCreditables()) creditsRegistry.register(c);
-      creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0", source: "kenney.nl" });
+      creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" });
       const lowerThird = new CreditLowerThird(this); // the credit as felt-native text — one line-slot above Last Mistake
       this.credits = new CreditsDirector(creditsRegistry, creditsStore, {
         show: (c) => {

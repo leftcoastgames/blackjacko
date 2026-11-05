@@ -39,10 +39,10 @@ describe("english deck manifest", () => {
     expect(manifest.page.width).toBeCloseTo(361.5);
     expect(manifest.page.height).toBeCloseTo(541.5);
     expect(manifest.aspect).toBeCloseTo(541.5 / 361.5);
-    expect(manifest.credit.name).toBe("English Pattern playing Cards");
-    expect(manifest.credit.author).toMatch(/Loren Osborn/);
-    expect(manifest.credit.license).toBe("CC0");
-    expect(manifest.credit.source).toMatch(/Wikimedia/);
+    expect(manifest.credit.name).toBe("English pattern playing cards deck PLUS CC0");
+    expect(manifest.credit.author).toBe("Linux_dr");
+    expect(manifest.credit.license).toBe("CC0 1.0");
+    expect(manifest.credit.source).toBe("https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck_PLUS_CC0.svg");
   });
 
   it("deckFromManifest resolves bytes and wraps back indexes", () => {

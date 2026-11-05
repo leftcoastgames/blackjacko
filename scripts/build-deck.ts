@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CUT_CARD } from "../src/config.ts";
 
 function fail(msg: string): never {
   console.error(`build-deck: ${msg}`);
@@ -19,9 +20,9 @@ function magick(args: string[]): string {
   return r.stdout ?? "";
 }
 
-/** Crop one region of a sheet to a file; a blank crop (one color) fails loudly — the grid is wrong. */
+/** Crop one region of a sheet to a file; stripped and 8-bit so runs stay byte-deterministic; a blank crop fails loudly. */
 function magickCrop(src: string, rect: { x: number; y: number; w: number; h: number }, out: string): void {
-  magick([src, "-crop", `${rect.w}x${rect.h}+${rect.x}+${rect.y}`, "+repage", out]);
+  magick([src, "-crop", `${rect.w}x${rect.h}+${rect.x}+${rect.y}`, "+repage", "-strip", "-depth", "8", out]);
   const colors = Number(magick([out, "-format", "%k", "info:"]));
   if (!Number.isFinite(colors) || colors < 2) fail(`${out}: the crop is blank (${colors} unique colors) — the grid is wrong`);
 }
@@ -38,8 +39,8 @@ interface KenneyPack {
   suitRow: [number, number, number, number];
   /** the sheet's own back cell [row, col], when it ships one */
   back?: [number, number];
-  /** the diamond suit-only tile's row — the small deck's stand-in back */
-  diamondRow?: number;
+  /** the operator's tuned stack offsets — encoded as the manifest's law (ruled 2026-11-04) */
+  stack: { dx: number; dy: number };
   out: string;
   name: string;
   etr: boolean;
@@ -50,7 +51,7 @@ const KENNEY: Record<string, KenneyPack> = {
     src: join("card images", "kenney", "cardsSmall_tilemap_packed.png"),
     w: 224, h: 96, cell: 16, cols: 14, rows: 6,
     suitRow: [3, 0, 1, 2],
-    diamondRow: 1,
+    stack: { dx: 1.0, dy: -2.5 },
     out: "kenney-small",
     name: "Kenney Pixel — Small",
     etr: true,
@@ -60,6 +61,7 @@ const KENNEY: Record<string, KenneyPack> = {
     w: 480, h: 320, cell: 32, cols: 15, rows: 10,
     suitRow: [3, 0, 1, 2],
     back: [1, 14],
+    stack: { dx: 2, dy: 1.25 },
     out: "kenney-medium",
     name: "Kenney Pixel — Medium",
     etr: false,
@@ -69,6 +71,7 @@ const KENNEY: Record<string, KenneyPack> = {
     w: 896, h: 256, cell: 64, cols: 14, rows: 4,
     suitRow: [3, 0, 1, 2],
     back: [1, 13],
+    stack: { dx: 1.35, dy: 1.6 },
     out: "kenney-large",
     name: "Kenney Pixel — Large",
     etr: false,
@@ -146,14 +149,53 @@ function kenneyMain(packId: string): void {
     }
   }
   let backNote: string;
+  // the back quartet (ruled 2026-11-04): white -> red -> blue -> purple; a provided back fills the
+  // slot it's closest to (kenney's blueish-grey reads grey — white), and the rest modulate from it
+  const cut = `#${CUT_CARD.red.toString(16).padStart(6, "0")}`;
+  const QUARTET: (readonly [string, string | null])[] = [
+    ["white", null],
+    ["green", "#2e7d4f"],
+    ["blue", "#2b62c9"],
+    ["purple", "#7b3fa0"],
+  ];
+  const backs: string[] = [];
   if (pack.back) {
     const [br, bc] = pack.back;
-    magickCrop(pack.src, { x: bc * pack.cell + rx0, y: br * pack.cell + ry0, w: cw, h: ch }, join(out, "back0.png"));
-    backNote = `the sheet's own back cell (row ${br}, col ${bc})`;
+    magickCrop(pack.src, { x: bc * pack.cell + rx0, y: br * pack.cell + ry0, w: cw, h: ch }, join(out, "back-white.png"));
+    backs.push("back-white.png");
+    backNote = `the sheet's own back fills the white slot — red, blue, purple modulate from it`;
+    for (const [name, tint] of QUARTET) {
+      if (!tint) continue;
+      magick([join(out, "back-white.png"), "-colorspace", "Gray", "-fill", tint, "-tint", "55", join(out, `back-${name}.png`)]);
+      backs.push(`back-${name}.png`);
+    }
   } else {
-    // the small sheet ships no back: the diamond-only tile stands in — the sheet asks the operator's eye
-    magickCrop(pack.src, { x: 13 * pack.cell + rx0, y: (pack.diamondRow ?? 1) * pack.cell + ry0, w: cw, h: ch }, join(out, "back0.png"));
-    backNote = `the diamond-only tile standing in — confirm or pick another on the calibration sheet`;
+    // no sheet back: the quartet is solid color tiles — completely solid, a 1px darker edge for definition (ruled 2026-11-04)
+    const SOLIDS: (readonly [string, string, string])[] = [
+      ["white", "#f5f2ea", "#c9c4b8"],
+      ["green", "#2e7d4f", "#1d5434"],
+      ["blue", "#2b62c9", "#1a3d85"],
+      ["purple", "#7b3fa0", "#54276e"],
+    ];
+    for (const [name, fill, edge] of SOLIDS) {
+      magick([
+        "-size", `${cw}x${ch}`, "xc:none",
+        "-fill", edge, "-draw", `roundrectangle 0,0 ${cw - 1},${ch - 1} 2,2`,
+        "-fill", fill, "-draw", `roundrectangle 1,1 ${cw - 2},${ch - 2} 2,2`,
+        "-strip", "-depth", "8",
+        join(out, `back-${name}.png`),
+      ]);
+      backs.push(`back-${name}.png`);
+    }
+    backNote = `solid quartet tiles — the deck ships no sheet back`;
+  }
+
+  // the pixel cut card (ruled 2026-11-04): one flat color — no shadow, no glyph, no variation —
+  // at the exact dims of the deck's other cards
+  magick(["-size", `${cw}x${ch}`, "xc:none", "-fill", cut, "-draw", `roundrectangle 0,0 ${cw - 1},${ch - 1} 2,2`, "-strip", "-depth", "8", join(out, "cutcard.png")]);
+  // prune stale variants — the outputs always mirror the current manifest exactly
+  for (const f of readdirSync(out)) {
+    if (/^back-.*\.png$/.test(f) && !backs.includes(f)) rmSync(join(out, f));
   }
 
   const manifest = {
@@ -164,11 +206,16 @@ function kenneyMain(packId: string): void {
     aspect: ch / cw,
     pixel: true,
     easyToRead: pack.etr,
+    cutCard: "cutcard.png",
+    stack: pack.stack,
     faces,
-    backs: ["back0.png"],
+    backs,
   };
   writeFileSync(join("src", "ui", "decks", `${packId}-manifest.json`), JSON.stringify(manifest, null, 2) + "\n");
 
+  const backFigs = backs
+    .map((f) => `<figure><img src="${f}" alt="${f}" /><figcaption>${f}</figcaption></figure>`)
+    .join("\n");
   const figures = Object.entries(faces)
     .map(([byte, file]) => {
       const rank = RANKS[Math.floor(Number(byte) / 4)];
@@ -178,7 +225,7 @@ function kenneyMain(packId: string): void {
     .join("\n");
   writeFileSync(
     join(out, "calibration.html"),
-    `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${packId} deck calibration</title>\n<style>body{background:#123322;color:#eee;font-family:monospace}figure{display:inline-block;margin:4px;text-align:center}img{height:120px;display:block;border:1px solid #333;border-radius:8px;image-rendering:pixelated}figcaption{font-size:11px}</style>\n</head><body>\n<h1>${packId} — confirm each crop's identity (art ${cw}x${ch} from ${pack.cell}px cells)</h1>\n<p>backs: ${backNote}. pixel: true · easyToRead: ${pack.etr}.</p>\n<figure><img src="back0.png" alt="back0.png" /><figcaption>the back — back0.png</figcaption></figure>\n${figures}\n</body></html>\n`,
+    `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${packId} deck calibration</title>\n<style>body{background:#123322;color:#eee;font-family:monospace}figure{display:inline-block;margin:4px;text-align:center}img{height:120px;display:block;border:1px solid #333;border-radius:8px;image-rendering:pixelated}figcaption{font-size:11px}</style>\n</head><body>\n<h1>${packId} — confirm each crop's identity (art ${cw}x${ch} from ${pack.cell}px cells)</h1>\n<h2>the back quartet — ${backNote}</h2>\n${backFigs}\n<figure><img src="cutcard.png" alt="cutcard.png" /><figcaption>the pixel cut card — cutcard.png</figcaption></figure>\n<h2>the faces</h2>\n${figures}\n</body></html>\n`,
   );
   console.log(`build-deck: sliced 52 faces + back (${cw}x${ch}) -> ${out}`);
   console.log(`build-deck: manifest -> src/ui/decks/${packId}-manifest.json`);
@@ -275,6 +322,7 @@ const manifest = {
   },
   page: { width: pw, height: ph },
   aspect: ph / pw,
+  stack: { dx: 0.7, dy: 1.15 },
   faces,
   backs: BACKS,
 };

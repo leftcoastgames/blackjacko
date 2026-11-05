@@ -23,7 +23,7 @@ export interface FxDeps {
 }
 
 /** The storage key every enabled-override map persists under. */
-const STORE_KEY = "bjfx.vfx";
+const STORE_KEY = "numero.vfx";
 
 /** The default transient deadline (ms) — the sweep's backstop; nothing FX-spawned outlives it. */
 const TRANSIENT_TTL = 12000;

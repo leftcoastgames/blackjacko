@@ -23,6 +23,8 @@ export const DEBUG = {
 /** The shoe's child-stream salt: the shuffle derives from ?seed=, touching nothing else. */
 export const SHOE_SALT = 0x5bcd0e5;
 export const CUTSEQ_SALT = 0x0defa11;
+/** The deck draw's child-stream salt: random mode's per-shoe deck pick derives from ?seed=, touching nothing else. */
+export const DECK_SALT = 0xdecafbad;
 
 /** The card palette: face, ink, and the red suit — plus the stack-rest margin (spec E8). */
 export const CARD = {

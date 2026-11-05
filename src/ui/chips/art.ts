@@ -179,6 +179,16 @@ export function halfKey(side: "heads" | "tails"): string {
   return `bjhalf-${side}`;
 }
 
+/** The pixel chip texture keys — the baked pngs preload under these while the active deck is pixel. */
+export function pxChipKey(value: number): string {
+  return `bjchip-px-${value}`;
+}
+
+/** The pixel half-dollar's texture keys. */
+export function pxHalfKey(side: "heads" | "tails"): string {
+  return `bjhalf-px-${side}`;
+}
+
 /** Bake one side of the half-dollar piece: silver, blank, slimmer than any chip. */
 export function bakeHalf(scene: Phaser.Scene, side: "heads" | "tails"): string {
   const key = halfKey(side);

@@ -5,10 +5,13 @@
  */
 import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
-import { COREYS, DEBUG, FELT, SHOE_SALT } from "../config.ts";
+import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
 import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
-import { englishDeck } from "../ui/decks/english.ts";
+import { applyStackOverride, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry } from "../ui/decks/roster.ts";
+import type { DeckFrame } from "../ui/decks/deck.ts";
+import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
+import { DENOMS } from "../ui/chips/defs.ts";
 import { CreditsDirector } from "../ui/credits/director.ts";
 import { CreditRegistry, creditableFromDeck } from "../ui/credits/registry.ts";
 import { localStorageStore } from "../ui/credits/store.ts";
@@ -92,27 +95,50 @@ export class FeltScene extends Phaser.Scene {
   private credits?: CreditsDirector;
   /** armed by every fresh-shoe ceremony; the shoe's first exposed card fires the deck's credit */
   private creditsArm = false;
+  /** the deck draw's counter — each random shoe advances its own child stream */
+  private deckDraws = 0;
+  /** true once a table swap resolved the deck this ceremony — the cut flow's random draw stands down */
+  private deckResolvedThisCeremony = false;
 
   constructor() {
     super("felt");
   }
 
-  /** Load the deck's art files before the scene boots. */
+  /** Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely. */
   preload(): void {
-    this.deck = englishDeck();
-    for (let b = 0; b < this.deck.backCount; b++) {
-      const f = this.deck.backFor(b);
-      this.load.svg(f.key, f.file);
+    for (const entry of rosterDecks()) {
+      const deck = deckOf(entry);
+      if (deck.cutCard) this.load.image(`${deck.id}:cut`, `${entry.dir}/${deck.cutCard}`);
+      for (let b = 0; b < deck.backCount; b++) this.loadDeckFile(deck.backFor(b));
+      for (let c = 0; c < 52; c++) this.loadDeckFile(deck.faceFor(c));
     }
-    for (let c = 0; c < 52; c++) {
-      const f = this.deck.faceFor(c);
-      this.load.svg(f.key, f.file);
-    }
+    // the pixel chips: tiny pngs, always resident — the board routes to them while the active deck is pixel
+    for (const d of DENOMS) this.load.image(pxChipKey(d.value), `assets/chips/pixel/${d.value}.png`);
+    this.load.image(pxHalfKey("heads"), "assets/chips/pixel/0.5-heads.png");
+    this.load.image(pxHalfKey("tails"), "assets/chips/pixel/0.5-tails.png");
+    this.deck = deckOf(resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry);
+  }
+
+  /** Load one deck art file: svgs rasterize at their page size, pngs load untouched. */
+  private loadDeckFile(f: DeckFrame): void {
+    if (f.file.endsWith(".svg")) this.load.svg(f.key, f.file);
+    else this.load.image(f.key, f.file);
   }
 
   /** Boot the felt: camera background, the readout, and the resize hook. */
   create(): void {
     this.cameras.main.setBackgroundColor(FELT.background);
+    // pixel decks render nearest-neighbor, never smoothed (ruled 2026-11-04) — the pixel chips ride along
+    for (const entry of rosterDecks()) {
+      if (!entry.pixel) continue;
+      const pixelDeck = deckOf(entry);
+      if (pixelDeck.cutCard) this.textures.get(`${entry.id}:cut`)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      for (let b = 0; b < pixelDeck.backCount; b++) this.textures.get(pixelDeck.backFor(b).key)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      for (let c = 0; c < 52; c++) this.textures.get(pixelDeck.faceFor(c).key)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    for (const d of DENOMS) this.textures.get(pxChipKey(d.value))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    this.textures.get(pxHalfKey("heads"))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    this.textures.get(pxHalfKey("tails"))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
     if (DEBUG.layout) {
       this.readout = text(this, 8, 8, "", {
         id: "readout",
@@ -186,6 +212,7 @@ export class FeltScene extends Phaser.Scene {
         announce,
         stakes: () => this.table,
         onWagerPrompt: (mode) => this.wager?.open(mode),
+        pixelChips: () => this.deck?.pixel ?? false,
       });
       chips.boot(COREYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
       this.chips = chips;
@@ -236,7 +263,8 @@ export class FeltScene extends Phaser.Scene {
       });
       chips.onRackChange(() => this.human?.refreshMode());
       const creditsRegistry = new CreditRegistry();
-      if (this.deck) creditsRegistry.register(creditableFromDeck(this.deck));
+      for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
+      creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0", source: "kenney.nl" });
       this.credits = new CreditsDirector(creditsRegistry, localStorageStore(), {
         show: (c) => {
           if (!this.layout) return;
@@ -265,6 +293,9 @@ export class FeltScene extends Phaser.Scene {
         cutFlow: async (cards: number) => {
           accuracy.endShoe();
           this.creditsArm = true; // the fresh ceremony arms the deck credit — the shoe's first exposed card fires it
+          // the fresh shoe resolves its deck — a table swap already resolved at the commit; random draws fresh each shoe
+          if (this.table.deckMode === "random" && !this.deckResolvedThisCeremony) this.resolveShoeDeck();
+          this.deckResolvedThisCeremony = false;
           // the Spanish 21 intro plays once per session, before the first Spanish cut ceremony (ruled 2026-10-30)
           if (rulesetOf(this.table).spanish && !this.sp21IntroSeen) {
             this.sp21IntroSeen = true;
@@ -285,6 +316,15 @@ export class FeltScene extends Phaser.Scene {
       const menu = mountDebugMenu({
         sfx,
         chips,
+        stackTune: (id, dx, dy) => {
+          applyStackOverride(id, dx, dy); // the tuned values ride deckOf from here on — session-only, never persisted
+          if (this.deck?.id !== id) return; // only the active deck re-seats live
+          const entry = rosterEntry(id);
+          if (!entry) return;
+          this.deck = deckOf(entry);
+          this.render?.setDeck(this.deck);
+          this.render?.relayout();
+        },
         table: {
           get: () => this.table,
           set: (cfg) => this.applyTable(cfg),
@@ -374,6 +414,18 @@ export class FeltScene extends Phaser.Scene {
     // every dialog is mounted — one more frame pass hands them their felt box
     // (the boot reflow near the top of create ran before any of them existed)
     this.reflow(this.scale.gameSize.width, this.scale.gameSize.height);
+  }
+
+  /** The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — then the renderer adopts it. */
+  private resolveShoeDeck(): void {
+    if (this.table.deckMode === "random") {
+      const cands = randomCandidates(this.table.easyToRead);
+      const stream = deriveStream(this.seed ?? sessionSeed(), DECK_SALT + this.deckDraws++ * 0x1000193);
+      this.deck = deckOf(cands[Math.floor(stream() * cands.length)] ?? cands[0]!);
+    } else {
+      this.deck = deckOf(resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry);
+    }
+    this.render?.setDeck(this.deck);
   }
 
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
@@ -485,6 +537,9 @@ export class FeltScene extends Phaser.Scene {
     if (!this.pendingTable) return;
     this.table = this.pendingTable;
     this.pendingTable = undefined;
+    this.resolveShoeDeck(); // the swap resolves the deck first — the stack and the waterfall build with it (ruled 2026-11-04)
+    this.deckResolvedThisCeremony = true;
+    this.render?.setDeck(this.deck as Deck);
     this.book?.setRuleset(rulesetOf(this.table));
     this.render?.setCards(cardCountOf(this.table), this.table.decks);
     this.judge?.setPlay(this.table.game === "sp21" ? "sp21-i18" : "i18+fab4");

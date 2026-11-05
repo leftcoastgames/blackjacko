@@ -14,6 +14,11 @@
   "aspect": 1.45,
   "pixel": true,
   "easyToRead": false,
+  "cutCard": "cutcard.png",
+  "stack": {
+    "dx": 2,
+    "dy": 1.25
+  },
   "faces": {
     "0": "0.png",
     "1": "1.png",
@@ -69,6 +74,9 @@
     "51": "51.png"
   },
   "backs": [
-    "back0.png"
+    "back-white.png",
+    "back-green.png",
+    "back-blue.png",
+    "back-purple.png"
   ]
 }

@@ -8,7 +8,7 @@ import { SFX_DEFS, type SfxDef } from "./recipes.ts";
 import { FX } from "../../config.ts";
 
 /** The storage key the sound-enabled map persists under. */
-const STORE_KEY = "bjfx.sfx";
+const STORE_KEY = "numero.sfx";
 
 /** One director: registry, enabled map, master levels, and the engine's door. */
 export class SfxDirector {

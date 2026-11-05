@@ -175,3 +175,7 @@ express Statement of Purpose.
 
 ----
 
+
+kenney/fonts/*
+
+Fonts from kenney.nl (the Kenney Fonts pack), distributed under CC0.

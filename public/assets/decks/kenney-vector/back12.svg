@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 144 194" width="360.00" height="485.00">
+  <g transform="translate(-8,-8)">
+    <path stroke="none" fill="#BBBBBB" d="M143 12 L17 12 Q12 12 12 17 L12 193 Q12 198 17 198 L143 198 Q148 198 148 193 L148 17 Q148 12 143 12 M150 17 L150 193 Q150 200 143 200 L17 200 Q10 200 10 193 L10 17 Q10 10 17 10 L143 10 Q150 10 150 17"/>
+    <path stroke="none" fill="#FFFFFF" d="M143 12 Q148 12 148 17 L148 193 Q148 198 143 198 L17 198 Q12 198 12 193 L12 17 Q12 12 17 12 L143 12 M143 193 L143 17 L17 17 L17 193 L143 193"/>
+    <path stroke="none" fill="#C93F3F" d="M143 193 L17 193 L17 17 L143 17 L143 193"/>
+  </g>
+</svg>

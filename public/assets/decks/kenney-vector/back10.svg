@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 144 194" width="360.00" height="485.00">
+  <g transform="translate(-308,-8)">
+    <path stroke="none" fill="#BBBBBB" d="M443 12 L317 12 Q312 12 312 17 L312 193 Q312 198 317 198 L443 198 Q448 198 448 193 L448 17 Q448 12 443 12 M450 17 L450 193 Q450 200 443 200 L317 200 Q310 200 310 193 L310 17 Q310 10 317 10 L443 10 Q450 10 450 17"/>
+    <path stroke="none" fill="#FFFFFF" d="M443 12 Q448 12 448 17 L448 193 Q448 198 443 198 L317 198 Q312 198 312 193 L312 17 Q312 12 317 12 L443 12 M443 193 L443 17 L317 17 L317 193 L443 193"/>
+    <path stroke="none" fill="#C93F3F" d="M428 178 L428 32 L332 32 L332 178 L428 178 M443 193 L317 193 L317 17 L443 17 L443 193 M423 173 L337 173 L337 37 L423 37 L423 173"/>
+    <path stroke="none" fill="#B63A3A" d="M428 178 L332 178 L332 32 L428 32 L428 178 M423 173 L423 37 L337 37 L337 173 L423 173"/>
+  </g>
+</svg>

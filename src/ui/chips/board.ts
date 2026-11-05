@@ -251,6 +251,25 @@ export class ChipBoard implements ChipMenuApi {
     return { img, denom, id, invId: rec.id, ox: 0, oy: 0 };
   }
 
+  /** Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. */
+  refreshChipArt(): void {
+    const px = this.deps.pixelChips?.() ?? false;
+    for (const stack of this.stacks) {
+      for (const chip of stack.chips) {
+        const piece = isPiece(chip.denom);
+        const key = piece ? (px ? pxHalfKey("heads") : halfKey("heads")) : (px ? pxChipKey(chip.denom) : chipKey(chip.denom));
+        if (chip.img.texture.key === key) continue;
+        const w = chip.img.displayWidth;
+        const h = chip.img.displayHeight;
+        const oy = chip.img.originY;
+        chip.img.setTexture(key);
+        chip.img.setDisplaySize(w, h);
+        chip.img.setOrigin(chip.img.originX, oy);
+      }
+      stack.reseat();
+    }
+  }
+
   /** Build an empty stack in a zone at a base point. */
   private newStack(zone: StackZone, x: number, y: number): ChipStack {
     const stack = new Stack({

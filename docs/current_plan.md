@@ -103,6 +103,17 @@ The spec's S8 backoff design is superseded:
   stands); the pixel decks render clean — nearest-neighbor pixels scaled
   to card size, animation parity with vector art. Before the tag: the
   operator's fine-toothed-comb pass over every level and every sound.
+- Ruled 2026-11-04 (Addendum 106): **deck imports are manual** —
+  english-style separated per-card SVGs plus a hand-written manifest,
+  calibrated by the operator's eyes. The automated sheet pipeline is
+  retired (three laws, three calibration rejections); the OCA packs,
+  kenney-vector, atlasnye, and the tjfree back park in `card images/`
+  staging; the large-text variants ride the manual path when they land.
+  The kenney tiling pipeline stays proven; the roster holds nine decks
+  (english + three K Pixel + five manual vector imports), lazy deck
+  residency keeps memory flat as manual decks join, and the untuned
+  vector decks ride the transposed english stack pair (0.7/1.15 — the
+  Debug offsets rig is closed "for now", living in git history).
 - Open items carried: full-game packaging for Itch/Steam/Google Play (the
   seam landed with Landing 1 — `build:demo`/`build:full` via
   `scripts/build.ts`; the store builds come later); redouble indices

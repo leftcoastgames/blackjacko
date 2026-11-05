@@ -14,6 +14,7 @@
   "aspect": 1.45,
   "pixel": true,
   "easyToRead": false,
+  "menuName": "K Pixel Medium",
   "cutCard": "cutcard.png",
   "stack": {
     "dx": 2,

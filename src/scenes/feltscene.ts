@@ -5,7 +5,10 @@
  */
 import Phaser from "phaser";
 import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
-import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
+import { isDemoBuild, COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
+import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
+import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
+import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
 import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
 import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry, type RosterEntry } from "../ui/decks/roster.ts";
@@ -100,6 +103,18 @@ export class FeltScene extends Phaser.Scene {
   private deckResolvedThisCeremony = false;
   /** every deck id whose art is resident — the lazy window keeps this at the active deck plus the one before it */
   private loadedDecks = new Set<string>();
+
+  /** Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion. */
+  private async ensureAudio(keys: string[]): Promise<void> {
+    const missing = keys.filter((k) => !this.cache.audio.exists(k));
+    if (!missing.length) return;
+    for (const k of missing) this.load.audio(k, [audioPathFor(k, "ogg"), audioPathFor(k, "mp3")]);
+    if (!this.load.totalToLoad) return;
+    await new Promise<void>((res) => {
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => res());
+      this.load.start();
+    });
+  }
 
   constructor() {
     super("felt");
@@ -209,6 +224,16 @@ export class FeltScene extends Phaser.Scene {
       registerAllEffects(fx);
       fx.load();
       sfx.load();
+      // the soundscape: sampled atmosphere under the synth feedback voice —
+      // created once, self-waits the autoplay unlock, lazy-loads per level;
+      // the demo build clamps the ladder to the Quiet Card Room (ruled 2026-11-04)
+      const soundscape = new BlackjackSoundscape(this, ESCALATION_LEVELS[0], {
+        levels: isDemoBuild() ? [ESCALATION_LEVELS[0]] : ESCALATION_LEVELS,
+        keysFor: (lvl) => levelAssetKeys(lvl),
+        ensureAudio: (keys) => this.ensureAudio(keys),
+      });
+      soundscape.start();
+      this.events.once(Phaser.Scenes.Events.DESTROY, () => soundscape.destroy());
       // the physical money layer: the board seeds the rack, answers the wager
       // door, and flies the settle moments — the chipPort taps it in-line
       const chips = new ChipBoard({
@@ -321,6 +346,7 @@ export class FeltScene extends Phaser.Scene {
       window.addEventListener("keydown", wake);
       const menu = mountDebugMenu({
         sfx,
+        soundscape,
         chips,
         table: {
           get: () => this.table,

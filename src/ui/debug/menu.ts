@@ -6,17 +6,20 @@
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
+import { deckOf, etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
 
-/** The menu's dependencies: the sound director it drives, plus the chip board and the live table when the felt is mounted. */
+/** The menu's dependencies: the sound director it drives, plus the chip board, the live table, and the deck-tuning hook when the felt is mounted. */
 export interface DebugMenuDeps {
   sfx: SfxDirector;
   /** the chip board's operator surface, when the money layer is mounted */
   chips?: ChipMenuApi;
   /** the switchable table sandbox, when the felt is mounted */
   table?: TableMenuApi;
+  /** the Debug tab's live stack-offset dial — the felt applies the override and re-seats the active deck */
+  stackTune?: (id: string, dx: number, dy: number) => void;
 }
 
 /** The options tab's surface over the live table: read the current config, stage a change. */
@@ -163,7 +166,12 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   accBtn.setAttribute("aria-label", "Accessibility — captions, speech, speed, shortcuts");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  tabs.append(tableBtn, accBtn);
+  const dbgBtn = document.createElement("button");
+  dbgBtn.type = "button";
+  dbgBtn.className = "numero-fx-tab";
+  dbgBtn.textContent = "Debug";
+  dbgBtn.setAttribute("aria-label", "Debug — per-deck stack offset tuning");
+  tabs.append(tableBtn, accBtn, dbgBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -172,18 +180,25 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   const acc = document.createElement("div");
   acc.id = "numero-fx-acc";
   acc.style.display = "none";
-  panel.append(tbl, acc);
-  const setTab = (tab: "table" | "acc"): void => {
+  const dbg = document.createElement("div");
+  dbg.id = "numero-fx-dbg";
+  dbg.style.display = "none";
+  panel.append(tbl, acc, dbg);
+  const setTab = (tab: "table" | "acc" | "dbg"): void => {
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
+    dbg.style.display = tab === "dbg" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
+    dbgBtn.dataset.active = tab === "dbg" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
+  dbgBtn.addEventListener("click", () => setTab("dbg"));
   setTab("table");
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
+  buildDebugSection(dbg, deps.stackTune);
 
   // the accessibility pane: volume, mute, captions — every row persisted
   const volumeRow = document.createElement("div");
@@ -461,16 +476,21 @@ function chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: () => v
 function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void) | undefined {
   const draft: TableConfig = { ...api.get() };
   let dirty = false;
+  /** The staged deck law, in words: the Easy to Read override reads out loud, never silent. */
+  const deckPhrase = (): string => {
+    if (draft.deckMode === "random") return draft.easyToRead ? "a random Easy to Read deck" : "a random deck every shoe";
+    return resolveFixedDeck(draft.deckId, draft.easyToRead).entry.name;
+  };
   const summary = document.createElement("div");
   summary.id = "numero-fx-table-summary";
-  summary.textContent = `Now dealing: ${describeTable(draft)}.`;
+  summary.textContent = `Now dealing: ${describeTable(draft)} — dealing ${deckPhrase()}.`;
   summary.setAttribute("aria-live", "polite");
   list.appendChild(summary);
 
   /** One field staged: the batch applies when the menu closes — one ceremony, once (ruled 2026-10-30). */
   const stage = (): void => {
     dirty = true;
-    summary.textContent = `Staged for the next shoe: ${describeTable(draft)}.`;
+    summary.textContent = `Staged for the next shoe: ${describeTable(draft)} — dealing ${deckPhrase()}.`;
     syncGame();
   };
 
@@ -531,6 +551,55 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   decks.value = String(draft.decks);
   decks.addEventListener("change", () => { draft.decks = Number(decks.value) as TableConfig["decks"]; stage(); });
   row("Decks (next shoe)", decks, "numero-fx-decks");
+
+  // the card deck: the roster, or random-per-shoe — Easy to Read on lists only the sublist (ruled 2026-11-04)
+  const deck = document.createElement("select");
+  deck.id = "numero-fx-deck";
+  deck.setAttribute("aria-label", "Card deck — applies at the next shoe");
+  /** Rebuild the deck options: Easy to Read on narrows the list and rewrites a non-sublist pick, visibly. */
+  const syncDeckOptions = (): void => {
+    deck.innerHTML = "";
+    const random = document.createElement("option");
+    random.value = "random";
+    random.textContent = "Random — new deck every shoe";
+    deck.appendChild(random);
+    const list = draft.easyToRead ? etrEntries() : rosterDecks();
+    for (const e of list) {
+      const o = document.createElement("option");
+      o.value = e.id;
+      o.textContent = e.name;
+      deck.appendChild(o);
+    }
+    // stale ids and non-sublist picks resolve through the same law the felt runs — the menu mirrors it
+    if (draft.deckMode === "fixed" && !rosterDecks().some((e) => e.id === draft.deckId)) draft.deckId = "english";
+    if (draft.easyToRead && draft.deckMode === "fixed" && !list.some((e) => e.id === draft.deckId)) {
+      draft.deckId = (list[0] as RosterEntry).id;
+    }
+    deck.value = draft.deckMode === "random" ? "random" : draft.deckId;
+  };
+  syncDeckOptions();
+  deck.addEventListener("change", () => {
+    if (deck.value === "random") {
+      draft.deckMode = "random";
+    } else {
+      draft.deckMode = "fixed";
+      draft.deckId = deck.value;
+    }
+    stage();
+  });
+  row("Card deck (next shoe)", deck, "numero-fx-deck");
+
+  const etr = document.createElement("input");
+  etr.type = "checkbox";
+  etr.id = "numero-fx-etr";
+  etr.checked = draft.easyToRead;
+  etr.setAttribute("aria-label", "Easy to Read Cards — only large-number decks, applies at the next shoe");
+  etr.addEventListener("change", () => {
+    draft.easyToRead = etr.checked;
+    syncDeckOptions();
+    stage();
+  });
+  row("Easy to Read Cards", etr, "numero-fx-etr");
 
   const s17 = document.createElement("input");
   s17.type = "checkbox";
@@ -659,4 +728,40 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
     api.set(draft);
     summary.textContent = `Now dealing: ${describeTable(draft)}.`;
   };
+}
+
+/** The Debug pane: every roster deck's live stack-offset dials — tuned here, encoded as manifest law from the operator's report. */
+function buildDebugSection(list: HTMLDivElement, tune?: (id: string, dx: number, dy: number) => void): void {
+  const note = document.createElement("div");
+  note.id = "numero-fx-dbg-note";
+  note.textContent =
+    "Live stack-offset dials — the standing hand re-seats as you type. Report the tuned numbers; they become the deck's law.";
+  list.appendChild(note);
+  for (const entry of rosterDecks()) {
+    const deck = deckOf(entry);
+    const wrap = document.createElement("div");
+    wrap.className = "row";
+    const label = document.createElement("label");
+    label.textContent = entry.name;
+    wrap.append(label);
+    const dx = document.createElement("input");
+    dx.type = "number";
+    dx.step = "0.05";
+    dx.min = "0";
+    dx.max = "3";
+    dx.value = deck.stackDX.toFixed(2);
+    dx.setAttribute("aria-label", `${entry.name} stack dx multiplier`);
+    const dy = document.createElement("input");
+    dy.type = "number";
+    dy.step = "0.05";
+    dy.min = "-3";
+    dy.max = "3";
+    dy.value = deck.stackDY.toFixed(2);
+    dy.setAttribute("aria-label", `${entry.name} stack dy multiplier`);
+    const fire = (): void => tune?.(entry.id, Number(dx.value) || 0, Number(dy.value) || 0);
+    dx.addEventListener("input", fire);
+    dy.addEventListener("input", fire);
+    wrap.append(dx, dy);
+    list.appendChild(wrap);
+  }
 }

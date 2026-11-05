@@ -269,8 +269,10 @@ readouts) plus the live round driver and its renderer. One solve drives
 everything; the driver owns the game, the scene owns the table.
 
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
-  - `preload()` — Load the deck's art files before the scene boots.
+  - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
+  - `loadDeckFile(f: DeckFrame)` — Load one deck art file: svgs rasterize at their page size, pngs load untouched.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
+  - `resolveShoeDeck()` — The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — then the renderer adopts it.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
@@ -475,6 +477,8 @@ stacked chips tile perfectly because the bulge is the face's lower half.
 - `halfGeom(cardW: number, scale = 1)` — The half-dollar piece's display geometry: slightly smaller, slimmer than any chip.
 - `halfGeomOfR(r: number)` — The half-piece geometry from a solved radius — the piece rides the chip dial at its own fraction.
 - `halfKey(side: "heads" | "tails")` — The half-dollar piece's texture keys — two silver shades, heads and tails.
+- `pxChipKey(value: number)` — The pixel chip texture keys — the baked pngs preload under these while the active deck is pixel.
+- `pxHalfKey(side: "heads" | "tails")` — The pixel half-dollar's texture keys.
 - `bakeHalf(scene: Phaser.Scene, side: "heads" | "tails")` — Bake one side of the half-dollar piece: silver, blank, slimmer than any chip.
 - `bakeAllChips(scene: Phaser.Scene)` — Bake every denomination once — the felt calls this before the first chip spawns.
 
@@ -500,7 +504,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
-  - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver.
+  - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs.
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
@@ -769,7 +773,7 @@ The credits seen-log's storage — the per-save record of what has already
 been credited. localStorage today (key `blackjacko.credits`); it migrates
 into the save when the 0.4.0 save ruling lands.
 
-- `localStorageStore(key = "blackjacko.credits")` — The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only).
+- `localStorageStore(key = "numero.credits")` — The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only).
 
 ## src/ui/debug/menu.ts
 
@@ -784,6 +788,7 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).
 - `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03).
 - `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
+- `buildDebugSection(list: HTMLDivElement, tune?: (id: string, dx: number, dy: number)` — The Debug pane: every roster deck's live stack-offset dials — tuned here, encoded as manifest law from the operator's report.
 
 ## src/ui/decks/deck.ts
 
@@ -793,13 +798,21 @@ and the large-number option slot in without touching the felt.
 
 - `deckFromManifest(dir: string, m: DeckManifest)` — Build a Deck from its manifest; art paths resolve against the deck dir.
 
-## src/ui/decks/english.ts
+## src/ui/decks/roster.ts
 
-The English-pattern deck (Loren Osborn, CC0, via Wikimedia Commons) — the
-first Deck implementation. Its manifest is generated by scripts/build-deck.ts;
-art lives under public/assets/decks/english/ and ships with the build.
+The deck roster — every generated manifest the game can deal, plus the
+resolution law: the Easy to Read override rewrites fixed decks to the
+sublist's head and narrows the random draw, from every path that asks.
 
-- `englishDeck()` — The English deck, built from its generated manifest.
+- `applyStackOverride(id: string, dx: number, dy: number)` — Apply a tuned stack override for one deck (the Debug tab's live dial).
+- `stackOverride(id: string)` — The override for an id, or undefined when the deck rides its manifest law.
+- `entry(dir: string, m: DeckManifest)` — Fold one manifest into a roster entry.
+- `rosterDecks()` — Every roster deck in roster order — english first, the boot identity.
+- `rosterEntry(id: string)` — The roster entry for an id, or undefined.
+- `etrEntries()` — The Easy to Read sublist in roster order — the override draws from here.
+- `deckOf(e: RosterEntry)` — Build the Deck for a roster entry — the Debug tab's live stack overrides apply over the manifest law.
+- `resolveFixedDeck(deckId: string, easyToRead: boolean)` — The fixed-deck resolution (ruled 2026-11-04): Easy to Read on rewrites a non-sublist pick to the sublist's head; unknown ids fall back to english.
+- `randomCandidates(easyToRead: boolean)` — The random draw's candidates: the Easy to Read override narrows to the sublist.
 
 ## src/ui/domshell.ts
 
@@ -1118,6 +1131,7 @@ under the stacking law, the dealer's choreography, the HUD fed by the
 engine, and every animation through the skippable runner.
 
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
+  - `setDeck(deck: Deck)` — Adopt a resolved deck: the swap ceremony calls this before rebuilding any art.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
   - `paintInsuranceLine(frac = 1, letters = 9)` — The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30).
   - `rebuildStack()` — The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29).
@@ -1131,6 +1145,7 @@ engine, and every animation through the skippable runner.
   - `betCircle()` — The bet circle: the solver's chip-hugging spot on line zero — the stack's anchor and the cards' rest (ruled 2c.1).
   - `circleTop()` — The circle's top — the first card's bottom edge rests here (ruled 2c.1).
   - `playerPoint(line: number, index: number)` — A player card's position: the slot's column, the stack rising from the circle's top.
+  - `linePoints(line: number, count: number)` — Every card's resting point for a line of `count` cards, with the hand-lift law (ruled 2026-11-04): when a card descends past the first card's landing line, the whole hand lifts by the overshoot — the pile grows upward from the first card's resting spot, relative positions preserved.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
   - `beginRound()` — A round begins: the bet is on the standing spot — nothing to draw (spec E15).
@@ -1181,7 +1196,7 @@ engine, and every animation through the skippable runner.
   - `seatCut(deck: CenterDeck, at: number)` — Seat the floater: it sinks to the boundary — center on the line, interleaved into the deck's depth order.
   - `playCut(deck: CenterDeck, at: number, close: "home" | "hold" = "home")` — The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. `hold` leaves the sprites live for the ASM fan's own close.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
-  - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index.
+  - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index — the deck's own fit, never the raw box (ruled 2026-11-04).
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).
 
 ## src/ui/session.ts

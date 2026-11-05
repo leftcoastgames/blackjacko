@@ -12,7 +12,7 @@ import { destroy as kitDestroy, image as kitImage, rect, text, circle } from "..
 import { findFreeSpot, type RackArea, type Reservation } from "./placement.ts";
 import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
-import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, type ChipGeom } from "./art.ts";
+import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { riffleStack } from "./riffle.ts";
@@ -40,6 +40,8 @@ export interface ChipBoardDeps {
   stakes: () => { min: number; max: number };
   /** the no-drag door: the felt opens the wager builder when the circle or an empty slot asks for it (WCAG 2.5.7) */
   onWagerPrompt?: (mode: WagerPrompt) => void;
+  /** true while the active deck is pixel — the chips follow it (ruled 2026-11-04) */
+  pixelChips?: () => boolean;
 }
 
 /** The debug menu's chip-system surface: triggers and operator dials. */
@@ -230,14 +232,19 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- stack plumbing ---
 
-  /** Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver. */
+  /** Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs. */
   private factory(denom: number): Chip {
     const rec = this.inv.spawn(denom, HELD);
     const id = `chip-${++this.seq}`;
     const piece = isPiece(denom);
-    if (piece) bakeHalf(this.deps.scene, "heads");
-    else bakeChip(this.deps.scene, denom);
-    const img = kitImage(this.deps.scene, piece ? halfKey("heads") : chipKey(denom), 0, 0, {
+    const px = this.deps.pixelChips?.() ?? false;
+    if (piece) {
+      if (!px) bakeHalf(this.deps.scene, "heads"); // the pixel halves preload under their px keys
+    } else if (!px) {
+      bakeChip(this.deps.scene, denom);
+    }
+    const key = piece ? (px ? pxHalfKey("heads") : halfKey("heads")) : (px ? pxChipKey(denom) : chipKey(denom));
+    const img = kitImage(this.deps.scene, key, 0, 0, {
       id,
       sr: piece ? "A fifty-cent piece." : `A ${formatMoney(denom)} chip.`,
     });
@@ -801,9 +808,12 @@ export class ChipBoard implements ChipMenuApi {
     if (!chip || this.flippingStacks.has(stack)) return;
     const landHeads = Math.random() < 0.5; // a real flip — the result is chance, never the opposite of the start
     const far = landHeads ? "heads" : "tails";
-    // both sides bake before the swap — a missing texture once killed the flip forever
-    bakeHalf(this.deps.scene, "heads");
-    bakeHalf(this.deps.scene, "tails");
+    const px = this.deps.pixelChips?.() ?? false;
+    // both sides bake before the swap — a missing texture once killed the flip forever; pixel decks preload theirs
+    if (!px) {
+      bakeHalf(this.deps.scene, "heads");
+      bakeHalf(this.deps.scene, "tails");
+    }
     const g = this.geom();
     const apex = g.r * (5 + Math.random() * 2.5); // the rise: five to seven and a half chip radii
     const dev = (Math.random() - 0.5) * g.r * 1.6; // the landing drift: up to four fifths of a radius either way
@@ -820,7 +830,7 @@ export class ChipBoard implements ChipMenuApi {
       duration: flight / 2,
       yoyo: true,
       ease: "Quad.easeOut",
-      onYoyo: () => img.setTexture(halfKey(far)),
+      onYoyo: () => img.setTexture(px ? pxHalfKey(far) : halfKey(far)),
     });
     // spin: constant through rise and fall
     this.deps.scene.tweens.add({ targets: img, angle: spins, duration: flight, ease: "Linear" });

@@ -11,7 +11,7 @@ import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
 import { formatMoney } from "../chips/defs.ts";
 import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, place, resize, shouldSkip } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
-import { backSprite, cardSprite } from "../cardart.ts";
+import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
 import { cutCard, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
@@ -100,7 +100,7 @@ export class TableRenderer implements RenderPort {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly deck: Deck,
+    private deck: Deck,
     layout: TableLayout,
     bankroll: number,
     /** the table's true card count — the stack, cut, and exhaustion all derive from it */
@@ -137,6 +137,11 @@ export class TableRenderer implements RenderPort {
       if (shouldSkip(commandAt, performance.now(), ANIM.commandGrace)) this.runner.skip();
     }, true);
     this.mount();
+  }
+
+  /** Adopt a resolved deck: the swap ceremony calls this before rebuilding any art. */
+  setDeck(deck: Deck): void {
+    this.deck = deck;
   }
 
   /** Build the standing furniture: the count HUD, the bankroll, the live stack. */
@@ -318,12 +323,27 @@ export class TableRenderer implements RenderPort {
   /** A player card's position: the slot's column, the stack rising from the circle's top. */
   private playerPoint(line: number, index: number): { x: number; y: number } {
     const slot = this.layout.lineSlots[Math.min(line, this.layout.lineSlots.length - 1)];
-    const dx = this.layout.metrics.stackDX;
-    const dy = this.layout.metrics.stackDY;
+    const dx = this.layout.metrics.stackDX * this.deck.stackDX;
+    const dy = this.layout.metrics.stackDY * this.deck.stackDY;
     const x = slot.x + slot.w / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx); // the card's center on the slot's center
     const y =
       this.circleTop() - this.layout.metrics.cardH * CARD.restFrac - this.layout.metrics.cardH / 2 - index * dy;
     return { x, y };
+  }
+
+  /** Every card's resting point for a line of `count` cards, with the hand-lift law (ruled 2026-11-04): when a card descends past the first card's landing line, the whole hand lifts by the overshoot — the pile grows upward from the first card's resting spot, relative positions preserved. */
+  private linePoints(line: number, count: number): { x: number; y: number }[] {
+    const pts: { x: number; y: number }[] = [];
+    for (let i = 0; i < count; i++) pts.push(this.playerPoint(line, i));
+    const first = pts[0] as { x: number; y: number };
+    const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
+    const r = fitIn(box, this.deck.aspect);
+    const floor = first.y + r.h / 2; // the first card's landing line — its bottom edge
+    let lowest = floor;
+    for (const p of pts) lowest = Math.max(lowest, p.y + r.h / 2);
+    const over = lowest - floor;
+    if (over > 0) for (const p of pts) p.y -= over;
+    return pts;
   }
 
   /** A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right. */
@@ -361,7 +381,13 @@ export class TableRenderer implements RenderPort {
     const box = { x: from.x, y: from.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     if (dest === "player") {
       const list = this.lines.get(line) ?? [];
-      const to = this.playerPoint(line, list.length);
+      const pts = this.linePoints(line, list.length + 1);
+      const to = pts[list.length] as { x: number; y: number };
+      // the hand-lift: the standing cards re-seat to their lifted points in the same beat (ruled 2026-11-04)
+      list.forEach((img, i) => {
+        const p = pts[i] as { x: number; y: number };
+        img.setPosition(p.x, p.y);
+      });
       const face = cardSprite(this.scene, this.deck, card ?? 0, box, {
         id: `hand ${line} card ${list.length + 1}`,
         debug: false,
@@ -411,9 +437,12 @@ export class TableRenderer implements RenderPort {
     if (this.up) {
       await place(this.runner, this.up, { x: this.up.x, y: this.up.y }, this.dealerPoint(1), ANIM.place);
     }
+    // the flip restores the card's own fit, captured before the flip — it writes the scale the anim re-captures, and the box never re-stretches it (ruled 2026-11-04)
+    const w = hole.displayWidth;
+    const h = hole.displayHeight;
     await flip(this.runner, hole, () => {
       hole.setTexture(frame.key);
-      hole.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
+      hole.setDisplaySize(w, h);
     }, ANIM.flip);
   }
 
@@ -495,18 +524,20 @@ export class TableRenderer implements RenderPort {
       img.clearTint();
     }
     const backKey = this.deck.backFor(this.backIdx).key;
-    const m = this.layout.metrics;
     const base = this.discards.length;
     await Promise.all(
-      all.map((img, i) =>
-        Promise.all([
+      all.map((img, i) => {
+        // the flip restores the card's own fit, captured before the flip — the box never re-stretches it (ruled 2026-11-04)
+        const w = img.displayWidth;
+        const h = img.displayHeight;
+        return Promise.all([
           place(this.runner, img, { x: img.x, y: img.y }, { x: this.discardHome().x, y: this.discardY(base + i) }, ANIM.place),
           flip(this.runner, img, () => {
             img.setTexture(backKey);
-            img.setDisplaySize(m.cardW, m.cardH);
+            img.setDisplaySize(w, h);
           }, ANIM.flip),
-        ]),
-      ),
+        ]);
+      }),
     );
     for (const img of all) this.discards.push(img);
     this.reseatDiscards();
@@ -1134,9 +1165,11 @@ export class TableRenderer implements RenderPort {
       b.setPosition(g.x + g.w / 2, g.y + (rows - 1 - i) * g.step + g.h / 2); // shoe orientation: card 0 — the next card — at the bottom, the pile stacked above it
       b.setDepth(-1 - i * zStep(rows));
       if (atHome) {
-        // the merged pile starts at the shoe, at home footprint — it grows into the ceremony (E15)
+        // the merged pile starts at the shoe, at home footprint — it grows into the ceremony (E15);
+        // the fit rides the deck's aspect like every card (ruled 2026-11-04)
         b.setPosition(home.x, home.y + (rows - 1 - i) * CARD_STACK.deckPx);
-        b.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
+        const r = fitIn({ x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH }, this.deck.aspect);
+        b.setDisplaySize(r.w, r.h);
       }
       sprites.push(b);
     }
@@ -1204,9 +1237,11 @@ export class TableRenderer implements RenderPort {
 
   /** The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer. */
   private spawnCutCard(deck: CenterDeck): Phaser.GameObjects.Image {
+    const pixelKey = this.deck.pixel && this.deck.cutCard ? `${this.deck.id}:cut` : undefined;
     const f = cutCard(this.scene, deck.x, deck.y, deck.w, deck.h, {
       id: "the player's cut card",
       sr: "The cut card — where the shoe stops.",
+      pixelKey,
     });
     f.setDepth(50);
     this.cutFloat = f;
@@ -1372,11 +1407,12 @@ export class TableRenderer implements RenderPort {
     this.cutFloat?.destroy();
   }
 
-  /** Place one dealer sprite at its choreographed spot for its role index. */
+  /** Place one dealer sprite at its choreographed spot for its role index — the deck's own fit, never the raw box (ruled 2026-11-04). */
   private setDealer(img: Phaser.GameObjects.Image, index: number): void {
     const p = this.dealerPoint(index);
     img.setPosition(p.x, p.y);
-    img.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
+    const r = fitIn({ x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH }, this.deck.aspect);
+    img.setDisplaySize(r.w, r.h);
   }
 
   /** Re-place every live sprite from a fresh solve (resize, split). */
@@ -1392,12 +1428,15 @@ export class TableRenderer implements RenderPort {
     const bc = this.betCircle();
     this.betSpotText?.setPosition(bc.x, bc.y);
     this.betSpotText?.setFontSize(Math.max(9, bc.r * 0.8));
+    const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
+    const r = fitIn(box, this.deck.aspect);
     for (const [line, list] of this.lines) {
-      for (const [i, img] of list.entries()) {
-        const p = this.playerPoint(line, i);
+      const pts = this.linePoints(line, list.length);
+      list.forEach((img, i) => {
+        const p = pts[i] as { x: number; y: number };
         img.setPosition(p.x, p.y);
-        img.setDisplaySize(this.layout.metrics.cardW, this.layout.metrics.cardH);
-      }
+        img.setDisplaySize(r.w, r.h);
+      });
     }
     if (this.hole) this.setDealer(this.hole, 0);
     if (this.up) this.setDealer(this.up, this.revealed ? 1 : 0);

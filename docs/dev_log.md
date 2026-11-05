@@ -3170,6 +3170,186 @@ native aspects letterboxed in the 5:7 card box — never stretched.
 PROJECT_MAP 79 modules); `build:demo` carries all four decks; purity
 holds. No player-facing change yet — the decks mount with Landing 3b.
 
+## Addendum 101 — Landing 3b: the deck runtime and the table-setup surface (2026-11-04)
+
+**The runtime (3b-1).** `src/ui/decks/roster.ts` — the four manifests
+registered (english first, the boot identity), the Easy to Read sublist,
+and **the resolution choke point**: `resolveFixedDeck` rewrites a
+non-sublist pick to the sublist's head while ETR is on, coerces unknown
+ids (stale saves) through the same law, and reports `overridden` so
+surfaces can show the rewrite; `randomCandidates` narrows the draw to the
+sublist. `TableConfig` grew `deckId` / `deckMode` / `easyToRead`
+(defaults english / fixed / off — old saves merge cleanly). The felt
+preloads **every roster deck** (`.png` via `load.image`, `.svg` via
+`load.svg` — sniffed by extension) and sets **`NEAREST`** on every
+pixel-deck texture at boot: clean texels at any scale, the squash/stretch
+and placement tweens riding the sprite untouched — animation parity by
+construction. The boot deck resolves through the choke point, and **each
+fresh ceremony resolves again** (`resolveShoeDeck` in the `cutFlow`
+wrapper): fixed via the law, random via a **seed-derived child stream**
+(`DECK_SALT` + a per-shoe counter) so seeded sessions and the replay
+battery stay card-for-card honest. The credits registry registers the
+whole roster — every deck's credit fires on its own first exposed card.
+`english.ts` retires (the roster reads manifests directly).
+
+**The surface (3b-2).** The table-setup tab grows the **Card deck**
+select — every roster deck plus "Random — new deck every shoe" — and the
+**Easy to Read Cards** checkbox. ETR on: the select lists only the
+sublist (no dead controls — the ruling), a non-sublist staged pick
+rewrites to the sublist's head **visibly** (the select's value and the
+summary line both show it), and the summary phrase ("dealing …") carries
+the resolution through the same choke point the felt runs — the menu
+mirrors the law, never reimplements it. Staging rides the existing
+batch-apply-at-close ceremony.
+
+**Gates:** `npm run check` green (35 files / 476 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); the keyboard e2e ran at the landing — 8/8 (the
+menu DOM grew, and the wedge lesson says measure); `build:demo` carries
+all four decks. Held uncommitted for the operator's go.
+
+## Addendum 102 — the storage key law, and the pixel-deck nit round (2026-11-04)
+
+**The storage family fix.** The operator reported deck selection not
+applying and not persisting; the probe reproduced both and found the real
+root: the Nov-2 domshell landing's **storage migration** moves the old
+`blackjacko.*`/`bjfx.*` key family to `numero.*` and deletes the old keys
+at every boot — but `table.ts` still saved and loaded under
+`blackjacko.table`. Every reload: the last session's table migrated away,
+then `loadTable()` read a corpse → defaults. The deck menu was innocent;
+it was the first setting worth checking across a reload. The sweep:
+`TABLE_KEY` → `numero.table`; the sfx director's `bjfx.sfx`/
+`.muted`/`.volume` → `numero.sfx.*` (dormant — their toggles left the game
+before the migration landed, which is why nobody saw them wipe); the fx
+director's `bjfx.vfx` → `numero.vfx`; the credits seen-log →
+`numero.credits` with a migration entry. A jsdom regression test pins the
+whole class: retired keys carry once, old keys die, `loadTable()` reads
+the carried table, a live numero home never loses to a stale retired key.
+
+**The nit round (all six, on the operator's live report).** (1) The pixel
+cut card: baked at build time — a solid roundrect in `CUT_CARD.red` at the
+deck's exact art dims (one flat color, no shadow, no variation — ruled),
+`cutCard` in the manifest, preloaded per deck, `kit.cutCard` takes a
+`pixelKey`, and the in-stack sliver (`cardstack`) wears it too. (2) The
+back quartet: white → green → blue → purple (red replaced — it fought the
+red cut card); a sheet's own back fills the slot it's closest to (kenney's
+blueish-grey = white) and the rest modulate from it; a deck with no sheet
+back gets **solid color tiles** with a 1px darker edge — completely solid,
+as ruled after the first candidate (a modulated 10♥ glyph) read as a
+face. (3) The flip: the reveal's swap was re-stretching cards to the
+card box — and the anim's re-capture contract means the swap MUST write a
+sane scale; both flip sites (the reveal and the pre-shuffle discards) now
+capture the card's own fit before the flip and restore it in the swap.
+(4) The stacked-card offsets: `Deck.stack {dx, dy}` multipliers over the
+house law (english = 1/1, unchanged), consumed at the fan's offset math —
+per-deck tuning values land with the operator's eyeball.
+(5) The swap ceremony's old deck: `commitTable` now resolves the deck
+**before** `render.setCards` (the stack and waterfall build with the new
+deck), sets `deckResolvedThisCeremony`, and the cut flow's random draw
+stands down for that ceremony — no double draws.
+(6) Pixel chips: `scripts/build-pixel-chips.ts` bakes the 32×36 pixel
+cylinder per `DENOMS` piece plus the silver half (both sides) — body
+circle, dotted face ring, denomination in the vendored Kenney Pixel font
+(`card images/kenney/fonts/`, CC0, credited as an asset) — and the
+runtime preloads the set under px keys, routing the chip factory and the
+half-flip to them while the active deck is pixel. Chips auto-follow the
+deck, as ruled.
+
+**The corrections, owned.** The first flip fix (bare `setTexture`) was
+wrong — the anim re-captures `restX` from the post-swap scale, which the
+crossing frame had already driven to ≈0; the capture-and-restore form is
+the law. The first small-deck back candidate (a modulated 10♥ glyph)
+read as a face — replaced by the solid tiles. The cut card's first
+recipe (colorized sheet back) carried glyph variation — replaced by the
+flat single color.
+
+**Gates:** `npm run check` green (37 files / 483 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); `build:demo` carries everything; the live probe
+verified persistence (`numero.table` survives reload, `deckId` intact),
+the boot deck (Kenney after reload), and the swap ceremony; screenshots
+at the boot and the dealt hand went to the operator for the eyeball.
+The stack-offset tuning values await that same eyeball.
+
+## Addendum 103 — the Debug tab: the stack-offset tuning rig (2026-11-04)
+
+**The rig.** The options menu grows a third tab — **Debug** — one row per
+roster deck: its name and two live number dials (dx, dy, step 0.05, range
+0–3) initialized from the deck's current stack multipliers. Every input
+event applies the value through **`applyStackOverride`** — a session-only
+override map in `roster.ts` that `deckOf` honors over the manifest law —
+and when the tuned deck is the **active** deck, the felt rebuilds it
+(`deckOf`), hands it to the renderer (`setDeck`), and **relayouts**: the
+standing hand re-seats behind the open menu, live, as you type. Tuning a
+non-active deck just stages the value. Nothing persists — the operator
+reads the numbers off the dials, reports them, and they encode as the
+manifest's `stack {dx, dy}` law; the same loop for every future deck
+import.
+
+**Two visual corrections rode in with it.** The in-stack cut card
+(`cardstack`) was still the shared vector canvas mid-deck — it now wears
+the deck's own baked cut card (pixelKey threaded; the builders already
+hold the live `Deck`), **letterboxed to the deck's aspect** like every
+other card (`fw = min(w, h / aspect)` before display) — the square
+deck's cut card had been stretching into the portrait stack box at rest.
+And the fan's re-placement itself: `relayout`'s line loop re-displayed
+cards at the **card box** (`metrics.cardW/cardH`) — the same
+box-stretch class as the flip, invisible for english (native aspect ≈
+the box's) and loud for the square pixel decks. The first correction
+overshot — refitting the **line slot** instead (a wide strip of the
+player band) blew every card up to strip-width squares, "the scale goes
+nuts" on every keystroke. The landed law: relayout refits **the same
+metrics card box the deal path fits** — deal-time and re-layout agree
+exactly for every deck, and the dials move only the offsets.
+
+**Gates:** `npm run check` green (37 files / 483 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); `build:demo` clean; the live probe tuned
+kenney-small (dx 0.4, dy 0.3) with before/after screenshots to the
+operator. Held uncommitted with the rest of the round.
+
+## Addendum 104 — the tuned offsets, and the hand-lift law (2026-11-04)
+
+**The encoded table.** The operator tuned the Debug dials live and
+reported the numbers; they are now the manifests' law, emitted by the
+generators: english 0.7/1.15, kenney-small 1.0/**−2.5** (negative — the
+square fan descends), kenney-medium 2/1.25, kenney-large 1.35/1.6.
+`deckFromManifest` carries `stack {dx, dy}` through `Deck`; the Debug
+dials initialize from it and the session overrides clear on reload — the
+manifest is the law, the dials are the probe.
+
+**The hand-lift law (the operator's correction, option A).** The first
+draft anchored the lift at the player zone's bottom — wrong spot, owned.
+The ruled law: **the floor is the first card's landing line** — its
+bottom edge as it rests from the bet circle. When any later card's bottom
+passes that line (the negative-dy fan descending), the whole hand lifts
+by exactly the overshoot — relative positions preserved, the pile grows
+upward from the first card's resting spot. `render.linePoints` derives
+the clamped points; the deal's new card flies to its clamped seat and the
+standing cards re-seat in the same beat; `relayout` re-derives through
+the same helper.
+
+**The probe discipline, owned.** Two dead probe runs taught the
+incantation: wait for **"Cut the deck."** before any key (a pre-prompt
+keypress is a ceremony skip — it fast-forwards the whole opening,
+announcements included), and the bet dance is **d → Tab → Enter (stage)
+→ Tab to "Place bet" → Enter → d (deal)** — Escape discards the staged
+bet. The probe now mirrors the e2e helpers exactly.
+
+**Gates:** `npm run check` green (37 files / 483 tests / a11y-lint 53 /
+PROJECT_MAP 79 modules); `build:demo` clean; the live probe walked cut →
+bet → deal → four hits on kenney-small with the encoded offsets and
+captured the descent-and-lift frames for the operator's eyeball. Held
+uncommitted with the rest of the round.
+
+**The split repro, verified.** After this addendum was drafted, the
+operator's exact repro ran live on the pair seed (40): cut → bet → deal
+→ **split** → the dealer row re-seated through `relayout`/`setDealer` at
+the deck's own fit → both stands → round over → a viewport resize
+(the same relayout law) — screenshots to the operator. No crash, no
+stretch, the fan offsets riding the encoded law throughout.
+
+
+
+
+
 
 
 

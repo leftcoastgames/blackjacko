@@ -13,7 +13,7 @@ export interface CreditsStore {
 }
 
 /** The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only). */
-export function localStorageStore(key = "blackjacko.credits"): CreditsStore {
+export function localStorageStore(key = "numero.credits"): CreditsStore {
   return {
     read: () => {
       try {

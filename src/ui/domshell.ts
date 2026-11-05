@@ -79,6 +79,7 @@ const STORAGE_MIGRATIONS: readonly (readonly [string, string])[] = [
   ["blackjacko.speed", SPEED_KEY],
   ["blackjacko.table", "numero.table"],
   ["blackjacko.chips.slots", "numero.chips.slots"],
+  ["blackjacko.credits", "numero.credits"],
   ["bjfx.vfx", "numero.vfx"],
   ["bjfx.sfx", "numero.sfx"],
   ["bjfx.sfx.muted", "numero.sfx.muted"],

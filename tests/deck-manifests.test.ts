@@ -18,13 +18,14 @@ describe("the kenney pixel decks", () => {
     ["kenney-large", kenneyLarge],
   ] as const;
 
-  it("each maps 52 unique face files and a back", () => {
+  it("each maps 52 unique face files and the four-back quartet", () => {
     for (const [id, m] of manifests) {
       const raw = m as unknown as DeckManifest;
       expect(raw.id, id).toBe(id);
       expect(Object.keys(raw.faces)).toHaveLength(52);
       expect(new Set(Object.values(raw.faces)).size).toBe(52);
-      expect(raw.backs.length).toBeGreaterThanOrEqual(1);
+      expect(raw.backs).toEqual(["back-white.png", "back-green.png", "back-blue.png", "back-purple.png"]);
+      expect(raw.cutCard).toBe("cutcard.png");
     }
   });
 

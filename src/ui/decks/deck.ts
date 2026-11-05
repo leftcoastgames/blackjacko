@@ -61,8 +61,6 @@ export interface Deck {
   backCount: number;
   faceFor(card: number): DeckFrame;
   backFor(index: number): DeckFrame;
-  /** The credit as printed lines: name, author, license, source. */
-  creditLines(): string[];
 }
 
 /** Build a Deck from its manifest; art paths resolve against the deck dir. */
@@ -84,6 +82,5 @@ export function deckFromManifest(dir: string, m: DeckManifest): Deck {
       key: `${m.id}:back${index % m.backs.length}`,
       file: `${dir}/${m.backs[index % m.backs.length]}`,
     }),
-    creditLines: () => [m.credit.name, m.credit.author, m.credit.license, m.credit.source],
   };
 }

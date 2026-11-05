@@ -1,11 +1,11 @@
 {
   "id": "kenney-medium",
-  "name": "Kenney Pixel — Medium",
+  "name": "Kenney Pixel — Medium playing cards",
   "credit": {
-    "name": "Kenney Pixel — Medium playing cards",
+    "name": "Kenney Pixel — Medium playing cards playing cards",
     "author": "Kenney",
-    "license": "CC0",
-    "source": "kenney.nl"
+    "license": "CC0 1.0",
+    "source": "https://kenney.nl"
   },
   "page": {
     "width": 20,

@@ -137,3 +137,18 @@ describe("the soundscape prefs", () => {
     manager.destroy();
   });
 });
+
+describe("the soundscape creditables", () => {
+  it("covers every referenced asset, music as songs and the rest as sounds", async () => {
+    const { soundscapeCreditables } = await import("../src/ui/soundscape/credits.ts");
+    const all = soundscapeCreditables();
+    expect(all).toHaveLength(71); // one creditable per referenced key (142 files = keys x both formats)
+    const songs = all.filter((c) => c.kind === "song");
+    expect(songs.every((c) => c.id.startsWith("song:"))).toBe(true);
+    expect(all.every((c) => c.name && c.author && c.license && c.source)).toBe(true);
+    // the never-wired candidate stays out — nothing that cannot play can credit
+    expect(all.some((c) => c.id.includes("airport_lounge"))).toBe(false);
+    const smooth = all.find((c) => c.id === "song:music_smooth_lovin");
+    expect(smooth?.author).toContain("Kevin MacLeod");
+  });
+});

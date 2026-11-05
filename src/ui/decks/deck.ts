@@ -23,6 +23,8 @@ export interface DeckManifest {
   pixel?: boolean;
   /** the Easy to Read sublist — large numbers relative to card size (ruled 2026-11-04) */
   easyToRead?: boolean;
+  /** the short name the menus show — the credit keeps the creator's full name (ruled 2026-11-04) */
+  menuName?: string;
   /** pixel decks: the baked cut-card png in the deck dir (undefined = the vector canvas) */
   cutCard?: string;
   /** the stacked-card offsets as multipliers over the house law — tuned per deck (ruled 2026-11-04) */
@@ -49,6 +51,8 @@ export interface Deck {
   pixel: boolean;
   /** the Easy to Read sublist — the accessibility override draws from here */
   easyToRead: boolean;
+  /** the short name the menus show */
+  menuName: string;
   /** pixel decks: the baked cut-card texture's file (undefined = the vector canvas) */
   cutCard?: string;
   /** the stacked-card offset multipliers over the house law (1 = the spec E14 fractions) */
@@ -70,6 +74,7 @@ export function deckFromManifest(dir: string, m: DeckManifest): Deck {
     aspect: m.aspect,
     pixel: m.pixel === true,
     easyToRead: m.easyToRead === true,
+    menuName: m.menuName ?? m.name,
     cutCard: m.cutCard,
     stackDX: m.stack?.dx ?? 1,
     stackDY: m.stack?.dy ?? 1,

@@ -41,6 +41,8 @@ interface KenneyPack {
   back?: [number, number];
   /** the operator's tuned stack offsets — encoded as the manifest's law (ruled 2026-11-04) */
   stack: { dx: number; dy: number };
+  /** the short name the menus show (ruled 2026-11-04) */
+  menuName: string;
   out: string;
   name: string;
   etr: boolean;
@@ -53,7 +55,8 @@ const KENNEY: Record<string, KenneyPack> = {
     suitRow: [3, 0, 1, 2],
     stack: { dx: 1.0, dy: -2.5 },
     out: "kenney-small",
-    name: "Kenney Pixel — Small",
+    name: "Kenney Pixel — Small playing cards",
+    menuName: "K Pixel Small",
     etr: true,
   },
   "kenney-medium": {
@@ -63,7 +66,8 @@ const KENNEY: Record<string, KenneyPack> = {
     back: [1, 14],
     stack: { dx: 2, dy: 1.25 },
     out: "kenney-medium",
-    name: "Kenney Pixel — Medium",
+    name: "Kenney Pixel — Medium playing cards",
+    menuName: "K Pixel Medium",
     etr: false,
   },
   "kenney-large": {
@@ -73,7 +77,8 @@ const KENNEY: Record<string, KenneyPack> = {
     back: [1, 13],
     stack: { dx: 1.35, dy: 1.6 },
     out: "kenney-large",
-    name: "Kenney Pixel — Large",
+    name: "Kenney Pixel — Large playing cards",
+    menuName: "K Pixel Large",
     etr: false,
   },
 };
@@ -206,6 +211,7 @@ function kenneyMain(packId: string): void {
     aspect: ch / cw,
     pixel: true,
     easyToRead: pack.etr,
+    menuName: pack.menuName,
     cutCard: "cutcard.png",
     stack: pack.stack,
     faces,
@@ -229,13 +235,123 @@ function kenneyMain(packId: string): void {
   );
   console.log(`build-deck: sliced 52 faces + back (${cw}x${ch}) -> ${out}`);
   console.log(`build-deck: manifest -> src/ui/decks/${packId}-manifest.json`);
+  console.log(`build-deck: sliced 52 faces + ${backs.length} back -> ${out}`);
+  console.log(`build-deck: manifest -> src/ui/decks/${packId}-manifest.json`);
   console.log(`build-deck: calibration sheet -> ${out}/calibration.html (open it and confirm the identities)`);
 }
 
+// --- the manual imports (ruled 2026-11-05): files arrive pre-split with explicit names — the name is the law, sources copied never consumed ---
+
+const SPLIT = "~/Downloads/split_playing_cards";
+
+/** One manually-split deck pack: explicit face names, natural backs, and the credit block. */
+interface ManualPack {
+  src: string;
+  backSrc: string;
+  /** natural back files in preference order (with backAll, every svg in backSrc sorted) */
+  backFiles?: string[];
+  backAll?: boolean;
+  out: string;
+  id: string;
+  name: string;
+  menuName: string;
+  /** the deck's stack-offset law — the five vector decks ride the english-tuned pair (ruled 2026-11-05) */
+  stack: { dx: number; dy: number };
+  credit: { name: string; author: string; license: string; source: string };
+  suitMap: Record<string, number>;
+  /** a credit line still awaiting the operator's word — printed loudly on the calibration sheet */
+  confirm?: string;
+}
+
+const RANK_WORDS: Record<string, number> = { ace: 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6, "8": 7, "9": 8, "10": 9, jack: 10, queen: 11, king: 12 };
+const STANDARD_SUITS: Record<string, number> = { spades: 0, hearts: 1, diamonds: 2, clubs: 3 };
+const SWISS_SUITS: Record<string, number> = { shields: 0, roses: 1, bells: 2, acorns: 3 };
+const RANK_LABELS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const SUIT_LABELS = ["spades", "hearts", "diamonds", "clubs"];
+
+/** The back quartet (ruled 2026-11-04): white, green, blue, purple — hue 0 carries the desaturated white variant. */
+const QUARTET: { key: string; hue: number }[] = [
+  { key: "white", hue: 0 },
+  { key: "green", hue: 120 },
+  { key: "blue", hue: 210 },
+  { key: "purple", hue: 285 },
+];
+
+/** The english-tuned stack offsets — the transposition law for every untuned deck (ruled 2026-11-05). */
+const ENGLISH_STACK = { dx: 0.7, dy: 1.15 };
+
+const MANUAL: Record<string, ManualPack> = {
+  "oca-ace": {
+    src: join(SPLIT, "openclipart-vectors-ace-159856"),
+    backSrc: join(SPLIT, "openclipart-vectors-ace-159856"),
+    backFiles: ["card_back.svg"],
+    out: "oca-ace",
+    id: "oca-ace",
+    name: "OpenClipart Vectors — Ace",
+    menuName: "OCA Ace",
+    stack: { dx: 0.7, dy: -1.15 }, // the ruled reversal (2026-11-05): the fan descends, the hand-lift law covers it
+    credit: { name: "Ace of playing cards deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    suitMap: STANDARD_SUITS,
+  },
+  "oca-english": {
+    src: join(SPLIT, "openclipart-vectors-card-deck-161536"),
+    backSrc: join(SPLIT, "openclipart-vectors-card-deck-161536"),
+    backFiles: ["card_back.svg"],
+    out: "oca-english",
+    id: "oca-english",
+    name: "OpenClipart Vectors — Card Deck",
+    menuName: "OCA English",
+    stack: ENGLISH_STACK,
+    credit: { name: "Card deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    suitMap: STANDARD_SUITS,
+  },
+  "oca-swiss": {
+    src: join(SPLIT, "openclipart-vectors-card-game-161865"),
+    backSrc: join(SPLIT, "openclipart-vectors-card-game-161865"),
+    backFiles: ["card_back.svg"],
+    out: "oca-swiss",
+    id: "oca-swiss",
+    name: "OpenClipart Vectors — Card Game (Swiss)",
+    menuName: "OCA Swiss",
+    stack: ENGLISH_STACK,
+    credit: { name: "Card game deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    suitMap: SWISS_SUITS,
+  },
+  "kenney-vector": {
+    src: join(SPLIT, "playingCards"),
+    backSrc: join(SPLIT, "playingCards_back"),
+    backAll: true,
+    out: "kenney-vector",
+    id: "kenney-vector",
+    name: "Kenney Playing Cards",
+    menuName: "K Vector",
+    stack: ENGLISH_STACK,
+    credit: { name: "Playing cards and card backs", author: "Kenney", license: "CC0", source: "kenney.nl" },
+    suitMap: STANDARD_SUITS,
+  },
+  atlasnye: {
+    src: join(SPLIT, "wikimediaimages-atlasnye-884206"),
+    backSrc: join(SPLIT, "tjfree-card-7031432"),
+    backFiles: ["card_back_red_rosette.svg"],
+    out: "atlasnye",
+    id: "atlasnye",
+    name: "Atlasnye Playing Cards",
+    menuName: "WMI Atlasnye",
+    stack: ENGLISH_STACK,
+    credit: { name: "Atlasnye playing cards", author: "Wikimedia Commons contributor", license: "CC BY-SA (confirm)", source: "Wikimedia Commons" },
+    suitMap: STANDARD_SUITS,
+    confirm: "the atlasnye credit block (author, license, source) is a placeholder — the operator's word rules it, and the tjfree back's author may deserve a line",
+  },
+};
+
 const mode = process.argv[2] ?? "";
-if (mode === "" || (mode !== "english" && !(mode in KENNEY))) fail("usage: node scripts/build-deck.ts english|kenney-small|kenney-medium|kenney-large");
+if (mode === "" || (mode !== "english" && !(mode in KENNEY) && !(mode in MANUAL))) fail("usage: node scripts/build-deck.ts english|kenney-small|kenney-medium|kenney-large|oca-ace|oca-english|oca-swiss|kenney-vector|atlasnye");
 if (mode in KENNEY) {
   kenneyMain(mode);
+  process.exit(0);
+}
+if (mode in MANUAL) {
+  manualMain(mode);
   process.exit(0);
 }
 
@@ -323,6 +439,7 @@ const manifest = {
   page: { width: pw, height: ph },
   aspect: ph / pw,
   stack: { dx: 0.7, dy: 1.15 },
+  menuName: "WMC English",
   faces,
   backs: BACKS,
 };
@@ -340,3 +457,161 @@ writeFileSync(
 console.log(`build-deck: moved ${EXPECTED.length} files -> ${OUT}`);
 console.log(`build-deck: manifest -> ${MANIFEST}`);
 console.log(`build-deck: calibration sheet -> ${OUT}/calibration.html (open it and confirm the identities)`);
+
+/** Convert one hex color (3 or 6 digits) to h,s,l in 0..1 — or null when it isn't hex. */
+function hexToHsl(hex: string): { h: number; s: number; l: number } | null {
+  const m = hex.match(/^#([0-9a-f]{6}|[0-9a-f]{3})$/i);
+  if (!m) return null;
+  const d = m[1].length === 3 ? 1 : 0;
+  const at = (i: number, base: number) => parseInt(d ? m[1][i] + m[1][i] : m[1].slice(i, i + 2), 16) / base;
+  const r = at(0, d ? 15 : 255);
+  const g = at(d ? 1 : 2, d ? 15 : 255);
+  const b = at(d ? 2 : 4, d ? 15 : 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const delta = max - min;
+  if (delta === 0) return { h: 0, s: 0, l };
+  const s = delta / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (max === r) h = ((g - b) / delta) % 6;
+  else if (max === g) h = (b - r) / delta + 2;
+  else h = (r - g) / delta + 4;
+  return { h: ((h * 60) + 360) % 360, s, l };
+}
+
+/** Convert h,s,l (0..1) back to a 6-digit hex color. */
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6] as number[];
+  const to = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${to(rgb[0])}${to(rgb[1])}${to(rgb[2])}`;
+}
+
+/** Rewrite every saturated hex color's hue in an svg text — grays and shading structure stay, the family recolors. */
+function recolorSvg(text: string, hue: number, desat: boolean): string {
+  return text.replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g, (hex) => {
+    const hsl = hexToHsl(hex);
+    if (!hsl) return hex;
+    if (desat) return hslToHex(0, Math.min(hsl.s, 0.05), Math.max(hsl.l, 0.88));
+    if (hsl.s < 0.15) return hex;
+    return hslToHex(hue, Math.max(hsl.s, 0.3), hsl.l);
+  });
+}
+
+/** The natural back's quartet slot: the hue of its most saturated bright color, nearest to white/green/blue/purple. */
+function naturalSlot(text: string): string {
+  let best = -1;
+  let bestHue = 0;
+  for (const m of text.matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g)) {
+    const hsl = hexToHsl(m[0]);
+    if (!hsl || hsl.s < 0.2) continue;
+    const weight = hsl.s * (1 - Math.abs(hsl.l - 0.5));
+    if (weight > best) {
+      best = weight;
+      bestHue = hsl.h;
+    }
+  }
+  if (best < 0) return "white";
+  return QUARTET.reduce((a, b) => (Math.abs(b.hue - bestHue) < Math.abs(a.hue - bestHue) ? b : a)).key;
+}
+
+/** Bump an svg's root width/height toward a 360px target width (viewBox untouched) — vectors stay crisp at any felt size without bloating texture memory. */
+function bumpSvgSize(file: string): void {
+  const text = readFileSync(file, "utf8");
+  const m = text.match(/width="([\d.]+)"([\s\S]*?)height="([\d.]+)"/);
+  if (!m) return;
+  const factor = Math.min(4, 360 / Number(m[1]));
+  if (factor <= 1) return; // native is already big enough — the vector rasterizes as authored
+  const bumped = text.replace(/width="([\d.]+)"([\s\S]*?)height="([\d.]+)"/, (_mm, w, mid, h) => `width="${(Number(w) * factor).toFixed(2)}"${mid}height="${(Number(h) * factor).toFixed(2)}"`);
+  writeFileSync(file, bumped);
+}
+
+/** The manual import: file the named faces and backs, synthesize the missing quartet colors, emit manifest + calibration sheet. */
+function manualMain(packId: string): void {
+  const pack = MANUAL[packId];
+  if (!pack) fail(`unknown manual pack: ${packId} (available: ${Object.keys(MANUAL).join(", ")})`);
+  if (!existsSync(pack.src)) fail(`split folder missing: ${pack.src}`);
+  const out = join("public", "assets", "decks", pack.out);
+  mkdirSync(out, { recursive: true });
+
+  // the faces: name -> byte (rank x 4 + suit per the game's byte law); every deck must land exactly 52
+  const faces: Record<string, string> = {};
+  let cardW = 0;
+  let cardH = 0;
+  for (const [word, si] of Object.entries(pack.suitMap)) {
+    for (const [rw, ri] of Object.entries(RANK_WORDS)) {
+      const file = `${rw}_of_${word}.svg`;
+      const src = join(pack.src, file);
+      if (!existsSync(src)) fail(`${packId}: expected face missing — ${file} (the name law needs every card)`);
+      const byte = ri * 4 + si;
+      cpSync(src, join(out, `${byte}.svg`));
+      bumpSvgSize(join(out, `${byte}.svg`)); // capped toward a 360px page — crisp at any felt size, lean in texture memory
+      faces[String(byte)] = `${byte}.svg`;
+      if (cardW === 0) {
+        const dims = readFileSync(src, "utf8").slice(0, 600).match(/width="([\d.]+)"[\s\S]*?height="([\d.]+)"/);
+        if (!dims) fail(`${packId}: no width/height on ${file} — the aspect law needs the page dims`);
+        cardW = Number(dims[1]);
+        cardH = Number(dims[2]);
+      }
+    }
+  }
+  if (Object.keys(faces).length !== 52) fail(`${packId}: landed ${Object.keys(faces).length} faces, expected 52`);
+
+  // the backs: naturals first; under four, the quartet recolors fill the missing colors (the natural skips its closest slot)
+  const backs: string[] = [];
+  const labels: string[] = [];
+  let backIndex = 0;
+  for (const f of pack.backAll ? readdirSync(pack.backSrc).filter((n) => n.endsWith(".svg")).sort() : (pack.backFiles as string[])) {
+    const src = join(pack.backSrc, f);
+    if (!existsSync(src)) fail(`${packId}: back missing — ${f}`);
+    cpSync(src, join(out, `back${backIndex}.svg`));
+    bumpSvgSize(join(out, `back${backIndex}.svg`));
+    backs.push(`back${backIndex}.svg`);
+    labels.push(`back${backIndex} — the pack's natural art (${f})`);
+    backIndex++;
+  }
+  if (backs.length < 4) {
+    const naturalText = readFileSync(join(out, "back0.svg"), "utf8");
+    const taken = naturalSlot(naturalText);
+    for (const q of QUARTET) {
+      if (q.key === taken) continue;
+      writeFileSync(join(out, `back${backIndex}.svg`), recolorSvg(naturalText, q.hue, q.key === "white"));
+      backs.push(`back${backIndex}.svg`);
+      labels.push(`back${backIndex} — ${q.key} recolor (the natural fills the ${taken} slot)`);
+      backIndex++;
+    }
+  }
+
+  const manifest = {
+    id: pack.id,
+    name: pack.name,
+    credit: pack.credit,
+    page: { width: Math.round(cardW), height: Math.round(cardH) },
+    aspect: cardH / cardW,
+    menuName: pack.menuName,
+    stack: pack.stack,
+    faces,
+    backs,
+  };
+  writeFileSync(join("src", "ui", "decks", `${pack.id}-manifest.json`), JSON.stringify(manifest, null, 2) + "\n");
+
+  const backFigs = backs.map((f, i) => `<figure><img src="${f}" alt="${f}" /><figcaption>${labels[i] ?? f}</figcaption></figure>`).join("\n");
+  const figures = Object.entries(faces)
+    .map(([byte, file]) => {
+      const rank = RANK_LABELS[Math.floor(Number(byte) / 4)];
+      const suit = SUIT_LABELS[Number(byte) % 4];
+      return `<figure><img src="${file}" alt="${file}" /><figcaption>${rank} of ${suit} (byte ${byte})</figcaption></figure>`;
+    })
+    .join("\n");
+  const confirm = pack.confirm ? `<p style="color:#ffd866;font-weight:bold">CONFIRM WITH THE OPERATOR: ${pack.confirm}</p>` : "";
+  writeFileSync(
+    join(out, "calibration.html"),
+    `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${pack.id} deck calibration</title>\n<style>body{background:#123322;color:#eee;font-family:monospace}figure{display:inline-block;margin:4px;text-align:center}img{height:120px;display:block;border:1px solid #333;border-radius:8px}figcaption{font-size:11px;max-width:130px}</style>\n</head><body>\n<h1>${pack.id} — confirm each card's identity (the files carry the names; the mapping is rank x 4 + suit)</h1>\n${confirm}\n<h2>the backs</h2>\n${backFigs}\n<h2>the faces</h2>\n${figures}\n</body></html>\n`,
+  );
+  console.log(`build-deck: filed 52 faces + ${backs.length} backs -> ${out}`);
+  console.log(`build-deck: manifest -> src/ui/decks/${pack.id}-manifest.json`);
+  console.log(`build-deck: calibration sheet -> ${out}/calibration.html (open it and confirm the identities${pack.confirm ? " — and the flagged credit" : ""})`);
+}

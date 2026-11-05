@@ -8,8 +8,7 @@ import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/
 import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
 import { announce, cardScale, chipScale, getGameSpeed, hideLowerThird, onGameSpeed, registerObject, showLowerThird, utilityCluster } from "../ui/domshell.ts";
-import { applyStackOverride, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry } from "../ui/decks/roster.ts";
-import type { DeckFrame } from "../ui/decks/deck.ts";
+import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry, type RosterEntry } from "../ui/decks/roster.ts";
 import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
 import { DENOMS } from "../ui/chips/defs.ts";
 import { CreditsDirector } from "../ui/credits/director.ts";
@@ -99,6 +98,8 @@ export class FeltScene extends Phaser.Scene {
   private deckDraws = 0;
   /** true once a table swap resolved the deck this ceremony — the cut flow's random draw stands down */
   private deckResolvedThisCeremony = false;
+  /** every deck id whose art is resident — the lazy window keeps this at the active deck plus the one before it */
+  private loadedDecks = new Set<string>();
 
   constructor() {
     super("felt");
@@ -106,23 +107,28 @@ export class FeltScene extends Phaser.Scene {
 
   /** Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely. */
   preload(): void {
-    for (const entry of rosterDecks()) {
-      const deck = deckOf(entry);
-      if (deck.cutCard) this.load.image(`${deck.id}:cut`, `${entry.dir}/${deck.cutCard}`);
-      for (let b = 0; b < deck.backCount; b++) this.loadDeckFile(deck.backFor(b));
-      for (let c = 0; c < 52; c++) this.loadDeckFile(deck.faceFor(c));
+    const boot = resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry;
+    this.loadedDecks.add(boot.id);
+    for (const f of deckAssets(boot)) {
+      if (f.svg) this.load.svg(f.key, f.file);
+      else this.load.image(f.key, f.file);
+    }
+    // random mode draws across the whole candidate list — the boot ceremony may pick any of them
+    if (this.table.deckMode === "random") {
+      for (const entry of randomCandidates(this.table.easyToRead)) {
+        if (this.loadedDecks.has(entry.id)) continue;
+        this.loadedDecks.add(entry.id);
+        for (const f of deckAssets(entry)) {
+          if (f.svg) this.load.svg(f.key, f.file);
+          else this.load.image(f.key, f.file);
+        }
+      }
     }
     // the pixel chips: tiny pngs, always resident — the board routes to them while the active deck is pixel
     for (const d of DENOMS) this.load.image(pxChipKey(d.value), `assets/chips/pixel/${d.value}.png`);
     this.load.image(pxHalfKey("heads"), "assets/chips/pixel/0.5-heads.png");
     this.load.image(pxHalfKey("tails"), "assets/chips/pixel/0.5-tails.png");
-    this.deck = deckOf(resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry);
-  }
-
-  /** Load one deck art file: svgs rasterize at their page size, pngs load untouched. */
-  private loadDeckFile(f: DeckFrame): void {
-    if (f.file.endsWith(".svg")) this.load.svg(f.key, f.file);
-    else this.load.image(f.key, f.file);
+    this.deck = deckOf(boot);
   }
 
   /** Boot the felt: camera background, the readout, and the resize hook. */
@@ -294,7 +300,7 @@ export class FeltScene extends Phaser.Scene {
           accuracy.endShoe();
           this.creditsArm = true; // the fresh ceremony arms the deck credit — the shoe's first exposed card fires it
           // the fresh shoe resolves its deck — a table swap already resolved at the commit; random draws fresh each shoe
-          if (this.table.deckMode === "random" && !this.deckResolvedThisCeremony) this.resolveShoeDeck();
+          if (this.table.deckMode === "random" && !this.deckResolvedThisCeremony) await this.resolveShoeDeck();
           this.deckResolvedThisCeremony = false;
           // the Spanish 21 intro plays once per session, before the first Spanish cut ceremony (ruled 2026-10-30)
           if (rulesetOf(this.table).spanish && !this.sp21IntroSeen) {
@@ -316,15 +322,6 @@ export class FeltScene extends Phaser.Scene {
       const menu = mountDebugMenu({
         sfx,
         chips,
-        stackTune: (id, dx, dy) => {
-          applyStackOverride(id, dx, dy); // the tuned values ride deckOf from here on — session-only, never persisted
-          if (this.deck?.id !== id) return; // only the active deck re-seats live
-          const entry = rosterEntry(id);
-          if (!entry) return;
-          this.deck = deckOf(entry);
-          this.render?.setDeck(this.deck);
-          this.render?.relayout();
-        },
         table: {
           get: () => this.table,
           set: (cfg) => this.applyTable(cfg),
@@ -416,16 +413,73 @@ export class FeltScene extends Phaser.Scene {
     this.reflow(this.scale.gameSize.width, this.scale.gameSize.height);
   }
 
-  /** The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — then the renderer adopts it. */
-  private resolveShoeDeck(): void {
+  /** The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — the art is made resident, then the renderer adopts it. */
+  private async resolveShoeDeck(): Promise<void> {
+    let entry: RosterEntry;
     if (this.table.deckMode === "random") {
       const cands = randomCandidates(this.table.easyToRead);
       const stream = deriveStream(this.seed ?? sessionSeed(), DECK_SALT + this.deckDraws++ * 0x1000193);
-      this.deck = deckOf(cands[Math.floor(stream() * cands.length)] ?? cands[0]!);
+      entry = cands[Math.floor(stream() * cands.length)] ?? cands[0]!;
+      await this.ensureCandidates(cands); // the random law: every candidate resident — no per-shoe loads, no per-shoe hitch
     } else {
-      this.deck = deckOf(resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry);
+      entry = resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry;
+      if (!(await this.ensureDeck(entry))) return; // the failed deck stands down — the resident deck deals this shoe
     }
+    const prevId = (this.deck as Deck | undefined)?.id;
+    this.deck = deckOf(entry);
     this.render?.setDeck(this.deck);
+    this.chips?.refreshChipArt(); // the universal chip switch: every standing chip re-skins to the adopted deck's mode
+    if (this.table.deckMode === "random") return; // random holds everything — the window only governs fixed mode
+    // the residency window: the active deck and the one it replaced stay — everything else frees
+    const keep = new Set([entry.id, ...(prevId ? [prevId] : [])]);
+    for (const id of [...this.loadedDecks]) {
+      if (keep.has(id)) continue;
+      const stale = rosterEntry(id);
+      if (stale) for (const f of deckAssets(stale)) this.textures.remove(f.key);
+      this.loadedDecks.delete(id);
+    }
+  }
+
+  /** Queue every random candidate's art in one loader pass — the mode-switch path's single ceremony-hidden batch. */
+  private async ensureCandidates(cands: RosterEntry[]): Promise<void> {
+    const queued = cands.filter((e) => !this.loadedDecks.has(e.id));
+    for (const e of queued) this.queueDeck(e);
+    if (!queued.length) return;
+    if (!this.load.isLoading()) this.load.start();
+    await new Promise<void>((resolve) => this.load.once(Phaser.Loader.Events.COMPLETE, resolve));
+    for (const e of queued) {
+      if (!deckOf(e).pixel) continue;
+      for (const f of deckAssets(e)) this.textures.get(f.key)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+
+  /** Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue. */
+  private queueDeck(entry: RosterEntry): void {
+    if (this.loadedDecks.has(entry.id)) return;
+    this.loadedDecks.add(entry.id);
+    for (const f of deckAssets(entry)) {
+      if (f.svg) this.load.svg(f.key, f.file);
+      else this.load.image(f.key, f.file);
+    }
+  }
+
+  /** Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching. */
+  private async ensureDeck(entry: RosterEntry): Promise<boolean> {
+    if (this.loadedDecks.has(entry.id)) return true;
+    this.queueDeck(entry);
+    if (!this.load.isLoading()) this.load.start();
+    const done = new Promise<void>((resolve) => this.load.once(Phaser.Loader.Events.COMPLETE, resolve));
+    const bad = new Promise<string>((resolve) => this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => resolve(file.key)));
+    const failed = await Promise.race([done.then(() => ""), bad]);
+    if (failed) {
+      this.loadedDecks.delete(entry.id); // the reservation releases — the fallback deck stays law
+      announce(`The ${entry.name} deck failed to load — the resident deck deals this shoe.`, { important: true });
+      return false;
+    }
+    if (deckOf(entry).pixel) {
+      for (const f of deckAssets(entry)) this.textures.get(f.key)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    return true;
   }
 
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
@@ -533,11 +587,11 @@ export class FeltScene extends Phaser.Scene {
   }
 
   /** The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat. */
-  private commitTable(): void {
+  private async commitTable(): Promise<void> {
     if (!this.pendingTable) return;
     this.table = this.pendingTable;
     this.pendingTable = undefined;
-    this.resolveShoeDeck(); // the swap resolves the deck first — the stack and the waterfall build with it (ruled 2026-11-04)
+    await this.resolveShoeDeck(); // the swap resolves the deck first — the stack and the waterfall build with it (ruled 2026-11-04)
     this.deckResolvedThisCeremony = true;
     this.render?.setDeck(this.deck as Deck);
     this.book?.setRuleset(rulesetOf(this.table));

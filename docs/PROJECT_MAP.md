@@ -270,9 +270,11 @@ everything; the driver owns the game, the scene owns the table.
 
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
   - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
-  - `loadDeckFile(f: DeckFrame)` — Load one deck art file: svgs rasterize at their page size, pngs load untouched.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
-  - `resolveShoeDeck()` — The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — then the renderer adopts it.
+  - `resolveShoeDeck()` — The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — the art is made resident, then the renderer adopts it.
+  - `ensureCandidates(cands: RosterEntry[])` — Queue every random candidate's art in one loader pass — the mode-switch path's single ceremony-hidden batch.
+  - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
+  - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
@@ -505,6 +507,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
   - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs.
+  - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls.
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
@@ -788,7 +791,6 @@ isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 - `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).
 - `chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: ()` — The chip rows in the Accessibility pane: drag input and the riffle fidget — the chip scale rides the felt's solve now (ruled 2026-11-03).
 - `buildTableSection(list: HTMLDivElement, api: TableMenuApi)` — The table pane: the switchable sandbox's controls — game, decks, rules, pen, stakes. Edits stage locally; closing the menu applies the batch at once (ruled 2026-10-30).
-- `buildDebugSection(list: HTMLDivElement, tune?: (id: string, dx: number, dy: number)` — The Debug pane: every roster deck's live stack-offset dials — tuned here, encoded as manifest law from the operator's report.
 
 ## src/ui/decks/deck.ts
 
@@ -804,13 +806,12 @@ The deck roster — every generated manifest the game can deal, plus the
 resolution law: the Easy to Read override rewrites fixed decks to the
 sublist's head and narrows the random draw, from every path that asks.
 
-- `applyStackOverride(id: string, dx: number, dy: number)` — Apply a tuned stack override for one deck (the Debug tab's live dial).
-- `stackOverride(id: string)` — The override for an id, or undefined when the deck rides its manifest law.
+- `deckAssets(entry: RosterEntry)` — Every file+key the felt must load to make this deck resident — faces, backs, and the pixel cut card.
 - `entry(dir: string, m: DeckManifest)` — Fold one manifest into a roster entry.
 - `rosterDecks()` — Every roster deck in roster order — english first, the boot identity.
 - `rosterEntry(id: string)` — The roster entry for an id, or undefined.
 - `etrEntries()` — The Easy to Read sublist in roster order — the override draws from here.
-- `deckOf(e: RosterEntry)` — Build the Deck for a roster entry — the Debug tab's live stack overrides apply over the manifest law.
+- `deckOf(e: RosterEntry)` — Build the Deck for a roster entry — the manifest is the whole law.
 - `resolveFixedDeck(deckId: string, easyToRead: boolean)` — The fixed-deck resolution (ruled 2026-11-04): Easy to Read on rewrites a non-sublist pick to the sublist's head; unknown ids fall back to english.
 - `randomCandidates(easyToRead: boolean)` — The random draw's candidates: the Easy to Read override narrows to the sublist.
 

@@ -1298,6 +1298,15 @@ levels dial up and down; the eager preloader is cut (the lazy law replaced it).
 
 - `createCasinoSoundscapeConfig()` — The neutral busy-lounge baseline config — the levels dial it up and down from here.
 
+## src/ui/soundscape/credits.ts
+
+The soundscape's creditables: every sampled song and sound the game can
+play, lifted from the payload's manifest into the credits registry. Songs
+fire on track start, sounds on first play — the director's law from here.
+
+- `referencedKeys()` — Every referenced asset key across the whole ladder — unreferenced candidates never play, so never credit.
+- `soundscapeCreditables()` — The soundscape's creditables — one per referenced manifest file, `song:` for music and `sound:` for everything else.
+
 ## src/ui/soundscape/event-spawner.ts
 
 The life of the floor: per-category random timers with uniform or

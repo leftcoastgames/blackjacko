@@ -3610,3 +3610,43 @@ port (B4-2).
 
 
 
+
+## Addendum 111 — the soundscape lives: the engine, the tab, the credits (2026-11-05)
+
+**B4 opened and landed in three moves.** (B4-2, `6839729`) The engine
+ported — manager, music channel, ambience bed, event spawner, sound
+adapter, config, util — under the house law, the payload's debug panel
+cut for the ruled Options tab. The lazy-load retrofit: `ensureAudio` and
+`keysFor` inject into the manager, a load chain serializes rapid level
+changes, the demo clamps the ladder to the Quiet Card Room via
+`isDemoBuild`'s first consumer, and the felt's runtime loader pairs
+ogg/mp3 through the one path law (27 files at boot, one format per
+key). The eager preload-everything helper died with the law it served;
+sound-adapter went duck-typed with type-only Phaser so the headless
+tests never load the engine.
+
+(B4-3, `b184442`) The Options `soundscape` tab: the room switcher across
+all four levels (hidden in the demo — no dead controls), music and
+ambience masters with skip-track, and a mute-and-play row per event
+category — the operator's trim surface. Persisted under
+`numero.soundscape`, re-applied before the unlock.
+
+(B4-4, this commit) The credits integration: 71 creditables from the
+payload's manifest (music→`song:`, rest→`sound:`; the unreferenced
+candidate excluded), songs firing on track start, sounds on first play,
+beds at room go-live, the director's collision law arbitrating the boot
+burst. The browsed-map entries went kind-aware (`Song:`/`Sound:`/`Deck:`
+per entry), and the soundscape manager rides `__numero` as the debug
+console handle.
+
+**Live findings.** Level 1 ships six event categories (card, chips,
+clink, laugh, bar, chatter) — cheer belongs to the busier rooms. The
+ruled collision law defers a song credit to the NEXT track change when
+the boot-bed burst holds the slot — by design; the operator may hear a
+song credit land minutes in on a fresh save. The probe saw the track
+live at ~10s post-gesture with one-shots firing from 5s.
+
+Gates: check green (38 files / 494 tests / a11y-lint 60 / map 88),
+keyboard e2e 8/8, the audio probe (boot fetch, format pick, zero page
+errors), the tab probe (rows, persistence), the credit probe (Sound:
+and Deck: lines live; the song credit's deferral observed and owned).

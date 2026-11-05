@@ -1,14 +1,16 @@
 /**
- * The credits director — one slot and the collision law (ruled 2026-11-04): a fire into a held
- * slot is dropped UNLOGGED and stays eligible for its next natural trigger; the winner is logged
- * at fire-time and shown. Timeline: in + hold, hide, out — the slot frees after the out-fade.
+ * The credits director — one slot and the ruled laws: kind priority (song 3 >
+ * deck 2 > sound/asset 1) with preemption, the unlogged-drop retrigger for
+ * yielders, a 12s cooldown on the low class (ruled 2026-11-05), and the
+ * per-save seen-log. Timeline: in + hold, hide, out — the slot frees after the
+ * out-fade.
  */
 
-import { LOWER_THIRD } from "../../config.ts";
+import { LOWER_THIRD, SOUND_CREDIT_COOLDOWN_MS } from "../../config.ts";
 import type { Creditable, CreditRegistry } from "./registry.ts";
 import type { CreditsStore } from "./store.ts";
 
-/** The presenter seam: the director owns the timeline, the DOM owns the pixels. */
+/** The presenter seam: the director owns the timeline, the canvas owns the pixels. */
 export interface CreditPresenter {
   /** Show one credit's four lines (fade-in over LOWER_THIRD.inMs). */
   show(c: Creditable): void;
@@ -16,9 +18,16 @@ export interface CreditPresenter {
   hide(): void;
 }
 
+/** The kind's priority class — songs outrank decks, decks outrank sounds and assets. */
+function classOf(kind: Creditable["kind"]): number {
+  return kind === "song" ? 3 : kind === "deck" ? 2 : 1;
+}
+
 /** The director: fire(id) is the whole API; everything else is the law's machinery. */
 export class CreditsDirector {
   private held = false;
+  private showingClass = 0;
+  private lastLowAt = 0;
   private hideTimer?: ReturnType<typeof setTimeout>;
   private freeTimer?: ReturnType<typeof setTimeout>;
 
@@ -34,20 +43,32 @@ export class CreditsDirector {
     return this.store.read().includes(id);
   }
 
-  /** Fire a credit: free slot + unseen → show, log, hold; a held slot drops unlogged; a seen id never re-fires. True when this fire won the slot. */
+  /** Fire a credit under the priority law: a higher class preempts a held slot, an equal-or-lower class drops unlogged (staying eligible), and the low class throttles to one credit per cooldown. True when this fire won the slot. */
   fire(id: string): boolean {
-    if (this.held) return false;
     const c = this.registry.get(id);
     if (!c) return false;
+    const cls = classOf(c.kind);
+    const now = Date.now();
+    if (cls < 3 && now - this.lastLowAt < SOUND_CREDIT_COOLDOWN_MS) return false;
     const seen = this.store.read();
     if (seen.includes(id)) return false;
+    if (this.held) {
+      if (cls <= this.showingClass) return false;
+      // preemption: the lower-priority credit's window ends now — the presenter restarts cleanly
+      this.clearTimers();
+      this.presenter.hide();
+      this.held = false;
+    }
     this.store.write([...seen, id]);
     this.held = true;
+    this.showingClass = cls;
+    if (cls < 3) this.lastLowAt = now;
     this.presenter.show(c);
     this.hideTimer = setTimeout(() => {
       this.presenter.hide();
       this.freeTimer = setTimeout(() => {
         this.held = false;
+        this.showingClass = 0;
         this.freeTimer = undefined;
       }, LOWER_THIRD.outMs);
     }, LOWER_THIRD.inMs + LOWER_THIRD.holdMs);
@@ -56,10 +77,16 @@ export class CreditsDirector {
 
   /** Tear down pending timers and release the slot (scene shutdown). */
   destroy(): void {
+    this.clearTimers();
+    this.held = false;
+    this.showingClass = 0;
+  }
+
+  /** Cancel the timeline's pending timers. */
+  private clearTimers(): void {
     if (this.hideTimer !== undefined) clearTimeout(this.hideTimer);
     if (this.freeTimer !== undefined) clearTimeout(this.freeTimer);
     this.hideTimer = undefined;
     this.freeTimer = undefined;
-    this.held = false;
   }
 }

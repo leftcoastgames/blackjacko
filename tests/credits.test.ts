@@ -6,7 +6,7 @@
  * only after the out-fade.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { LOWER_THIRD } from "../src/config.ts";
+import { LOWER_THIRD, SOUND_CREDIT_COOLDOWN_MS } from "../src/config.ts";
 import { creditableFromDeck, CreditRegistry, type Creditable } from "../src/ui/credits/registry.ts";
 import { CreditsDirector, type CreditPresenter } from "../src/ui/credits/director.ts";
 import { deckFromManifest } from "../src/ui/decks/deck.ts";
@@ -34,6 +34,7 @@ function mapStore(): CreditsStore {
       seen.clear();
       for (const id of ids) seen.add(id);
     },
+    clear: () => seen.clear(),
   };
 }
 
@@ -79,21 +80,36 @@ describe("the director's collision law", () => {
     expect(h.director.seen("deck:english")).toBe(true);
   });
 
-  it("a fire into a held slot drops unlogged and stays eligible for its next trigger", () => {
+  it("the priority law: songs preempt decks, sounds yield to decks and stay eligible", () => {
     const h = harness();
     h.registry.register(A);
     h.registry.register(B);
+    const C: Creditable = { id: "sound:one", kind: "sound", name: "C", author: "c", license: "CC0", source: "s" };
+    h.registry.register(C);
     expect(h.director.fire("deck:english")).toBe(true);
-    expect(h.director.fire("song:one")).toBe(false);
-    expect(h.director.seen("song:one")).toBe(false);
-    // the hold runs in+hold, then the fade-out — still held through it
-    vi.advanceTimersByTime(LOWER_THIRD.inMs + LOWER_THIRD.holdMs);
-    expect(h.presenter.hide).toHaveBeenCalledTimes(1);
-    expect(h.director.fire("song:one")).toBe(false);
-    vi.advanceTimersByTime(LOWER_THIRD.outMs);
-    // the slot is free; the dropped credit fires on its next natural trigger
+    // a sound into the held deck slot yields — dropped unlogged, still eligible
+    expect(h.director.fire("sound:one")).toBe(false);
+    expect(h.director.seen("sound:one")).toBe(false);
+    // a song into the held deck slot preempts — the deck's window ends, the song shows and logs
     expect(h.director.fire("song:one")).toBe(true);
     expect(h.director.seen("song:one")).toBe(true);
+    expect(h.presenter.hide).toHaveBeenCalled();
+    expect(h.shown.at(-1)).toEqual(B);
+    // the deck was logged at its own fire — preemption never un-logs a shown credit
+    expect(h.director.fire("deck:english")).toBe(false);
+  });
+
+  it("the ambience throttle: sounds show at most once per cooldown", () => {
+    const h = harness();
+    const C1: Creditable = { id: "sound:one", kind: "sound", name: "C1", author: "c", license: "CC0", source: "s" };
+    const C2: Creditable = { id: "sound:two", kind: "sound", name: "C2", author: "c", license: "CC0", source: "s" };
+    h.registry.register(C1);
+    h.registry.register(C2);
+    expect(h.director.fire("sound:one")).toBe(true);
+    expect(h.director.fire("sound:two")).toBe(false); // inside the cooldown window
+    vi.advanceTimersByTime(SOUND_CREDIT_COOLDOWN_MS);
+    expect(h.director.fire("sound:two")).toBe(true);
+    expect(h.shown.at(-1)).toEqual(C2);
   });
 
   it("a seen id never fires again", () => {

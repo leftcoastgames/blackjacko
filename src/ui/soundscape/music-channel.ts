@@ -140,10 +140,12 @@ export class MusicChannel {
 
   // ------------------------------------------------------------------ control
   /** Begin the rotation - the first track fades in. */
+  /** Begin the rotation — the first track starts now; the band takes five only between tracks. */
   start(): void {
     if (this.state === 'playing' || this.cfg.playlist.length === 0) return;
     this.state = 'playing';
-    this.beginNextTrack();
+    const key = this.nextKey();
+    if (key) this.spinUp(key);
   }
 
   /** Skip to the next track with a quick fade (immediate, no gap). */

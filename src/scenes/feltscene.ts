@@ -17,6 +17,7 @@ import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
 import { DENOMS } from "../ui/chips/defs.ts";
 import { CreditsDirector } from "../ui/credits/director.ts";
 import { CreditRegistry, creditableFromDeck } from "../ui/credits/registry.ts";
+import { soundscapeCreditables } from "../ui/soundscape/credits.ts";
 import { localStorageStore } from "../ui/credits/store.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
@@ -233,12 +234,19 @@ export class FeltScene extends Phaser.Scene {
         keysFor: (lvl) => levelAssetKeys(lvl),
         ensureAudio: (keys) => this.ensureAudio(keys),
       });
+      // the credit hooks: songs fire on track start, sounds on first play, beds when a room goes live —
+      // the director's collision law arbitrates the boot burst (first shows, the rest wait for their next trigger)
+      soundscape.onTrackChange = (key) => this.credits?.fire(`song:${key}`);
+      soundscape.onEventFired = (_cat, key) => this.credits?.fire(`sound:${key}`);
+      soundscape.onLevelChange = (info) => {
+        for (const k of levelAssetKeys(info.index)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
+      };
       // the persisted tab prefs apply before the unlock so the first beat is already the player's mix
       const savedPrefs = localStoragePrefs().read();
       if (savedPrefs.music !== undefined) soundscape.setMusicEnabled(savedPrefs.music);
       if (savedPrefs.ambience !== undefined) soundscape.setAmbienceEnabled(savedPrefs.ambience);
       for (const [name, on] of Object.entries(savedPrefs.categories ?? {})) soundscape.setCategoryEnabled(name, on);
-      soundscape.start();
+      soundscape.start(); // the debug console handle rides the __numero namespace below
       this.events.once(Phaser.Scenes.Events.DESTROY, () => soundscape.destroy());
       // the physical money layer: the board seeds the rack, answers the wager
       // door, and flies the settle moments — the chipPort taps it in-line
@@ -301,16 +309,20 @@ export class FeltScene extends Phaser.Scene {
       chips.onRackChange(() => this.human?.refreshMode());
       const creditsRegistry = new CreditRegistry();
       for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
+      for (const c of soundscapeCreditables()) creditsRegistry.register(c);
       creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0", source: "kenney.nl" });
       this.credits = new CreditsDirector(creditsRegistry, localStorageStore(), {
         show: (c) => {
           if (!this.layout) return;
           const lines = [c.name, c.author, c.license, c.source];
           showLowerThird(lines.join("\n"), this.layout);
-          registerObject("deck credit", "text", `Deck: ${lines.join(", ")}.`);
+          const kindLabel = c.kind === "deck" ? "Deck" : c.kind === "song" ? "Song" : c.kind === "sound" ? "Sound" : "Asset";
+          registerObject(`${c.kind} credit`, "text", `${kindLabel}: ${lines.join(", ")}.`);
         },
         hide: () => hideLowerThird(),
       });
+      // the boot room's beds never pass through onLevelChange — credit them once the director exists; the seen-log dedupes
+      for (const k of levelAssetKeys(0)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
       const fxPort = tapPort(
         this.render,
         (e) => {
@@ -422,6 +434,7 @@ export class FeltScene extends Phaser.Scene {
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
         debugAt: (x: number, y: number) => this.chips?.debugProbeAt(x, y) ?? null,
+        soundscape, // the soundscape manager — live state for probes and the studio era
       };
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)

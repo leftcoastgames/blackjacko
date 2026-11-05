@@ -152,3 +152,17 @@ describe("the soundscape creditables", () => {
     expect(smooth?.author).toContain("Kevin MacLeod");
   });
 });
+
+describe("the boot choreography", () => {
+  it("music-only start keeps the bed silent until the ambience wakes", async () => {
+    const loads: string[][] = [];
+    const manager = makeManager(loads);
+    manager.start({ music: true, ambience: false });
+    await settle();
+    expect(manager.bedLayerKeys).toEqual([]); // the beds wait for the ceremony
+    manager.setAmbienceEnabled(true);
+    await settle();
+    expect(manager.bedLayerKeys.length).toBeGreaterThan(0); // the room fades in
+    manager.destroy();
+  });
+});

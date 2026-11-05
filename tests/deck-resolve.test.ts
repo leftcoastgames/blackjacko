@@ -8,11 +8,11 @@ import { COREYS_DEFAULT } from "../src/ui/table/table.ts";
 import { deckOf, etrEntries, randomCandidates, resolveFixedDeck, rosterDecks } from "../src/ui/decks/roster.ts";
 
 describe("the roster", () => {
-  it("holds four unique decks, english first", () => {
+  it("holds the nine-deck roster, english first", () => {
     const decks = rosterDecks();
-    expect(decks).toHaveLength(4);
+    expect(decks).toHaveLength(9);
     expect(decks[0]!.id).toBe("english");
-    expect(new Set(decks.map((d) => d.id)).size).toBe(4);
+    expect(new Set(decks.map((d) => d.id)).size).toBe(9);
   });
 
   it("the Easy to Read sublist is the kenney-small pilot", () => {

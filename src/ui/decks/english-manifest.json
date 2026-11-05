@@ -16,6 +16,7 @@
     "dx": 0.7,
     "dy": 1.15
   },
+  "menuName": "WMC English",
   "faces": {
     "0": "as.svg",
     "1": "ah.svg",

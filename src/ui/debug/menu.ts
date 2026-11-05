@@ -6,7 +6,7 @@
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
-import { deckOf, etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
+import { etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -18,8 +18,6 @@ export interface DebugMenuDeps {
   chips?: ChipMenuApi;
   /** the switchable table sandbox, when the felt is mounted */
   table?: TableMenuApi;
-  /** the Debug tab's live stack-offset dial — the felt applies the override and re-seats the active deck */
-  stackTune?: (id: string, dx: number, dy: number) => void;
 }
 
 /** The options tab's surface over the live table: read the current config, stage a change. */
@@ -124,8 +122,15 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
   if (commitMenu) {
     const prev = setOpen;
     setOpen = (open: boolean): void => {
+      if (!open && panel.dataset.open !== "true") return; // the re-entrant onClose re-close is a no-op — one commit, one ceremony
       prev(open);
-      if (!open) commitMenu(); // closing the menu applies the staged table batch at once (ruled 2026-10-30)
+      if (!open) {
+        commitMenu(); // closing the menu applies the staged table batch at once (ruled 2026-10-30)
+        // the close returns the player to the felt: a form control holding focus (the deck select, a dial)
+        // mutes the felt's single-key shortcuts (2.1.4) — release it so Deal answers after a swap
+        const el = document.activeElement as HTMLElement | null;
+        if (el && (el.tagName === "SELECT" || el.tagName === "INPUT" || el.tagName === "TEXTAREA")) el.blur();
+      }
     };
   }
   // the explicit Close button — Escape's button path (Book, Help, and the builder all have one;
@@ -166,12 +171,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   accBtn.setAttribute("aria-label", "Accessibility — captions, speech, speed, shortcuts");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  const dbgBtn = document.createElement("button");
-  dbgBtn.type = "button";
-  dbgBtn.className = "numero-fx-tab";
-  dbgBtn.textContent = "Debug";
-  dbgBtn.setAttribute("aria-label", "Debug — per-deck stack offset tuning");
-  tabs.append(tableBtn, accBtn, dbgBtn);
+  tabs.append(tableBtn, accBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -180,25 +180,18 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   const acc = document.createElement("div");
   acc.id = "numero-fx-acc";
   acc.style.display = "none";
-  const dbg = document.createElement("div");
-  dbg.id = "numero-fx-dbg";
-  dbg.style.display = "none";
-  panel.append(tbl, acc, dbg);
-  const setTab = (tab: "table" | "acc" | "dbg"): void => {
+  panel.append(tbl, acc);
+  const setTab = (tab: "table" | "acc"): void => {
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
-    dbg.style.display = tab === "dbg" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
-    dbgBtn.dataset.active = tab === "dbg" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
-  dbgBtn.addEventListener("click", () => setTab("dbg"));
   setTab("table");
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
-  buildDebugSection(dbg, deps.stackTune);
 
   // the accessibility pane: volume, mute, captions — every row persisted
   const volumeRow = document.createElement("div");
@@ -567,7 +560,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
     for (const e of list) {
       const o = document.createElement("option");
       o.value = e.id;
-      o.textContent = e.name;
+      o.textContent = e.menuName;
       deck.appendChild(o);
     }
     // stale ids and non-sublist picks resolve through the same law the felt runs — the menu mirrors it
@@ -728,40 +721,4 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
     api.set(draft);
     summary.textContent = `Now dealing: ${describeTable(draft)}.`;
   };
-}
-
-/** The Debug pane: every roster deck's live stack-offset dials — tuned here, encoded as manifest law from the operator's report. */
-function buildDebugSection(list: HTMLDivElement, tune?: (id: string, dx: number, dy: number) => void): void {
-  const note = document.createElement("div");
-  note.id = "numero-fx-dbg-note";
-  note.textContent =
-    "Live stack-offset dials — the standing hand re-seats as you type. Report the tuned numbers; they become the deck's law.";
-  list.appendChild(note);
-  for (const entry of rosterDecks()) {
-    const deck = deckOf(entry);
-    const wrap = document.createElement("div");
-    wrap.className = "row";
-    const label = document.createElement("label");
-    label.textContent = entry.name;
-    wrap.append(label);
-    const dx = document.createElement("input");
-    dx.type = "number";
-    dx.step = "0.05";
-    dx.min = "0";
-    dx.max = "3";
-    dx.value = deck.stackDX.toFixed(2);
-    dx.setAttribute("aria-label", `${entry.name} stack dx multiplier`);
-    const dy = document.createElement("input");
-    dy.type = "number";
-    dy.step = "0.05";
-    dy.min = "-3";
-    dy.max = "3";
-    dy.value = deck.stackDY.toFixed(2);
-    dy.setAttribute("aria-label", `${entry.name} stack dy multiplier`);
-    const fire = (): void => tune?.(entry.id, Number(dx.value) || 0, Number(dy.value) || 0);
-    dx.addEventListener("input", fire);
-    dy.addEventListener("input", fire);
-    wrap.append(dx, dy);
-    list.appendChild(wrap);
-  }
 }

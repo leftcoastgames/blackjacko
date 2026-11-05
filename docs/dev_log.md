@@ -3346,6 +3346,230 @@ the deck's own fit → both stands → round over → a viewport resize
 (the same relayout law) — screenshots to the operator. No crash, no
 stretch, the fan offsets riding the encoded law throughout.
 
+## Addendum 105 — the sheet decks, and lazy deck residency (2026-11-04)
+
+**Landing 3d, phase one: the vector-sheet pipeline.** `build-deck.ts`
+grew the `sheet` mode for full-sheet vector decks: `--query-all`
+inventories the sheet's objects, the pack's grid law clusters card
+slots (rows by y, slots by x, nested groups resolved to the outermost),
+and each card exports as its own SVG. Two export approaches failed
+before the law settled: region cropping (`--export-area`) is ignored by
+this Inkscape's SVG output (every "card" came out the entire sheet —
+2.8 MB × 156, purged); per-object export (`--export-id-only`) cannot
+compose — `<use>`-structured cards export without their referenced
+defs (white squares: OCA English/Swiss), and ace cards turned out to be
+sibling layer-groups sharing a slot, so the largest group exported only
+half a card — per-object export composes neither `<use>` cards nor
+sibling-layer cards. Three decks were sliced along the way (OCA Ace,
+rows h/s/d/c, back at (4,0); OCA English, rows c/d/h/s, back at (4,2),
+blanks cut; OCA Swiss, rows acorns/bells/flowers/shields →
+clubs/diamonds/hearts/spades per the proposed translation, back at
+(4,2)), with the operator's short menu names (OCA Ace / OCA English /
+OCA Swiss) — all three failed the operator's calibration and are
+retired with the pipeline in Addendum 106.
+
+**The swiss byte-law fix.** The first swiss slice derived its game
+suit from `SUITS.indexOf(rowOrder[row])` — swiss rows are suit *names*
+(acorns…), so `si` came back −1 and every byte landed ≡ 3 mod 4 (13
+distinct keys, all spades-flavored). The law now runs through the pack's
+`suitRow` (game suit → grid row), which encodes the operator's
+translation exactly, with a loud fail when a row maps to no suit. All
+three decks re-sliced: 52 faces each, all four suit mods present.
+
+**Lazy deck residency (the two-deck window).** The felt no longer
+preloads the whole roster: boot loads only the resolved boot deck plus
+the always-resident pixel chips. `deckAssets(entry)` computes a deck's
+full file list; `ensureDeck(entry)` queues a runtime load mid-ceremony
+(`load.once(COMPLETE)` raced against `FILE_LOAD_ERROR`, reservation
+before queue so concurrent calls never double-queue), applies the
+NEAREST filter to pixel textures at arrival, and falls back loudly to
+the resident deck on failure. After each swap, textures outside the
+window (active + previous) free via `textures.remove` — memory stays
+bounded at two decks no matter how large the roster grows.
+
+**Probe discipline, again.** The live proof initially showed zero
+swap fetches — the probe had skipped the boot cut, so the driver sat
+mid-ceremony and `requestTableChange` correctly staged instead of
+committing (`refreshShoe` fires only from idle). Same lesson as
+Addendum 104's pre-prompt keypress, one layer deeper: the probe now
+cuts before touching the menu. The green run: boot = english only
+(56 files); the kenney-small swap fetched its 57 files inside the
+ceremony commit ("The table is now…" heard); the swap back fetched
+**zero** — the window held both decks. No page errors.
+
+Gates: `npm run check` green (37 files / 483 tests / a11y-lint 53 /
+map 79), `build:demo` clean. Held uncommitted with the round for the
+operator's calibration on the three OCA sheets.
+
+## Addendum 106 — the sheet pipeline retired; deck imports are manual (2026-11-04)
+
+**The ruling.** After the sheet-frame runtime landed, the operator
+concluded: **automated deck slicing is not feasible** — the roster
+strips back to the four proven decks (english pattern, K Pixel Small /
+Medium / Large), and every future deck import is prepared **manually**,
+english-style: separated per-card SVGs plus a hand-written manifest,
+calibrated by the operator's eyes. The OCA packs (ace, card-deck,
+card-game) park in `card images/` staging, sources untouched; the
+kenney-vector, atlasnye, and tjfree-back plans park with them, and the
+large-text variants will ride the manual path when they land.
+
+**What was stripped.** `build-deck.ts` sheds the `sheet` mode (the
+`SHEETS` config, `sheetMain`, `queryObjects`, the dispatch arm — back
+to `english|kenney-*`, 555 → 350 lines); the runtime sheet-frame
+plumbing strips too (the manifest `sheet` spec, `DeckFrame.frame`,
+`registerSheetFrames`, kit's frame option, the loader width param) —
+dead code with no user invites bitrot. The roster drops to four
+entries; the OCA manifests and art dirs are deleted; the deck-resolve
+test pins the four-deck roster.
+
+**What stays.** The **lazy deck residency** is deck-agnostic and
+proven — boot loads only the boot deck's art, swaps fetch inside the
+ceremony, the two-deck window holds, eviction frees — re-proven on the
+stripped tree after the removal (boot = english 56 files; kenney-small
+swap → 113; swap back → 0 new; no page errors). The credits system,
+ETR override, per-shoe deck rotation, and the Debug tuning rig all
+roster-driven and unchanged at four decks.
+
+**Why it failed, for the record.** Three automated laws, three
+calibration rejections: Inkscape's SVG export ignores `--export-area`
+(full-sheet exports); `--export-id-only` cannot compose — `<use>`
+cards lose their defs (white squares) and the ace's cards are sibling
+layer-groups (half-cards); the sheet-frame runtime rendered but never
+reached visual proof at the deal before the ruling. The tiling
+pipeline (kenney pixel decks) remains proven and stays — the verdict
+is scoped to ambiguous full-sheet vector decks.
+
+Gates after the strip: `npm run check` green (37 files / 483 tests /
+a11y-lint 53 / map 79), `build:demo` carries exactly the four decks.
+Everything since `79d8123` stays uncommitted for the operator's go.
+
+## Addendum 107 — the manual imports land (2026-11-04)
+
+**The operator split the packs by hand** — 345 self-describing SVGs in
+`~/Downloads/split_playing_cards` (eight folders: english pattern, OCA
+ace/card-deck/card-game, kenney playingCards + its 15-back set, tjfree,
+atlasnye), every file named `rank_of_suit.svg` with its own page dims.
+With the name as the law, the import is pure filing.
+
+**`build-deck.ts` grows the `manual` mode**: copies each named face to
+`<byte>.svg` (rank × 4 + suit; swiss shields→spades, roses→hearts,
+bells→diamonds, acorns→clubs per the ruled translation), copies the
+natural backs, synthesizes the missing quartet colors **in vector
+form** (hue rewrite of the saturated fills; grays and shading stay;
+the natural skips its closest slot — white/green/blue/purple),
+bumps every page ×4 (viewBox untouched) so the vectors stay crisp at
+any felt size, and emits manifest + calibration sheet. Sources copied,
+never consumed; a missing face fails loudly. The tiling pipeline and
+the english ritual stand unchanged.
+
+**Five decks join the roster (nine total)**: OCA Ace (1.414), OCA
+English (1.568), OCA Swiss (1.568), K Vector (1.347, 15 backs as-is),
+WMI Atlasnye (1.501, the tjfree red rosette as its natural back).
+All vector-class: canvas cut card, LINEAR filtering, stack offsets 1/1
+pending the Debug dials, ETR flags off pending the calibration pass.
+Credits ride the roster — the atlasnye block is a flagged placeholder
+(Wikimedia author/license awaiting the operator's word, and whether
+the tjfree back's author joins the line).
+
+**Verified**: check green (37 files / 483 tests / a11y-lint 53 /
+map 79); build:demo carries all nine decks; the live probe shows boot
+= english only, an oca-ace swap fetching its 56 files inside the
+ceremony, and an atlasnye swap from idle committing and fetching the
+same way — one probe leg initially misread as a failure was the probe
+hearing a stale announcement after swapping mid-ceremony, which the
+staging law correctly defers (re-proven from idle: clean).
+
+**Pending the operator's calibration**: the five sheets
+(`public/assets/decks/<id>/calibration.html` — identities, the swiss
+translation, the recolored-back slots, ETR flags, and the flagged
+atlasnye credit). **Pending that confirmation: the `card images/`
+cleanup** — ruled redundant once the SVGs are imported and the credits
+are confirmed, but not executed until the operator says so.
+
+## Addendum 108 — the transposed offsets, and the rig closes (2026-11-05)
+
+**The law.** The five manually-imported vector decks transpose the
+WMC English stack pair — **dx 0.7, dy 1.15** — as their manifest law
+(`ENGLISH_STACK` in the manual emitter, one home). The three K Pixel
+decks keep their hand-tuned values (small 1.0/−2.5, medium 2/1.25,
+large 1.35/1.6). New tests pin all of it: the five vector decks ride
+0.7/1.15 flagged off; the pixel pins stand.
+
+**The Debug offsets tab closes, for now.** The menu returns to two
+tabs (Table, Accessibility); `buildDebugSection`, the `stackTune` dep,
+and the felt's hook are gone; the roster's session-override map
+(`applyStackOverride`/`stackOverride`) strips with them — `deckOf` is
+the manifest, whole law. The rig lives in git history when a future
+import needs tuning; the offset laws themselves moved into the
+manifests, where they were always headed.
+
+Gates: check green (37 files / 486 tests — the three new pins —
+a11y-lint 53 / map 79); build:demo clean; live probe: the menu opens
+two-tab, the rig's pane is gone, and a kenney-vector swap commits and
+fetches its 67 files (52 + 15 backs) exactly as the residency law
+demands.
+
+## Addendum 109 — random residency holds; the chip switch; oca-ace reverses (2026-11-05)
+
+**Random mode holds everything.** The operator felt a slowdown when a
+random shoe drew a new deck, and the probe proved why: the boot
+preloaded every candidate, but the two-deck eviction window then freed
+seven of them, so each draw re-fetched mid-ceremony. The residency law
+goes mode-aware: **random never evicts** — the whole candidate list
+stays resident (the fixed-mode player keeps the proven two-deck
+window), a mid-session fixed→random switch batch-loads the rest inside
+the swap ceremony once, and `ensureDeck` decomposes into
+`queueDeck`/await so the loader batches. **Texture honesty**: the flat
+4× page bump was bloating decks (atlasnye's cards rasterized at
+1436×2156 ≈ 12 MB each); the bump now caps toward a 360px target width
+(atlasnye and english stay native), and the five manual decks
+re-emitted. Probe-verified: the random batch lands all nine decks
+(518 files) once, and rounds after it fetch **zero**.
+
+**The universal chip switch.** The operator caught chips keeping their
+old art across a pixel/vector deck swap — the pixel routing read the
+deck flag only at chip creation. `board.refreshChipArt()` is the one
+switch: every chip in every stack re-skins to the active mode
+(texture swap preserving size/origin, then each stack re-seats), and
+the felt calls it at every deck adoption. The factory and half-flip
+keep the same dep unchanged.
+
+**OCA Ace reverses.** Ruled 0.7/−1.15 — the transposed pair with the
+dy flipped, the fan descending like K Pixel Small's; the hand-lift law
+covers it with no runtime change. Manifest law + test pin.
+
+**Two real bugs found by the probes, fixed.** (1) Closing the options
+menu re-entrantly fired `setOpen(false)` twice — two swap ceremonies
+racing each other, doubled announcements; the close wrapper now
+no-ops when already closed. (2) After a settings change, focus rested
+on the deck `<select>` — a form control — so the felt's single-key
+shortcuts stood down (2.1.4) and Deal felt dead until a click; the
+close now releases a form-control focus. Both are exactly the
+"slowdown around a new deck" the operator reported feeling, above and
+beyond the loads.
+
+**Oracle**: the keyboard e2e suite passes 8/8 on the final tree.
+Gates: check green (37 files / 487 tests / a11y-lint 53 / map 79),
+build:demo clean. The remaining operator eyeballs: the chip re-skin
+across a pixel↔vector swap, the OCA Ace descending fan, and the
+flagged atlasnye credit.
+
+**The `card images/` cleanup executed** (the operator's "everything's
+good" confirming credits in-game): the redundant vector sources
+(openclipart ×3, atlasnye, tjfree, the english full sheet), the kenney
+vector svgs/swfs, and the stale extraction staging removed; **kept**
+as live build inputs: the three kenney tilemap pairs (the pixel
+slicers' sources — copied, never consumed), the vendored Kenney Pixel
+fonts (the chip baker's), and the license reference. The vector
+decks' rebuild source lives outside the repo in the operator's split
+folder, by design.
+
+
+
+
+
+
+
 
 
 

@@ -3650,3 +3650,10 @@ Gates: check green (38 files / 494 tests / a11y-lint 60 / map 88),
 keyboard e2e 8/8, the audio probe (boot fetch, format pick, zero page
 errors), the tab probe (rows, persistence), the credit probe (Sound:
 and Deck: lines live; the song credit's deferral observed and owned).
+
+**Follow-up (same day):** the soundscape pane rendered horizontally —
+`#numero-fx-sc` had missed the vertical pane law its siblings carry;
+the pane now stacks its rows like the Table and Accessibility panes and
+shares their row styling. Proven by geometry: nine rows, y ascending,
+each full-width.
+

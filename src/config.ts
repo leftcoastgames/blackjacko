@@ -184,9 +184,6 @@ export const CHIPS = {
   scale: 1,
 } as const;
 
-/** True when this bundle is the web demo build (`vite build --mode demo`): the soundscape ships level 1 only. */
-export function isDemoBuild(): boolean {
-  return import.meta.env.MODE === "demo";
-}
+/** The build discrimination lives in src/features.ts — build profiles bake the exclude list, the runtime asks featureEnabled(). */
 
 

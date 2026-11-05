@@ -3657,3 +3657,15 @@ the pane now stacks its rows like the Table and Accessibility panes and
 shares their row styling. Proven by geometry: nine rows, y ascending,
 each full-width.
 
+
+**Follow-up (same day): the boot choreography.** The operator ruled the
+session's opening beat: music starts alone at boot so its credit always
+shows; the ambience fades in while the player does the cut ceremony; the
+deck credit lands on the first deal. The felt boots the manager
+music-only (`start({ ambience: false })`), and a two-gate wake — the
+ceremony begun AND the song credit landed — brings the beds in with a
+deferring bed-credit pass (the same-beat burst would have dropped the
+bed credits permanently; beds have no natural retrigger). Saved mixes
+stand (a muted ambience never wakes). One headless test pins the
+music-only start; the live probe shows the ruled order landing: Song
+alone pre-cut, Sound and Deck after.

@@ -236,7 +236,11 @@ export class FeltScene extends Phaser.Scene {
       });
       // the credit hooks: songs fire on track start, sounds on first play, beds when a room goes live —
       // the director's collision law arbitrates the boot burst (first shows, the rest wait for their next trigger)
-      soundscape.onTrackChange = (key) => this.credits?.fire(`song:${key}`);
+      soundscape.onTrackChange = (key) => {
+        this.credits?.fire(`song:${key}`);
+        songLive = true;
+        wakeAmbience();
+      };
       soundscape.onEventFired = (_cat, key) => this.credits?.fire(`sound:${key}`);
       soundscape.onLevelChange = (info) => {
         for (const k of levelAssetKeys(info.index)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
@@ -246,7 +250,25 @@ export class FeltScene extends Phaser.Scene {
       if (savedPrefs.music !== undefined) soundscape.setMusicEnabled(savedPrefs.music);
       if (savedPrefs.ambience !== undefined) soundscape.setAmbienceEnabled(savedPrefs.ambience);
       for (const [name, on] of Object.entries(savedPrefs.categories ?? {})) soundscape.setCategoryEnabled(name, on);
-      soundscape.start(); // the debug console handle rides the __numero namespace below
+      // the boot choreography (ruled 2026-11-05): music leads so its credit always
+      // shows; the ambience fades in while the player does the cut ceremony — waking
+      // only once the ceremony is underway AND the song credit has landed, so the bed
+      // credits can never steal the song's slot at boot
+      soundscape.start({ music: true, ambience: false });
+      let ceremonyBegun = false;
+      let songLive = false;
+      let ambienceWoken = false;
+      const wakeAmbience = (): void => {
+        if (ambienceWoken || savedPrefs.ambience === false) return;
+        if (!ceremonyBegun || !songLive) return;
+        ambienceWoken = true;
+        soundscape.setAmbienceEnabled(true, 4);
+        // the bed credits defer past the song credit's showing window — the same-beat
+        // burst would drop them permanently (beds have no natural retrigger)
+        window.setTimeout(() => {
+          for (const k of levelAssetKeys(soundscape.levelIndex)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
+        }, 8000);
+      };
       this.events.once(Phaser.Scenes.Events.DESTROY, () => soundscape.destroy());
       // the physical money layer: the board seeds the rack, answers the wager
       // door, and flies the settle moments — the chipPort taps it in-line
@@ -321,8 +343,7 @@ export class FeltScene extends Phaser.Scene {
         },
         hide: () => hideLowerThird(),
       });
-      // the boot room's beds never pass through onLevelChange — credit them once the director exists; the seen-log dedupes
-      for (const k of levelAssetKeys(0)) if (k.startsWith("bed_")) this.credits?.fire(`sound:${k}`);
+
       const fxPort = tapPort(
         this.render,
         (e) => {
@@ -340,6 +361,8 @@ export class FeltScene extends Phaser.Scene {
       const bookPort: RenderPort = {
         ...moneyPort,
         cutFlow: async (cards: number) => {
+          ceremonyBegun = true; // the player is doing the cut — the ambience may now wake (once the song is live)
+          wakeAmbience();
           accuracy.endShoe();
           this.creditsArm = true; // the fresh ceremony arms the deck credit — the shoe's first exposed card fires it
           // the fresh shoe resolves its deck — a table swap already resolved at the commit; random draws fresh each shoe

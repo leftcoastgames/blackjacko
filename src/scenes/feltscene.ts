@@ -252,7 +252,7 @@ export class FeltScene extends Phaser.Scene {
       if (savedPrefs.music !== undefined) soundscape.setMusicEnabled(savedPrefs.music);
       if (savedPrefs.ambience !== undefined) soundscape.setAmbienceEnabled(savedPrefs.ambience);
       soundscape.setMusicVolume(savedPrefs.musicVol ?? 0.5);
-      soundscape.setAmbienceVolume(savedPrefs.ambVol ?? 1);
+      soundscape.setAmbienceVolume(savedPrefs.ambVol ?? 0.5);
       for (const [name, on] of Object.entries(savedPrefs.categories ?? {})) soundscape.setCategoryEnabled(name, on);
       // the boot choreography (ruled 2026-11-05): music leads so its credit always
       // shows; the ambience fades in while the player does the cut ceremony — waking
@@ -334,11 +334,12 @@ export class FeltScene extends Phaser.Scene {
       });
       chips.onRackChange(() => this.human?.refreshMode());
       const creditsRegistry = new CreditRegistry();
+      const creditsStore = localStorageStore();
       for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
       for (const c of soundscapeCreditables()) creditsRegistry.register(c);
       creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0", source: "kenney.nl" });
       const lowerThird = new CreditLowerThird(this); // the credit as felt-native text — one line-slot above Last Mistake
-      this.credits = new CreditsDirector(creditsRegistry, localStorageStore(), {
+      this.credits = new CreditsDirector(creditsRegistry, creditsStore, {
         show: (c) => {
           if (!this.layout) return;
           const lines = [c.name, c.author, c.license, c.source];
@@ -393,6 +394,12 @@ export class FeltScene extends Phaser.Scene {
       const menu = mountDebugMenu({
         sfx,
         soundscape,
+        credits: {
+          reset: () => {
+            creditsStore.clear();
+            announce("Credits reset — every credit will show again.");
+          },
+        },
         chips,
         table: {
           get: () => this.table,

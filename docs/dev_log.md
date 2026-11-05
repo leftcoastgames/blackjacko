@@ -3686,3 +3686,30 @@ music, ambience — persisted in the tab's prefs and applied before the
 unlock. Live-proven: the dial at 50 at boot, a turn to 30 landing live
 and persisting; the credit screenshot at /tmp/credit-canvas.png. Gates:
 495 tests, keyboard e2e 8/8, a11y-lint 63 files, map 89 modules.
+
+## Addendum 112 — the bug round: priority credits, the wake order, the reset door (2026-11-05)
+
+**The operator's six items, landed as one round.** (1) The staged-chip
+texture glitch: `refreshChipArt` now REBUILDS each re-skinned chip (a
+fresh GameObject carrying the live state) instead of `setTexture` — the
+glitch class dies regardless of its exact trigger; the repro probe drove
+a $25 into bay 6 and swapped decks clean. (2) The music's slow start:
+the channel took the 3–9s band's gap before the FIRST track — `start()`
+now spins up immediately; the gap stays between tracks. The missing
+first-song credit had three stacked causes: the gap, the old collision
+drop, and the seen-log persisting across reloads (`numero.credits` —
+yes, it persists; the operator's instinct was right).
+(3) Ambience dials at 50 by default. (4) The Soundscape tab retired —
+the operator's ears passed judgment; the Audio tab keeps its dials and
+the manager keeps its API. (5) The priority law: songs (3) preempt
+decks (2) preempt sounds/assets (1) — a higher class ends the held
+window and shows; an equal-or-lower class drops unlogged and stays
+eligible; sounds throttle to one credit per 12s
+(`SOUND_CREDIT_COOLDOWN_MS`). (6) The **Reset credits** button under the
+table menu — the seen-log forgets (`CreditsStore.clear()`), every
+credit shows again, and a spoken line says so.
+
+Gates: 496 tests (the director's priority and throttle laws pinned;
+the first-track-now law pinned in the soundscape suite), keyboard e2e
+8/8, the repro probe clean on the rebuild, the order probe showing
+Song alone pre-cut and Sound + Deck after.

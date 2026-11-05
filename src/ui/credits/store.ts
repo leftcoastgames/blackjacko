@@ -4,15 +4,17 @@
  * into the save when the 0.4.0 save ruling lands.
  */
 
-/** The storage seam: read the seen ids, write them back. Injected so tests run headless. */
+/** The storage seam: read the seen ids, write them back, clear them on demand. Injected so tests run headless. */
 export interface CreditsStore {
   /** The seen ids (order is best-effort, not law). */
   read(): readonly string[];
   /** Replace the seen set. */
   write(ids: readonly string[]): void;
+  /** Forget every seen id — the reset-credits door. */
+  clear(): void;
 }
 
-/** The felt's store: localStorage under `blackjacko.credits`, failure-tolerant (private mode keeps the log in memory only). */
+/** The felt's store: localStorage under `numero.credits`, failure-tolerant (private mode keeps the log in memory only). */
 export function localStorageStore(key = "numero.credits"): CreditsStore {
   return {
     read: () => {
@@ -28,6 +30,13 @@ export function localStorageStore(key = "numero.credits"): CreditsStore {
         localStorage.setItem(key, JSON.stringify([...ids]));
       } catch {
         // storage unavailable — the seen-log just won't survive the session
+      }
+    },
+    clear: () => {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // storage unavailable — nothing to clear
       }
     },
   };

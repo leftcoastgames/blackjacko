@@ -206,7 +206,7 @@ function kenneyMain(packId: string): void {
   const manifest = {
     id: packId,
     name: pack.name,
-    credit: { name: `${pack.name} playing cards`, author: "Kenney", license: "CC0", source: "kenney.nl" },
+    credit: { name: `${pack.name} playing cards`, author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" },
     page: { width: cw, height: ch },
     aspect: ch / cw,
     pixel: true,
@@ -290,7 +290,7 @@ const MANUAL: Record<string, ManualPack> = {
     name: "OpenClipart Vectors — Ace",
     menuName: "OCA Ace",
     stack: { dx: 0.7, dy: -1.15 }, // the ruled reversal (2026-11-05): the fan descends, the hand-lift law covers it
-    credit: { name: "Ace of playing cards deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    credit: { name: "Ace of playing cards deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "https://pixabay.com" },
     suitMap: STANDARD_SUITS,
   },
   "oca-english": {
@@ -302,7 +302,7 @@ const MANUAL: Record<string, ManualPack> = {
     name: "OpenClipart Vectors — Card Deck",
     menuName: "OCA English",
     stack: ENGLISH_STACK,
-    credit: { name: "Card deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    credit: { name: "Card deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "https://pixabay.com" },
     suitMap: STANDARD_SUITS,
   },
   "oca-swiss": {
@@ -314,7 +314,7 @@ const MANUAL: Record<string, ManualPack> = {
     name: "OpenClipart Vectors — Card Game (Swiss)",
     menuName: "OCA Swiss",
     stack: ENGLISH_STACK,
-    credit: { name: "Card game deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "Pixabay" },
+    credit: { name: "Card game deck", author: "OpenClipart-Vectors", license: "Pixabay Content License", source: "https://pixabay.com" },
     suitMap: SWISS_SUITS,
   },
   "kenney-vector": {
@@ -326,7 +326,7 @@ const MANUAL: Record<string, ManualPack> = {
     name: "Kenney Playing Cards",
     menuName: "K Vector",
     stack: ENGLISH_STACK,
-    credit: { name: "Playing cards and card backs", author: "Kenney", license: "CC0", source: "kenney.nl" },
+    credit: { name: "Playing cards and card backs", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" },
     suitMap: STANDARD_SUITS,
   },
   atlasnye: {
@@ -338,9 +338,9 @@ const MANUAL: Record<string, ManualPack> = {
     name: "Atlasnye Playing Cards",
     menuName: "WMI Atlasnye",
     stack: ENGLISH_STACK,
-    credit: { name: "Atlasnye playing cards", author: "Wikimedia Commons contributor", license: "CC BY-SA (confirm)", source: "Wikimedia Commons" },
+    credit: { name: "Atlasnye playing cards deck", author: "Дмитрий Фомин (Dmitry Fomin)", license: "CC0 1.0", source: "https://commons.wikimedia.org/wiki/File:Atlasnye_playing_cards_deck.svg" },
     suitMap: STANDARD_SUITS,
-    confirm: "the atlasnye credit block (author, license, source) is a placeholder — the operator's word rules it, and the tjfree back's author may deserve a line",
+    confirm: "the atlasnye credit block is Commons-API-verified (2026-11-05); the tjfree back's author may still deserve a line — mixed-source deck",
   },
 };
 
@@ -431,10 +431,10 @@ const manifest = {
   id: "english",
   name: "English Pattern (PLUS)",
   credit: {
-    name: "English Pattern playing Cards",
-    author: "Loren Osborn",
-    license: "CC0",
-    source: "via Wikimedia Commons",
+    name: "English pattern playing cards deck PLUS CC0",
+    author: "Linux_dr",
+    license: "CC0 1.0",
+    source: "https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck_PLUS_CC0.svg",
   },
   page: { width: pw, height: ph },
   aspect: ph / pw,

@@ -1,11 +1,11 @@
 {
   "id": "kenney-large",
-  "name": "Kenney Pixel — Large",
+  "name": "Kenney Pixel — Large playing cards",
   "credit": {
-    "name": "Kenney Pixel — Large playing cards",
+    "name": "Kenney Pixel — Large playing cards playing cards",
     "author": "Kenney",
-    "license": "CC0",
-    "source": "kenney.nl"
+    "license": "CC0 1.0",
+    "source": "https://kenney.nl"
   },
   "page": {
     "width": 42,

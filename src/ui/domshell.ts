@@ -4,7 +4,7 @@
  * and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
  */
 import type { Rect, TableLayout } from "../layout/table.ts";
-import { CAPTIONS, LOWER_THIRD } from "../config.ts";
+import { CAPTIONS } from "../config.ts";
 
 interface Entry {
   role: string;
@@ -18,7 +18,7 @@ const state = {
   statePanel: null as HTMLElement | null,
   captions: null as HTMLElement | null,
   probes: null as HTMLElement | null,
-  lowerThird: null as HTMLElement | null,
+
   objects: new Map<string, Entry>(),
   captionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** whether the caption sink prints — the SR announcer always speaks */
@@ -30,8 +30,7 @@ const state = {
   pacerTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the SR verbosity: full narrates everything, concise keeps decision-relevant lines */
   verbose: true,
-  /** the lower-third's pending hide timeout — a new show cancels it (the director owns the timeline) */
-  creditHideTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+
   /** the state panel's rebuild coalescing — the pending macrotask's timer id, undefined when idle */
   stateTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   /** the dual-region flip: alternating children defeat reader diffing (S6) */
@@ -712,69 +711,6 @@ export function showProbes(l: TableLayout): void {
 export function clearProbes(): void {
   state.probes?.remove();
   state.probes = null;
-}
-
-/** Show one lower-third credit: content, position, fade-in — repeatable per call; the credits director owns the timeline. */
-export function showLowerThird(text: string, l: TableLayout): void {
-  if (!state.lowerThird) {
-    state.lowerThird = document.createElement("div");
-    state.lowerThird.id = "numero-lower-third";
-    state.lowerThird.setAttribute("aria-hidden", "true"); // the SR state panel carries the credit — the div is sighted flavor
-    Object.assign(state.lowerThird.style, {
-      position: "fixed",
-      display: "flex",
-      alignItems: "flex-start",
-      justifyContent: "flex-start",
-      color: "#f5f0e1",
-      font: "italic 600 20px/1.4 Georgia, serif",
-      textAlign: "left",
-      whiteSpace: "pre-line",
-      WebkitTextStroke: "max(1.5px, 0.16em) #000",
-      paintOrder: "stroke fill",
-      textShadow:
-        "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000",
-      zIndex: "45",
-      opacity: "0",
-      transition: `opacity ${LOWER_THIRD.inMs}ms ease`,
-      pointerEvents: "none",
-    });
-    appRoot().appendChild(state.lowerThird);
-  }
-  // the credit sprouts up from the player zone's bottom-outer corner (spec E14)
-  const p = l.player;
-  const anchorX = l.axisFlip ? p.x + p.w : p.x;
-  Object.assign(state.lowerThird.style, {
-    left: l.axisFlip ? "auto" : `${anchorX}px`,
-    right: l.axisFlip ? `${window.innerWidth - anchorX}px` : "auto",
-    bottom: `${window.innerHeight - (p.y + p.h)}px`,
-    maxWidth: `${l.axisFlip ? anchorX - l.safe.x : l.safe.x + l.safe.w - anchorX}px`,
-    // the block stands about one deck-of-cards tall (ruled 2026-11-04): four lines of the pre-dial card height
-    fontSize: `${Math.max(12, Math.min(40, Math.round(l.metrics.baseCardH * 0.18)))}px`,
-  });
-  if (state.creditHideTimer !== undefined) {
-    clearTimeout(state.creditHideTimer);
-    state.creditHideTimer = undefined;
-  }
-  state.lowerThird.style.transition = `opacity ${LOWER_THIRD.inMs}ms ease`;
-  state.lowerThird.style.display = "flex";
-  state.lowerThird.textContent = text;
-  requestAnimationFrame(reveal);
-}
-
-/** The fade-in half of the television credit. */
-function reveal(): void {
-  if (state.lowerThird) state.lowerThird.style.opacity = "1";
-}
-
-/** The fade-out half: after the hold, the credit leaves the screen. */
-/** The fade-out half: the director calls it at in+hold; the element leaves after the out fade. */
-export function hideLowerThird(): void {
-  if (!state.lowerThird) return;
-  state.lowerThird.style.transition = `opacity ${LOWER_THIRD.outMs}ms ease`;
-  state.lowerThird.style.opacity = "0";
-  state.creditHideTimer = setTimeout(() => {
-    if (state.lowerThird) state.lowerThird.style.display = "none";
-  }, LOWER_THIRD.outMs);
 }
 
 /** One registry entry's section — heading navigation for the state panel (S8). */

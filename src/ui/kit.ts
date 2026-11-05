@@ -20,8 +20,10 @@ export interface KitRectOptions {
 
 /** Options for a kit-created text object. */
 export interface KitTextOptions {
-  id: string;
-  sr: string;
+  /** The browsed-map id — omit for felt text that is pure sighted flavor (the credit lower-third). */
+  id?: string;
+  /** The browsed-map description — omit together with id when the SR layer owns the information elsewhere. */
+  sr?: string;
   color?: string;
   size?: number;
   /** multi-line alignment (Phaser defaults to left) */
@@ -69,7 +71,7 @@ export function text(
     stroke: opts.stroke,
     strokeThickness: opts.strokeWidth ?? 0,
   });
-  registerObject(opts.id, opts.debug ? "debug" : "text", opts.sr);
+  if (opts.id && opts.sr) registerObject(opts.id, opts.debug ? "debug" : "text", opts.sr);
   return t;
 }
 

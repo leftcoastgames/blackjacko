@@ -269,6 +269,7 @@ readouts) plus the live round driver and its renderer. One solve drives
 everything; the driver owns the game, the scene owns the table.
 
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
+  - `ensureAudio(keys: string[])` — Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion.
   - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
   - `resolveShoeDeck()` — The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — the art is made resident, then the renderer adopts it.
@@ -1252,6 +1253,31 @@ engine's eight primitives. One shared pentatonic ladder keeps escalation
 cohesive; each side bet speaks a motif pun only synthesis can pull off.
 
 
+## src/ui/soundscape/ambience-bed.ts
+
+The crowd under everything: activeLayers murmur loops play at once, each
+breathing with its own slow sine drift, rotating to fresh keys with long
+crossfades so the room never sounds quite the same twice.
+
+- **class AmbienceBed** — The layered, drifting, rotating crowd bed under the music.
+  - `reconfigure(cfg: AmbienceBedConfig, fadeSec = 5)` — Live retarget to a new bed config (level change) — survivors keep playing, vanishers crossfade out.
+  - `isRunning()` — True while the bed is live.
+  - `activeKeys()` — The live layers' keys, for HUDs and the tuning tab.
+  - `layerLevels()` — Current audibility 0..1 per active layer (for debug HUDs).
+  - `start()` — Spawn the active layers and schedule the rotations.
+  - `stop(fadeSec = 2)` — Fade everything out and stop the rotations.
+  - `destroy()` — Kill every timer and release every layer.
+  - `suspend()` — Tab hidden: freeze drift and rotation timers.
+  - `resume()` — Tab visible again: unfreeze.
+  - `spawnLayer(cfg: ResolvedBedLayerConfig, fadeInDelaySec = 0)` — Create one layer's sound at a random offset and fade it in.
+  - `releaseLayer(layer: LiveLayer)` — Stop, destroy, and forget one layer.
+  - `fadeLayer(…)` — Ease one layer envelope toward a target, calling done at arrival.
+  - `rotate()` — Swap one random live layer to a bed key that isn't currently playing.
+  - `scheduleRotation()` — Queue the next rotation at a random point in the window.
+  - `tick()` — Called by the manager's central tick (fast ducking response).
+  - `driftTick()` — Advance every layer sine drift and re-apply volumes.
+  - `applyVolumes()` — Write each layer effective volume through the adapter.
+
 ## src/ui/soundscape/assets.ts
 
 The soundscape's asset layout: asset keys to served file paths, per level.
@@ -1261,6 +1287,42 @@ tests pin them — one home for the music/ambience directory law.
 - `levelAudioFiles(level: number)` — One level's audio files as served paths — music under audio/music/, everything else under audio/ambience/, ogg and mp3 both; throws on a bad index.
 - `allAudioFiles()` — Every audio file the full game ships — all levels' files, deduplicated.
 - `demoAudioFiles()` — The demo build's audio files: the demo level's set only.
+- `audioPathFor(key: string, ext: "ogg" | "mp3")` — One key's served path per extension — music_ keys live under audio/music/, everything else under audio/ambience/; the runtime loader pairs ogg and mp3 through this.
+
+## src/ui/soundscape/config.ts
+
+Ready-made configuration wired to the shipped audio: the 18 music
+candidates, the bed keys, and the neutral baseline config the escalation
+levels dial up and down; the eager preloader is cut (the lazy law replaced it).
+
+- `createCasinoSoundscapeConfig()` — The neutral busy-lounge baseline config — the levels dial it up and down from here.
+
+## src/ui/soundscape/event-spawner.ts
+
+The life of the floor: per-category random timers with uniform or
+exponential gaps, every fire applying weighted key picks and
+volume/rate/detune/pan variance, category overlap caps, and music ducking.
+
+- **class AmbientEventSpawner** — The peppered one-shots: per-category timers, variance on every fire, optional ducking.
+  - `categoryNames()` — Every category name, for HUDs and per-sound toggles.
+  - `nextIn(name: string)` — Seconds until the next scheduled fire per category (for HUDs).
+  - `fireCount(name: string)` — Lifetime fires for one category (HUDs and the tuning tab).
+  - `activeCount(name: string)` — In-flight shots for one category.
+  - `start()` — Schedule every enabled category.
+  - `stop()` — Cancel every timer; in-flight shots finish naturally.
+  - `destroy()` — Cancel everything; the spawner is dead after this.
+  - `suspend()` — Tab hidden: freeze the timers.
+  - `resume()` — Tab visible again: unfreeze.
+  - `trigger(name: string)` — Manual trigger (debug panel / scripted moments like a hot streak).
+  - `setProfile(gapScale: number, eventVolume: number)` — Apply profile multipliers to all categories.
+  - `reconfigure(configs: EventCategoryConfig[])` — Live retarget to a new event mix - matching categories reschedule, new ones spawn in.
+  - `setMasterVolume(v: number)` — The ambience master volume multiplier.
+  - `setEnabled(name: string, enabled: boolean)` — Per-category toggle - cancels or reschedules its timer.
+  - `schedule(c: CategoryRuntime, delaySec?: number)` — Queue one category next fire.
+  - `onTimer(c: CategoryRuntime)` — Fire and reschedule - the category heartbeat.
+  - `fire(c: CategoryRuntime, manual: boolean)` — Apply the variance law and play one shot through the adapter.
+  - `onShotComplete(c: CategoryRuntime, sound: AnySound)` — Retire one finished shot from the active list.
+  - `pruneActive(c: CategoryRuntime, destroyAll = false)` — Remove sounds that finished without calling back (safety sweep).
 
 ## src/ui/soundscape/levels.ts
 
@@ -1274,12 +1336,137 @@ The mix philosophy never changes — beds breathe and rotate, one-shots fire on 
 - `levelAssetKeys(level: number)` — One level's complete asset walk — playlist, bed layers, and event keys together; throws on a bad index.
 - `createLevelConfig(level: number)` — A fresh deep-enough copy of one level's config — mutating the copy never corrupts the level definitions.
 
+## src/ui/soundscape/manager.ts
+
+BlackjackSoundscape — the one class the game talks to: music, ambience bed,
+and event spawner behind one duck bus, with the escalation ladder, mix
+profiles, tab suspend, the autoplay unlock, and main's lazy-load seams.
+
+- **class BlackjackSoundscape** — The soundscape engine — start it after boot; it waits for the unlock itself.
+  - `start(opts?: StartOptions)` — Start the soundscape, lazy-loading the level's keys first; waits out the autoplay unlock.
+  - `beginStart(opts?: StartOptions)` — The unlock-gated start body, run only after the level's audio is resident.
+  - `stop(fadeSec = 1.5)` — Fade everything out and stop.
+  - `destroy()` — Stop everything and release the timers — the manager is dead after this.
+  - `setMusicEnabled(enabled: boolean, fadeSec = 1.5)` — Master music toggle — starts or fades the channel.
+  - `setAmbienceEnabled(enabled: boolean, fadeSec = 1.5)` — Master ambience toggle — starts or fades bed and spawner.
+  - `isMusicEnabled()` — The master music toggle's state.
+  - `isAmbienceEnabled()` — The master ambience toggle state.
+  - `setMusicVolume(v: number)` — The music master volume.
+  - `setAmbienceVolume(v: number)` — The ambience master volume.
+  - `musicVolumeLevel()` — The music master volume current value.
+  - `ambienceVolumeLevel()` — The ambience master volume current value.
+  - `setProfile(name: ProfileName)` — Swap the mix profile - a fine-trim over whatever level is active.
+  - `profileNameCurrent()` — The active profile name.
+  - `applyProfileVolumes()` — Push the profile multipliers into the three children.
+  - `levelCount()` — How many escalation levels are available (0 if none were provided).
+  - `levelIndex()` — Current 0-based escalation level (or -1 if no levels were provided).
+  - `levelInfo()` — Metadata of the current level (null when no levels were provided).
+  - `levelInfos()` — All level metadata, for HUDs and level-select UIs.
+  - `setLevel(level: number, opts?: SetLevelOptions)` — Escalate/de-escalate live — the target level's audio lazy-loads before the transition applies.
+  - `applyLevel(next: SoundscapeLevel, opts?: SetLevelOptions)` — The transition body — music retargets, beds crossfade, the spawner reschedules onto the new mix.
+  - `levelUp()` — Escalate one level up (no-op at the top).
+  - `levelDown()` — De-escalate one level down (no-op at the bottom).
+  - `nextTrack()` — Skip to the next jazz track.
+  - `trigger(category: string)` — Fire an ambience category right now (e.g. 'cheer' after a blackjack).
+  - `playKeyOnce(key: string, volume = 0.5)` — Fire a specific asset key once, bypassing the category system.
+  - `currentTrackKey()` — The audibly-live track key.
+  - `trackSecondsLeft()` — Seconds left of the current track, for HUDs.
+  - `bedLayerKeys()` — The live bed layers keys.
+  - `bedLayerLevels()` — The live bed layers levels.
+  - `categories()` — The event category names - the tuning tab rows.
+  - `nextEventIn(category: string)` — Seconds until the category next fire, null when idle.
+  - `fireCount(category: string)` — Lifetime fires for one category.
+  - `setCategoryEnabled(category: string, enabled: boolean)` — Per-category toggle - the tuning tab checkboxes.
+  - `isWebAudio()` — Whether the backend supports detune and pan.
+  - `suspend()` — Pause the whole soundscape (tab hidden).
+  - `resume()` — Unfreeze after a suspend.
+  - `duck(duckCfg: { amount?: number; attackSec?: number; releaseSec?: number })` — Arm the duck envelope - big events dip the room, then it breathes back.
+  - `onTick()` — The 60ms heartbeat: ease the duck envelope and tick the children.
+
+## src/ui/soundscape/music-channel.ts
+
+The smooth-jazz radio station: a shuffled playlist with no immediate
+repeats, A/B sound instances for click-free crossfades, optional gaps
+between tracks, and wall-clock position tracking that survives pauses.
+
+- **class MusicChannel** — The A/B crossfading music channel — shuffled playlist, gaps, wall-clock position.
+  - `makeSlot()` — One empty channel slot.
+  - `isPlaying()` — True while the channel is playing.
+  - `currentKey()` — The audibly-live track's key, null in silence.
+  - `secondsLeft()` — Seconds left of the currently audible track (approx, for HUDs).
+  - `positionSec()` — Wall-clock position of the live track.
+  - `label()` — Human label for HUDs - key and clock, or silence.
+  - `liveSlot()` — The liveSlot law.
+  - `idleSlot()` — The idleSlot law.
+  - `positionSecOf(slot: ChannelSlot)` — Wall-clock playback position of one slot.
+  - `refillQueue()` — Reshuffle the playlist, avoiding an immediate repeat of the last track.
+  - `nextKey()` — Pop the next track, refilling the queue when it runs dry.
+  - `start()` — Begin the rotation - the first track fades in.
+  - `skip()` — Skip to the next track with a quick fade (immediate, no gap).
+  - `stop(fadeSec = 2)` — Fade out and stop the rotation.
+  - `destroy()` — Release both slots and every timer.
+  - `refresh()` — External volume change - applied immediately.
+  - `setPlaylist(keys: string[], opts?: { skipToNew?: boolean })` — Retarget the playlist - live on skip, else at the next natural track.
+  - `setVolume(v: number)` — Live music volume change (config level, 0..1).
+  - `setGapSec(range: [number, number])` — Live between-tracks gap change.
+  - `setCrossfadeSec(sec: number)` — Live crossfade length change (applies from the next transition).
+  - `setTrackGains(gains: Record<string, number>)` — Live per-track gain overrides (replaces the previous map).
+  - `suspend()` — Tab hidden: freeze the wall clocks and timers.
+  - `resume()` — Tab visible again: unfreeze.
+  - `beginNextTrack()` — Take the between-tracks gap, then crossfade the idle slot up and the old one out.
+  - `spinUp(key: string)` — Create the incoming track sound, paused at zero volume.
+  - `scheduleFollowup()` — Schedule the fade-out just before the track ends, then the gap, then the next track.
+  - `fadeSlot(…)` — Ease a slot envelope toward a target, releasing at zero.
+  - `releaseSlot(slot: ChannelSlot)` — Stop, destroy, and empty one slot.
+  - `applyVolumes()` — Write every slot composite volume through the adapter.
+  - `tick()` — Called by the manager's central tick.
+
+## src/ui/soundscape/sound-adapter.ts
+
+The single seam between the engine and Phaser's sound API — feature
+detection, variance, and the autoplay unlock live here, so porting to
+another backend rewrites only this file. Phaser stays type-only (headless).
+
+- **class SoundAdapter** — The engine-to-Phaser sound seam — creation, variance, unlock, and safe volume writes.
+  - `locked()` — True while the browser autoplay policy still blocks audio.
+  - `create(key: string, opts?: { volume?: number; loop?: boolean })` — Create a persistent (non auto-destroying) sound instance.
+  - `setVolume(s: AnySound, v: number)` — Safely set volume on any backend.
+  - `playOneShot(…)` — Play a one-shot with variance; auto-destroys on completion, null on failure.
+  - `isWebAudio()` — True if the current backend is Web Audio (supports detune, pan) — duck-typed so node tests never load the engine.
+
 ## src/ui/soundscape/types.ts
 
 Configuration types for the soundscape engine — everything it does is config-driven:
 playlists, ambience beds, event categories, escalation levels, and mix profiles are all
 plain data the operator retunes in one place, never engine code.
 
+
+## src/ui/soundscape/util.ts
+
+The soundscape's pure utilities: RNG helpers, weighted picks, gap
+sampling, and the pausable wall-clock timers (ManagedTimeout,
+ManagedInterval). No Phaser dependencies in here — pure TS, headless.
+
+- **class ManagedTimeout** — The ManagedTimeout law.
+  - `start(ms: number)` — Arm (or re-arm) the timer.
+  - `fire()` — Run the callback and mark done.
+  - `isDone()` — True once fired.
+  - `secondsLeft()` — Seconds until fire (0 if not running).
+  - `pause()` — Freeze, remembering the remaining time.
+  - `resume()` — Re-arm with the remembered remainder.
+  - `cancel()` — Kill it for good.
+- **class ManagedInterval** — Simple recurring interval that can be paused.
+  - `pause()` — Freeze, remembering the remaining time.
+  - `resume()` — Re-arm with the remembered remainder.
+  - `destroy()` — Kill the interval.
+- `rand(min: number, max: number)` — A random float in [min, max).
+- `randSym(spread: number)` — Symmetric random around 0: randSym(0.1) -> -0.1 .. +0.1
+- `clamp01(v: number)` — Clamp to [0, 1].
+- `pickWeighted(items: T[], weightOf: (t: T)` — Pick one item by weight; falls back to a uniform pick at zero total weight.
+- `shuffle(arr: T[])` — A Fisher-Yates copy — the input array is untouched.
+- `sampleGap(…)` — Sample a gap - uniform, or exponential for natural clustering and lulls.
+- `formatClock(sec: number)` — Format seconds as m:ss.
+- `maybeUnref(t: ReturnType<typeof setTimeout>)` — Node keeps processes alive on pending timers; drop the handle where unref exists.
 
 ## src/ui/table/table.ts
 

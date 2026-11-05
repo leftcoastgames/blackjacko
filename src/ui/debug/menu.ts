@@ -7,6 +7,7 @@ import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
 import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
 import { etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
+import type { BlackjackSoundscape } from "../soundscape/manager.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -18,6 +19,8 @@ export interface DebugMenuDeps {
   chips?: ChipMenuApi;
   /** the switchable table sandbox, when the felt is mounted */
   table?: TableMenuApi;
+  /** the soundscape manager, when the felt is mounted — the B4-3 tab's engine (the soundscape tab consumes it) */
+  soundscape?: BlackjackSoundscape;
 }
 
 /** The options tab's surface over the live table: read the current config, stage a change. */

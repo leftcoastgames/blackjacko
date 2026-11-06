@@ -71,6 +71,10 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       inner.insuranceTaken(amount);
       emit({ type: "insurance-taken", amount });
     },
+    sideBetSettled: async (spot, bet, tier, won, net) => {
+      await inner.sideBetSettled?.(spot, bet, tier, won, net);
+      emit({ type: "sidebet", spot, bet, tier, won });
+    },
     peek: () => {
       inner.peek();
       emit({ type: "peek" });

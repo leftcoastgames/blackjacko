@@ -315,6 +315,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     }
     emit({ kind: 'peek-clean' });
   }
+  settleSideBets('initial', false, false);
 
   // --- main line ---
   const main = newLine(betUnits);

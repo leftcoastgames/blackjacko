@@ -15,6 +15,7 @@ import {
 } from './hand.ts';
 import type { Sp21Bonus } from './hand.ts';
 import { cardFaceValue, cardValue, isAce, isTenValue } from './card.ts';
+import { SIDE_BETS, settleSideBet, type SideBetGroup, type SideBetId, type SideBetLedger, type SideBetWager } from './sidebets.ts';
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 
 type Phase = 'play' | 'standing' | 'done';
@@ -97,6 +98,7 @@ export type RoundEvent =
   | { kind: 'decision'; line: number; action: Action }
   | { kind: 'line-created'; line: number; from: number }
   | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome; bonus?: Sp21Bonus }
+  | { kind: 'sidebet-settled'; bet: SideBetId; tier: string; won: boolean; pays: number; stake: number; net: number }
   | { kind: 'insurance-settled'; won: boolean; payout: number }
   | { kind: 'dealer-busted'; total: number }
   | { kind: 'peek' }
@@ -119,6 +121,10 @@ export interface RoundEnv {
   tally?: RoundTally;
   /** mid-hand shoe exhaustion: receives the live table cards, resolves with the player's cut position (the felt's ceremony); absent, the standard cut applies */
   onExhaustion?: (live: readonly number[]) => Promise<number>;
+  /** the staked side bets (erratum E21) — resolved at their moments, their net folded into the round */
+  sideBets?: readonly SideBetWager[];
+  /** optional per-bet accumulator for the battery and diagnostics */
+  sideLedger?: SideBetLedger;
 }
 
 /** A fresh play-phase line carrying one stake. */
@@ -198,6 +204,32 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const upIsAce = isAce(up);
   const dealerHasNatural = isNatural(dealerCards);
 
+  // --- side bets (erratum E21): resolved at their moments, net folded into the round ---
+  const sideWagers: SideBetWager[] = env.sideBets ? [...env.sideBets] : [];
+  const dealerSideActive = sideWagers.some((w) => SIDE_BETS[w.bet].group === 'dealer');
+  const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean): void => {
+    for (const w of sideWagers) {
+      if (SIDE_BETS[w.bet].group !== group) continue;
+      const o = settleSideBet(w, { player: [p1, p2], up, dealerCards, dealerNatural, dealerBusted });
+      net += o.net;
+      atRisk += o.stake;
+      emit({ kind: 'sidebet-settled', bet: o.bet, tier: o.tier, won: o.won, pays: o.pays, stake: o.stake, net: o.net });
+      env.sideLedger?.add(o);
+    }
+  };
+  // the dealer's draw-out to its standing rule — shared by the turn and the Buster's forced completion
+  const completeDealer = async (): Promise<number> => {
+    let dt = handTotal(dealerCards);
+    while (dt.total < 17 || (dt.total === 17 && dt.soft && !rules.s17)) {
+      const c = await drawOne();
+      dealerCards.push(c);
+      shoe.count.expose(c);
+      emit({ kind: 'card', to: 'dealer', line: 0, role: 'hit', card: c });
+      dt = handTotal(dealerCards);
+    }
+    return handTotal(dealerCards).total;
+  };
+
   // --- Spanish 21: every player 21 pays immediately, before insurance or the peek (ruled 2026-10-30) ---
   let preSettled = false;
   if (rules.player21AlwaysWins && isNatural([p1, p2])) {
@@ -272,6 +304,8 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         }
         atRisk += betUnits;
       }
+      settleSideBets('initial', true, false);
+      settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster bets lose
       return finish(1);
     }
     // no dealer natural: taken insurance is lost; the hole card stays unknown
@@ -292,6 +326,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
   if (preSettled) {
     main.phase = 'done'; // already paid before the peek (ruled 2026-10-30)
+    // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
+    if (dealerSideActive) {
+      const dealerTotal = await completeDealer();
+      const dealerBust = dealerTotal > 21;
+      settleSideBets('dealer', false, dealerBust);
+    }
     return finish(1);
   }
 
@@ -304,6 +344,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     atRisk += betUnits;
     emit({ kind: 'line-settled', line: 0, net: main.net, outcome: 'blackjack' });
     exposeHole(); // dealer reveals the hole when paying
+    // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
+    if (dealerSideActive) {
+      const dealerTotal = await completeDealer();
+      const dealerBust = dealerTotal > 21;
+      settleSideBets('dealer', false, dealerBust);
+    }
     return finish(1);
   }
   atRisk += betUnits;
@@ -493,19 +539,13 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   // --- dealer turn ---
   const anyStanding = lines.some((l) => l.phase === 'standing');
   exposeHole(); // knowledge rule: the hole card is revealed at round end
-  if (anyStanding) {
-    let dt = handTotal(dealerCards);
-    while (dt.total < 17 || (dt.total === 17 && dt.soft && !rules.s17)) {
-      await ensureCards();
-      const c = shoe.deal();
-      roundCards.push(c);
-      dealerCards.push(c);
-      shoe.count.expose(c);
-      emit({ kind: 'card', to: 'dealer', line: 0, role: 'hit', card: c });
-      dt = handTotal(dealerCards);
-    }
-    const dealerTotal = dt.total;
-    if (dealerTotal > 21) {
+  let dealerBust = false;
+  let dealerTotal = 0;
+  if (anyStanding || dealerSideActive) {
+    // a staked Buster bet gives the dealer its moment even on a dead table (erratum E21)
+    dealerTotal = await completeDealer();
+    dealerBust = dealerTotal > 21;
+    if (dealerBust) {
       if (tally) tally.dealerBusts++;
       emit({ kind: 'dealer-busted', total: dealerTotal });
     }
@@ -532,7 +572,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome });
     }
   }
-
+  if (dealerSideActive) settleSideBets('dealer', false, dealerBust);
   return finish(lines.length);
 }
 

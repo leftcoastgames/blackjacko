@@ -144,7 +144,7 @@ describe("the soundscape creditables", () => {
   it("covers every referenced asset, music as songs and the rest as sounds", async () => {
     const { soundscapeCreditables } = await import("../src/ui/soundscape/credits.ts");
     const all = soundscapeCreditables();
-    expect(all).toHaveLength(71); // one creditable per referenced key (142 files = keys x both formats)
+    expect(all).toHaveLength(70); // one creditable per referenced key (140 files = keys x both formats; moon lounge removed 2026-11-05)
     const songs = all.filter((c) => c.kind === "song");
     expect(songs.every((c) => c.id.startsWith("song:"))).toBe(true);
     expect(all.every((c) => c.name && c.author && c.license && c.source)).toBe(true);

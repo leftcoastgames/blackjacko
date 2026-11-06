@@ -91,7 +91,6 @@ const QUIET_CARD_ROOM: SoundscapeLevel = {
       'music_backbay_lounge',
       'music_nostalgic_night',
       'music_lounging_by_moonlight',
-      'music_moon_lounge',
       'music_dreamy_jazz',
     ],
     volume: 0.46,

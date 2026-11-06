@@ -1,17 +1,16 @@
 /**
- * Ready-made configuration wired to the shipped audio: the 18 music
+ * Ready-made configuration wired to the shipped audio: the 17 music
  * candidates, the bed keys, and the neutral baseline config the escalation
  * levels dial up and down; the eager preloader is cut (the lazy law replaced it).
  */
 import type { SoundscapeConfig } from './types.ts';
 
-/** All 18 smooth-jazz candidates (lounge / smooth groove / bossa). */
+/** All 17 smooth-jazz candidates (lounge / smooth groove / bossa). */
 export const MUSIC_CANDIDATES = {
   lounge: [
     'music_backbay_lounge', // Kevin MacLeod - late-night lounge piano
     'music_ultralounge', // Kevin MacLeod - swanky lounge groove
     'music_airport_lounge', // Kevin MacLeod - classic lounge exotica
-    'music_moon_lounge', // Kevin MacLeod - moody space-lounge
     'music_lounging_by_moonlight', // Ahjay Stelino - slow moonlit lounge
     'music_lonely_in_the_bar', // Diego Nava - melancholy bar jazz
     'music_nostalgic_night', // Michael Ramir C. - noir night jazz

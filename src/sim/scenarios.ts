@@ -5,6 +5,7 @@
  */
 import type { Scenario } from './runner.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../core/rules.ts';
+import type { SideBetId } from '../core/sidebets.ts';
 import type { Ruleset } from '../core/rules.ts';
 import type { RampStep, SimPlayerConfig } from '../core/player.ts';
 
@@ -401,7 +402,88 @@ for (const pen of [4, 4.5, 5] as const) {
   }
 }
 
-export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios, ...wongScenarios];
+// ---------------------------------------------------------------------------
+// Side bets (E21, the final roster) — one bet per scenario at its level's
+// ruleset, fresh shoe (the closed-form composition), the per-bet EV the
+// verdict. Targets: WoO pages for the eight public bets (hand-verified
+// fractions in docs/sidebets.md); Buster Spanish measured then tuned by
+// this battery.
+// ---------------------------------------------------------------------------
+
+const WOO_PAIRS = 'WoO Pair Square (25-10 table, 2 decks)';
+const WOO_ROYAL = 'WoO Royal Match (version 3, 2 decks)';
+const WOO_LADIES = 'WoO Lucky Ladies (pay table A, 6 decks)';
+const WOO_BUSTER = 'WoO Buster Blackjack (pay table 1, 6D H17)';
+const WOO_LUCKY = 'WoO Lucky Lucky (pay table 1, 6 decks)';
+const WOO_213 = 'WoO 21+3 (version 1 flat 9, 6 decks)';
+const WOO_MTD = 'WoO Match the Dealer (3/12 table, 8 Spanish decks)';
+const DERIVED_OU = 'derived: 1-deck combinatorics (Snyder) — over 618/1326, under 596/1326, exactly 13 loses';
+const DERIVED_BUSTER_SP = 'derived by this battery: Buster Spanish tiers tuned on the 8D Spanish shoe (docs/sidebets.md)';
+
+/** Build one side-bet scenario: the bet, its level's ruleset, and the published EV target. */
+function sidebet(
+  id: string,
+  name: string,
+  ruleset: Scenario['ruleset'],
+  bet: SideBetId,
+  evPct: number,
+  tolerance: number,
+  source: string,
+  player: Partial<SimPlayerConfig> = BASIC_FLAT,
+  note?: string,
+): Scenario {
+  return {
+    id: `sb-${id}`,
+    name,
+    group: 'sidebets',
+    ruleset,
+    player,
+    unitDollars: 25,
+    sideBets: [{ bet, stake: 1 }],
+    note,
+    expected: { evPct, tolerance, source, kind: 'absolute' },
+  };
+}
+
+const sidebetScenarios: Scenario[] = [
+  // Tutorial (E16): 1 deck, dealt to completion — Over/Under 13, aces count one
+  sidebet('over13-1d', 'Over 13 — tutorial 1D, even money, aces count one',
+    blackjackRuleset({ decks: 1, s17: true, das: true, freshShoe: true }), 'over13',
+    -0.067873, 0.004, DERIVED_OU),
+  sidebet('under13-1d', 'Under 13 — tutorial 1D, even money, aces count one',
+    blackjackRuleset({ decks: 1, s17: true, das: true, freshShoe: true }), 'under13',
+    -0.101059, 0.004, DERIVED_OU),
+  // Level 1 (E16): 2 decks — Perfect Pairs 25/10 and Royal Match v3
+  sidebet('pairs-2d', 'Perfect Pairs 25/10 — level 1, 2D (suited 25, any other pair 10)',
+    blackjackRuleset({ decks: 2, s17: true, das: true, freshShoe: true }), 'perfect-pairs',
+    -0.106796, 0.004, WOO_PAIRS, BASIC_FLAT, 'exact: -11/103 at 2 decks'),
+  sidebet('royal-2d', 'Royal Match v3 — level 1, 2D (royal 25, suited BJ 5, easy 5:2)',
+    blackjackRuleset({ decks: 2, s17: true, das: true, freshShoe: true }), 'royal-match',
+    -0.053398, 0.005, WOO_ROYAL, BASIC_FLAT, 'exact: -286/5356 at 2 decks'),
+  // Level 2 (E16): 6 decks H17 — Lucky Ladies table A and Buster Blackjack
+  sidebet('ladies-6d', 'Lucky Ladies table A — level 2, 6D (1000/125/19/9/4; aces-high 20)',
+    blackjackRuleset({ decks: 6, s17: true, das: true, freshShoe: true }), 'lucky-ladies',
+    -0.247, 0.012, WOO_LADIES, BASIC_FLAT, 'the dealer-blackjack Q-of-hearts upgrade included'),
+  sidebet('buster-6d-h17', 'Buster Blackjack v1 — level 2, 6D H17 (2/4/12/50/250)',
+    blackjackRuleset({ decks: 6, s17: false, das: true, freshShoe: true }), 'buster',
+    -0.062143, 0.008, WOO_BUSTER, BASIC_FLAT, 'the dealer completes the hand when Buster rides (docs/sidebets.md)'),
+  // Level 3 (E16): the CSM shoe — Lucky Lucky and 21+3 flat 9 (fresh shoe = the machine's truth)
+  sidebet('lucky-6d', 'Lucky Lucky table 1 — level 3, 6D CSM (200/100/50/30/15/3/2/2)',
+    blackjackRuleset({ decks: 6, s17: true, das: true, freshShoe: true }), 'lucky-lucky',
+    -0.0266, 0.004, WOO_LUCKY, BASIC_FLAT, 'aces count 1 or 11 (the best total)'),
+  sidebet('213-6d', '21+3 flat 9 — level 3, 6D CSM (every winning poker hand pays 9)',
+    blackjackRuleset({ decks: 6, s17: true, das: true, freshShoe: true }), 'twenty-one-plus-three',
+    -0.032386, 0.004, WOO_213, BASIC_FLAT, 'exact: -162360/5013320; the suited pair counts as a flush'),
+  // Bonus (E16): 8 Spanish decks — Match the Dealer and Buster Spanish
+  sidebet('mtd-8d-sp21', 'Match the Dealer — bonus, 8D Spanish (24/15/12/6/3)',
+    spanish21Ruleset({ decks: 8, s17: true, freshShoe: true }), 'match-the-dealer',
+    -0.029855, 0.004, WOO_MTD, SP21_BASIC, 'exact: -2184/73153 on the 384-card shoe'),
+  sidebet('buster-spanish-8d', 'Buster Spanish — bonus, 8D Spanish H17 (derived tiers)',
+    spanish21Ruleset({ decks: 8, s17: false, freshShoe: true }), 'buster-spanish',
+    -0.067, 0.008, DERIVED_BUSTER_SP, SP21_BASIC, 'the Buster spine (2/4/12/50/250) measured at -6.72% on the Spanish shoe'),
+];
+
+export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios, ...wongScenarios, ...sidebetScenarios];
 
 /** All scenarios in a group, in declaration order. */
 export function scenariosByGroup(group: Scenario['group']): Scenario[] {

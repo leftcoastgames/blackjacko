@@ -64,8 +64,9 @@ interface Verdict {
 /** PASS/NEAR/FAIL against the scenario's expectation (absolute, delta vs baseline, or soft reference). */
 function verdictFor(res: ScenarioResult, baseline?: ScenarioResult): Verdict {
   const sc = res.scenario;
-  const ev = res.stats.evPctInitial();
-  const se = res.stats.seEvPctInitial();
+  const side = sideEv(res);
+  const ev = side ? side.ev : res.stats.evPctInitial();
+  const se = side ? side.se : res.stats.seEvPctInitial();
   const ex = sc.expected;
   if (!ex) return { text: '—', detail: '' };
 
@@ -122,22 +123,35 @@ function fmtPct(x: number): string {
 }
 
 /** One table row for a finished scenario (verdict + variance check, delta scenarios vs the baseline). */
+/** The side-bet readout when the scenario stakes one: its EV, SE, and payout variance. */
+function sideEv(res: ScenarioResult): { bet: string; ev: number; se: number; variance: number } | undefined {
+  const w = res.scenario.sideBets?.[0];
+  if (!w || !res.sideBets) return undefined;
+  return {
+    bet: w.bet,
+    ev: res.sideBets.ev(w.bet),
+    se: res.sideBets.seEv(w.bet),
+    variance: res.sideBets.variance(w.bet),
+  };
+}
+
 function printResultRow(res: ScenarioResult, baseline?: ScenarioResult): void {
   const st = res.stats;
   const sc = res.scenario;
+  const side = sideEv(res);
   const v = verdictFor(res, baseline);
   const line = [
     pad(sc.id, 26),
     pad(describeRuleset(sc.ruleset), 30),
     padL(String(res.hands), 9),
     padL(st.avgInitialBet().toFixed(2), 6),
-    padL(`${fmtPct(st.evPctInitial())}`, 9),
-    padL(`±${(st.seEvPctInitial() * 100).toFixed(3)}`, 8),
+    padL(`${fmtPct(side ? side.ev : st.evPctInitial())}`, 9),
+    padL(`±${((side ? side.se : st.seEvPctInitial()) * 100).toFixed(3)}`, 8),
     padL(st.unitsPer100().toFixed(2), 7),
-    padL(st.variance().toFixed(3), 7),
+    padL(Number.isNaN(side?.variance ?? NaN) ? st.variance().toFixed(3) : (side as { variance: number }).variance.toFixed(3), 7),
     padL(st.handsPerShoe() > 0 ? st.handsPerShoe().toFixed(1) : '–', 7),
     padL(v.text, 7),
-    v.detail + varianceOk(res) + avgBetOk(res),
+    v.detail + varianceOk(res) + (side ? ` [${side.bet}]` : '') + avgBetOk(res),
   ].join(' ');
   console.log(line);
 }
@@ -238,6 +252,9 @@ async function main(): Promise<void> {
       break;
     case 'wong':
       await runGroup('WONG — High-Low vs the CVCX table (I18+F4, red-flag protocol)', scenariosByGroup('wong'), hands, opts.seed);
+      break;
+    case 'sidebets':
+      await runGroup('SIDE BETS — the final roster, one bet per level ruleset (E21)', scenariosByGroup('sidebets'), hands, opts.seed);
       break;
     default:
       throw new Error(`unknown suite: ${opts.suite}`);

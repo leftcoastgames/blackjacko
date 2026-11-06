@@ -73,7 +73,7 @@ async function playOnce(script: number[], sideBets?: () => SideBetWager[]): Prom
   const { port, log } = fakePort(balanceBox);
   const handlers: ((c: { kind: string; take?: boolean }) => void)[] = [];
   const ruleset = blackjackRuleset({ decks: 6, s17: true });
-  const driver = new RoundDriver({
+  new RoundDriver({
     bus: { on: (h) => { handlers.push(h); return () => undefined; } },
     strategy: stander,
     port,

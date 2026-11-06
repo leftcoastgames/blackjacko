@@ -30,7 +30,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Over rises gold, Under sinks blue — two identical shapes, mirrored.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       const up = arrowGlyph(ctx, spot.x - 60, spot.y - 40, true, 0xffd700);
@@ -50,7 +50,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Two ghost cards pulse in perfect unison — the paytable as one audible idea.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       const m = ctx.layout().metrics;
@@ -84,7 +84,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A gold star shower and a trumpet fanfare — the court pays its respects.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       burst(ctx, spot.x, spot.y - 40, starTexture(ctx.scene), { count: 18, tint: 0xffd700, speed: [120, 340], lifespan: 1200, scale: [1, 0.2], gravityY: 240 });
@@ -99,7 +99,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Hearts flutter upward with a dreamy double-thump — the bet speaks in crushes.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       for (let i = 0; i < 10; i++) {
@@ -123,7 +123,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "The dealer's house cracks and rains debris — tiered by their card count.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const d = dealerSpot(ctx);
       ctx.shake(0.006, 500);
@@ -151,7 +151,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A coin arcs in, the well ripples, the stars twinkle their consent.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       const coinId = fxId("wellcoin");
@@ -180,7 +180,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "The poker hand stings in sequence: flush wash, straight rungs, trips knocks, the fusion.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
       const seq: { t: number; go: () => void }[] = [
@@ -199,7 +199,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A pulse pings between your cards and the dealer's, converging in unison.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const from = betSpot(ctx);
       const to = dealerSpot(ctx);
@@ -231,7 +231,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Castanet flash-pairs and strum streaks — the one side bet with a genre.",
     defaultEnabled: true,
-    events: ["manual"],
+    events: ["sidebet", "manual"],
     play: (ctx) => {
       const d = dealerSpot(ctx);
       const l = ctx.layout();

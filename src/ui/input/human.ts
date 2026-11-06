@@ -167,4 +167,11 @@ export class HumanStrategy implements Strategy {
       }
     }
   }
+
+  /** TEMP diagnosis: the pending prompt for the insurance-stall probe — removed after the fix. */
+  pending(): string {
+    if (this.resolveInsurance) return "insurance";
+    if (this.resolvePlay) return "play";
+    return "none";
+  }
 }

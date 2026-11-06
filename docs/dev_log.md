@@ -3942,6 +3942,70 @@ Gates: check green (514 tests across 40 files, map 96 modules, a11y 63 files,
 credits 0 FAIL), the e2e matrix 19 passed / 38 declared project skips /
 0 failed (the five conservation journeys ride the keyboard project).
 
+## Addendum 120 — moon lounge, the bake gate, and the insurance inspection (2026-11-05)
+
+**Moon lounge is cut.** Every touchpoint: the two audio files, the level-1
+playlist (the Quiet Card Room, six tracks to five), the manifest's playlist
+entry and creditable block, and `MUSIC_CANDIDATES.lounge` (the comment law's
+18 became 17). The credits auditor walks the manifest clean, the roster law
+test pins 70 creditables (140 files), and the website trim derives from the
+level keys, so the keep-set follows automatically. Every other song, sound,
+and soundscape level stands.
+
+**The error-texture chip is fixed.** The operator's always-the-$25-on-slot-6
+checkerboard was `refreshChipArt` rebuilding chip images without the bake
+gate — a chip minted while a pixel deck was active (the bay's restage mint)
+never got a vector texture baked, and the deck adoption's swap pointed its
+fresh image at `chipKey(25)` in the void. The fix mirrors `factory()`'s
+three-line bake gate (`bakeHalf` for pieces, `bakeChip` otherwise — both
+idempotent), so a swap can now never reference an unbaked texture.
+
+**The insurance flow was inspected end-to-end and held.** A TEMP diag surface
+(`__numero.diag()` — the driver's state, queue, draining, and the pending
+prompt) rode a new probe driving the i18-top-five studio take, whose fourth
+hand scripts an ace up with insurance: the offer answered at five timings
+(immediate, +250ms, +600ms, the enabled-button wait, +1000ms), the hedge
+taken at +3 (the dealer's scripted king under the ace pays it), the peek,
+the stand, the settle — **all five hands closed under every timing**. The
+chaos battery's seed-23 stall resolved as probe-side: the diag at the stall
+read a healthy idle driver with nothing pending — the beat's deal press had
+landed in a dead state (a lost round's empty circle opening the builder, or
+the probe's own no-press roll) and the probe gave up on a round that never
+began. The probe gained the builder race, the compose-refusal cancel-and-
+skip, and the deal retry; the felt's conservation law never wavered. The
+diag surface and both probes are TEMP tools, removed or kept at the
+operator's ruling. Gates: check green (514 tests, map 96 modules, a11y 63
+files, credits 0 FAIL), the e2e matrix 19 passed / 38 declared project skips
+/ 0 failed.
+
+## Addendum 121 — the cut card matches the deck and flies with the fan (2026-11-05)
+
+**The operator's two nits, both on the cut card during the ceremony.**
+(1) **The size**: `spawnCutCard` handed `cutCard()` the raw ceremony box
+(`deck.w × deck.h`), and `cutCard` stretches its 256×358 texture to it — but
+the ceremony's card backs render through `backSprite`, which fits the deck's
+art inside the box by the deck's aspect (the fit law of 2026-11-04). Decks
+near the box's 5:7 matched; decks off it shrank to their fitted rect while
+the floater kept the full box — hence "doesn't always match, but matches at
+other times" (the standing row's cut marker always matched; it rides the
+stack's own sprites). The fix: the floater takes the same `fitIn` door as
+the backs — same box, same aspect law, so it renders at exactly the deck's
+visible card size on every deck. (2) **The fan flight**: the deck path's
+close already flew the floater home inside `everything`; the ASM path's
+`fanHome` flew only the deck sprites and destroyed the floater in place at
+the end — it sat frozen while the shoe fanned away. The fix: the floater
+rides the fan's own clock to the standing row's cut-marker spot, slid behind
+the row at the row's depth band, destroyed at the landing — the cut visibly
+sinks into the shoe and the buried marker (the gate's law) takes over.
+Verified by `scripts/probe-cut.ts` on both ceremonies (the i18 take's
+six-deck ASM and the default single-deck center ceremony): prompt frames show
+the floater at the deck's width, the resting frames show the row standing
+with its red pen marker and no orphaned floater. Gates: check green, the
+five exchange journeys green (the cut-flow canary). The probe joins scripts/
+as a TEMP visual tool.
+
+
+
 
 
 

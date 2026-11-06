@@ -101,14 +101,20 @@ async function roundBeat(expected: number): Promise<number> {
       await page.waitForTimeout(150);
     }
     await page.getByRole("button", { name: /Place bet — the staged/ }).click();
+    let placed = true;
     await page
       .waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") !== "true", undefined, { timeout: 5000 })
       .catch(async () => {
         // the rack couldn't compose the staged multiset — a legal refusal: cancel and skip the round (net-zero, never a violation)
+        placed = false;
         await page.getByRole("button", { name: /Cancel — close the bet builder/ }).click();
         await page.waitForTimeout(300);
-        return;
       });
+    if (!placed) {
+      console.log("beat: the compose refused the stage — the round skipped (net 0, legal)");
+      await expectLedger(before, "round skipped");
+      return 0;
+    }
     await page.waitForTimeout(400); // the mute lapses with the modal
     await page.keyboard.press("d");
     await page.waitForTimeout(400); // the mute lapses with the modal
@@ -127,6 +133,12 @@ async function roundBeat(expected: number): Promise<number> {
       const net = m ? (m[1] === "plus" ? 1 : -1) * Number(m[2]) : 0;
       await expectLedger(before + net, `round (net ${net})`);
       return net;
+    }
+    // a D press that lands in a dead beat does nothing — retry the deal rather than gamble on the prompt
+    if (guard > 0 && guard % 10 === 0 && !tail.includes("Your hand:")) {
+      await page.keyboard.press("d");
+      await page.waitForTimeout(800);
+      continue;
     }
     if (/Cut the deck\.|Cut position \d+ of \d+/.test(tail)) {
       // the mid-session shuffle: the ceremony waits for the player's cut — seat the standard one
@@ -154,6 +166,10 @@ async function roundBeat(expected: number): Promise<number> {
   }
   stalls += 1;
   console.log("STALL (suspected felt-freeze — needs eyes; not counted as a conservation drift):");
+  console.log("diag:", JSON.stringify(await page.evaluate(() => {
+    const d = (window as unknown as { __numero?: { diag?: () => unknown } }).__numero?.diag?.();
+    return d ?? null;
+  })));
   console.log("--- transcript tail at the stall ---");
   console.log((await spoken(page)).slice(-600));
   await page.screenshot({ path: `/tmp/conservation-stall-${SEED}.png` });

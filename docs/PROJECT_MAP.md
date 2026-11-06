@@ -597,7 +597,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
   - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs.
-  - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild: a fresh GameObject per texture, because setTexture glitched on staged chips (ruled 2026-11-05).
+  - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild with the bake gate re-fired (a chip minted in the other mode has no baked texture yet), because setTexture glitched on staged chips (ruled 2026-11-05).
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
   - `retire(stack: ChipStack)` — Drop a stack object from the board entirely (chips already moved or destroyed).
@@ -1182,6 +1182,7 @@ each promise is awaited. Sync sims never touch this class.
   - `refreshMode()` — Re-read the funds gate while a prompt is open — racking staged chips wakes the buttons live.
   - `dispose()` — Stop listening (teardown).
   - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise — the referee checks each choice.
+  - `pending()` — TEMP diagnosis: the pending prompt for the insurance-stall probe — removed after the fix.
 - `playLegality(view: PlayerView, action: Action, funds?: FundsGate)` — The open prompt's legality for one action — the bar's law and the refusal's law, one home (ruled 2026-10-29).
 - `refusalPhrase(view: PlayerView, action: Action, funds?: FundsGate)` — Why a refused press was refused — the caption's one line (ruled 2026-10-29).
 
@@ -1225,6 +1226,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
   - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
   - `resolveStake()` — The stake for this round: the wager door's answer, or the fixed unit bet.
+  - `diag()` — TEMP diagnosis: the pump's live state for the insurance-stall probe — removed after the fix.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts
@@ -1278,7 +1280,7 @@ engine, and every animation through the skippable runner.
   - `asmFlow(cards: number)` — The shoe-table ceremony (ruled 2026-10-29): the new shoe rises from the shuffler, the discards go in, then the cut.
   - `machineRect()` — The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge.
   - `spawnAsmShoe(n: number)` — The fresh shoe: one sprite per group with the shoe's one back, spawned loose in P1 formation below the screen (ruled 2026-10-30).
-  - `fanHome(deck: CenterDeck)` — The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-10-30).
+  - `fanHome(deck: CenterDeck)` — The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-11-05).
   - `spentExitTop()` — The discards and the spent shoe leave off the top of the screen, then everything is gone (ruled 2026-10-30).
   - `ceremonyGeom(rows: number)` — The ceremony column's geometry: true card size, centered, one row per sprite group (spec E15).
   - `retireStack()` — The home stack stands down — the ceremony deck owns the table until the rebuild.
@@ -1291,7 +1293,7 @@ engine, and every animation through the skippable runner.
   - `flyChunkCard(…)` — Fly one card of a strip-out: chunk cards make the orthogonal round trip behind the deck; displaced cards drop once.
   - `spawnCenterDeck(atHome = false)` — The ceremony deck: real backs at the ruled compression, center-screen — the shuffle and the cut share it (spec E15).
   - `cutPrompt(deck: CenterDeck, cards: number)` — The prompt: carry the red card (bottom-center on the pointer); the release — tap, click, or Enter — sinks it (WCAG 2.5.2: nothing resolves on the down).
-  - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer.
+  - `spawnCutCard(deck: CenterDeck)` — The red card's floater: a real Image (the baked cut texture), fit to the deck's aspect like every card — bottom-center rides the pointer.
   - `atRows(at: number)` — The cut's card position in rows — the sprite row a card position lands in (ruled 2026-10-29).
   - `cutBoundaryY(deck: CenterDeck, row: number)` — The cut boundary's y in the ceremony deck — the front part's cards sit below it (shoe orientation, spec E15).
   - `moveCut(f: Phaser.GameObjects.Image, deck: CenterDeck, at: number)` — The floating cut card: snapped to the boundary on the deck's center column — the exact spot the seat targets.
@@ -1392,7 +1394,7 @@ tests pin them — one home for the music/ambience directory law.
 
 ## src/ui/soundscape/config.ts
 
-Ready-made configuration wired to the shipped audio: the 18 music
+Ready-made configuration wired to the shipped audio: the 17 music
 candidates, the bed keys, and the neutral baseline config the escalation
 levels dial up and down; the eager preloader is cut (the lazy law replaced it).
 

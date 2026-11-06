@@ -6,7 +6,7 @@
 import { breakdown, composeMultiset, sameMoney, sumChips } from "./defs.ts";
 
 /** The kinds of place a chip can stand — the board's zones, one for one. */
-export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "held";
+export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "held";
 
 /** Where a chip stands — a kind plus the line or slot it belongs to. */
 export interface Place {
@@ -54,6 +54,11 @@ export function betPlace(line: number): Place {
 /** A parked payout's place for one player line. */
 export function winningsPlace(line: number): Place {
   return { kind: "winnings", line };
+}
+
+/** A staked side bet's place (spot 0–1) — the ledger's home for side-bet money. */
+export function sideBetPlace(spot: number): Place {
+  return { kind: "sidebet", slot: spot };
 }
 
 /** A stable string key for a place — the one equality law. */

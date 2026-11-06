@@ -13,7 +13,8 @@ import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, pl
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
+import { cutCard, circle, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
+import { SIDE_BETS, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
 import type { RenderPort } from "./driver.ts";
@@ -99,6 +100,10 @@ export class TableRenderer implements RenderPort {
   private handCount = 1;
   /** the standing bet spot's caption — the ring itself is the chip board's painted circle */
   private betSpotText?: Phaser.GameObjects.Text;
+  /** the active side-bet spots: one outlined circle and short label per staked bet (erratum E21) */
+  private sideBetUi: { circle: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; bet: SideBetId }[] = [];
+  /** the felt's side-bet config — which bets carry spots this table */
+  private sideBetConfig: SideBetId[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -368,6 +373,53 @@ export class TableRenderer implements RenderPort {
   }
 
   /** A round begins: the bet is on the standing spot — nothing to draw (spec E15). */
+  /** The table's side-bet config: which spots carry which bets — circles and labels redrawn. */
+  setSideBets(bets: readonly SideBetId[]): void {
+    this.sideBetConfig = [...bets];
+    this.rebuildSideSpots();
+  }
+
+  /** Draw the active side-bet spots: an outlined circle and its short label at the solver's zones. */
+  private rebuildSideSpots(): void {
+    for (const s of this.sideBetUi) {
+      destroy(this.scene, s.circle, "side bet spot");
+      destroy(this.scene, s.label, "side bet label");
+    }
+    this.sideBetUi = [];
+    const l = this.layout;
+    const meta = { stroke: "#000000", strokeWidth: 3 } as const;
+    this.sideBetConfig.forEach((bet, i) => {
+      const spot = l.sideBetSpots[Math.min(i, l.sideBetSpots.length - 1)];
+      if (!spot) return;
+      const def = SIDE_BETS[bet];
+      const circleImg = circle(this.scene, spot.x + spot.w / 2, spot.y + spot.h / 2, spot.w / 2, {
+        id: `side bet spot ${i + 1}`,
+        sr: `The ${def.name} side bet spot.`,
+        stroke: 0xffd700,
+        strokeWidth: 2,
+      });
+      circleImg.setDepth(-20);
+      const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h + 4, def.short, {
+        id: `side bet label ${i + 1}`,
+        sr: `${def.name}.`,
+        color: "#ffffff",
+        size: Math.max(10, Math.round(l.metrics.textSize * 0.8)),
+        align: "center",
+        ...meta,
+      });
+      label.setOrigin(0.5, 0);
+      label.setDepth(-19);
+      this.sideBetUi.push({ circle: circleImg, label, bet });
+    });
+  }
+
+  /** A staked side bet resolves: its spot's circle flashes gold or red (the money moves at the board). */
+  async sideBetSettled(spot: number, _bet: SideBetId, _tier: string, won: boolean, _net: number): Promise<void> {
+    const ui = this.sideBetUi[Math.min(Math.max(spot, 0), this.sideBetUi.length - 1)];
+    if (!ui) return;
+    await flash(this.runner, ui.circle, won ? 0xffd700 : 0xff4444, ANIM.flash);
+  }
+
   beginRound(): void {
     this.hideInsuranceLine(); // a declined offer never resolves — the round boundary is the backstop (ruled 2026-10-30)
   }

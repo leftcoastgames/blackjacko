@@ -3796,6 +3796,56 @@ the website exactly 54 (kept 54, dropped 90), both doors clean, the keyboard
 e2e 8/8 through the new import. Future features join the registry in one line
 and the website profile by one word.
 
+## Addendum 118 — C: the studio, the last arc
+
+The deploy shipped first (full matrix 14/0, verify 200) and the studio built
+behind it. **C-1, the engine deltas** — exactly as the inventory ruled: the
+Shoe's protected widening (pos, ruleset, deadCards — core purity holds), the
+resolver's one-line post-double decision emit (the re-prompt's answer spoken
+like every other decision, E8), and the RoundDriver's optional
+`onShoePrepared(shoe)` hook at the cut — the studio's mount point only (the
+payload's startTc relocation stays rejected; main's make-time forcing already
+survives the re-seeing shuffle). **C-2, the port**: all seven studio modules
+(cue-bar, compile, director, dry-run, scripted-shoe, take, takes — 1,318
+lines) copied and house-lawed — the module headers compressed to three
+content lines, the payload's multi-line function laws folded to one-liners
+with the detail preserved as inline comments — and they compiled clean
+against main's APIs on first contact. **C-3, the mount**: createStudio gates
+on ?studio=1 (the felt boots studioless without it), the take's table
+override and speed land before any readout derives, makeShoe builds a
+ScriptedShoe when the studio rides, prepareShoe lands the take count after
+the cut (the take's pinned cards never removal candidates), the cue bar
+mounts aria-hidden with a shutdown destroy, and the console API rides
+__numero.studio. The dry-run script joined scripts/ on plain node
+(`npm run dry-run`), and the six studio-take tests pass headless in
+milliseconds — the resolver plays full pinned rounds that cheaply. **Verified
+live**: ?studio=1&take=always-double boots with the cue bar teleprompting
+("The Always Double Down tutorial — 1/10 — 11 v 10 — double — press D"), and
+a probe-driven hand advanced it to 2/10 with the scripted queue consuming
+(remaining 50 → 41) through the real resolver — the operator's own probe
+click doubled as the cut (the pointer is a cut gesture), which the record
+noted so no future probe fights it. The studioless boot is byte-identical:
+keyboard e2e 8/8, check green at 97 modules. The cuts landed as planned: the
+fork base, the copied suite, and the probe scripts stay in the payload; only
+dry-run-take.ts ported. Gates: check green, keyboard e2e 8/8.
+
+**Follow-up (same day): the ghost shoe, and the cue bar's full retirement.**
+The operator caught two things the first pass missed. **The ghost shoe**: the
+boot's data-only setCards still fed `relayout`, whose tail rebuilt the stack
+unconditionally — a resize path conjuring a shoe at the top of the felt before
+every ceremony. The fix is a standing flag: `rebuildStack` marks the shoe
+standing, `retireStack` (the ceremony's stand-down) clears it, and `relayout`
+repositions only a standing shoe — a resize repositions, it never conjures.
+Verified by frame: the ceremony gathers a clean felt, and the shoe stands only
+after the cut, wearing the red cut-card marker. **The cue bar died
+entirely**: the operator's ruling — the recording must look like a regular
+game, not merely lack a title — so the on-screen teleprompter is gone (the
+module retired; the felt never mounts it). The cue lives where the recording
+cannot see it: `__numero.studio`'s console surface (take, remaining, plan,
+armQueue, forceTc) and the dry-run transcript the operator voices from.
+
+
+
 ## Addendum 117 — the interrupted-tween round
 
 One root class, two convicted sites. **The stuck credit**: the lower-third's
@@ -3815,6 +3865,84 @@ count-true sweep. Verified live: a probe-driven bust shows the felt clean at
 both beats — and the same frames carry the hostname source law rendering on
 the credit block (freesound.org, seated above the Last Mistake line) exiting
 with no orphan. Gates: check green, keyboard e2e 8/8.
+
+## Addendum 118 — the ghost shoe's second act: the guard landed on the dead site (2026-11-05)
+
+**The operator's report:** during the boot ceremony a ghost deck/shoe sits at
+the top right — it used to tween away at the ceremony's opening beat; now it
+just sits there through the whole ritual. **The root:** the day's earlier
+ghost-shoe fix guarded the wrong call site. `mount()` is constructor-only, so
+its `stackStanding` guard was provably dead; the actual resize path —
+`relayout()`'s own tail `rebuildStack()` — stayed unguarded. The deterministic
+trigger is `create()`'s second reflow (the dialog box handout), which runs
+after `driver.runOpening()` has already passed the ceremony's
+`spentExitTop()` beat: pre-fix, the boot-built stack existed when
+`spentExitTop` ran and was tweened off the top (the ghost self-erased); post-
+fix, the reflow conjure lands *after* that beat, where nothing cleans it until
+the close rebuild absorbs it onto the same spots. The fix is the law, four
+lines in render.ts: `relayout()` repositions a standing shoe and never
+conjures one (the `stackStanding` guard); the dead `mount()` guard deleted;
+`spentExitTop()` clears the flag (the spent shoe left the table — a resize may
+not resurrect it); `fanHome()`'s step-back-in raises it (the visible row stays
+repositionable through the final beat). The stack's conjure points are now
+exactly two: the ceremony's close and `setCards(build=true)`. **Proven live**
+by `scripts/probe-ghost.ts`: both ceremony paths (the default single-deck
+table and the always-double take's 8-deck shoe) screenshot clean at the cut
+prompt — the top-right corner carries no stack — a mid-prompt resize conjures
+nothing, the close paint stands the row (the deck under the shoe cell, the ASM
+row planted with its red cut marker), and a standing-stack resize repositions
+it. Frames in /tmp/ghost-probe/. Gates: check green (509 tests, map 96
+modules, a11y 63 files, credits 0 FAIL), the e2e matrix 14 passed / 28
+declared project skips / 0 failed.
+
+## Addendum 119 — the auto-exchange rewrite and the conservation battery (2026-11-05)
+
+**The operator's report:** a doubled $100 stake landed as a green and a pile
+of reds beside the black; after a win, a re-bet at exactly-funds could not
+double; and (the follow-up repro) betting $1 and pressing the slot key left
+the bankroll $1 short of the true result. **Three roots, one class:**
+(1) `mintClones` composed the double's clone from the pool's existing chips —
+`composeMultiset`'s color-up direction merely *groups* smaller chips and never
+*mints* the big one, so the clone carried the value but not the donor's shape;
+splits and the hedge had the same hole through `buildSideStack` and
+`onInsuranceTaken`. (2) The winnings parked beside the bet until the *next*
+hand's `beginRound` — invisible to `funds()`'s available pool and to the
+builder's `wagerPool()` the whole time, so between hands the money layer could
+read $0 spendable with the full bankroll on the felt (the probe caught the
+builder's rungs dead at bankroll $400). (3) `funds().stake` read only the
+*first* line-0 stack, blind to a doubled line's full wager.
+**The rewrite:** every mid-hand stake now lands by the cage's fill-then-color
+law — pull the value loosely (rack first, bays second, the auto-draft), then
+`colorUpStack` burns and mints the canonical shape (the donor's composition
+for doubles and splits, minimal for the hedge). The winnings fly home at
+`onRoundEnd` (amending the 2026-10-30 "holds through the bet door" ruling for
+winnings only; the halves pairing moved to the same beat, before the flight),
+and the refill chore follows the rack again — `notifyRack` runs it whenever no
+exchange is in flight. **The lock's return:** the 2026-11-03 unwiring
+(commit 2013f78) existed because a chore firing on rack changes raced the
+direct exchanges — the operator's -$1 was exactly that race
+(`betFromSlot`'s refill pulling while the chore double-filled the bay, and
+`colorUpStack`'s saved-shape mint burning the over-fill blind). The
+`exchangeDepth` lock is restored around `exchangeIntoSlot`, and `safeShape`
+(deps.ts, unit-tested) makes every shape-mint value-true: the shape is a
+request, the value is the law. `funds().stake` sums the line's whole wager.
+**The battery:** five e2e conservation journeys (the doubled round, the
+saved-slot round-trip, the manual-exchange blitz, the halves round, the split
+round — each asserting `bankroll === before + net` at every checkpoint) plus
+`scripts/probe-conservation.ts`, the seeded chaos battery: 40-beat
+pseudo-random sequences of color-ups, make-change, sorts, slot saves, slot
+key bets, drags, and rounds with doubles, checkpointing the ledger after every
+beat. Seeds 5, 7 (×2 runs): CONSERVED. **One finding, needs eyes:** seeds 23
+(and a probe crash on 11) stall at the insurance flow — ace up, the offer
+spoken, the play prompt painted, and the round never closes; the ledger
+conserved up to every stall, so it is not a value hole, but it smells like a
+real prompt-gate stall (or a probe key race) that deserves interactive
+diagnosis — transcripts and screenshots land in /tmp/conservation-*.log.
+Gates: check green (514 tests across 40 files, map 96 modules, a11y 63 files,
+credits 0 FAIL), the e2e matrix 19 passed / 38 declared project skips /
+0 failed (the five conservation journeys ride the keyboard project).
+
+
 
 
 

@@ -289,6 +289,7 @@ everything; the driver owns the game, the scene owns the table.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
   - `applyTable(cfg: TableConfig)` — The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round.
+  - `prepareShoe(shoe: DriverShoe)` — The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle).
   - `commitTable()` — The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat.
   - `refreshReadouts()` — Clear and repaint the felt's standing readouts from the live table.
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
@@ -365,6 +366,86 @@ bankroll curve (peak / max drawdown).
   - `handsPerShoe()` — Hands per shoe (0 when no shoe boundary was counted).
 - `fmt(n: number, digits = 3)` — Fixed-digits format; normalizes negative zero; '–' for non-finite.
 - `pct(n: number, digits = 3)` — Fraction to a percent string.
+
+## src/studio/compile.ts
+
+The take compiler — a declarative hand recipe becomes the exact card queue
+the ScriptedShoe deals, in the resolver's deal order, validated at compile
+time against the real ruleset's walks, laws, and traps.
+
+- `parseToken(raw: string)` — Parse one card token: "?", a full card ("10H"), or a bare rank ("6"). Throws on garbage.
+- `parsePair(raw: string)` — Parse "6S+5H" into its two tokens.
+- `alloc(rank: number)` — The next suit for the rank, cycling S→H→D→C.
+- `resolve(tok: ParsedToken, suits: SuitAllocator)` — Resolve a token to a byte now, allocating a suit for bare ranks.
+- `autoLabel(playerTotal: number, upByte: number, actions: TakeAction[])` — The hand's auto label when the take does not name one: "13 v 10 — D".
+- `compileTake(take: Take)` — Compile a take: validate every hand against the live ruleset and emit the flat queue.
+- `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11') — the resolver's own law, mirrored for compile-time checks.
+
+## src/studio/director.ts
+
+The studio director — the recording rig's one brain: the armed script, the
+pending forced count, and the boot parameters (?studio=1&take=&tc=&speed=).
+The felt consults it at two shoe moments; nothing here runs ungated.
+
+- **class StudioDirector** — The studio director: queue, count, boot params, and the window API.
+  - `take()` — The mounted take, when a valid ?take= named one.
+  - `takeId()` — The take id the URL asked for, if any.
+  - `bootSpeed()` — The session speed override (?speed=0.6 slows the felt's clocks for the take).
+  - `seedOverride()` — The seed override — the take's seed stands unless the URL names its own ?seed= (the retake knob wins).
+  - `mountTake(take: Take)` — Compile the take and arm its queue. Throws on a compile error — a broken script should be loud.
+  - `armQueue(tokens: string)` — Arm an ad-hoc queue from card tokens ("6S 10H ? ? 9D") — quick rigging without a take file. Bare ranks cycle suits per rank.
+  - `ensureCompiled()` — The holder for an ad-hoc queue when no take is mounted — plan/labels stay empty.
+  - `takePendingTc()` — The pending forced count, consumed — the boot ceremony applies it once.
+  - `takeCard()` — The ScriptSource surface the ScriptedShoe consults on every deal: the next pinned byte, "natural", or undefined when spent.
+  - `takeStage()` — The count stage for the slot about to be served, if the scripted hand stages one — the shoe restages before dealing it.
+  - `reservedCards()` — The script's pinned cards still pending — forced-count removals skip them.
+  - `prepareShoe(shoe: Shoe)` — The shoe-preparation moment (the driver's onShoePrepared): the pending count lands on the just-cut shoe, scripted shoes excluding their pinned cards.
+  - `applyTable(cfg: TableConfig)` — The table the felt plays this session: the take's overrides, never persisted.
+  - `cuePlan()` — The cue bar's script: one label + action list per hand.
+  - `publicApi()` — The window API the console (and the videos) can drive live.
+- `createStudio(search: string = window.location.search)` — Mount the studio from the URL: undefined when ?studio is absent, else a director with any named take mounted.
+
+## src/studio/dry-run.ts
+
+The dry-run — the take's proof pass: it boots the shoe exactly as the felt
+does, plays every hand through the real resolver with a scripted strategy,
+and verifies each round against the compiled plan. A PASS records clean.
+
+- `takeStrategy(take: Take, compiled: CompiledTake, cursor: { hand: number; action: number }, tcLog: number[][])` — The strategy the dry-run plays with: the take's actions, one per prompt, guarded. A "D" on an already-doubled hand is the Spanish 21 redouble.
+- `runTake(take: Take)` — Run one take headlessly, exactly as the felt would boot it, and verify every hand.
+- `verifyHand(…)` — Verify one played round against its compiled plan; returns the problems (empty = clean).
+
+## src/studio/scripted-shoe.ts
+
+The studio's shoe: every deal consults the director's script first — a
+pinned card swaps to the front of the live queue so composition and count
+stay honest; wildcards and a spent script fall through to natural deals.
+
+- **class ScriptedShoe** — The scripted shoe: a Shoe that obeys the take, deal by deal.
+  - `deal()` — One deal: the script's count stage first (between hands), then the script's next pinned card when armed, else the natural shuffle.
+  - `forceTcExcluding(tc: number, reserved: readonly number[])` — The studio's forced opening TC — Shoe.forceTc's law, but reserved (script-pinned) cards are never removal candidates.
+  - `restageTcForDecision(tc: number, exposed: readonly number[], reserved: readonly number[])` — The per-hand count stage: unseen cards leave play until this hand's first decision prompt reads exactly `tc` floored.
+  - `findRemovable(want: number, hold: Set<number>)` — The first live-region card whose tag sign moves the count the wanted way, skipping reserved cards.
+  - `excise(idx: number)` — The mid-shoe removal law (removeKnown's): shift the live queue left over the card, deadCards grows.
+  - `dealPrefer(want: number)` — Deal the wanted card, degrading exact → rank → value → natural, warning on every miss.
+  - `swapToFront(idx: number)` — The dealSpecific law: bring the found card to the front of the live queue.
+  - `warnSubstitution(want: number, sub: number | undefined)` — The console line a degraded slot leaves behind.
+
+## src/studio/take.ts
+
+The take format — the studio's declarative script for one recorded bit: a
+pinned card-by-card shoe whose retakes are identical and whose dry-run
+transcript is the voiceover script. compile.ts compiles, ScriptedShoe deals.
+
+
+## src/studio/takes.ts
+
+The demo takes — recording scripts exercising the studio end to end, each
+a data file: the table, the seed, the boot count, the hands. dry-run proves
+every hand through the real resolver and prints the transcript to voice.
+
+- `takeById(id: string)` — Look a take up by id (undefined when unknown).
+- `listTakeIds()` — The registry's ids, for the unknown-take error line.
 
 ## src/ui/anim.ts
 
@@ -574,9 +655,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number })` — The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30).
   - `whiteKeyFor(key: string)` — The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30).
   - `onDouble(line: number)` — The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30).
-  - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand.
-  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean)` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor.
-  - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of chips, each stack an exact composition copy of the bet (ruled 2026-10-30).
+  - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand, colored to the main's composition.
+  - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean, shape?: readonly number[])` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. `shape` colors the stake to the donor's composition (ruled 2026-11-05).
+  - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05).
   - `layoutWagerBlock(line: number)` — The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30).
   - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
   - `payoutMirror(line: number, mains: ChipStack[], net: number)` — The payout mirror: one clone of each wager stack beside it — same row, one column further left; value-true chips (ruled 2026-10-30).
@@ -589,7 +670,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
   - `pushPulse(stacks: ChipStack[])` — A push breathes: every line stack squishes once and settles.
   - `consolidateHalves(line: number)` — Halves pair up: one on the bet and one in the winnings become a dollar on the winnings.
-  - `onRoundEnd()` — The round ends: the felt reopens for chip fidgeting and re-bets.
+  - `onRoundEnd()` — The round ends: the felt reopens and the winnings fly home — the rack recovers and the drained bays restage (ruled 2026-11-05: the payout never parks past the hand).
   - `relayout()` — Re-place every stack after a resize or a hands re-solve.
   - `slotBays()` — The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor — fit-aware, always on the felt.
   - `slotBay(n: number)` — One bay's rect by slot number (1-based, row-major from the top).
@@ -608,7 +689,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
   - `retrySession(bankroll: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
-  - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls).
+  - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
   - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.
   - `pullValueLoose(amount: number)` — Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull.
@@ -653,6 +734,7 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — with the piece, everything does.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
+- `safeShape(shape: readonly number[] | undefined, value: number)` — The color-up shape guard: the requested shape only when its sum matches the value exactly — else the value's minimal breakdown. The shape is a request; the value is the law (ruled 2026-11-05).
 - `composeMultiset(target: readonly number[], pool: readonly number[])` — Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it.
 - `fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[])` — Take one denomination from the working tally: break the smallest larger chip when the exact is missing, or compose the exact from smaller pool chips, largest first (the cage works both directions).
 
@@ -1189,7 +1271,7 @@ engine, and every animation through the skippable runner.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
   - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
-  - `setCards(n: number, decks: number)` — The table switched deck sizes: re-derive the cut marker, the deck/shoe form, and rebuild the count-true stack.
+  - `setCards(n: number, decks: number, build = true)` — The shoe's form and stack: build=false carries the data only (the boot fact) — the sprites paint at the ceremony's close (ruled 2026-11-05).
   - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29).
   - `spanishIntro()` — The Spanish 21 intro (once per session, before the cut): the 52-card grid, the red tens fall, the title, the collect (ruled 2026-10-30).
@@ -1218,7 +1300,7 @@ engine, and every animation through the skippable runner.
   - `playCut(deck: CenterDeck, at: number, close: "home" | "hold" = "home")` — The felt cut, dealt like a dealer (spec E15): aside, up, behind, in line — then the card alone: aside, aligned, in line. `hold` leaves the sprites live for the ASM fan's own close.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index — the deck's own fit, never the raw box (ruled 2026-11-04).
-  - `relayout()` — Re-place every live sprite from a fresh solve (resize, split).
+  - `relayout()` — Re-place every live sprite from a fresh solve (resize, split) — a standing shoe repositions, none is conjured.
 
 ## src/ui/session.ts
 

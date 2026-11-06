@@ -13,7 +13,7 @@ import { findFreeSpot, type RackArea, type Reservation } from "./placement.ts";
 import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
-import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, sameMoney, splittable, sumChips } from "./defs.ts";
+import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
@@ -137,6 +137,9 @@ export class ChipBoard implements ChipMenuApi {
   /** Re-entrancy guard for the refill chore (its own flights fire rack changes). */
   private refilling = false;
 
+  /** The exchange lock: a cage exchange is in flight — the refill chore waits for it (the boot law's original guard, restored 2026-11-05: the chore must never interleave with an in-flight exchange). */
+  private exchangeDepth = 0;
+
   /** The exchange lock: while a cage exchange is in flight, the refill chore is blind to its pulls. */
   /** The bays the last double/split drafted from — their own restage beat (ruled 2026-11-03). */
   private draftedBays = new Set<number>();
@@ -168,6 +171,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03). */
   private notifyRack(): void {
     for (const cb of this.rackWatchers) cb();
+    if (this.exchangeDepth === 0) this.tryRefillSlots(); // the quiet chore: a recovered rack restages the drained bays — never mid-exchange (ruled 2026-11-05)
   }
 
   /** Seed the buy-in as the house rack: all $5 reds from top center. */
@@ -315,7 +319,8 @@ export class ChipBoard implements ChipMenuApi {
     // every read is physical — stack models are current; the ledger can lag a flight
     const available = (): number =>
       [...this.moneyStacks(), ...this.slotStacks()].reduce((sum, s) => sum + s.value, 0);
-    const stake = (): number => this.betStack(0)?.value ?? 0;
+    const stake = (): number =>
+      sumChips(this.betStacks().filter((s) => s.line === 0).flatMap((s) => s.chips.map((c) => c.denom))); // the line's whole wager — the double's dup stacks count (ruled 2026-11-05)
     return {
       double: () => available() + 1e-9 >= stake(),
       split: () => available() + 1e-9 >= stake(),
@@ -772,7 +777,7 @@ export class ChipBoard implements ChipMenuApi {
       if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
       const chips = drag.takeAll();
       this.retire(drag);
-      void this.absorbInto(bet, chips).then(() => this.seatBet(bet));
+      void this.absorbInto(bet, chips).then(() => this.seatBet(bet)).then(() => this.colorUpStack(bet)); // the placed chips color to the bet's shape (ruled 2026-11-05)
       return;
     }
     const bay = this.bayAt(px, py);
@@ -1085,7 +1090,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Morph one stack to its minimal chips: the old dissolve, the new drop in. */
   private colorUpStack(stack: ChipStack, saved?: readonly number[]): Promise<void> {
-    const target = saved ? [...saved] : breakdown(stack.value);
+    const target = safeShape(saved, stack.value); // the shape is a request; the value is the law — a mismatched shape mints the value, never less (ruled 2026-11-05)
     if (sameMultiset(target, stack.chips.map((c) => c.denom)) || stack.empty) {
       if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // the memory settles to the shape it reached
       return Promise.resolve();
@@ -1253,23 +1258,23 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("act-double-echo");
   }
 
-  /** The player splits: the new line's stake stands under its own hand. */
+  /** The player splits: the new line's stake stands under its own hand, colored to the main's composition. */
   onSplit(line: number): void {
     const main = this.betStack(0);
     if (!main) return;
     const drafted = this.inv.totalAt(RACK) + 1e-9 < main.value;
-    this.buildSideStack(main.value, this.betAnchor(line), line, true);
+    this.buildSideStack(main.value, this.betAnchor(line), line, true, main.chips.map((c) => c.denom));
     this.restageDraftedBays(); // a bay that funded the split restages at once (ruled 2026-11-03)
     if (drafted) this.deps.announce("The saved slot funds the split.");
     this.deps.sfx.play("act-split-zip");
   }
 
-  /** Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. */
-  private buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean): void {
+  /** Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. `shape` colors the stake to the donor's composition (ruled 2026-11-05). */
+  private buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean, shape?: readonly number[]): void {
     const stack = this.newStack("bet", anchor.x, anchor.y);
     stack.line = line;
-    const pulled = this.withdraw(stake);
-    for (const chip of pulled ?? []) {
+    const pulled = this.withdraw(stake) ?? this.pullValueLoose(stake) ?? [];
+    for (const chip of pulled) {
       const pos = { x: chip.img.x, y: chip.img.y };
       stack.addChips([chip]);
       chip.ox = pos.x - chip.img.x;
@@ -1278,37 +1283,29 @@ export class ChipBoard implements ChipMenuApi {
     this.syncStack(stack);
     if (seat) this.seatBet(stack);
     stack.sync();
-    for (const [i, chip] of stack.chips.entries()) void this.absorbChip(stack, chip, i * CHIPS.stagger);
+    const jobs = stack.chips.map((chip, i) => this.absorbChip(stack, chip, i * CHIPS.stagger));
+    void Promise.all(jobs).then(() => this.colorUpStack(stack, shape)); // the pulled value burns and mints the shape — never a loose pile (ruled 2026-11-05)
   }
 
-  /** Mint the double's clones: `added` worth of chips, each stack an exact composition copy of the bet (ruled 2026-10-30). */
+  /** Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05). */
   private mintClones(donor: ChipStack, added: number, line: number): void {
     const unit = donor.chips.map((c) => c.denom);
-    const chipCount = unit.length;
     const units = Math.max(1, Math.round(added / sumChips(unit)));
-    const target: number[] = [];
-    for (let i = 0; i < units; i++) target.push(...unit);
-    const combined = this.moneyStacks().flatMap((s) => s.chips.map((c) => c.denom));
-    for (const s of this.slotStacks()) combined.push(...s.chips.map((c) => c.denom));
-    const plan = composeMultiset(target, combined);
-    let chips: Chip[] = [];
-    if (plan) {
-      for (const v of plan.breaks) {
-        const big = this.findSpendable(v);
-        if (big) this.breakSpendable(big); // color up/down: the rack re-mints the bet's exact chips
-      }
-      chips = plan.picks
-        .map((d) => this.pullDenom(d) ?? this.pullSlotDenom(d))
-        .filter((x): x is Chip => Boolean(x));
-    }
-    if (chips.length < target.length) chips = this.withdraw(added) ?? []; // the drained-pool fallback
     for (let u = 0; u < units; u++) {
       const stack = this.newStack("bet", 0, 0);
       stack.line = line;
-      stack.addChips(chips.slice(u * chipCount, (u + 1) * chipCount));
+      const worth = sumChips(unit);
+      const pulled = this.withdraw(worth) ?? this.pullValueLoose(worth) ?? [];
+      for (const chip of pulled) {
+        const pos = { x: chip.img.x, y: chip.img.y };
+        stack.addChips([chip]);
+        chip.ox = pos.x - chip.img.x;
+        chip.oy = pos.y - chip.img.y;
+      }
       this.syncStack(stack);
       stack.sync();
-      for (const [i, chip] of stack.chips.entries()) void this.absorbChip(stack, chip, i * CHIPS.stagger);
+      const jobs = stack.chips.map((chip, i) => this.absorbChip(stack, chip, i * CHIPS.stagger));
+      void Promise.all(jobs).then(() => this.colorUpStack(stack, unit)); // the pulled value burns and mints the donor's shape — never a loose pile (ruled 2026-11-05)
     }
   }
 
@@ -1415,9 +1412,9 @@ export class ChipBoard implements ChipMenuApi {
     const drafted = this.inv.totalAt(RACK) + 1e-9 < amount;
     const anchor = this.insuranceAnchor();
     const stack = this.newStack("insurance", anchor.x, anchor.y);
-    const pulled = this.withdraw(amount);
+    const pulled = this.withdraw(amount) ?? this.pullValueLoose(amount) ?? [];
     if (drafted) this.deps.announce("The saved slot funds the hedge.");
-    for (const chip of pulled ?? []) {
+    for (const chip of pulled) {
       const pos = { x: chip.img.x, y: chip.img.y };
       stack.addChips([chip]);
       chip.ox = pos.x - chip.img.x;
@@ -1425,8 +1422,9 @@ export class ChipBoard implements ChipMenuApi {
     }
     this.syncStack(stack);
     stack.sync();
-    for (const [i, chip] of stack.chips.entries()) void this.absorbChip(stack, chip, i * CHIPS.stagger);
+    const jobs = stack.chips.map((chip, i) => this.absorbChip(stack, chip, i * CHIPS.stagger));
     this.deps.sfx.play("chip-place");
+    void Promise.all(jobs).then(() => this.colorUpStack(stack)); // the hedge colors to its minimal shape (ruled 2026-11-05)
   }
 
   /** The hedge settles: won pays 2:1 beside it, lost flies the hedge away. */
@@ -1579,9 +1577,21 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("chip-place");
   }
 
-  /** The round ends: the felt reopens for chip fidgeting and re-bets. */
+  /** The round ends: the felt reopens and the winnings fly home — the rack recovers and the drained bays restage (ruled 2026-11-05: the payout never parks past the hand). */
   onRoundEnd(): void {
     this.roundLocked = false;
+    for (let line = 0; line < 4; line++) this.consolidateHalves(line); // halves pair before the flight — the tray has no half slot (the beat moved here from beginRound, 2026-11-05)
+    for (const stack of this.insuranceStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    for (const stack of this.winningsStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    this.tryRefillSlots(); // the rack just recovered — the drained bays restage now (ruled 2026-11-05)
   }
 
   /** Re-place every stack after a resize or a hands re-solve. */
@@ -1788,7 +1798,7 @@ export class ChipBoard implements ChipMenuApi {
     const bet = this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y);
     bet.line = 0;
     if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
-    void this.absorbInto(bet, chips).then(() => this.seatBet(bet));
+    void this.absorbInto(bet, chips).then(() => this.seatBet(bet)).then(() => this.colorUpStack(bet)); // the placed chips color to the bet's shape at placement (ruled 2026-11-05)
     this.deps.announce(wagerPlacedPhrase(value));
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
@@ -1856,19 +1866,24 @@ export class ChipBoard implements ChipMenuApi {
     this.notifyRack();
   }
 
-  /** Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). */
+  /** Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave. */
   private exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[]): boolean {
     const value = sumChips(multiset);
     if (value <= 0) return false;
-    const pulled = this.pullValueLoose(value);
-    if (!pulled) return false;
-    const a = this.slotAnchor(n);
-    const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
-    home.slot = n;
-    if (home.count === 0) home.setBase(a.x, a.y);
-    // the saved shape, not the minimal one: the cage exchange colors the bay back to what the player saved
-    void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, shape ?? multiset));
-    return true;
+    this.exchangeDepth += 1; // the lock: every pull's notifyRack sees an in-flight exchange and defers the chore (restored 2026-11-05)
+    try {
+      const pulled = this.pullValueLoose(value);
+      if (!pulled) return false;
+      const a = this.slotAnchor(n);
+      const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
+      home.slot = n;
+      if (home.count === 0) home.setBase(a.x, a.y);
+      // the saved shape, not the minimal one: the cage exchange colors the bay back to what the player saved
+      void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, shape ?? multiset));
+      return true;
+    } finally {
+      this.exchangeDepth -= 1;
+    }
   }
 
   /** Restore saved slots from storage: the memory loads, each slot restages by cage exchange. */

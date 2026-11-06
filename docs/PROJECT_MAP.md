@@ -302,6 +302,8 @@ readouts) plus the live round driver and its renderer. One solve drives
 everything; the driver owns the game, the scene owns the table.
 
 - **class FeltScene** — The one Phaser scene: boots the felt and re-flows it on every resize.
+  - `activeSideBets()` — The felt's side-bet picks for the render's spots (the active two, in order).
+  - `sideWagers()` — The staked side wagers (erratum E21): the door reads what stands on the ears — the felt stakes the money (CTRL/ALT+digits), the table only names the bets (ruled 2026-11-06).
   - `ensureAudio(keys: string[])` — Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion.
   - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
@@ -690,6 +692,11 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `onSettle(line: number, outcome: LineOutcome, net: number)` — One line settles: payout lands, losses fly, pushes breathe.
   - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
+  - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
+  - `sideBetStacks()` — Every stack standing on the side-bet spots (stakes and parked payouts).
+  - `onSideBetStake(i: number, amount: number)` — A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06).
+  - `sideBetValue(i: number)` — The staked value standing on side spot i (0–1) — the door reads it at round start.
+  - `onSideBetSettle(i: number, won: boolean, profit: number)` — A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home).
   - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
   - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center, parking in walked free slots.
   - `flyInPayoutAt(line: number, amount: number)` — The dealer pays at a walked slot: piles over the stack cap split into siblings.
@@ -803,6 +810,7 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
 - `slotPlace(slot: number)` — A saved bet slot's place (1–6).
 - `betPlace(line: number)` — A betting spot's place for one player line.
 - `winningsPlace(line: number)` — A parked payout's place for one player line.
+- `sideBetPlace(spot: number)` — A staked side bet's place (spot 0–1) — the ledger's home for side-bet money.
 - `placeKey(p: Place)` — A stable string key for a place — the one equality law.
 - `slotShortfall(memory: readonly number[], physical: readonly number[])` — What a slot still lacks against its remembered worth — 0 once covered; overage is the player's business.
 
@@ -1086,6 +1094,7 @@ the Over/Under mirror, Perfect Pairs unison, Royal Match coronation, Ladies'
 flutter, Buster demolition, the wishing well, 21+3's kit, MTD's echo.
 
 - `arrowGlyph(ctx: FxContext, x: number, y: number, up: boolean, color: number)` — A simple up or down arrow glyph image — the Over/Under mirror's tongue.
+- `tierRecipe(bet: SideBetId, tier: string)` — The tier's own recipe for the bets whose sounds are tier-named — the live event plays one tier, never the cascade (manual demos keep it).
 
 ## src/ui/fx/effects/spanish21.ts
 
@@ -1277,7 +1286,10 @@ engine, and every animation through the skippable runner.
   - `linePoints(line: number, count: number)` — Every card's resting point for a line of `count` cards, with the hand-lift law (ruled 2026-11-04): when a card descends past the first card's landing line, the whole hand lifts by the overshoot — the pile grows upward from the first card's resting spot, relative positions preserved.
   - `dealerPoint(index: number)` — A dealer card's position: the hole holds its seat, the up card shifts left, hits grow right.
   - `setLayout(l: TableLayout)` — Hand the renderer a fresh solve; every later placement uses it.
-  - `beginRound()` — A round begins: the bet is on the standing spot — nothing to draw (spec E15).
+  - `setSideBets(bets: readonly SideBetId[])` — The table's side-bet config: which spots carry which bets — circles and labels redrawn.
+  - `rebuildSideSpots()` — Draw the active side-bet spots: an outlined circle and its short label at the solver's zones.
+  - `sideBetSettled(spot: number, _bet: SideBetId, _tier: string, won: boolean, _net: number)` — A staked side bet resolves: its spot's circle flashes gold or red (the money moves at the board).
+  - `beginRound()` — A round begins: the offer line's backstop fades, the spots stand from their own config.
   - `dealCard(…)` — Deal one card into its choreographed spot.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
   - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.

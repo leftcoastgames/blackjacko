@@ -1,9 +1,9 @@
 /**
- * TEMP visual probe: the side-bet felt (Phase 2, 2026-11-05).
- * Boots with two table side picks (perfect pairs + buster, $5 each), plays
- * one round, and screenshots the spots at the prompt, the settle, and the
- * sweep-home — asserting the bankroll delta equals the announced net (the
- * conservation law over side-bet money). Frames: /tmp/sidebet-probe/.
+ * TEMP visual probe: the side-bet felt, the Mickey-ears rework (2026-11-06).
+ * Boots with two side picks (perfect pairs + buster, types only), saves $5 to
+ * slot 3, stakes both ears with CTRL+3 / ALT+3, proves the empty-slot refusal,
+ * plays one round with the stakes standing, and asserts the ledger never leaks
+ * on a stake (the conservation law over side-bet money). Frames: /tmp/sidebet-probe/.
  */
 import pwtest from "~/blackjacko/node_modules/@playwright/test/index.js";
 const chromium = (pwtest as unknown as typeof import("@playwright/test")).chromium;
@@ -24,31 +24,56 @@ async function heard(page: Page, frag: string, timeout = 30_000): Promise<void> 
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, sideA: "perfect-pairs", stakeA: 5, sideB: "buster", stakeB: 5 })));
+await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, sideA: "perfect-pairs", sideB: "buster" })));
 await page.goto(`${BASE}/?seed=46`);
 await heard(page, "Cut the deck.");
 await page.keyboard.press("ArrowUp");
 await page.keyboard.press("Enter");
 await heard(page, "place your bet and deal");
 await page.waitForTimeout(800);
-await page.screenshot({ path: `${OUT}/spots-idle.png` });
+await page.screenshot({ path: `${OUT}/mickey-idle.png` }); // the ears flanking the main circle, labels inside
 
-// the main bet: $5 through the builder
+// slot 3 saves $5: the builder stages, the slot row saves, the builder closes
 await page.keyboard.press("d");
 await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-const add5 = page.getByRole("button", { name: /Add a \$5 chip/ });
-await add5.click();
+await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
+await page.waitForTimeout(150);
+await page.getByRole("button", { name: /^3 — save the staged \$5 to slot 3/ }).click();
+await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") !== "true", undefined, { timeout: 10_000 });
+
+// the main bet: another $5 through the builder
+await page.keyboard.press("d");
+await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 10_000 });
+await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
 await page.waitForTimeout(150);
 await page.getByRole("button", { name: /Place bet — the staged \$5/ }).click();
 await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") !== "true", undefined, { timeout: 10_000 });
 await page.waitForTimeout(400);
 
-// the round: the door stakes the sides, the deal runs, the hand stands
+// the refusals first: an unpicked ear and an empty slot must speak, and stake nothing
+const base = await bankroll(page);
+await page.keyboard.press("Alt+3"); // ear 2 carries buster — picked, so this one STAKES; the no-type path needs the other order
+await page.waitForTimeout(600);
+await page.keyboard.press("Control+4"); // slot 4 was never saved
+await heard(page, "Slot 4 is empty");
+const afterRefusal = await bankroll(page);
+if (afterRefusal !== base) throw new Error(`the refusal leaked money: ${base} -> ${afterRefusal}`);
+
+// the stakes: CTRL+3 presses slot 3 onto ear 1 — the replace law: a second press swaps the stake, never stacks
+await page.keyboard.press("Control+3");
+await page.waitForTimeout(900); // the absorb flights + the color-up
+await page.keyboard.press("Control+3"); // the same slot again — the ear still holds exactly $5
+await page.waitForTimeout(900);
+await page.screenshot({ path: `${OUT}/staked-ears.png` }); // chips standing on both ears
+const afterStake = await bankroll(page);
+if (afterStake !== base) throw new Error(`staking leaked the ledger: ${base} -> ${afterStake}`);
+
+// the round: the door reads the standing stakes, the deal runs, the hand stands
 const before = await bankroll(page);
 await page.keyboard.press("d");
 await heard(page, "Your hand:", 60_000);
 await page.waitForTimeout(1200);
-await page.screenshot({ path: `${OUT}/mid-hand.png` });
+await page.screenshot({ path: `${OUT}/mid-hand.png` }); // the stakes stand at the ears through the hand
 await page.keyboard.press("s");
 await heard(page, "Round over", 60_000);
 await page.waitForTimeout(2500); // the settle + the round-end sweep home

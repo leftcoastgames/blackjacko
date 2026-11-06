@@ -399,15 +399,16 @@ export class TableRenderer implements RenderPort {
         strokeWidth: 2,
       });
       circleImg.setDepth(-20);
-      const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h + 4, def.short, {
+      // the label sits INSIDE the circle like the main spot's BET text, width-fit to the ring
+      const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h / 2, def.short, {
         id: `side bet label ${i + 1}`,
         sr: `${def.name}.`,
         color: "#ffffff",
-        size: Math.max(10, Math.round(l.metrics.textSize * 0.8)),
+        size: Math.max(8, Math.round(Math.min(spot.h * 0.28, (spot.w * 0.9) / (def.short.length * 0.62)))),
         align: "center",
         ...meta,
       });
-      label.setOrigin(0.5, 0);
+      label.setOrigin(0.5, 0.5);
       label.setDepth(-19);
       this.sideBetUi.push({ circle: circleImg, label, bet });
     });

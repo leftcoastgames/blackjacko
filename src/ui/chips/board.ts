@@ -1168,6 +1168,11 @@ export class ChipBoard implements ChipMenuApi {
     if (this.roundLocked) return;
     for (let line = 0; line < 4; line++) this.consolidateHalves(line); // halves pair into wholes before the flight — the tray has no half slot (ruled 2026-10-30)
     this.sweepFelt(true);
+    for (const stack of this.sideBetStacks()) {
+      const chips = stack.takeAll(); // the unplayed side stakes fly home with the rest of the reclaim (ruled 2026-11-06)
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
     this.restackTray(); // the tray lands consistent on the first tap (ruled 2026-10-30)
   }
 
@@ -1464,23 +1469,36 @@ export class ChipBoard implements ChipMenuApi {
     return this.stacks.filter((s) => s.zone === "sidebet");
   }
 
-  /** A side bet stakes: the cage fills the spot from the rack and colors it minimal — a refused compose leaves the rack untouched (ruled 2026-11-05). */
+  /** A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). */
   onSideBetStake(i: number, amount: number): void {
+    if (this.roundLocked) return; // the stakes are idle-time moves — the at-risk money freezes
     this.releaseDrag();
+    for (const stack of this.sideBetStacks().filter((s) => s.line === i)) {
+      const chips = stack.takeAll(); // the standing stake returns home before the new one lands
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
     const pulled = this.withdraw(amount);
     if (!pulled) {
       this.deps.announce("The rack can't compose that side bet — restage around the change.");
       return;
     }
     const anchor = this.sideBetAnchor(i);
-    const stack = this.newStack("sidebet", anchor.x, anchor.y);
+    const stack = this.sideBetStacks().find((s) => s.line === i) ?? this.newStack("sidebet", anchor.x, anchor.y);
     stack.line = i;
+    if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
     stack.addChips(pulled);
     this.syncStack(stack);
     stack.sync();
     const jobs = stack.chips.map((chip, k) => this.absorbChip(stack, chip, k * CHIPS.stagger));
     void Promise.all(jobs).then(() => this.colorUpStack(stack)); // the cage: the stake colors to its minimal shape
-    this.deps.sfx.play("chip-place");
+    this.deps.announce(`${formatMoney(amount)} to the ${i === 0 ? "left" : "right"} side spot.`);
+    this.deps.sfx.play("chip-stack-ladder");
+  }
+
+  /** The staked value standing on side spot i (0–1) — the door reads it at round start. */
+  sideBetValue(i: number): number {
+    return this.sideBetStacks().filter((s) => s.line === i).reduce((sum, s) => sum + s.value, 0);
   }
 
   /** A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home). */

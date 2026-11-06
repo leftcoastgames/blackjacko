@@ -26,11 +26,11 @@ export interface ControlLegality {
   afford?: boolean;
 }
 
-/** One context's binding: the key chip, the label, and the command — bets ride their own digit law, never a button. */
+/** One context's binding: the key chip, the label, and the command — bets and side stakes ride their own digit laws, never a button. */
 export interface Binding {
   label: string;
   key: string;
-  kind: Exclude<CommandKind, "bet">;
+  kind: Exclude<CommandKind, "bet" | "sidebet-stake">;
   /** payload for the insurance pair */
   take?: boolean;
 }
@@ -95,7 +95,7 @@ export interface ResolvedButton {
   id: string;
   label: string;
   key: string;
-  kind: Exclude<CommandKind, "bet">;
+  kind: Exclude<CommandKind, "bet" | "sidebet-stake">;
   /** payload for the insurance pair */
   take?: boolean;
   /** the screen-reader phrase when it carries more than the label (the insurance pair's context) */
@@ -291,6 +291,14 @@ export function mountControls(bus: CommandBus): ControlsHandle {
     if (e.key.toLowerCase() === BOOK.key.toLowerCase()) {
       e.preventDefault();
       bus.emit({ kind: BOOK.kind });
+      return;
+    }
+    // the side-bet stakes (erratum E21): CTRL+digits stake spot 1, ALT+digits stake spot 2 —
+    // the browser's tab-switch (CTRL+1-8) is swallowed while the felt has focus
+    if ((e.ctrlKey || e.altKey) && !e.shiftKey && !e.metaKey && /^[1-6]$/.test(e.key)) {
+      if (e.ctrlKey && e.altKey) return; // both modifiers: not ours
+      e.preventDefault();
+      bus.emit({ kind: "sidebet-stake", spot: e.ctrlKey ? 0 : 1, slot: Number(e.key) });
       return;
     }
     // the saved bet slots: digits 1–6 press their slot while the table takes bets — idle, and straight through the cut

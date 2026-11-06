@@ -30,12 +30,9 @@ export interface TableConfig {
   deckMode: "fixed" | "random";
   /** Easy to Read Cards: the override rewrites the deck to the large-number sublist (ruled 2026-11-04) */
   easyToRead: boolean;
-  /** the felt's two side-bet picks (erratum E21) — absent means the spots stand empty */
+  /** the felt's two side-bet picks (erratum E21) — absent means the spots stand empty; the stakes live on the felt (ruled 2026-11-06) */
   sideA?: SideBetId;
   sideB?: SideBetId;
-  /** the per-slot stakes in base units */
-  stakeA?: number;
-  stakeB?: number;
   /** the forced opening true count — low cards (or high cards, for negatives) leave the next shuffle, counted as seen */
   startTc: number;
   pen: number;

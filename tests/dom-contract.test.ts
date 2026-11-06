@@ -28,7 +28,7 @@ const ALL_MODES: ControlMode[] = ["idle", "play", "insurance", "busy", "cut", "b
  *  its own always-live sixth button (dom-behavior proves the click); the bet
  *  command rides the digit keys and the builder's doors.
  */
-const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book">, [ControlMode, Parameters<typeof resolveButtons>[1]]> = {
+const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book" | "sidebet-stake">, [ControlMode, Parameters<typeof resolveButtons>[1]]> = {
   deal: ["idle", {}],
   hit: ["play", { double: true, split: true, surrender: true }],
   stand: ["play", { double: true, split: true, surrender: true }],
@@ -128,6 +128,7 @@ describe("the command contract — no command without a phrase (spec E8)", () =>
     book: () => "Strategy card open — basic strategy, Illustrious 18, and Fab 4. Escape closes.",
     retry: () => retryPhrase(200),
     bet: () => wagerSlotSavedPhrase(3, 15),
+    "sidebet-stake": () => "CTRL or ALT plus a slot digit presses that slot's value onto a side bet ear.",
   };
 
   for (const [kind, phrase] of Object.entries(PHRASES) as [CommandKind, () => string][]) {

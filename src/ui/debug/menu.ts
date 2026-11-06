@@ -775,7 +775,8 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   max.addEventListener("change", () => { draft.max = Math.max(draft.min, Number(max.value) || draft.max); stage(); });
   row("Table maximum", max, "numero-fx-max");
 
-  // the side bets (erratum E21): two slots, per-slot stakes — staged with the batch, applied at the close
+  // the side bets (erratum E21): two slots, the bet TYPES staged with the batch — the felt stakes
+  // the money (CTRL/ALT+digits press a saved slot onto an ear; ruled 2026-11-06)
   const roster: { id: string; label: string }[] = [
     { id: "", label: "None" },
     ...Object.values(SIDE_BETS).map((d) => ({ id: d.id, label: d.name })),
@@ -799,25 +800,8 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
     });
     return sel;
   };
-  const sideStake = (slot: "A" | "B"): HTMLInputElement => {
-    const inp = document.createElement("input");
-    inp.type = "number";
-    inp.min = "1";
-    inp.id = `numero-fx-side-stake-${slot}`;
-    inp.value = String(slot === "A" ? draft.stakeA ?? 5 : draft.stakeB ?? 5);
-    inp.setAttribute("aria-label", `Side bet slot ${slot} stake`);
-    inp.addEventListener("change", () => {
-      const v = Math.max(1, Number(inp.value) || 5);
-      if (slot === "A") draft.stakeA = v;
-      else draft.stakeB = v;
-      stage();
-    });
-    return inp;
-  };
   row("Side bet A", sideSelect("A"), "numero-fx-side-a");
-  row("Side bet A stake", sideStake("A"), "numero-fx-side-a-stake");
   row("Side bet B", sideSelect("B"), "numero-fx-side-b");
-  row("Side bet B stake", sideStake("B"), "numero-fx-side-b-stake");
 
   // the game law: the fixed-rule rows live only under Blackjack, the variable Spanish rules only under Spanish 21
   const bjRows = [dasRow, rsaRow, lsRow];

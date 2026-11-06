@@ -5,6 +5,7 @@
  */
 import Phaser from "phaser";
 import type { FxContext, FxDef } from "../types.ts";
+import type { SideBetId } from "../../../core/sidebets.ts";
 import { betSpot, burst, dealerSpot, fxId, glowSpot, ripple, wash } from "../helpers.ts";
 import { image } from "../../kit.ts";
 import { coinTexture, heartTexture, shardTexture, sparkTexture, starTexture } from "../textures.ts";
@@ -22,6 +23,19 @@ function arrowGlyph(ctx: FxContext, x: number, y: number, up: boolean, color: nu
   return { img, id };
 }
 
+/** The tier's own recipe for the bets whose sounds are tier-named — the live event plays one tier, never the cascade (manual demos keep it). */
+function tierRecipe(bet: SideBetId, tier: string): string | undefined {
+  const t = tier.toLowerCase();
+  if (bet === "perfect-pairs") return t.includes("perfect") ? "sb-pairs-perfect" : "sb-pairs-colored";
+  if (bet === "twenty-one-plus-three") {
+    if (t.includes("straight flush")) return "sb-213-sf";
+    if (t.includes("three of a kind")) return "sb-213-trips";
+    if (t.includes("straight")) return "sb-213-straight";
+    return "sb-213-flush"; // flush, and the suited-pair fallback
+  }
+  return undefined; // the other motifs' sound beats are the motif itself, not tier showcases
+}
+
 /** The side-bet batch: every bet speaks its own visual dialect. */
 export const SIDEBET_EFFECTS: FxDef[] = [
   {
@@ -30,18 +44,26 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Over rises gold, Under sinks blue — two identical shapes, mirrored.",
     defaultEnabled: true,
+    sideBets: ["over13", "under13"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
+    play: (ctx, e) => {
       const spot = betSpot(ctx);
-      const up = arrowGlyph(ctx, spot.x - 60, spot.y - 40, true, 0xffd700);
-      const down = arrowGlyph(ctx, spot.x + 60, spot.y - 40, false, 0x4aa8ff);
-      ctx.transient(up.img, up.id);
-      ctx.transient(down.img, down.id);
-      ctx.scene.tweens.add({ targets: up.img, y: spot.y - 150, alpha: 0, duration: 900, ease: "Cubic.easeOut", onComplete: () => ctx.reap(up.img, up.id, 0) });
-      ctx.scene.tweens.add({ targets: down.img, y: spot.y + 60, alpha: 0, duration: 900, ease: "Cubic.easeOut", onComplete: () => ctx.reap(down.img, down.id, 0) });
-      ctx.sfx.play("sb-over");
-      ctx.scene.time.delayedCall(500, () => ctx.sfx.play("sb-under"));
-      ctx.scene.time.delayedCall(1000, () => ctx.sfx.play("sb-teeter"));
+      // the direction rides the bet id (over13 / under13 are separate bets); the manual demo shows both arrows
+      const over = !e || e.type !== "sidebet" || e.bet === "over13";
+      const under = !e || e.type !== "sidebet" || e.bet === "under13";
+      if (over) {
+        const up = arrowGlyph(ctx, spot.x - 60, spot.y - 40, true, 0xffd700);
+        ctx.transient(up.img, up.id);
+        ctx.scene.tweens.add({ targets: up.img, y: spot.y - 150, alpha: 0, duration: 900, ease: "Cubic.easeOut", onComplete: () => ctx.reap(up.img, up.id, 0) });
+        ctx.sfx.play("sb-over");
+      }
+      if (under) {
+        const down = arrowGlyph(ctx, spot.x + 60, spot.y - 40, false, 0x4aa8ff);
+        ctx.transient(down.img, down.id);
+        ctx.scene.tweens.add({ targets: down.img, y: spot.y + 60, alpha: 0, duration: 900, ease: "Cubic.easeOut", onComplete: () => ctx.reap(down.img, down.id, 0) });
+        ctx.scene.time.delayedCall(500, () => ctx.sfx.play("sb-under"));
+      }
+      if (over && under) ctx.scene.time.delayedCall(1000, () => ctx.sfx.play("sb-teeter")); // the demo's mirror beat
     },
   },
   {
@@ -50,8 +72,9 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Two ghost cards pulse in perfect unison — the paytable as one audible idea.",
     defaultEnabled: true,
+    sideBets: ["perfect-pairs"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
+    play: (ctx, e) => {
       const spot = betSpot(ctx);
       const m = ctx.layout().metrics;
       for (let i = 0; i < 2; i++) {
@@ -73,9 +96,15 @@ export const SIDEBET_EFFECTS: FxDef[] = [
           onComplete: () => ctx.reap(ghost, id, 0),
         });
       }
-      ctx.sfx.play("sb-pairs-perfect");
-      ctx.scene.time.delayedCall(900, () => ctx.sfx.play("sb-pairs-colored"));
-      ctx.scene.time.delayedCall(1700, () => ctx.sfx.play("sb-pairs-mixed"));
+      // the tier's own recipe; the manual demo keeps the full cascade
+      const live = e && e.type === "sidebet" ? tierRecipe(e.bet, e.tier) : undefined;
+      if (live) {
+        ctx.sfx.play(live);
+      } else {
+        ctx.sfx.play("sb-pairs-perfect");
+        ctx.scene.time.delayedCall(900, () => ctx.sfx.play("sb-pairs-colored"));
+        ctx.scene.time.delayedCall(1700, () => ctx.sfx.play("sb-pairs-mixed"));
+      }
     },
   },
   {
@@ -84,6 +113,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A gold star shower and a trumpet fanfare — the court pays its respects.",
     defaultEnabled: true,
+    sideBets: ["royal-match"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
@@ -99,6 +129,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Hearts flutter upward with a dreamy double-thump — the bet speaks in crushes.",
     defaultEnabled: true,
+    sideBets: ["lucky-ladies"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
@@ -123,6 +154,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "The dealer's house cracks and rains debris — tiered by their card count.",
     defaultEnabled: true,
+    sideBets: ["buster"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const d = dealerSpot(ctx);
@@ -151,6 +183,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A coin arcs in, the well ripples, the stars twinkle their consent.",
     defaultEnabled: true,
+    sideBets: ["lucky-lucky"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const spot = betSpot(ctx);
@@ -180,17 +213,21 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "The poker hand stings in sequence: flush wash, straight rungs, trips knocks, the fusion.",
     defaultEnabled: true,
+    sideBets: ["twenty-one-plus-three"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
+    play: (ctx, e) => {
       const spot = betSpot(ctx);
-      const seq: { t: number; go: () => void }[] = [
-        { t: 0, go: () => { wash(ctx, 0x2f7fd6, 0.16, 700); ctx.sfx.play("sb-213-flush"); } },
-        { t: 800, go: () => { ctx.sfx.play("sb-213-straight"); for (let i = 0; i < 3; i++) glowSpot(ctx, spot.x + (i - 1) * 46, spot.y - 30, 1, 0x7dffa0, 420); } },
-        { t: 1600, go: () => { ctx.sfx.play("sb-213-trips"); for (let i = 0; i < 3; i++) ctx.scene.time.delayedCall(i * 130, () => ctx.shake(0.004, 90)); } },
-        { t: 2400, go: () => { wash(ctx, 0xffd700, 0.2, 900); ctx.sfx.play("sb-213-sf"); } },
-        { t: 3200, go: () => { ctx.sfx.play("sb-213-suited"); burst(ctx, spot.x, spot.y, shardTexture(ctx.scene), { count: 20, speed: [150, 400], lifespan: 900, scale: [0.9, 0.1], blend: Phaser.BlendModes.ADD }); } },
-      ];
-      for (const step of seq) ctx.scene.time.delayedCall(step.t, step.go);
+      const steps: Record<string, { t: number; go: () => void }> = {
+        "sb-213-flush": { t: 0, go: () => { wash(ctx, 0x2f7fd6, 0.16, 700); ctx.sfx.play("sb-213-flush"); } },
+        "sb-213-straight": { t: 0, go: () => { ctx.sfx.play("sb-213-straight"); for (let i = 0; i < 3; i++) glowSpot(ctx, spot.x + (i - 1) * 46, spot.y - 30, 1, 0x7dffa0, 420); } },
+        "sb-213-trips": { t: 0, go: () => { ctx.sfx.play("sb-213-trips"); for (let i = 0; i < 3; i++) ctx.scene.time.delayedCall(i * 130, () => ctx.shake(0.004, 90)); } },
+        "sb-213-sf": { t: 0, go: () => { wash(ctx, 0xffd700, 0.2, 900); ctx.sfx.play("sb-213-sf"); } },
+        "sb-213-suited": { t: 0, go: () => { ctx.sfx.play("sb-213-suited"); burst(ctx, spot.x, spot.y, shardTexture(ctx.scene), { count: 20, speed: [150, 400], lifespan: 900, scale: [0.9, 0.1], blend: Phaser.BlendModes.ADD }); } },
+      };
+      // the live event plays the won tier's own sting; the manual demo keeps the full cascade
+      const live = e && e.type === "sidebet" ? tierRecipe(e.bet, e.tier) : undefined;
+      const run = live && steps[live] ? [steps[live]] : Object.values(steps);
+      for (const [i, step] of run.entries()) ctx.scene.time.delayedCall(i * 800, step.go);
     },
   },
   {
@@ -199,6 +236,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "A pulse pings between your cards and the dealer's, converging in unison.",
     defaultEnabled: true,
+    sideBets: ["match-the-dealer"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const from = betSpot(ctx);
@@ -231,6 +269,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     category: "sidebets",
     desc: "Castanet flash-pairs and strum streaks — the one side bet with a genre.",
     defaultEnabled: true,
+    sideBets: ["buster-spanish"],
     events: ["sidebet", "manual"],
     play: (ctx) => {
       const d = dealerSpot(ctx);

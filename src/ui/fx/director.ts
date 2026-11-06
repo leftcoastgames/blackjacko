@@ -142,6 +142,8 @@ export class EffectDirector {
     for (const def of this.defs) {
       if (!this.enabled.get(def.id)) continue;
       if (!def.events.includes(e.type)) continue;
+      // the side-bet law: one motif per WON bet — the event's payload picks the def, losses keep the spot's red flash
+      if (e.type === "sidebet" && (!def.sideBets?.includes(e.bet) || !e.won)) continue;
       try {
         def.play(this.ctx, e);
       } catch (err) {

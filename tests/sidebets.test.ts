@@ -10,7 +10,7 @@ import { mulberry32 } from "../src/core/rng.ts";
 import { Shoe } from "../src/core/shoe.ts";
 import { playRound, type RoundEvent } from "../src/core/resolver.ts";
 import type { Action, Strategy } from "../src/core/strategy/view.ts";
-import { resolveSideBet, settleSideBet, SideBetTally, type SideBetId } from "../src/core/sidebets.ts";
+import { resolveSideBet, settleSideBet, SideBetTally, paytableFor, SIDE_BET_IDS, type SideBetId } from "../src/core/sidebets.ts";
 import { phraseFor } from "../src/ui/announcements.ts";
 
 const c = (rankIdx: number, suit: number): number => makeCard(rankIdx, suit);
@@ -306,5 +306,36 @@ describe("the announcement map", () => {
     expect(win).toContain("200");
     expect(loss).toContain("Over 13");
     expect(loss.length).toBeGreaterThan(5);
+  });
+});
+
+describe("the felt pay tables (2026-11-06)", () => {
+  it("pin the tables the felt prints — a drift breaks here before it lies to the player", () => {
+    expect(paytableFor("perfect-pairs")).toEqual([
+      { tier: "perfect pair", pays: 25 },
+      { tier: "any other pair", pays: 10 },
+    ]);
+    expect(paytableFor("lucky-ladies")).toEqual([
+      { tier: "queen of hearts pair with dealer blackjack", pays: 1000 },
+      { tier: "queen of hearts pair", pays: 125 },
+      { tier: "matched 20", pays: 19 },
+      { tier: "suited 20", pays: 9 },
+      { tier: "unsuited 20", pays: 4 },
+    ]);
+    expect(paytableFor("buster")).toEqual([
+      { tier: "bust with 8+ cards", pays: 250 },
+      { tier: "bust with 7 cards", pays: 50 },
+      { tier: "bust with 6 cards", pays: 12 },
+      { tier: "bust with 5 cards", pays: 4 },
+      { tier: "bust with 3-4 cards", pays: 2 },
+    ]);
+  });
+  it("every bet prints a table, best tier first, all pays positive", () => {
+    for (const id of SIDE_BET_IDS) {
+      const t = paytableFor(id);
+      expect(t.length).toBeGreaterThan(0);
+      for (const row of t) expect(row.pays).toBeGreaterThan(0);
+      expect(t[0]!.pays).toBe(Math.max(...t.map((r) => r.pays)));
+    }
   });
 });

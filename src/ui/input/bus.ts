@@ -17,7 +17,8 @@ export type Command =
   | { kind: "insurance"; take: boolean }
   | { kind: "book" }
   | { kind: "retry" }
-  | { kind: "bet"; slot: number };
+  | { kind: "bet"; slot: number }
+  | { kind: "sidebet-stake"; spot: number; slot: number };
 
 export type CommandKind = Command["kind"];
 

@@ -83,17 +83,16 @@ export class FeltScene extends Phaser.Scene {
     return [t.sideA, t.sideB].filter((b): b is SideBetId => Boolean(b));
   }
 
-  /** The staked side wagers (erratum E21): the money moves at the door read — the cage stakes each spot (ruled 2026-11-05). */
+  /** The staked side wagers (erratum E21): the door reads what stands on the ears — the felt stakes the money (CTRL/ALT+digits), the table only names the bets (ruled 2026-11-06). */
   private sideWagers(): SideBetWager[] {
     const wagers: SideBetWager[] = [];
-    const t = this.table;
-    if (t.sideA && t.stakeA) {
-      this.chips?.onSideBetStake(0, t.stakeA);
-      wagers.push({ bet: t.sideA, stake: t.stakeA });
+    if (this.table.sideA) {
+      const stake = this.chips?.sideBetValue(0) ?? 0;
+      if (stake > 0) wagers.push({ bet: this.table.sideA, stake });
     }
-    if (t.sideB && t.stakeB) {
-      this.chips?.onSideBetStake(1, t.stakeB);
-      wagers.push({ bet: t.sideB, stake: t.stakeB });
+    if (this.table.sideB) {
+      const stake = this.chips?.sideBetValue(1) ?? 0;
+      if (stake > 0) wagers.push({ bet: this.table.sideB, stake });
     }
     return wagers;
   }
@@ -533,6 +532,15 @@ export class FeltScene extends Phaser.Scene {
       // the session-bust retry (C1): the new buy-in — $200 in forty reds, fresh accuracy,
       // the saved slots and every setting survive
       if (c.kind === "retry") this.retrySession();
+      // the side-bet stakes (erratum E21): CTRL/ALT+digits press a saved slot's value onto an ear —
+      // the ear's bet type must be picked in Table settings first, and the slot must hold a bet
+      if (c.kind === "sidebet-stake") {
+        const bet = c.spot === 0 ? this.table.sideA : this.table.sideB;
+        const slot = this.chips?.slotValue(c.slot) ?? 0;
+        if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
+        else if (slot <= 0) announce(`Slot ${c.slot} is empty — save a bet to it first.`);
+        else this.chips?.onSideBetStake(c.spot, slot);
+      }
     });
     announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
     if (this.deck) {

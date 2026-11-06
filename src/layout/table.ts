@@ -241,11 +241,12 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     return { x: s.x + s.w / 2 - d / 2, y: player.y + player.h - d / 2, w: d, h: d };
   });
 
-  // the side-bet spots (erratum E21, two slots): bet-sized circles stepping up-left of the first bet spot
+  // the side-bet spots (erratum E21, two slots): the Mickey ears — one bet-sized circle each side, above the main bet
   const bet0 = (betSpots[0] ?? { x: safe.x, y: safe.y, w: 0, h: 0 }) as Rect;
   const sideBetSpots: Rect[] = [0, 1].map((i) => {
-    const cx = bet0.x + bet0.w / 2 - metrics.chipR * (3.2 + i * 2.4);
-    const cy = bet0.y + bet0.h / 2 - metrics.chipR * 1.5;
+    const dir = i === 0 ? -1 : 1; // spot 0 the left ear, spot 1 the right
+    const cx = bet0.x + bet0.w / 2 + dir * metrics.chipR * 3.2;
+    const cy = bet0.y + bet0.h / 2 - metrics.chipR * 2.2;
     return { x: cx - bet0.w / 2, y: cy - bet0.w / 2, w: bet0.w, h: bet0.w };
   });
 

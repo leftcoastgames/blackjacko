@@ -4027,6 +4027,36 @@ rewritten for 0.4.0 — the side bet roster, the levels finalization, and the
 sandbox wiring (E9's stamp), the payload `numero-sp21-sidebets/` staged
 with its MERGE_NOTES.md first.
 
+## Addendum 122 — the side bets land on the felt (Phase 2, 2026-11-05)
+
+The 0.4.0 felt arc, six landings on the ratified inventory: **the layout**
+gains two side-bet spots — bet-sized circles stepping up-left of the first
+bet spot, chip-radius offset, E14-graded; **the chip board** gains the
+`sidebet` zone and its ledger place, `onSideBetStake` filling the spot
+through the cage (the withdraw, the color-to-minimal, a refused compose
+announcing and leaving the rack untouched — never the payload's mint
+fallback that broke the value law) and `onSideBetSettle` (the loss flies the
+stake to the house, the win mints the profit beside the standing stake, and
+`onRoundEnd` sweeps both home — the sides join the winnings' homecoming
+law); **the render** draws the outlined circles and short labels from the
+table's picks (`setSideBets`) and flashes the spot gold or red at the settle;
+**the wire** hooks the board's money after the felt's own flash;
+**the driver** grew its side-wager door (the deps' `sideBets`, read at round
+start into the staked list, the resolver env carrying it, the pump mapping
+the staked index to the optional port call); **the options menu's table tab**
+gains the two slot pickers and the per-slot stakes, staged with the batch and
+persisted in the table config (the operator's rulings: the Table settings is
+the staking surface, per-slot stakes, the money commits at round start);
+**the fx** wires the nine side-bet effects live (the events arrays take the
+sidebet trigger, the tap forwards and emits, the FxEvent gains the variant).
+Verified live by `scripts/probe-sidebets.ts` (TEMP, the battery's evidence):
+the spots render at boot from the persisted picks, the stakes stand at the
+spots through the hand, Perfect Pairs loses aloud, Buster pays 2:1 on the
+forced dealer completion, and the bankroll folds exactly the announced net
+(200 → 210, delta +10 — the sides' stakes and settles inside the
+conservation law). The spot labels collide at tight viewports (BUSTERPAIRS)
+— polish for the comb pass. Gates: check green, the e2e matrix 19 passed /
+0 failed.
 
 
 
@@ -4034,3 +4064,44 @@ with its MERGE_NOTES.md first.
 
 
 
+
+
+
+## Addendum 123 — 2026-11-06 — the side bets you can actually place
+
+Phase 2's staking design failed its first live pass: the Table settings staged
+both the bet type AND a stake amount under the shoe-boundary batch law, so
+picking a side bet and dealing staked nothing — the money only ever moved
+invisibly at the round start. Re-ruled with the human (2026-11-06):
+
+- **The Table settings pick the bet TYPE only**; the felt stakes the money.
+  stakeA/stakeB leave TableConfig; the stake inputs leave the menu.
+- **The Mickey ears**: the two side spots flank the main bet circle — one
+  bet-sized circle up-left, one up-right (symmetric, ±3.2 chip radii,
+  2.2 above) — replacing the payload's both-stacked-left placement.
+- **CTRL+digit / ALT+digit stakes the ears** with a saved slot's value —
+  spot 1 left, spot 2 right, digits 1–6 only. Not SR chords; the browser's
+  CTRL+1-8 tab-switch is swallowed while the felt has focus. An unpicked ear
+  or an empty slot refuses aloud and moves nothing.
+- **The replace law** (the human's parity ruling): a stake REPLACES the ear's
+  standing money — homecoming first, then the fresh cage fill — exactly the
+  main bet's slot-press behavior. Never additive; the board announces
+  "$X to the left/right side spot" and plays the ladder.
+- **Labels live inside the circles**, width-fit like the BET text — the
+  Addendum 122 collision nit dies with the outside labels.
+- **The unplayed-stake reclaim**: the bankroll tap sweeps the ears home.
+
+And the FX bug the first staked round exposed: every side-bet motif fired on
+any side-bet win — the nine defs carried the payload's `manual` demo wiring
+swapped to `sidebet` with no payload discrimination. The law now: FxDef
+gains `sideBets[]`; the director routes a sidebet event to the matched def
+and only on a win (losses keep the spot's red flash); the tier-named
+recipes (O/U direction by bet id, pairs, 21+3) play the won tier's own
+sting, never the cascade — which the debug menu's manual demo keeps.
+
+Evidence: the probe (scripts/probe-sidebets.ts) — slot 3 saved $5, both ears
+staked CTRL+3/ALT+3, the double-press replaced, the refusal spoke, the door
+read $5+$5, Buster paid 2:1 on the forced completion, PP's loss fired no
+motif, and the ledger closed at delta +10 exactly (200 → 210). Frames in
+/tmp/sidebet-probe/. Gates: check green (97 modules), the e2e matrix 19
+passed / 0 failed / 38 declared skips.

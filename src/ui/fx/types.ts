@@ -70,6 +70,8 @@ export interface FxDef {
   defaultEnabled: boolean;
   /** events this effect rides when wired into the live game */
   events: FxTrigger[];
+  /** the side bets this motif serves — the director routes sidebet events by it (undefined: not bet-specific) */
+  sideBets?: SideBetId[];
   /** play the effect; e is the live payload, absent in debug/demo mode */
   play: (ctx: FxContext, e?: FxEvent) => void;
   /** ambient effects implement stop for toggles and the panic button */

@@ -255,12 +255,17 @@ export class ChipBoard implements ChipMenuApi {
     return { img, denom, id, invId: rec.id, ox: 0, oy: 0 };
   }
 
-  /** Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild: a fresh GameObject per texture, because setTexture glitched on staged chips (ruled 2026-11-05). */
+  /** Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild with the bake gate re-fired (a chip minted in the other mode has no baked texture yet), because setTexture glitched on staged chips (ruled 2026-11-05). */
   refreshChipArt(): void {
     const px = this.deps.pixelChips?.() ?? false;
     for (const stack of this.stacks) {
       for (const chip of stack.chips) {
         const piece = isPiece(chip.denom);
+        if (piece) {
+          if (!px) bakeHalf(this.deps.scene, "heads"); // the pixel halves preload under their px keys
+        } else if (!px) {
+          bakeChip(this.deps.scene, chip.denom); // the bake gate — the operator's bay-6 $25 was minted pixel-side and never vector-baked (ruled 2026-11-05)
+        }
         const key = piece ? (px ? pxHalfKey("heads") : halfKey("heads")) : (px ? pxChipKey(chip.denom) : chipKey(chip.denom));
         if (chip.img.texture.key === key) continue;
         // rebuild, never setTexture: the old image dies, the new one carries the live state — the chip's

@@ -906,9 +906,17 @@ export class TableRenderer implements RenderPort {
     return { sprites, x: g.x, y: g.y, w: g.w, h: g.h, step: g.step, n: rows };
   }
 
-  /** The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-10-30). */
+  /** The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-11-05). */
   private async fanHome(deck: CenterDeck): Promise<void> {
     const m = this.layout.metrics;
+    const floater = this.cutFloat;
+    const cutMarker = this.stack?.cut();
+    const cutFrom = floater && cutMarker ? { x: floater.x, y: floater.y } : undefined;
+    const cutTo = floater && cutMarker ? { x: cutMarker.x, y: cutMarker.y } : undefined;
+    if (floater && cutTo) {
+      const rowDepth = Math.min(...(this.stack?.sprites ?? []).map((s) => s.depth));
+      floater.setDepth((Number.isFinite(rowDepth) ? rowDepth : -1) - 1); // the cut slides in behind the row — the buried marker takes over at the landing (ruled 2026-11-05)
+    }
     const spots = deck.sprites.map((sp) => {
       const s = { x: sp.x, y: sp.y }; // the start: the cut column spot
       return { sp, s };
@@ -930,10 +938,11 @@ export class TableRenderer implements RenderPort {
         sp.setPosition(a.x + (wx - a.x) * s, a.y + (wy - a.y) * s);
         sp.setAngle(90 * k);
       }
+      if (cutFrom && cutTo) this.cutFloat?.setPosition(cutFrom.x + (cutTo.x - cutFrom.x) * s, cutFrom.y + (cutTo.y - cutFrom.y) * s); // the cut flies with the fan into the row (ruled 2026-11-05)
     }, easeInOutSine);
     for (const sp of deck.sprites) sp.destroy(); // the fan's sprites give way to the real row — pixel-identical in the same spots
     deck.sprites = [];
-    this.cutFloat?.destroy(); // the held cut card goes with the fan — the standing row shows its own (ruled 2026-10-30)
+    this.cutFloat?.destroy(); // the cut's flight ended buried in the row — the standing marker is the gate's law (ruled 2026-11-05)
     this.cutFloat = undefined;
     this.stackStanding = true; // the row stands again — a resize repositions it, never resurrects one (ruled 2026-11-05)
     for (const s of this.stack?.sprites ?? []) s.setVisible(true); // the real row steps back in exactly where the fan landed (ruled 2026-10-30)
@@ -1242,10 +1251,11 @@ export class TableRenderer implements RenderPort {
     });
   }
 
-  /** The red card's floater: a real Image (the baked cut texture) — bottom-center rides the pointer. */
+  /** The red card's floater: a real Image (the baked cut texture), fit to the deck's aspect like every card — bottom-center rides the pointer. */
   private spawnCutCard(deck: CenterDeck): Phaser.GameObjects.Image {
     const pixelKey = this.deck.pixel && this.deck.cutCard ? `${this.deck.id}:cut` : undefined;
-    const f = cutCard(this.scene, deck.x, deck.y, deck.w, deck.h, {
+    const fit = fitIn({ x: 0, y: 0, w: deck.w, h: deck.h }, this.deck.aspect); // the same fit law as the ceremony backs — the floater always matches the deck's card size (ruled 2026-11-05)
+    const f = cutCard(this.scene, deck.x, deck.y, fit.w, fit.h, {
       id: "the player's cut card",
       sr: "The cut card — where the shoe stops.",
       pixelKey,

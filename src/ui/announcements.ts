@@ -5,6 +5,7 @@
  */
 import type { Action, PlayerView } from "../core/strategy/view.ts";
 import type { LineOutcome, RoundEvent } from "../core/resolver.ts";
+import { SIDE_BETS } from "../core/sidebets.ts";
 import { formatMoney } from "./chips/defs.ts";
 
 const RANK_WORDS = ["ace", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "jack", "queen", "king"];
@@ -108,6 +109,11 @@ export function phraseFor(e: RoundEvent): string {
       return `You draw to twenty-one on hand ${e.line + 1}.`;
     case "dealer-blackjack":
       return "The dealer turns over a natural.";
+    case "sidebet-settled": {
+      const name = SIDE_BETS[e.bet].name;
+      if (!e.won) return `${name} side bet loses.`;
+      return `${name}: ${e.tier}, pays ${e.pays} to 1 — plus ${e.net} units.`;
+    }
     case "round-end":
       return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.`;
   }

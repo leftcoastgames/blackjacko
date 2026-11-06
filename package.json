@@ -10,6 +10,7 @@
     "build:website": "node scripts/build.ts website",
     "preview": "vite preview",
     "test": "vitest run",
+    "dry-run": "node --experimental-strip-types scripts/dry-run-take.ts",
     "e2e": "playwright test",
     "e2e:report": "playwright show-report",
     "typecheck": "tsc --noEmit",

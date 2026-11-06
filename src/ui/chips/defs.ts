@@ -124,6 +124,12 @@ export interface ComposePlan {
   picks: number[];
 }
 
+/** The color-up shape guard: the requested shape only when its sum matches the value exactly — else the value's minimal breakdown. The shape is a request; the value is the law (ruled 2026-11-05). */
+export function safeShape(shape: readonly number[] | undefined, value: number): number[] {
+  if (shape !== undefined && Math.abs(sumChips(shape) - snap(value)) <= 1e-9) return [...shape];
+  return breakdown(value);
+}
+
 /** Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it. */
 export function composeMultiset(target: readonly number[], pool: readonly number[]): ComposePlan | null {
   const want = tallyChips(target);

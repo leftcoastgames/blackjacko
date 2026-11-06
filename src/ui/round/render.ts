@@ -420,6 +420,7 @@ export class TableRenderer implements RenderPort {
     await flash(this.runner, ui.circle, won ? 0xffd700 : 0xff4444, ANIM.flash);
   }
 
+  /** A round begins: the offer line's backstop fades, the spots stand from their own config. */
   beginRound(): void {
     this.hideInsuranceLine(); // a declined offer never resolves — the round boundary is the backstop (ruled 2026-10-30)
   }

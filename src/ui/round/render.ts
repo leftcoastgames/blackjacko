@@ -14,7 +14,7 @@ import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
 import { cutCard, circle, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
-import { SIDE_BETS, type SideBetId } from "../../core/sidebets.ts";
+import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
 import type { RenderPort } from "./driver.ts";
@@ -100,8 +100,8 @@ export class TableRenderer implements RenderPort {
   private handCount = 1;
   /** the standing bet spot's caption — the ring itself is the chip board's painted circle */
   private betSpotText?: Phaser.GameObjects.Text;
-  /** the active side-bet spots: one outlined circle and short label per staked bet (erratum E21) */
-  private sideBetUi: { circle: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; bet: SideBetId }[] = [];
+  /** the active side-bet spots: one outlined circle, short label, and felt-print pay table per staked bet (erratum E21) */
+  private sideBetUi: { circle: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; bet: SideBetId; pay: Phaser.GameObjects.Text }[] = [];
   /** the felt's side-bet config — which bets carry spots this table */
   private sideBetConfig: SideBetId[] = [];
 
@@ -384,6 +384,7 @@ export class TableRenderer implements RenderPort {
     for (const s of this.sideBetUi) {
       destroy(this.scene, s.circle, "side bet spot");
       destroy(this.scene, s.label, "side bet label");
+      destroy(this.scene, s.pay, "side bet pay table");
     }
     this.sideBetUi = [];
     const l = this.layout;
@@ -410,7 +411,22 @@ export class TableRenderer implements RenderPort {
       });
       label.setOrigin(0.5, 0.5);
       label.setDepth(-19);
-      this.sideBetUi.push({ circle: circleImg, label, bet });
+      // the felt-print pay table beside its ear, growing OUTWARD so the two blocks never collide — under everything, read between hands (ruled 2026-11-06)
+      const table = paytableFor(bet);
+      const ratio = (p: number): string => `${p}:1`;
+      const left = i === 0;
+      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8, [def.name.toUpperCase(), ...table.map((r) => `${r.tier.toUpperCase()}  ${ratio(r.pays)}`)].join("\n"), {
+        id: `side bet pay table ${i + 1}`,
+        sr: `${def.name} pay table: ${table.map((r) => `${r.tier} pays ${ratio(r.pays)}`).join(", ")}.`,
+        color: "#d8d4c0",
+        size: Math.max(9, Math.round(l.metrics.textSize * 0.62)),
+        align: left ? "right" : "left",
+        ...meta,
+      });
+      pay.setOrigin(left ? 1 : 0, 1);
+      pay.setAlpha(0.72);
+      pay.setDepth(-21);
+      this.sideBetUi.push({ circle: circleImg, label, bet, pay });
     });
   }
 

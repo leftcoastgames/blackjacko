@@ -1487,13 +1487,9 @@ export class ChipBoard implements ChipMenuApi {
     const stack = this.sideBetStacks().find((s) => s.line === i) ?? this.newStack("sidebet", anchor.x, anchor.y);
     stack.line = i;
     if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
-    stack.addChips(pulled);
-    this.syncStack(stack);
-    stack.sync();
-    const jobs = stack.chips.map((chip, k) => this.absorbChip(stack, chip, k * CHIPS.stagger));
-    void Promise.all(jobs).then(() => this.colorUpStack(stack)); // the cage: the stake colors to its minimal shape
     this.deps.announce(`${formatMoney(amount)} to the ${i === 0 ? "left" : "right"} side spot.`);
     this.deps.sfx.play("chip-stack-ladder");
+    void this.absorbInto(stack, pulled).then(() => this.seatBet(stack)).then(() => this.colorUpStack(stack)); // the main bet's own flight law: fly in, seat, color (ruled 2026-11-06)
   }
 
   /** The staked value standing on side spot i (0–1) — the door reads it at round start. */
@@ -2129,9 +2125,9 @@ export class ChipBoard implements ChipMenuApi {
     this.paintSpots();
   }
 
-  /** Seat a bet stack: the pile's midpoint sits at its circle's center — tall piles split their overflow. */
+  /** Seat a stack: the pile's midpoint sits at its circle's center — bets at the main circle, side stakes at their ear. */
   private seatBet(stack: ChipStack): void {
-    const a = this.betAnchor(stack.line);
+    const a = stack.zone === "sidebet" ? this.sideBetAnchor(stack.line) : this.betAnchor(stack.line);
     stack.setBase(a.x, a.y + stack.height() / 2);
   }
 

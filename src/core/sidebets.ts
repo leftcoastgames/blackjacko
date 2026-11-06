@@ -362,3 +362,57 @@ export class SideBetTally implements SideBetLedger {
     return SIDE_BET_IDS.filter((id) => this.rows.has(id));
   }
 }
+
+/** The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it). */
+export function paytableFor(id: SideBetId): { tier: string; pays: number }[] {
+  switch (id) {
+    case 'over13':
+      return [{ tier: 'over 13', pays: 1 }];
+    case 'under13':
+      return [{ tier: 'under 13', pays: 1 }];
+    case 'perfect-pairs':
+      return [{ tier: 'perfect pair', pays: 25 }, { tier: 'any other pair', pays: 10 }];
+    case 'royal-match':
+      return [{ tier: 'royal match', pays: 25 }, { tier: 'suited blackjack', pays: 5 }, { tier: 'easy match', pays: 2.5 }];
+    case 'lucky-ladies':
+      return [
+        { tier: 'queen of hearts pair with dealer blackjack', pays: 1000 },
+        { tier: 'queen of hearts pair', pays: 125 },
+        { tier: 'matched 20', pays: 19 },
+        { tier: 'suited 20', pays: 9 },
+        { tier: 'unsuited 20', pays: 4 },
+      ];
+    case 'buster':
+      return [{ tier: 'bust with 8+ cards', pays: 250 }, { tier: 'bust with 7 cards', pays: 50 }, { tier: 'bust with 6 cards', pays: 12 }, { tier: 'bust with 5 cards', pays: 4 }, { tier: 'bust with 3-4 cards', pays: 2 }];
+    case 'lucky-lucky':
+      return [
+        { tier: 'suited 777', pays: 200 },
+        { tier: 'suited 678', pays: 100 },
+        { tier: 'unsuited 777', pays: 50 },
+        { tier: 'unsuited 678', pays: 30 },
+        { tier: 'suited 21', pays: 15 },
+        { tier: '21', pays: 3 },
+        { tier: '20', pays: 2 },
+        { tier: '19', pays: 2 },
+      ];
+    case 'twenty-one-plus-three':
+      return [
+        { tier: 'straight flush', pays: 9 },
+        { tier: 'suited three of a kind', pays: 9 },
+        { tier: 'suited pair', pays: 9 },
+        { tier: 'flush', pays: 9 },
+        { tier: 'three of a kind', pays: 9 },
+        { tier: 'straight', pays: 9 },
+      ];
+    case 'match-the-dealer':
+      return [
+        { tier: 'two suited matches', pays: 24 },
+        { tier: 'suited and unsuited matches', pays: 15 },
+        { tier: 'suited match', pays: 12 },
+        { tier: 'two unsuited matches', pays: 6 },
+        { tier: 'unsuited match', pays: 3 },
+      ];
+    case 'buster-spanish':
+      return [{ tier: 'bust with 8+ cards', pays: 250 }, { tier: 'bust with 7 cards', pays: 50 }, { tier: 'bust with 6 cards', pays: 12 }, { tier: 'bust with 5 cards', pays: 4 }, { tier: 'bust with 3-4 cards', pays: 2 }];
+  }
+}

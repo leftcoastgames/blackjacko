@@ -79,6 +79,8 @@ export interface TableLayout {
   player: Rect;
   lineSlots: Rect[];
   betSpots: Rect[];
+  /** the two side-bet spots: bet-sized circles stepping up-left of the first bet spot (erratum E21, two slots) */
+  sideBetSpots: Rect[];
   /** the insurance line's band: the curved bar rides it, hedges stand on the curve (ruled 2026-10-30) */
   insuranceLine: Rect;
   countHud: Rect;
@@ -239,6 +241,14 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     return { x: s.x + s.w / 2 - d / 2, y: player.y + player.h - d / 2, w: d, h: d };
   });
 
+  // the side-bet spots (erratum E21, two slots): bet-sized circles stepping up-left of the first bet spot
+  const bet0 = (betSpots[0] ?? { x: safe.x, y: safe.y, w: 0, h: 0 }) as Rect;
+  const sideBetSpots: Rect[] = [0, 1].map((i) => {
+    const cx = bet0.x + bet0.w / 2 - metrics.chipR * (3.2 + i * 2.4);
+    const cy = bet0.y + bet0.h / 2 - metrics.chipR * 1.5;
+    return { x: cx - bet0.w / 2, y: cy - bet0.w / 2, w: bet0.w, h: bet0.w };
+  });
+
   // the insurance line: the curved bar's band just under the dealer zone, across the player's width (ruled 2026-10-30)
   const insuranceLine: Rect = {
     x: player.x + player.w * 0.04,
@@ -262,6 +272,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     player,
     lineSlots: slots,
     betSpots,
+    sideBetSpots,
     insuranceLine,
     countHud,
     controls,

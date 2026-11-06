@@ -415,11 +415,6 @@ export class RoundDriver {
     return viaDoor ?? 0;
   }
 
-  /** TEMP diagnosis: the pump's live state for the insurance-stall probe — removed after the fix. */
-  diag(): { state: string; queue: number; draining: boolean } {
-    return { state: this.state, queue: this.queue.length, draining: this.draining };
-  }
-
   /** Phrase one event through the a11y map — speech and captions, one string. */
   private announceEvent(e: RoundEvent): void {
     this.deps.announce(phraseFor(e), { important: IMPORTANT_EVENTS.has(e.kind) });

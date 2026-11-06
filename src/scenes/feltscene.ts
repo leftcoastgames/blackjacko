@@ -495,13 +495,8 @@ export class FeltScene extends Phaser.Scene {
         isBust: () => this.chips?.isBust() ?? false,
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
-        debugAt: (x: number, y: number) => this.chips?.debugProbeAt(x, y) ?? null,
         soundscape, // the soundscape manager — live state for probes and the studio era
         studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
-        diag: () => ({
-          driver: this.driver?.diag() ?? null,
-          pending: this.human?.pending() ?? null,
-        }), // TEMP diagnosis: the insurance-stall probe's pump sample — removed after the fix
       };
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)

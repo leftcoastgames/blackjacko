@@ -590,7 +590,6 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
-  - `debugProbeAt(px: number, py: number)` — TEMP diagnosis: the wedge state at a point — pick, settle membership, zone. Removed after the fix.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
   - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
@@ -1182,7 +1181,6 @@ each promise is awaited. Sync sims never touch this class.
   - `refreshMode()` — Re-read the funds gate while a prompt is open — racking staged chips wakes the buttons live.
   - `dispose()` — Stop listening (teardown).
   - `onCommand(c: { kind: string; take?: boolean })` — Route one bus command to a pending insurance or play promise — the referee checks each choice.
-  - `pending()` — TEMP diagnosis: the pending prompt for the insurance-stall probe — removed after the fix.
 - `playLegality(view: PlayerView, action: Action, funds?: FundsGate)` — The open prompt's legality for one action — the bar's law and the refusal's law, one home (ruled 2026-10-29).
 - `refusalPhrase(view: PlayerView, action: Action, funds?: FundsGate)` — Why a refused press was refused — the caption's one line (ruled 2026-10-29).
 
@@ -1226,7 +1224,6 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
   - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
   - `resolveStake()` — The stake for this round: the wager door's answer, or the fixed unit bet.
-  - `diag()` — TEMP diagnosis: the pump's live state for the insurance-stall probe — removed after the fix.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts

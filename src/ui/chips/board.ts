@@ -198,17 +198,6 @@ export class ChipBoard implements ChipMenuApi {
     return this.trayStacks().map((s) => ({ x: s.baseX, y: s.baseY }));
   }
 
-  /** TEMP diagnosis: the wedge state at a point — pick, settle membership, zone. Removed after the fix. */
-  debugProbeAt(px: number, py: number): unknown {
-    const picked = this.pickStack(px, py);
-    return {
-      picked: picked ? { count: picked.count, zone: picked.zone, homeDenom: picked.homeDenom ?? null } : null,
-      settling: [...this.settling].map((s) => ({ count: s.count, homeDenom: s.homeDenom ?? null })),
-      grabbable: picked ? this.grabbableZone(picked.zone) : false,
-      roundLocked: this.roundLocked,
-    };
-  }
-
   /** Every stack riding the betting circle (mains and double dups). */
   private betStacks(): ChipStack[] {
     return this.stacks.filter((s) => s.zone === "bet");

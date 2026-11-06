@@ -4105,3 +4105,30 @@ read $5+$5, Buster paid 2:1 on the forced completion, PP's loss fired no
 motif, and the ledger closed at delta +10 exactly (200 → 210). Frames in
 /tmp/sidebet-probe/. Gates: check green (97 modules), the e2e matrix 19
 passed / 0 failed / 38 declared skips.
+
+## Addendum 124 — 2026-11-06 — the pay tables print, the stakes fly
+
+Two follow-ups from the human's live pass on the felt arc:
+
+- **The stake flight**: the side stakes teleported — my hand-rolled absorb
+  fed already-seated offsets to absorbChip, whose early-return guard skipped
+  the tween. The stake now rides the main bet's own law verbatim:
+  absorbInto (fly from the tray, per-chip clinks) → seatBet (generalized to
+  route sidebet stacks at their ear) → colorUpStack.
+- **The felt pay tables**: core gains paytableFor(id) — the ruled record as
+  data, best tier first, pinned by test so a drift breaks vitest before it
+  lies to the player. The render prints each picked bet's table beside its
+  ear, growing OUTWARD (left table right-aligned to the left ear, right
+  table left-aligned to the right ear) so the blocks never collide; felt-
+  print styling, depth −21 under everything, and each block carries the
+  full table in its SR string.
+- **The dealer-natural audit** (the human's ask): verified end to end that a
+  dealer blackjack does not interrupt side bet pays — both groups settle on
+  the natural path with dealerNatural flagged (Ladies' 1000:1 tier requires
+  it), Buster loses as a settle, the Sp21 paid-21 path falls through to the
+  peek, and the whole chain was already pinned by tests/sidebets.test.ts's
+  dealer-natural round. No fix needed; the design held.
+
+Evidence: the probe's deterministic round (delta +10, refusals, the replace
+double-press) with the tables in frame; the pin 23/23; check green; the
+exchange canary 5 passed.

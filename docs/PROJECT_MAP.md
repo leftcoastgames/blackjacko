@@ -188,6 +188,7 @@ paytables are the researched rulings, sources and fractions in docs/sidebets.md.
 - `busterSpanishTier(cards: number)` — The Spanish Buster tiers — the battery-tuned derivation (docs/sidebets.md).
 - `resolveSideBet(bet: SideBetId, ctx: SideBetContext)` — Resolve one bet against its moment's visible cards: the winning tier and its profit multiple (0 on a loss).
 - `settleSideBet(wager: SideBetWager, ctx: SideBetContext)` — Settle one wager against its moment: the full outcome with the money folded in.
+- `paytableFor(id: SideBetId)` — The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it).
 
 ## src/core/strategy/basic-woo.ts
 
@@ -735,7 +736,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `refreshBay(n: number)` — Refresh one bay's SR text after a mutation.
   - `paintSpots()` — Paint the betting circles: one outlined ring per line spot, part of the felt.
   - `repaintSpots()` — Repaint the rings from a fresh solve.
-  - `seatBet(stack: ChipStack)` — Seat a bet stack: the pile's midpoint sits at its circle's center — tall piles split their overflow.
+  - `seatBet(stack: ChipStack)` — Seat a stack: the pile's midpoint sits at its circle's center — bets at the main circle, side stakes at their ear.
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
   - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
   - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.

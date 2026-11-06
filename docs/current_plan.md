@@ -126,3 +126,16 @@ The spec's S8 backoff design is superseded:
   (E4's derivation path or a sourced table); save storage (ruled at the
   merge that lands the save — the credits seen-log rides localStorage
   until then).
+- **The studio landed 2026-11-05 (arc C closed)**: the three engine deltas
+  (Shoe protected widening, the resolver's one-line post-double decision
+  emit, the RoundDriver onShoePrepared mount — the payload's startTc
+  relocation stays rejected), all seven `src/studio/` modules house-lawed,
+  the ?studio=1 mount with the cue bar and the __numero.studio console
+  surface, `npm run dry-run` on plain node, and the six studio-take tests
+  headless. The studio ships in both builds (gated on ?studio=1 — inert
+  without it); it joins the website excludes only if the operator rules it.
+- **Remaining before the 0.3.0 tag**: the operator's fine-toothed-comb pass
+  (every soundscape level, every sound — the trimming surface is the
+  pre-audit toggles), the hand-run list one era back, the E9 amendment stamp
+  (the felt-native lower-third law), the full e2e matrix, the version bump →
+  `v0.3.0` → deploy → the 0.4.0 plan rewrite.

@@ -145,6 +145,8 @@ export class RoundDriver {
       onExhaustion?: (live: readonly number[]) => Promise<number>;
       /** the furniture commit: the felt adopts its staged table the moment the swap lands, before the new shoe is built (ruled 2026-10-29) */
       onTableApplied?: () => void;
+      /** the shoe is cut and ready — after the ceremony's shuffle+cut, before the burn; the studio's scripted shoe and forced count mount here */
+      onShoePrepared?: (shoe: DriverShoe) => void;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -258,6 +260,7 @@ export class RoundDriver {
       const at = await this.deps.port.cutFlow(this.shoe.total);
       this.shoe.shuffle();
       this.shoe.cut(at);
+      this.deps.onShoePrepared?.(this.shoe); // the studio's mount: the shoe is whole and pos is 0 exactly now
       this.cutAnnounced = false;
       // the fresh shoe's own burn: the top card leaves unseen and uncounted, right here at the cut — the first deal owes only the hand's (ruled 2026-10-30)
       if (this.ruleset.burn && this.shoe.dealtCount() === 0) {

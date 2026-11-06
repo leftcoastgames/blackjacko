@@ -365,8 +365,12 @@ of the human's actual custom poker chips, a personal artifact no one else
 can hope to fake (the aesthetic law's photographic layer, made personal).
 Corey's Table is also the **embedded website demo**: published to the
 human's personal site with promo chips disabled and every other feature
-live (the deploy ruling's web target). Roadmap placement is an open ruling
-✎ — natural candidates: alongside the POC gate, or as its own gate.
+live (the deploy ruling's web target). Amended 2026-11-05 (the 0.3.0
+stamp): the credit lower-third renders felt-native — anchored to the player
+zone's bottom-left, sprouting up, no DOM box, scaling to about a
+deck-of-cards height. The roadmap-placement ✎ resolves: Corey's Table is
+the website level and the full game's sandbox mode (the sandbox wiring
+rides 0.4.0).
 
 **E11 — the relational grid (ruled 2026-10-22, FELT pt4):** one banded layout
 serves every aspect ratio from 21:9 through 9:21 — the two-orientation solver

@@ -43,6 +43,7 @@ import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
+import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { mountWagerPanel, type WagerHandle } from "../ui/wager.ts";
 import { mountHelp } from "../ui/help.ts";
@@ -75,6 +76,27 @@ export class FeltScene extends Phaser.Scene {
   private table: TableConfig = loadTable();
   /** the options tab's staged config — the felt adopts it only when the driver commits the swap */
   private pendingTable?: TableConfig;
+
+  /** The felt's side-bet picks for the render's spots (the active two, in order). */
+  private activeSideBets(): SideBetId[] {
+    const t = this.table;
+    return [t.sideA, t.sideB].filter((b): b is SideBetId => Boolean(b));
+  }
+
+  /** The staked side wagers (erratum E21): the money moves at the door read — the cage stakes each spot (ruled 2026-11-05). */
+  private sideWagers(): SideBetWager[] {
+    const wagers: SideBetWager[] = [];
+    const t = this.table;
+    if (t.sideA && t.stakeA) {
+      this.chips?.onSideBetStake(0, t.stakeA);
+      wagers.push({ bet: t.sideA, stake: t.stakeA });
+    }
+    if (t.sideB && t.stakeB) {
+      this.chips?.onSideBetStake(1, t.stakeB);
+      wagers.push({ bet: t.sideB, stake: t.stakeB });
+    }
+    return wagers;
+  }
   private wood?: Phaser.GameObjects.Image;
   private shadow?: Phaser.GameObjects.Graphics;
   private felt?: Phaser.GameObjects.Rectangle;
@@ -214,6 +236,7 @@ export class FeltScene extends Phaser.Scene {
       );
       this.render.setLayout(this.layout);
       this.render.setCards(cardCountOf(this.table), this.table.decks, false); // the shoe's form is a boot fact — data only: the ceremony dispatches shoe-style, and the sprites paint at the close (ruled 2026-11-05)
+      this.render.setSideBets(this.activeSideBets()); // the table's side-bet picks render their spots at boot (erratum E21)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
         this.tweens.timeScale = v;
@@ -457,6 +480,7 @@ export class FeltScene extends Phaser.Scene {
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
       wager: () => chips.prepareDeal(),
+      sideBets: () => this.sideWagers(),
       isBusted: () => chips.isBust(),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
@@ -719,6 +743,7 @@ export class FeltScene extends Phaser.Scene {
     // the stack band paints at the ceremony's close (cutFlow's close paint) — the swap gathers a clean table too
     this.judge?.setPlay(this.table.game === "sp21" ? "sp21-i18" : "i18+fab4");
     this.refreshReadouts();
+    this.render?.setSideBets(this.activeSideBets()); // the table's side-bet picks ride the swap (erratum E21)
     announce(`The table is now ${describeTable(this.table)} — fresh shoe, fresh cut.`, { important: true });
   }
 

@@ -14,7 +14,7 @@ import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
-import { ChipInventory, HELD, INSURANCE, RACK, betPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
+import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -329,6 +329,7 @@ export class ChipBoard implements ChipMenuApi {
     if (stack.zone === "slot") return slotPlace(stack.slot);
     if (stack.zone === "bet") return betPlace(stack.line);
     if (stack.zone === "winnings") return winningsPlace(stack.line);
+    if (stack.zone === "sidebet") return sideBetPlace(stack.line ?? 0);
     if (stack.zone === "insurance") return INSURANCE;
     return HELD;
   }
@@ -1449,6 +1450,68 @@ export class ChipBoard implements ChipMenuApi {
     await new Promise<void>((resolve) => this.deps.scene.time.delayedCall(values.length * CHIPS.stagger + CHIPS.flyMs, () => resolve()));
   }
 
+  /** The side-bet spot's center for the i-th staked bet — the solver's zone, one home. */
+  private sideBetAnchor(i: number): { x: number; y: number } {
+    const l = this.deps.layout();
+    const spots = l.sideBetSpots;
+    const spot = spots[Math.min(Math.max(i, 0), spots.length - 1)];
+    if (!spot) return this.betAnchor(0);
+    return { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
+  }
+
+  /** Every stack standing on the side-bet spots (stakes and parked payouts). */
+  private sideBetStacks(): ChipStack[] {
+    return this.stacks.filter((s) => s.zone === "sidebet");
+  }
+
+  /** A side bet stakes: the cage fills the spot from the rack and colors it minimal — a refused compose leaves the rack untouched (ruled 2026-11-05). */
+  onSideBetStake(i: number, amount: number): void {
+    this.releaseDrag();
+    const pulled = this.withdraw(amount);
+    if (!pulled) {
+      this.deps.announce("The rack can't compose that side bet — restage around the change.");
+      return;
+    }
+    const anchor = this.sideBetAnchor(i);
+    const stack = this.newStack("sidebet", anchor.x, anchor.y);
+    stack.line = i;
+    stack.addChips(pulled);
+    this.syncStack(stack);
+    stack.sync();
+    const jobs = stack.chips.map((chip, k) => this.absorbChip(stack, chip, k * CHIPS.stagger));
+    void Promise.all(jobs).then(() => this.colorUpStack(stack)); // the cage: the stake colors to its minimal shape
+    this.deps.sfx.play("chip-place");
+  }
+
+  /** A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home). */
+  async onSideBetSettle(i: number, won: boolean, profit: number): Promise<void> {
+    const stakes = this.sideBetStacks().filter((s) => s.line === i);
+    if (!won) {
+      await Promise.all(stakes.map((s) => this.flyOffTop(s)));
+      for (const s of stakes) this.retire(s);
+      return;
+    }
+    const a = this.sideBetAnchor(i);
+    const g = this.geom();
+    const anchor = { x: a.x + g.r * 2.2, y: a.y };
+    const stack = this.newStack("sidebet", anchor.x, anchor.y);
+    stack.line = i;
+    const top = this.topCenter();
+    const values = breakdown(profit);
+    for (const [k, denom] of values.entries()) {
+      const chip = this.factory(denom);
+      stack.addChips([chip]);
+      chip.ox = top.x - anchor.x;
+      chip.oy = top.y - k * g.band - (anchor.y + slotRel(k, g));
+      void this.absorbChip(stack, chip, k * CHIPS.stagger);
+      this.deps.scene.time.delayedCall(k * CHIPS.stagger, () => this.deps.sfx.play("chip-place"));
+    }
+    this.syncStack(stack);
+    stack.sync();
+    this.deps.sfx.play("payout-cascade");
+    await new Promise<void>((resolve) => this.deps.scene.time.delayedCall(values.length * CHIPS.stagger + CHIPS.flyMs, () => resolve()));
+  }
+
   /** A partial loss: split the pile, the lost half flies, the survivor stays. */
   private async partialLoss(stack: ChipStack, total: number, lost: number): Promise<void> {
     const { kept, lostChips } = splittable(total, lost);
@@ -1581,6 +1644,11 @@ export class ChipBoard implements ChipMenuApi {
       this.absorbChipsIntoTray(chips);
     }
     for (const stack of this.winningsStacks()) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    for (const stack of this.sideBetStacks()) {
       const chips = stack.takeAll();
       this.retire(stack);
       this.absorbChipsIntoTray(chips);

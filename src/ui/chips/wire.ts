@@ -38,6 +38,10 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
       inner.insuranceSettled(won, payout);
       board.onInsurance(won, payout);
     },
+    sideBetSettled: async (spot, bet, tier, won, net) => {
+      await inner.sideBetSettled?.(spot, bet, tier, won, net);
+      board.onSideBetSettle(spot, won, won ? net : 0);
+    },
     reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => inner.dealerBusted(total),
     playerTwentyOne: (line) => inner.playerTwentyOne(line),

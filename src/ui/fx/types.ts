@@ -7,6 +7,7 @@ import type Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { Action } from "../../core/strategy/view.ts";
+import type { SideBetId } from "../../core/sidebets.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import type { Deck } from "../decks/deck.ts";
 
@@ -33,6 +34,7 @@ export type FxEvent =
   | { type: "shuffle" }
   | { type: "counts"; rc: number; tc: number; dealt: number; cutAt: number }
   | { type: "bankroll"; units: number; prev: number }
+  | { type: "sidebet"; bet: SideBetId; tier: string; won: boolean; spot: number }
   | { type: "promo"; phase: "wagered" | "won" | "lost" | "expired"; family: string };
 
 /** The effect families the menu and catalog group by. */

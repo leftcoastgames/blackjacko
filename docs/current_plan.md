@@ -1,8 +1,8 @@
 # docs/current_plan.md — the active cycle: the merge campaign
 
-**Status:** active. **0.2.0 THE ACCESSIBILITY OVERHAUL is closed** — tagged
-`v0.2.0` (the web export; bj21.dunaway.io live), repo version field at
-0.2.0. The merge pattern continues (ruled 2026-11-02,
+**Status:** active. **0.3.0 THE SOUNDSCAPE AND STUDIO is closed** — tagged
+`v0.3.0` (deployed to bj21.dunaway.io, verify 200), repo version field at
+0.3.0. The merge pattern continues (ruled 2026-11-02,
 `docs/instructions.md` §1a): feature work is automated outside the repo by
 autonomous agents, staged as payloads under `experimental/` (git-ignored,
 never committed), and merged into main **one update at a time** — each
@@ -10,45 +10,26 @@ major feature merge earning a version number and a tag.
 `docs/ROADMAP.md` is retained as the guide (intent, exit-test thinking, the
 long ladder); it no longer sequences the future.
 
-**The next merge: 0.3.0 — soundscape, studio, credits, decks.** The scope
-ruling (2026-11-04, operator) expands the merge beyond the two staged
-payloads into five arcs, sequenced:
+**The next merge: 0.4.0 — the side bet roster and the levels finalization.**
+The payload `numero-sp21-sidebets/` (from
+`numero-sp21-sidebets-branch.zip`) is staged in `experimental/`. The
+ritual's first law: read its `MERGE_NOTES.md` before anything ports. The
+scope: the side bet roster ports onto the felt's wager surfaces, and the
+escalation levels finalize (the per-level content, the hostility dial, the
+level gates). Riding this merge per the E9 stamp: **the sandbox wiring** —
+Corey's Table's free-play mode (the practice rules: promo chips on or off,
+per-shoe stats, settable shoes and rules, the count visualizer) becomes the
+website level's live behavior instead of the default table's shadow.
 
-1. **The build seam** — demo vs full game. The web demo ships level 1
-   soundscape assets only; lazy-load is a full-game feature. Vite build
-   modes + the deploy script grow the split. Full-game packaging (Itch,
-   Steam, Google Play — one version each, same source, wrappers) is a
-   documented seam this merge; the actual store builds come later.
-2. **The credits system** — every non-generated asset credited (even where
-   licenses don't require it), tracked per-save: deck credits fire on a
-   shoe's first card, song credits on song start, sound credits on first
-   play. Collision law: when multiple credits hit at once only the first
-   shows and the second is *not logged* — it fires the next time its
-   trigger does. The lower-third credit scales to about a deck-of-cards
-   height.
-3. **The deck roster** — every pack in `card images/` ports (Kenney
-   cardsSmall pilots; the Pixabay packs follow; the operator's Inkscape
-   large-text variants land as made). Table settings grows the deck
-   selector + randomize-every-shoe, and **Easy to Read Cards** (default
-   off) restricts the randomizer to the large-number sublist.
-4. **The soundscape** (`experimental/blackjack-soundscape/`) — engine
-   ported with the lazy-load retrofit; boots at level 1 (the Quiet Card
-   Room — matches the default table's rules exactly); the synth
-   `src/ui/sfx/` layer stays the gameplay-feedback voice, sampled audio is
-   atmosphere.
-5. **The studio** (`experimental/numero-0.2.0-studio/`) — the fork's stale
-   Phaser-3.90 ui/core is cut; `src/studio/`, the engine hooks, the
-   dry-run script, and its 36 tests port onto main's architecture.
-
-The Phase-A inventory memo (`docs/merge-0.3.0-inventory.md`) governs the
-details and awaits the operator's ratification before any porting lands.
+The inventory memo (diff the payload against main, feature by feature)
+awaits the operator's ratification before any porting lands.
 
 ## The ladder (authoritative)
 
 | Version | The merge | Payload(s) staged in `experimental/` |
 | --- | --- | --- |
 | **0.2.0** | the a11y overhaul — **CLOSED** | `numero-0.2.0-a11y/` — retired (the Addendum-75 precedent: full absorption proven, every port obligation carried into the dev_log addenda 76–95) |
-| **0.3.0** | the soundscape and studio — **scope expanded 2026-11-04**: + the credits system, + the deck roster (`card images/` ports, the deck selector, Easy to Read Cards), + the demo/full build seam | `blackjack-soundscape/` (the ~229 MB bridge — music, ambience beds, one-shots, the escalation ladder, manifests; the demo ships level 1 only) + `numero-0.2.0-studio/` (from `numero-0.2.0-studio.tar.gz`; the fork's stale ui/core cuts, the studio modules and hooks port). The studio exists to facilitate content creation to promote the game; it ships with the soundscape so the visual and audio polish is complete for the web demo and the marketing. |
+| **0.3.0** | the soundscape, studio, credits, decks, the demo/full build seam — **CLOSED 2026-11-05** | `blackjack-soundscape/` + `numero-0.2.0-studio/` — absorbed: four escalation levels live, the studio ships behind `?studio=1`, the credits system rides every asset, the deck roster holds nine packs (moon lounge cut from the rotation 2026-11-05), the website level is Corey's Table |
 | **0.4.0** | the side bet roster and the levels finalization | `numero-sp21-sidebets/` (from `numero-sp21-sidebets-branch.zip` — read its `MERGE_NOTES.md` first) |
 | **0.5.0** | **the meta patch** — promo chips help the player; the **E20 heat overhaul** harms the player. **The complete-game gate: the game must feel like a complete game. Everything after is polish.** | design pending — the heat-effect roster and the mitigation mechanics land with the merge, ruled as it begins |
 | → **1.0.0** | polish patches — shipped | **target end of 2026 (~2 months)** — a real date; it rules the old "dates: none" law |
@@ -88,6 +69,23 @@ The spec's S8 backoff design is superseded:
 
 ## Standing notes
 
+- **0.3.0 closed 2026-11-05** — tagged `v0.3.0`, deployed to bj21.dunaway.io
+  (verify 200). The gate's evidence: the operator's fine-toothed-comb pass
+  (every level, every sound — moon lounge cut from the rotation by ruling),
+  the hand-run list one era back, the full e2e matrix 19 passed / 0 failed,
+  the conservation chaos battery CONSERVED on seeds 5 and 7, and the
+  insurance flow inspected end-to-end on the i18-top-five take (five answer
+  timings, the taken hedge paid at +3). The round's fixes ride the tag: the
+  auto-exchange rewrite (the cage's fill-then-color law on every stake, the
+  round-end winnings homecoming, the whole-wager funds read, the exchange
+  lock's return, `safeShape`'s value law), the chip bake gate (the
+  vector/pixel swap's error texture), and the cut card matched to the deck
+  and flown with the fan.
+- **The TEMP tools are ditched** (ruled 2026-11-05): the `__numero.diag()`
+  surface, the pending-prompt getter, board's `debugProbeAt` wedge probe
+  and its `__numero.debugAt` door, and the five session probes — their
+  evidence filed in the dev log Addenda 119–121. A future stall hunt
+  re-adds the instrument per Addendum 120's pattern.
 - The 0.1.0 hand-run list (ROADMAP §4) re-runs at every merge — one era
   back, always.
 - The old plan's preserved-roadmap copy is retired with this rewrite; the

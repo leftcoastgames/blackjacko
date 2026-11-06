@@ -4004,6 +4004,30 @@ with its red pen marker and no orphaned floater. Gates: check green, the
 five exchange journeys green (the cut-flow canary). The probe joins scripts/
 as a TEMP visual tool.
 
+## The 0.3.0 gate — tagged, deployed, closed (2026-11-05)
+
+The pre-tag gates all passed: the operator's fine-toothed-comb pass over
+every soundscape level and every sound (one ruling out of it — moon lounge
+is cut from the rotation, Addendum 120), the hand-run list one era back,
+`npm run check` green (514 tests / 40 files, map 96 modules, a11y 63 files,
+credits 0 FAIL), and the full e2e matrix 19 passed / 38 declared project
+skips / 0 failed. The close-out commit (`a7d31af`) rises the version field
+to 0.3.0, ditches the TEMP tools (the `__numero.diag()` surface, the
+pending-prompt getter, board's `debugProbeAt` and its `__numero.debugAt`
+door, and the five session probes — their evidence lives in Addenda
+119–121), and stamps E9's amendment into the spec (the credit lower-third
+renders felt-native; the roadmap-placement ✎ resolves — Corey's Table is
+the website level and the full game's sandbox mode, the wiring riding
+0.4.0). Tagged `v0.3.0`, pushed to both remotes with the tag, deployed to
+bj21.dunaway.io (verify 200). The conservation battery's verdicts stand:
+CONSERVED on seeds 5 and 7 across 40-beat chaotic sequences; the seed-23
+and seed-11 stalls were chased to probe-side with the diag instrument (the
+ledger conserved up to every stall; the felt never froze). The plan is
+rewritten for 0.4.0 — the side bet roster, the levels finalization, and the
+sandbox wiring (E9's stamp), the payload `numero-sp21-sidebets/` staged
+with its MERGE_NOTES.md first.
+
+
 
 
 

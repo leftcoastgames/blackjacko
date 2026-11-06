@@ -9,6 +9,7 @@ import { playRound } from '../core/resolver.ts';
 import { SimPlayer, type SimPlayerConfig } from '../core/player.ts';
 import type { Ruleset } from '../core/rules.ts';
 import { Stats } from './stats.ts';
+import { SideBetTally, type SideBetWager } from '../core/sidebets.ts';
 
 export interface ExpectedTarget {
   /** target EV as fraction of initial bet (e.g. -0.00573) */
@@ -30,17 +31,21 @@ export interface ExpectedTarget {
 export interface Scenario {
   id: string;
   name: string;
-  group: 'anchors' | 'fresh' | 'sweep' | 'pen' | 'spread' | 'count' | 'wong';
+  group: 'anchors' | 'fresh' | 'sweep' | 'pen' | 'spread' | 'count' | 'wong' | 'sidebets';
   ruleset: Ruleset;
   player: Partial<SimPlayerConfig>;
   unitDollars: number;
   expected?: ExpectedTarget;
   note?: string;
+  /** the staked side bets (erratum E21) — the sidebets group runs one bet per scenario, its EV the verdict */
+  sideBets?: SideBetWager[];
 }
 
 export interface ScenarioResult {
   scenario: Scenario;
   stats: Stats;
+  /** the per-bet accumulator, present when the scenario stakes side bets */
+  sideBets?: SideBetTally;
   hands: number;
   seed: number;
   elapsedMs: number;
@@ -57,6 +62,7 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
   const player = new SimPlayer(scenario.player);
   const stats = new Stats();
   let rebuys = 0;
+  let sideBets: SideBetTally | undefined;
 
   for (let i = 0; i < hands; i++) {
     if (scenario.ruleset.freshShoe) {
@@ -70,12 +76,15 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
     }
     const tc = shoe.count.trueCount();
     const bet = player.betUnits(tc);
+    const sideBets = scenario.sideBets?.length ? new SideBetTally() : undefined;
     const res = await playRound({
       ruleset: scenario.ruleset,
       shoe,
       strategy: player,
       betUnits: bet,
       unitDollars: scenario.unitDollars,
+      sideBets: scenario.sideBets,
+      sideLedger: sideBets,
     });
     stats.addRound(res.net, res.initialWager, res.totalAtRisk);
     player.bankroll += res.net;
@@ -89,6 +98,7 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
   const res: ScenarioResult = {
     scenario,
     stats,
+    sideBets,
     hands,
     seed,
     elapsedMs: performance.now() - t0,

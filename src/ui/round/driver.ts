@@ -6,6 +6,7 @@
 import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import { playRound } from "../../core/resolver.ts";
+import type { SideBetId, SideBetWager } from "../../core/sidebets.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
@@ -40,6 +41,8 @@ export interface RenderPort {
   createLine(hands: number, line: number, from: number): Promise<void>;
   /** A line settles: the flash, then the money's flight — net carries the swing; bonus names a Sp21 bonus win. */
   settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus): Promise<void>;
+  /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
+  sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
   /** Insurance resolves: won carries the 2:1 payout — the felt may celebrate a hedged round. */
   insuranceSettled(won: boolean, payout: number): void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
@@ -122,6 +125,7 @@ export class RoundDriver {
   private draining = false;
   private idleResolvers: (() => void)[] = [];
   private cutAnnounced = false;
+  private staked: SideBetWager[] = [];
 
   constructor(
     private readonly deps: {
@@ -147,6 +151,8 @@ export class RoundDriver {
       onTableApplied?: () => void;
       /** the shoe is cut and ready — after the ceremony's shuffle+cut, before the burn; the studio's scripted shoe and forced count mount here */
       onShoePrepared?: (shoe: DriverShoe) => void;
+      /** the staked side bets (erratum E21) — read at round start, resolved inside the round; absent means none staked */
+      sideBets?: () => SideBetWager[];
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -199,6 +205,7 @@ export class RoundDriver {
     }
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
     this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
+    this.staked = this.deps.sideBets?.() ?? [];
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
     await playRound({
@@ -207,6 +214,7 @@ export class RoundDriver {
       strategy: this.deps.strategy,
       betUnits: stake,
       unitDollars: 1,
+      sideBets: this.staked.length > 0 ? this.staked : undefined,
       onExhaustion: async (live: readonly number[]) => {
         const cards = this.shoe.cards.length - live.length;
         this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
@@ -379,6 +387,11 @@ export class RoundDriver {
       case "insurance-settled":
         this.deps.port.insuranceSettled(e.won, e.payout);
         break;
+      case "sidebet-settled": {
+        const spot = Math.max(0, this.staked.findIndex((w) => w.bet === e.bet));
+        this.deps.port.sideBetSettled?.(spot, e.bet, e.tier, e.won, e.net);
+        break;
+      }
       case "dealer-busted":
         this.deps.port.dealerBusted(e.total);
         break;

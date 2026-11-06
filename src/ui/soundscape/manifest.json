@@ -22,7 +22,6 @@
         "music_backbay_lounge",
         "music_nostalgic_night",
         "music_lounging_by_moonlight",
-        "music_moon_lounge",
         "music_dreamy_jazz"
       ],
       "signature": "card shuffles + chip clacks, near-silent room, no slots"
@@ -299,27 +298,6 @@
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
       "duration": 248.555,
       "source_lufs_i": -14.77,
-      "normalized_to": "-16 LUFS / -1.5 dBTP (linear)",
-      "distant_of": null,
-      "formats": [
-        "mp3",
-        "ogg"
-      ]
-    },
-    {
-      "id": "music_moon_lounge",
-      "kind": "music",
-      "category": "lounge",
-      "flavor": "moody space-lounge",
-      "title": "Moon Lounge Omicron Prime",
-      "artist": "Kevin MacLeod",
-      "source": "incompetech",
-      "source_url": "https://incompetech.com/music/royalty-free/",
-      "file_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Moon%20Lounge%20Omicron%20Prime.mp3",
-      "license": "CC-BY 4.0",
-      "license_url": "https://creativecommons.org/licenses/by/4.0/",
-      "duration": 224.47,
-      "source_lufs_i": -11.81,
       "normalized_to": "-16 LUFS / -1.5 dBTP (linear)",
       "distant_of": null,
       "formats": [

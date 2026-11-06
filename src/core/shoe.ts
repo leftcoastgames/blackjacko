@@ -13,14 +13,14 @@ export class Shoe {
   cards: number[];
   /** the live card count — forceTc shrinks it (the forced-count option) */
   total: number;
-  private pos = 0;
+  protected pos = 0;
   private readonly rng: RngFn;
   readonly count: CountEngine;
-  private readonly ruleset: Ruleset;
+  protected readonly ruleset: Ruleset;
   /** the pen mark in cards — recomputed by forceTc when the shoe shrinks */
   cutIndex: number;
   /** cards removed from play by known-removal (Hot Hand / Cold Deck, later stages) */
-  private deadCards = 0;
+  protected deadCards = 0;
   /** the cards forceTc removed from play — known removals that survive every shuffle and rebuild */
   private forcedRemovals: number[] = [];
   readonly discards: number[] = [];

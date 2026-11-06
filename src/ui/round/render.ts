@@ -52,6 +52,8 @@ export class TableRenderer implements RenderPort {
   private up?: Phaser.GameObjects.Image;
   private dealerHits: Phaser.GameObjects.Image[] = [];
   private stack?: StackHandle;
+  /** the shoe stack is currently on the table — a resize repositions it, and nothing else may conjure it */
+  private stackStanding = false;
   private dealt = 0;
   /** the table's deck count — deck-stack vs shoe-row derives from it (ruled 2026-10-29) */
   private decks = 1;
@@ -182,7 +184,6 @@ export class TableRenderer implements RenderPort {
     });
     this.betSpotText.setOrigin(0.5);
     this.betSpotText.setDepth(-19);
-    this.rebuildStack();
   }
 
   /** The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30). */
@@ -231,6 +232,7 @@ export class TableRenderer implements RenderPort {
 
   /** The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29). */
   private rebuildStack(): void {
+    this.stackStanding = true; // a build is a standing shoe
     // the escaped cut card survives rebuilds while it waits on the floor (spec E15)
     if (this.stack) for (const s of this.stack.sprites) if (s !== this.cutFloor) s.destroy();
     const base = {
@@ -683,12 +685,13 @@ export class TableRenderer implements RenderPort {
   }
 
   /** The table switched deck sizes: re-derive the cut marker, the deck/shoe form, and rebuild the count-true stack. */
-  setCards(n: number, decks: number): void {
+  /** The shoe's form and stack: build=false carries the data only (the boot fact) — the sprites paint at the ceremony's close (ruled 2026-11-05). */
+  setCards(n: number, decks: number, build = true): void {
     this.cards = n;
     this.decks = decks;
     this.cutAt = Math.round(CARD_STACK.pen * n);
     this.dealt = 0;
-    this.rebuildStack();
+    if (build) this.rebuildStack();
   }
 
   /** The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count. */
@@ -708,7 +711,7 @@ export class TableRenderer implements RenderPort {
       this.cutFloor = undefined;
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       this.ceremonyGroup = ceremonyGroup(this.cards, this.layout.metrics.cardH * CEREMONY.scale, this.layout.safe.h - CEREMONY.marginPx, CEREMONY.minStep, CEREMONY.runFrac);
-      const deck = this.spawnCenterDeck(true);
+      const deck = this.spawnCenterDeck(this.stackStanding); // the deck is born where a shoe stands — mid-session at the shoe, at boot at center, never a ghost at the top (ruled 2026-11-05)
       await this.growToCenter(deck);
       await this.shuffleRitual(deck);
       if (this.cutSkipAll) {
@@ -932,6 +935,7 @@ export class TableRenderer implements RenderPort {
     deck.sprites = [];
     this.cutFloat?.destroy(); // the held cut card goes with the fan — the standing row shows its own (ruled 2026-10-30)
     this.cutFloat = undefined;
+    this.stackStanding = true; // the row stands again — a resize repositions it, never resurrects one (ruled 2026-11-05)
     for (const s of this.stack?.sprites ?? []) s.setVisible(true); // the real row steps back in exactly where the fan landed (ruled 2026-10-30)
   }
 
@@ -946,6 +950,7 @@ export class TableRenderer implements RenderPort {
     for (const img of all) img.destroy();
     this.discards = [];
     this.stack = undefined;
+    this.stackStanding = false; // the spent shoe left the table — a resize may not resurrect it (ruled 2026-11-05)
   }
 
   /** The ceremony column's geometry: true card size, centered, one row per sprite group (spec E15). */
@@ -966,6 +971,7 @@ export class TableRenderer implements RenderPort {
   /** The home stack stands down — the ceremony deck owns the table until the rebuild. */
   private retireStack(): void {
     for (const s of this.stack?.sprites ?? []) s.setVisible(false);
+    this.stackStanding = false; // the ceremony's stand-down — a resize may not resurrect it
   }
 
   /** The standard half cut — the skip-all path. */
@@ -1416,9 +1422,9 @@ export class TableRenderer implements RenderPort {
     img.setDisplaySize(r.w, r.h);
   }
 
-  /** Re-place every live sprite from a fresh solve (resize, split). */
+  /** Re-place every live sprite from a fresh solve (resize, split) — a standing shoe repositions, none is conjured. */
   relayout(): void {
-    this.rebuildStack();
+    if (this.stackStanding) this.rebuildStack(); // a resize repositions a standing shoe — it never conjures one (ruled 2026-11-05)
     if (this.insuranceLinePhase === "shown") this.paintInsuranceLine();
     const ts = this.layout.metrics.textSize;
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);

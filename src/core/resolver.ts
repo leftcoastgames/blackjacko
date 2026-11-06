@@ -454,6 +454,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
             // the post-double decision: redouble again, rescue, or stand
             const v = buildView(line, lines, up, upVal, rules, shoe);
             const post = clampAction(await strategy.play(v), v);
+            emit({ kind: 'decision', line: idx, action: post }); // the re-prompt's answer is spoken like every other decision (E8)
             if (post === 'REDOUBLE') continue; // another card at twice the wager
             if (post === 'RESCUE') {
               line.net = -line.stake; // forfeit the original bet, retrieve everything doubled past it

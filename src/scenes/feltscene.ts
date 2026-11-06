@@ -12,7 +12,9 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, utilityCluster } from "../ui/domshell.ts";
+import { createStudio, type StudioDirector } from "../studio/director.ts";
+import { ScriptedShoe } from "../studio/scripted-shoe.ts";
 import { CreditLowerThird } from "../ui/credits/lower-third.ts";
 import { deckAssets, deckOf, randomCandidates, resolveFixedDeck, rosterDecks, rosterEntry, type RosterEntry } from "../ui/decks/roster.ts";
 import { pxChipKey, pxHalfKey } from "../ui/chips/art.ts";
@@ -29,7 +31,7 @@ import { mountControls } from "../ui/input/controls.ts";
 import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/controls.ts";
 import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
-import type { RenderPort } from "../ui/round/driver.ts";
+import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
@@ -97,6 +99,8 @@ export class FeltScene extends Phaser.Scene {
   private judge?: SimPlayer;
   /** the SP21 intro flag — once per session (ruled 2026-10-30) */
   private sp21IntroSeen = false;
+  /** the studio director — the recording rig (?studio=1&take=); undefined in the shipped game */
+  private studio?: StudioDirector;
   /** the credits director — one slot, the collision law, the per-save seen-log */
   private credits?: CreditsDirector;
   /** armed by every fresh-shoe ceremony; the shoe's first exposed card fires the deck's credit */
@@ -152,6 +156,18 @@ export class FeltScene extends Phaser.Scene {
 
   /** Boot the felt: camera background, the readout, and the resize hook. */
   create(): void {
+    // the studio mounts first: a take's table override and speed must land before any readout or ruleset derives
+    try {
+      this.studio = createStudio();
+    } catch (err) {
+      console.error(err); // a bad ?take= must not brick the felt — boot studioless and say why
+      this.studio = undefined;
+    }
+    if (this.studio) {
+      this.table = this.studio.applyTable(this.table);
+      const speed = this.studio.bootSpeed();
+      if (speed !== undefined) setGameSpeed(speed);
+    }
     this.cameras.main.setBackgroundColor(FELT.background);
     // pixel decks render nearest-neighbor, never smoothed (ruled 2026-11-04) — the pixel chips ride along
     for (const entry of rosterDecks()) {
@@ -180,7 +196,7 @@ export class FeltScene extends Phaser.Scene {
     // the live game: renderer, human strategy, driver — the felt comes alive
     if (this.deck && this.layout) {
       const ruleset = rulesetOf(this.table);
-      const seed = sessionSeed();
+      const seed = this.studio?.seedOverride() ?? sessionSeed();
       this.seed = seed;
       let shoesBuilt = 1; // the create-time shoe is index 0; each table swap builds the next
       if (DEBUG.replay) console.log("[replay] session seed", seed);
@@ -197,7 +213,7 @@ export class FeltScene extends Phaser.Scene {
         (x: number, y: number) => this.chips?.hitTest(x, y) ?? false,
       );
       this.render.setLayout(this.layout);
-      this.render.setCards(cardCountOf(this.table), this.table.decks); // the deck/shoe form is a boot fact, not a swap fact
+      this.render.setCards(cardCountOf(this.table), this.table.decks, false); // the shoe's form is a boot fact — data only: the ceremony dispatches shoe-style, and the sprites paint at the close (ruled 2026-11-05)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
         this.tweens.timeScale = v;
@@ -380,10 +396,17 @@ export class FeltScene extends Phaser.Scene {
             this.sp21IntroSeen = true;
             await this.render!.spanishIntro();
           }
-          return moneyPort.cutFlow(cards);
+          const at = await moneyPort.cutFlow(cards);
+          // the shoe paints at the ceremony's close, never during it — the cut gathers a clean table (ruled 2026-11-05)
+          this.render?.setCards(cards, this.table.decks);
+          return at;
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
-        reconstructFlow: async (cards: number) => moneyPort.cutFlow(cards),
+        reconstructFlow: async (cards: number) => {
+          const at = await moneyPort.cutFlow(cards);
+          this.render?.setCards(cards, this.table.decks); // the same close paint: the shoe appears when the ceremony ends
+          return at;
+        },
       };
       const wake = (): void => {
         sfx.resume();
@@ -420,13 +443,16 @@ export class FeltScene extends Phaser.Scene {
       ruleset,
       rulesetOf: () => rulesetOf(this.table),
       makeShoe: () => {
-        const shoe = new Shoe(rulesetOf(this.table), deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193));
+        const rs = rulesetOf(this.table);
+        const stream = deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193);
+        // the studio's take rides a ScriptedShoe — the script is consulted at deal time, immune to the ceremony
+        const shoe = this.studio ? new ScriptedShoe(rs, stream, this.studio) : new Shoe(rs, stream);
         if (this.table.startTc !== 0) {
-          shoe.forceTc(this.table.startTc); // the forced count: removals counted as seen, before the ceremony
-          this.render?.setCards(shoe.total, this.table.decks);
+          shoe.forceTc(this.table.startTc); // the forced count: removals counted as seen, before the ceremony (the stack paints at the close)
         }
         return shoe;
       },
+      onShoePrepared: (shoe: DriverShoe) => this.prepareShoe(shoe),
       onTableApplied: () => this.commitTable(),
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
@@ -471,6 +497,7 @@ export class FeltScene extends Phaser.Scene {
         tray: () => this.chips?.trayFootprints() ?? [],
         debugAt: (x: number, y: number) => this.chips?.debugProbeAt(x, y) ?? null,
         soundscape, // the soundscape manager — live state for probes and the studio era
+        studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
       };
       this.render.onBankrollTap(() => {
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)
@@ -667,6 +694,20 @@ export class FeltScene extends Phaser.Scene {
     this.driver?.requestTableChange();
   }
 
+  /** The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle). */
+  private prepareShoe(shoe: DriverShoe): void {
+    const studioTc = this.studio?.takePendingTc();
+    if (studioTc === undefined || studioTc === 0) return;
+    const s = shoe as Shoe;
+    const before = s.total;
+    if (s instanceof ScriptedShoe && this.studio) {
+      s.forceTcExcluding(studioTc, this.studio.reservedCards()); // the take's pinned cards are never removal candidates
+    } else {
+      s.forceTc(studioTc);
+    }
+    if (s.total !== before) this.render?.setCards(s.total, this.table.decks); // the stack band re-derives to the shrunken shoe
+  }
+
   /** The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat. */
   private async commitTable(): Promise<void> {
     if (!this.pendingTable) return;
@@ -676,7 +717,7 @@ export class FeltScene extends Phaser.Scene {
     this.deckResolvedThisCeremony = true;
     this.render?.setDeck(this.deck as Deck);
     this.book?.setRuleset(rulesetOf(this.table));
-    this.render?.setCards(cardCountOf(this.table), this.table.decks);
+    // the stack band paints at the ceremony's close (cutFlow's close paint) — the swap gathers a clean table too
     this.judge?.setPlay(this.table.game === "sp21" ? "sp21-i18" : "i18+fab4");
     this.refreshReadouts();
     announce(`The table is now ${describeTable(this.table)} — fresh shoe, fresh cut.`, { important: true });

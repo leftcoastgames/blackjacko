@@ -135,6 +135,7 @@ function sideEv(res: ScenarioResult): { bet: string; ev: number; se: number; var
   };
 }
 
+/** Print one scenario's result row — the columns matching printHeader, the side-EV columns preferring the staked bet. */
 function printResultRow(res: ScenarioResult, baseline?: ScenarioResult): void {
   const st = res.stats;
   const sc = res.scenario;

@@ -4281,3 +4281,42 @@ modules, a11y-lint 63 files, credits 0 FAIL); the full matrix **21 passed / 0
 failed** (42 declared skips). The frames: the campaign's locked table menu
 with the LEVELS list, the sandbox's unlocked editor, the visualizer's live
 tag (/tmp/sidebet-probe/p4-*.png, vizb-*.png).
+
+### Addendum 130 — 2026-11-07 — the lone-ear loss, the reconstruction's bar, and the clean break
+
+**The lone-ear loss (the operator's report):** the driver's pump mapped a
+side-bet settle to its ear by **bet-id lookup in the staked list** — with only
+the right ear staked, the list held one entry and every settle landed on spot
+0: the empty left ear swallowed the loss flight and the lost stake rode the
+round-end sweep home. A conservation violation in the partial-stake shape the
+journeys never drove (they always staked both). The fix, by position and spot:
+`SideBetWager` carries `spot`, the resolver's `sidebet-settled` event carries
+its `index`, and the pump maps `staked[index].spot` — healing the lone-ear,
+partial-stake, and same-bet-twice cases at once. Pinned: the lone right-ear
+Buster loss asserts `side@1:-3` and the ledger closes at 196.
+
+**The missing Standard Cut (the operator's report, only on out-of-cards):**
+the exhaustion's reconstruction — `onExhaustion` → `reconstructFlow`, the
+full shuffle-and-cut ceremony — never painted the bar's cut mode: the
+ceremony's `setMode("cut")` lives in `runCutCeremony`, which the
+reconstruction bypasses. The bar sat in play/busy through the whole re-cut.
+The driver now paints cut before the reconstruction and busy after it — the
+Standard Cut lives through the re-shuffle.
+
+**The table change is a clean break (the operator's ruling):** the hot-swap
+(commitTable + retrySession + setLevel mid-flight) left the round, the pump's
+queue, the bets, the ears, and the accuracy carrying over — stacked slots and
+ghost hands. Now **every table change — the LEVELS jump, the advance, the
+sandbox's Table-tab apply — saves and reloads**: the boot derives the table,
+the buy-in, the room, and the furniture from the persisted progression and
+the stored config; everything else wipes. What survives is exactly what
+survives a refresh. The shoe-boundary staging law and the deck-race commit
+are superseded by the reload (nothing stages anymore); the cutFlow wrapper's
+commit call remains as a provably empty no-op.
+
+**Journey migration:** the transcript/bankroll helpers ride the reload
+(a destroyed context reads as empty and the poll continues); the bust-retry
+journeys anchor on the reload's own boot ceremony ("Cut the deck.") and tap
+the Standard Cut through it — which is also this addendum's live proof of fix
+2. Gates: check green; the full matrix **21 passed / 0 failed** (42 declared
+skips); the bust-retry pair (keyboard + touch) green through the reload.

@@ -12,9 +12,13 @@ export const SEED_PLAIN = 46; // soft 20 v seven: stand, dealer busts with 24, w
 export const SEED_INSURANCE = 34; // twelve v ace: insurance offered, declined, stand, dealer 20, −5 → $195
 export const SEED_SPLIT = 40; // pair of twos v seven: split, stand twice, dealer busts, both win +10 → $210
 
-/** The whole spoken transcript, joined — one pollable string. */
+/** The whole spoken transcript, joined — one pollable string. The clean break navigates: a destroyed context reads as empty and the poll rides the reload. */
 export async function transcript(page: Page): Promise<string> {
-  return page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "");
+  try {
+    return await page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "");
+  } catch {
+    return "";
+  }
 }
 
 /** The current transcript length — a watermark for "only what comes after this". */
@@ -43,7 +47,11 @@ export async function heard(page: Page, fragment: string | RegExp, opts: { since
 
 /** The bankroll line from the live money layer (the e2e/debug namespace). */
 export async function bankroll(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { __numero?: { bankroll(): number } }).__numero?.bankroll() ?? -1);
+  try {
+    return await page.evaluate(() => (window as unknown as { __numero?: { bankroll(): number } }).__numero?.bankroll() ?? -1);
+  } catch {
+    return -1; // the clean break navigates — the poll rides the reload
+  }
 }
 
 /** One key at the felt. */

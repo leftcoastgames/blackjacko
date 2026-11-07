@@ -98,7 +98,7 @@ export type RoundEvent =
   | { kind: 'decision'; line: number; action: Action }
   | { kind: 'line-created'; line: number; from: number }
   | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome; bonus?: Sp21Bonus }
-  | { kind: 'sidebet-settled'; bet: SideBetId; tier: string; won: boolean; pays: number; stake: number; net: number }
+  | { kind: 'sidebet-settled'; index: number; bet: SideBetId; tier: string; won: boolean; pays: number; stake: number; net: number }
   | { kind: 'insurance-settled'; won: boolean; payout: number }
   | { kind: 'dealer-busted'; total: number }
   | { kind: 'peek' }
@@ -208,12 +208,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const sideWagers: SideBetWager[] = env.sideBets ? [...env.sideBets] : [];
   const dealerSideActive = sideWagers.some((w) => SIDE_BETS[w.bet].group === 'dealer');
   const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean): void => {
-    for (const w of sideWagers) {
+    for (const [i, w] of sideWagers.entries()) {
       if (SIDE_BETS[w.bet].group !== group) continue;
       const o = settleSideBet(w, { player: [p1, p2], up, dealerCards, dealerNatural, dealerBusted });
       net += o.net;
       atRisk += o.stake;
-      emit({ kind: 'sidebet-settled', bet: o.bet, tier: o.tier, won: o.won, pays: o.pays, stake: o.stake, net: o.net });
+      emit({ kind: 'sidebet-settled', index: i, bet: o.bet, tier: o.tier, won: o.won, pays: o.pays, stake: o.stake, net: o.net });
       env.sideLedger?.add(o);
     }
   };

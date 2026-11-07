@@ -218,7 +218,10 @@ export class RoundDriver {
       onExhaustion: async (live: readonly number[]) => {
         const cards = this.shoe.cards.length - live.length;
         this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
-        return await this.deps.port.reconstructFlow(cards);
+        this.deps.controls.setMode("cut"); // the reconstruction is a real ceremony — the Standard Cut lives through it (ruled 2026-11-06)
+        const at = await this.deps.port.reconstructFlow(cards);
+        this.deps.controls.setMode("busy"); // the round continues — the next prompt repaints from here
+        return at;
       },
       events: (e) => {
         // snapshot at enqueue: the resolver runs ahead; the HUD must not
@@ -388,7 +391,9 @@ export class RoundDriver {
         this.deps.port.insuranceSettled(e.won, e.payout);
         break;
       case "sidebet-settled": {
-        const spot = Math.max(0, this.staked.findIndex((w) => w.bet === e.bet));
+        // the spot rides the door's own ear tag, the event's index as the fallback — never a bet-id lookup (the lone-ear loss, ruled 2026-11-06)
+        const w = this.staked[e.index];
+        const spot = w?.spot ?? Math.max(0, e.index);
         this.deps.port.sideBetSettled?.(spot, e.bet, e.tier, e.won, e.net);
         break;
       }

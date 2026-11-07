@@ -96,6 +96,24 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
     },
   },
   {
+    id: "sidebets",
+    feature: "side bets — pick, stake, read",
+    claim:
+      "A side bet is picked from named controls, staked from a saved slot by modifier keys or staged onto its spot from the builder's buttons or a chip drag, its spot and pay table speak, and every settlement — win or loss — is announced.",
+    wcag: ["2.1.1", "2.5.8", "4.1.3"],
+    cells: {
+      keyboard: { tests: ["e2e: the side-bet journey — stake, settle, conserve"] },
+      touch: { tests: ["e2e: the side bet stakes through the builder's buttons"] },
+      sr: {
+        tests: [
+          "phrases side-bet settlement for speech and captions, never empty",
+          "a staked ear's spoken name carries its standing value",
+        ],
+      },
+      voice: { tests: ["e2e: hands-free — every control is name-addressable (2.5.3)"] },
+    },
+  },
+  {
     id: "rack-tools",
     feature: "make change and sort the rack",
     claim:

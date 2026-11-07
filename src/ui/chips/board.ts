@@ -28,7 +28,7 @@ const SLOT_STORE_KEY = "numero.chips.slots";
 const CLICK_SLOP = 10;
 
 /** Where the wager builder opens from — the circle, or a named empty slot. */
-export type WagerPrompt = { kind: "bet" } | { kind: "slot"; slot: number };
+export type WagerPrompt = { kind: "bet" } | { kind: "slot"; slot: number } | { kind: "side"; spot: 0 | 1 };
 
 /** The board's injected dependencies: scene, live layout, sound, the announcer, the table's live stakes, and the wager builder's door. */
 export interface ChipBoardDeps {
@@ -775,6 +775,30 @@ export class ChipBoard implements ChipMenuApi {
       void this.absorbInto(bet, chips).then(() => this.seatBet(bet)).then(() => this.colorUpStack(bet)); // the placed chips color to the bet's shape (ruled 2026-11-05)
       return;
     }
+    // the ears are drop targets too: the dropped chips stand as that spot's stake — the replace law clears the ear first (ruled 2026-11-06)
+    if (!this.roundLocked) {
+      const ears = l.sideBetSpots;
+      for (let i = 0; i < ears.length; i++) {
+        const ear = ears[i];
+        if (!ear) continue;
+        if (Math.hypot(px - (ear.x + ear.w / 2), py - (ear.y + ear.h / 2)) > ear.w / 2 + g.r) continue;
+        for (const stack of this.sideBetStacks().filter((s) => s.line === i && s !== drag)) {
+          const chips = stack.takeAll();
+          this.retire(stack);
+          this.absorbChipsIntoTray(chips);
+        }
+        const chips = drag.takeAll();
+        this.retire(drag);
+        const a = this.sideBetAnchor(i);
+        const stack = this.newStack("sidebet", a.x, a.y);
+        stack.line = i;
+        stack.addChips(chips);
+        this.syncStack(stack);
+        stack.sync();
+        this.deps.announce(`${formatMoney(stack.value)} to the ${i === 0 ? "left" : "right"} side spot.`);
+        return;
+      }
+    }
     const bay = this.bayAt(px, py);
     // staging is rack-family furniture: it follows the same freedoms as the tray, any time
     if (bay !== undefined) {
@@ -1469,9 +1493,10 @@ export class ChipBoard implements ChipMenuApi {
     return this.stacks.filter((s) => s.zone === "sidebet");
   }
 
-  /** A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). */
-  onSideBetStake(i: number, amount: number): void {
-    if (this.roundLocked) return; // the stakes are idle-time moves — the at-risk money freezes
+  /** A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). False on a refusal — the refusals speak here. */
+  onSideBetStake(i: number, amount: number): boolean {
+    if (this.roundLocked) return false; // the stakes are idle-time moves — the at-risk money freezes
+    if (amount <= 0) return false;
     this.releaseDrag();
     for (const stack of this.sideBetStacks().filter((s) => s.line === i)) {
       const chips = stack.takeAll(); // the standing stake returns home before the new one lands
@@ -1481,7 +1506,7 @@ export class ChipBoard implements ChipMenuApi {
     const pulled = this.withdraw(amount);
     if (!pulled) {
       this.deps.announce("The rack can't compose that side bet — restage around the change.");
-      return;
+      return false;
     }
     const anchor = this.sideBetAnchor(i);
     const stack = this.sideBetStacks().find((s) => s.line === i) ?? this.newStack("sidebet", anchor.x, anchor.y);
@@ -1490,6 +1515,7 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.announce(`${formatMoney(amount)} to the ${i === 0 ? "left" : "right"} side spot.`);
     this.deps.sfx.play("chip-stack-ladder");
     void this.absorbInto(stack, pulled).then(() => this.seatBet(stack)).then(() => this.colorUpStack(stack)); // the main bet's own flight law: fly in, seat, color (ruled 2026-11-06)
+    return true;
   }
 
   /** The staked value standing on side spot i (0–1) — the door reads it at round start. */

@@ -81,6 +81,8 @@ export class TableRenderer implements RenderPort {
   private cutActive = false;
   private cutSkipAll = false;
   private cutFloat?: Phaser.GameObjects.Image;
+  /** the ear tap: the felt opens the builder pre-targeted at the tapped spot (ruled 2026-11-06) */
+  sideSpotTap?: (spot: 0 | 1) => void;
   /** the insurance line's drawn arc and its word — drawn on offer, faded after resolution (ruled 2026-10-30) */
   private insuranceLineArt?: Phaser.GameObjects.Graphics;
   private insuranceLineText?: Phaser.GameObjects.Text;
@@ -398,6 +400,8 @@ export class TableRenderer implements RenderPort {
         strokeWidth: 2,
       });
       circleImg.setDepth(-20);
+      interactive(circleImg); // the ear tap opens the builder, pre-targeted (ruled 2026-11-06) — the kit's one interactivity door
+      circleImg.on("pointerup", () => this.sideSpotTap?.(i as 0 | 1));
       // the label sits INSIDE the circle like the main spot's BET text, width-fit to the ring
       const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h / 2, def.short, {
         id: `side bet label ${i + 1}`,
@@ -434,6 +438,14 @@ export class TableRenderer implements RenderPort {
     const ui = this.sideBetUi[Math.min(Math.max(spot, 0), this.sideBetUi.length - 1)];
     if (!ui) return;
     await flash(this.runner, ui.circle, won ? 0xffd700 : 0xff4444, ANIM.flash);
+  }
+
+  /** The ear's spoken stake — the label's registry line carries the standing value (ruled 2026-11-06). */
+  sideStakeSpoken(spot: number, value: number): void {
+    const i = Math.min(Math.max(spot, 0), this.sideBetUi.length - 1);
+    const ui = this.sideBetUi[i];
+    if (!ui) return;
+    registerObject(`side bet label ${i + 1}`, "text", `${SIDE_BETS[ui.bet].name} side bet spot${value > 0 ? `, ${formatMoney(value)} staked` : ""}.`);
   }
 
   /** A round begins: the offer line's backstop fades, the spots stand from their own config. */

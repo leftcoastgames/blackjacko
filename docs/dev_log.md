@@ -4202,3 +4202,37 @@ Evidence: the probe frames (/tmp/sidebet-probe/ — both ceremonies box-free,
 the settle motifs and the mint at the ears), the probe's conservation closes
 (200 → 215, delta 15 exact). Gates: check green (97 modules, a11y, credits 0
 FAIL); the full matrix 19 passed / 0 failed (38 declared skips).
+
+### Addendum 127 — 2026-11-06 — Phase 3, the a11y arc
+
+**The staking surface for every regime (the gap):** side-bet staking was
+keyboard-only — CTRL/ALT+digits had no touch, pointer, named-button, or voice
+path, unsatisfiable under the regime law. The wager builder gains a **STAKE
+TARGET** row (Main circle / the picked ears, `aria-pressed` toggles named by
+the bets) and a side mode: the place button becomes "Stake $N on the {bet}
+spot", routed through the cage's fill-then-replace law (`onSideBetStake` now
+returns boolean — refusals speak at the board). **The ear tap opens the
+builder pre-targeted** (the render's circles are kit-interactive; the felt
+wires `sideSpotTap` to `open({ kind: "side", spot })`). **The ears are drop
+targets** — a chip drag onto an ear stakes it, the replace law clearing the
+ear first. The shortcuts card lists the chords with the builder as the button
+path.
+
+**The spoken stake:** the ear's registry line refreshes through stake, settle,
+and sweep — "Perfect Pairs side bet spot, $5 staked." — the state is always
+speakable (the felt's three call sites; the wire awaits the settle first).
+
+**The regime row:** `sidebets` joins the matrix — keyboard, touch, sr (the
+settle phrases + the spoken stake), voice (the name-addressable walk). Its
+cells name two new journeys in `e2e/sidebets.spec.ts`: the keyboard round
+(refusals, replace, settle, **delta === net**) and the touch builder round
+(zero keys). The walker holds: no dangling cells, no orphans, zero na.
+
+**The probe lesson (filed for the next hunter):** `addInitScript` serializes
+its function without the module closure — a referenced const is undefined in
+the page, the storage write silently dies, and the felt boots defaults. The
+literal must be inlined (the exchange spec's pattern).
+
+Gates: check green (543 unit tests — the walker's first pass on the new row —
+map 97 modules, a11y-lint 63 files, credits 0 FAIL); the full matrix 21
+passed / 0 failed (42 declared skips). The felt eyeball: the operator's own.

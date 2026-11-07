@@ -410,6 +410,7 @@ export class FeltScene extends Phaser.Scene {
           wakeAmbience();
           accuracy.endShoe();
           this.creditsArm = true; // the fresh ceremony arms the deck credit — the shoe's first exposed card fires it
+          await this.commitTable(); // a staged swap commits — and its deck fully resolves — before any ceremony art spawns (the previous-deck race, ruled 2026-11-06)
           // the fresh shoe resolves its deck — a table swap already resolved at the commit; random draws fresh each shoe
           if (this.table.deckMode === "random" && !this.deckResolvedThisCeremony) await this.resolveShoeDeck();
           this.deckResolvedThisCeremony = false;

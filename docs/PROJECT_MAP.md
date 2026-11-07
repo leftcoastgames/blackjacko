@@ -1132,6 +1132,7 @@ points. Creation flows through the render kit; lifetimes through reap.
 - `dealerSpot(ctx: FxContext)` — A center point of the dealer zone — menace halos and demolition anchors.
 - `shoeSpot(ctx: FxContext)` — The shoe's mouth — trails and glints launch from here.
 - `betSpot(ctx: FxContext)` — The bet circle's center — chips, stomps, and shockwaves call it home.
+- `sideBetSpot(ctx: FxContext, e?: FxEvent)` — The side-bet spot a settle belongs to — the event's ear's center; the main circle when unwired (the menu's demo).
 - `stampText(ctx: FxContext, x: number, y: number, word: string, color: string, ms = 1100)` — Slam a rubber-stamp word at a point: big ink, back-ease scale, shake, fade.
 - `floatText(ctx: FxContext, x: number, y: number, word: string, color: string, dy = -60, ms = 1300)` — Float a short line of text up or down from a point, then vanish — the spawn clamps onto the felt (a float never leaves it).
 - `starArcPair(ctx: FxContext, x: number, y: number, ms = 950)` — A pair of golden stars firing up-left and up-right in little gravity arcs — the 21 celebration.
@@ -1315,7 +1316,6 @@ engine, and every animation through the skippable runner.
   - `cutFlow(cards: number)` — The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29).
   - `spanishIntro()` — The Spanish 21 intro (once per session, before the cut): the 52-card grid, the red tens fall, the title, the collect (ruled 2026-10-30).
   - `asmFlow(cards: number)` — The shoe-table ceremony (ruled 2026-10-29): the new shoe rises from the shuffler, the discards go in, then the cut.
-  - `machineRect()` — The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge.
   - `spawnAsmShoe(n: number)` — The fresh shoe: one sprite per group with the shoe's one back, spawned loose in P1 formation below the screen (ruled 2026-10-30).
   - `fanHome(deck: CenterDeck)` — The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-11-05).
   - `spentExitTop()` — The discards and the spent shoe leave off the top of the screen, then everything is gone (ruled 2026-10-30).

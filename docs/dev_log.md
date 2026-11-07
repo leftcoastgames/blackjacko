@@ -4162,3 +4162,43 @@ correct by construction and the operator's own felt is the acceptance test.
 
 Gates: check green (97 modules, a11y, credits 0 FAIL). Frames and the race
 evidence: /tmp/sidebet-probe/.
+
+### Addendum 126 — 2026-11-06 — five ceremony and side-bet nits
+
+**The Buster push (the money-law one):** `wire.ts` fired the board's side-bet
+settle **unawaited** — the pump rolled straight into `round-end`, whose sweep
+takes every standing side-bet stack home, and a Buster loss on the
+dealer-completion path (settled a beat before round-end) had its flight raced:
+the lost stake landed back in the rack. The push. PP losses never showed it
+(their settle at the peek leaves seconds of margin). The fix: the wire awaits
+the settle (and the insurance settle — same class, same law as `settleLine`'s
+long-standing await). The pump is strictly sequential, so the race window is
+closed structurally; the conservation battery's delta===net law stands guard.
+
+**The side-bet FX on the wrong spot:** every motif anchored `betSpot(ctx)` —
+the main circle (the payload's pre-ears geometry). The event has carried
+`spot` all along; `sideBetSpot(ctx, e)` now maps it to the layout's ear
+(manual demos fall back to the main spot), and all seven motifs anchor there.
+The Buster demolition stays dealer-anchored by design — it smashes the bust
+cards.
+
+**The cut card's rotation:** `fanHome`'s clock rotated every deck sprite to
+90 while the floater rode position-only. The floater now takes the same
+`setAngle(90 * k)` — it lands as the buried marker it becomes.
+
+**The previous deck at the ceremony:** a menu swap commits through
+`commitTable`, whose `resolveShoeDeck` awaits the art loader — fire-and-forget
+from the menu close, so a ceremony starting inside that await built with the
+old deck (the "sometimes"). The ceremony wrapper now awaits `commitTable`
+first; a staged swap always resolves before any art spawns.
+
+**The black box (operator ruling: drop it):** the ASM ceremony's shuffler
+lip — a flat near-black slab at bottom-center (`machineRect`, ruled
+2026-10-29, "the mouth occludes what emerges") — read as a rendering
+artifact. Removed entirely: field, paint, destroy, geometry. The shoe rises
+from the screen edge unmasked; the 2026-10-29 mouth ruling is superseded.
+
+Evidence: the probe frames (/tmp/sidebet-probe/ — both ceremonies box-free,
+the settle motifs and the mint at the ears), the probe's conservation closes
+(200 → 215, delta 15 exact). Gates: check green (97 modules, a11y, credits 0
+FAIL); the full matrix 19 passed / 0 failed (38 declared skips).

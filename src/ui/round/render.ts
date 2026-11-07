@@ -13,7 +13,7 @@ import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, pl
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, circle, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
+import { cutCard, circle, destroy, graphics, image, interactive, text } from "../kit.ts";
 import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
@@ -81,8 +81,6 @@ export class TableRenderer implements RenderPort {
   private cutActive = false;
   private cutSkipAll = false;
   private cutFloat?: Phaser.GameObjects.Image;
-  /** the shuffler's painted lip, alive only during the shoe ceremony (ruled 2026-10-29) */
-  private asmMachine?: Phaser.GameObjects.Rectangle;
   /** the insurance line's drawn arc and its word — drawn on offer, faded after resolution (ruled 2026-10-30) */
   private insuranceLineArt?: Phaser.GameObjects.Graphics;
   private insuranceLineText?: Phaser.GameObjects.Text;
@@ -815,8 +813,6 @@ export class TableRenderer implements RenderPort {
       this.dealt = 0;
       this.cutFloor?.destroy(); // the safety net: no exit path leaves the floor card behind (spec E15)
       this.cutFloor = undefined;
-      if (this.asmMachine) destroy(this.scene, this.asmMachine, "asm machine"); // the lip lives only for the ceremony
-      this.asmMachine = undefined;
       this.rebuildStack();
     }
   }
@@ -898,13 +894,6 @@ export class TableRenderer implements RenderPort {
     this.cutFloor = undefined;
     this.backIdx = this.nextBack(); // the new shoe's back appears as it rises from the machine (spec E15)
     this.ceremonyGroup = ceremonyGroup(cards, this.layout.metrics.cardH * CEREMONY.scale, this.layout.safe.h - CEREMONY.marginPx, CEREMONY.minStep, CEREMONY.runFrac);
-    this.asmMachine = rect(this.scene, this.machineRect(), {
-      id: "asm machine",
-      sr: "The automatic shuffler, presenting the new shoe.",
-      color: 0x14100c,
-      alpha: 1,
-    });
-    this.asmMachine.setDepth(6); // the mouth occludes what emerges, under the cut floater and the meta UI
     const deck = this.spawnAsmShoe(cards);
     // (1) the spent shoe and the discards go into the machine before the fresh shoe comes out (ruled 2026-10-30)
     this.announce?.("The spent shoe and the discards go into the shuffler.");
@@ -948,15 +937,6 @@ export class TableRenderer implements RenderPort {
     this.retireStack(); // it stands down hidden; the fan flies onto its spots, then it steps back in
     await this.fanHome(deck); // every card chases a moving midpoint into the resting shoe (ruled 2026-10-30)
     return at;
-  }
-
-  /** The shuffler's painted lip: a dark slab straddling the felt's bottom-center edge. */
-  private machineRect(): Rect {
-    const safe = this.layout.safe;
-    const m = this.layout.metrics;
-    const w = m.cardW * 3.5;
-    const h = m.cardH * 0.5;
-    return { x: safe.x + safe.w / 2 - w / 2, y: safe.y + safe.h - h * 0.55, w, h };
   }
 
   /** The fresh shoe: one sprite per group with the shoe's one back, spawned loose in P1 formation below the screen (ruled 2026-10-30). */
@@ -1009,7 +989,10 @@ export class TableRenderer implements RenderPort {
         sp.setPosition(a.x + (wx - a.x) * s, a.y + (wy - a.y) * s);
         sp.setAngle(90 * k);
       }
-      if (cutFrom && cutTo) this.cutFloat?.setPosition(cutFrom.x + (cutTo.x - cutFrom.x) * s, cutFrom.y + (cutTo.y - cutFrom.y) * s); // the cut flies with the fan into the row (ruled 2026-11-05)
+      if (cutFrom && cutTo) {
+        this.cutFloat?.setPosition(cutFrom.x + (cutTo.x - cutFrom.x) * s, cutFrom.y + (cutTo.y - cutFrom.y) * s); // the cut flies with the fan into the row (ruled 2026-11-05)
+        this.cutFloat?.setAngle(90 * k); // it rotates with the deck's own clock — the buried marker it becomes sits at 90 (ruled 2026-11-06)
+      }
     }, easeInOutSine);
     for (const sp of deck.sprites) sp.destroy(); // the fan's sprites give way to the real row — pixel-identical in the same spots
     deck.sprites = [];

@@ -52,6 +52,8 @@ function fakeBoard(pool: number[]): WagerBoardApi & { placed: number[][]; slots:
     ...state,
     wagerPool: () => [...state.pool],
     slotValue: (n) => (state.slots.get(n) ?? []).reduce((a, b) => a + b, 0),
+    stakeSide: () => true,
+    sidePicks: () => [undefined, undefined],
     placeWager: (target) => {
       state.placed.push([...target]);
       state.pool = state.pool.filter((v) => ![...target].includes(v)); // simplification: exact multiset pull
@@ -218,6 +220,8 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
       wagerPool: () => [5],
       slotValue: () => 0,
       placeWager: () => false,
+      stakeSide: () => false,
+      sidePicks: () => [undefined, undefined],
       stageIntoSlot: () => true,
       betSlot: () => undefined,
       reclaimFelt: () => undefined,
@@ -434,5 +438,12 @@ describe("the state panel's sections (S8)", () => {
     expect(headings).toContain("Money");
     expect(headings).toContain("Controls");
     expect(panel.textContent).not.toMatch(/ · /); // the run-on joiner is gone
+  });
+  it("a staked ear's spoken name carries its standing value", () => {
+    registerObject("side bet label 1", "text", "Perfect Pairs side bet spot, $5 staked.");
+    vi.advanceTimersByTime(16); // the coalesced rebuild flushes on the next macrotask
+    const panel = document.getElementById("sr-state") as HTMLElement;
+    expect(panel.textContent).toContain("Perfect Pairs side bet spot");
+    expect(panel.textContent).toContain("$5 staked");
   });
 });

@@ -44,6 +44,7 @@ import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
+import { SIDE_BETS } from "../core/sidebets.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { mountWagerPanel, type WagerHandle } from "../ui/wager.ts";
 import { mountHelp } from "../ui/help.ts";
@@ -337,7 +338,15 @@ export class FeltScene extends Phaser.Scene {
         sortRack: () => chips.sortRack(),
         stakes: () => ({ min: this.table.min, max: this.table.max }),
         reclaimFelt: () => chips.reclaimFelt(),
+        stakeSide: (spot, target) => {
+          const ok = this.chips?.onSideBetStake(spot, target.reduce((a, v) => a + v, 0)) ?? false;
+          if (ok) this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+          return ok;
+        },
+        sidePicks: () => [this.table.sideA ? SIDE_BETS[this.table.sideA].name : undefined, this.table.sideB ? SIDE_BETS[this.table.sideB].name : undefined],
       });
+      // the ear tap: the builder opens pre-targeted at the tapped spot (ruled 2026-11-06)
+      if (this.render) this.render.sideSpotTap = (spot) => this.wager?.open({ kind: "side", spot });
       this.bus.on((c) => {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
       });
@@ -540,7 +549,10 @@ export class FeltScene extends Phaser.Scene {
         const slot = this.chips?.slotValue(c.slot) ?? 0;
         if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
         else if (slot <= 0) announce(`Slot ${c.slot} is empty — save a bet to it first.`);
-        else this.chips?.onSideBetStake(c.spot, slot);
+        else {
+          this.chips?.onSideBetStake(c.spot, slot);
+          this.render?.sideStakeSpoken?.(c.spot, this.chips?.sideBetValue(c.spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+        }
       }
     });
     announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });

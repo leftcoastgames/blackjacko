@@ -42,6 +42,8 @@ const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["R", "Surrender · Rescue", "the Surrender button"],
   ["B", "Open or close the strategy card", "the Book button"],
   ["1–6", "Bet the saved slot · build it when empty", "tap a slot bay, or the bet builder"],
+  ["Ctrl+1–6", "Stake saved slot N on the left side spot", "the bet builder — STAKE TARGET picks the spot, then Stake"],
+  ["Alt+1–6", "Stake saved slot N on the right side spot", "the bet builder — STAKE TARGET picks the spot, then Stake"],
   ["Arrows + Enter", "Place the cut, row by row", "tap the deck row, or the Standard Cut button"],
   ["X", "Flush pending narration", "—"],
   ["Z", "Repeat the last announcements", "the Repeat button"],

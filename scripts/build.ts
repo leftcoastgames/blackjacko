@@ -22,10 +22,10 @@ interface Profile {
   trimAudio: boolean;
 }
 
-/** The two builds: local keeps everything, the website excludes the ladder (Corey's Table sandbox shares level 1's ambience; the sandbox itself is 0.4.0 wiring). */
+/** The two builds: local keeps everything, the website excludes the ladder and the testLevel door (Corey's Table sandbox shares level 1's ambience; the sandbox itself is 0.4.0 wiring). */
 const PROFILES: Record<"local" | "website", Profile> = {
   local: { exclude: [], mode: "production", trimAudio: false },
-  website: { exclude: ["ladder"], mode: "website", trimAudio: true },
+  website: { exclude: ["ladder", "testLevel"], mode: "website", trimAudio: true },
 };
 
 /** Run one command with inherited output; true when it exited clean. */

@@ -63,7 +63,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await heard(page, "Bet builder open.", { since });
     await key(page, "Enter"); // stage the focused $25 (the ladder's first enabled rung at the default table)
     await heard(page, "Staged $25", { since });
-    await tabTo(page, /save the staged \$25 to slot 2/);
+    await tabTo(page, /save the staged \$25 to slot 2/, 16); // the STAKE TARGET row adds tabs before the slots — the walk's budget grows with it
     await key(page, "Enter");
     await heard(page, "Slot 2 saved at $25.", { since });
     await expect(page.locator("#numero-wager")).toBeHidden();

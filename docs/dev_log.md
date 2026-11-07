@@ -4132,3 +4132,5 @@ Two follow-ups from the human's live pass on the felt arc:
 Evidence: the probe's deterministic round (delta +10, refusals, the replace
 double-press) with the tables in frame; the pin 23/23; check green; the
 exchange canary 5 passed.
+
+**Rider to 124** — the pay tables' feet raised one readout line-slot (`textSize * 1.3`, the felt's own line law): both blocks clear the Last Mistake line's band by construction, at every viewport and relayout; verified in the probe frame.

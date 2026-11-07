@@ -411,11 +411,12 @@ export class TableRenderer implements RenderPort {
       });
       label.setOrigin(0.5, 0.5);
       label.setDepth(-19);
-      // the felt-print pay table beside its ear, growing OUTWARD so the two blocks never collide — under everything, read between hands (ruled 2026-11-06)
+      // the felt-print pay table beside its ear, growing OUTWARD so the two blocks never collide, raised one readout
+      // line-slot so its feet clear the Last Mistake line's band — under everything, read between hands (ruled 2026-11-06)
       const table = paytableFor(bet);
       const ratio = (p: number): string => `${p}:1`;
       const left = i === 0;
-      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8, [def.name.toUpperCase(), ...table.map((r) => `${r.tier.toUpperCase()}  ${ratio(r.pays)}`)].join("\n"), {
+      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8 - l.metrics.textSize * 1.3, [def.name.toUpperCase(), ...table.map((r) => `${r.tier.toUpperCase()}  ${ratio(r.pays)}`)].join("\n"), {
         id: `side bet pay table ${i + 1}`,
         sr: `${def.name} pay table: ${table.map((r) => `${r.tier} pays ${ratio(r.pays)}`).join(", ")}.`,
         color: "#d8d4c0",

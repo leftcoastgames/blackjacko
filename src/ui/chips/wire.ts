@@ -36,11 +36,11 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     },
     insuranceSettled: (won, payout) => {
       inner.insuranceSettled(won, payout);
-      board.onInsurance(won, payout);
+      return board.onInsurance(won, payout);
     },
     sideBetSettled: async (spot, bet, tier, won, net) => {
       await inner.sideBetSettled?.(spot, bet, tier, won, net);
-      board.onSideBetSettle(spot, won, won ? net : 0);
+      await board.onSideBetSettle(spot, won, won ? net : 0); // awaited — the round-end sweep may not race a loss flight home (the push, ruled 2026-11-06)
     },
     reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => inner.dealerBusted(total),

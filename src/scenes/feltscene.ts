@@ -45,6 +45,11 @@ import { SfxDirector } from "../ui/sfx/director.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { SIDE_BETS } from "../core/sidebets.ts";
+import { formatMoney } from "../ui/chips/defs.ts";
+import { cardRankIdx } from "../core/card.ts";
+import { tagTable } from "../core/count.ts";
+import { LEVELS, LEVEL_ORDER, tableOf, type LevelId } from "../levels/levels.ts";
+import { advance, load, playedShoe, qualified, save, setLevel, type ProgressState } from "../levels/progress.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { mountWagerPanel, type WagerHandle } from "../ui/wager.ts";
 import { mountHelp } from "../ui/help.ts";
@@ -73,8 +78,23 @@ export class FeltScene extends Phaser.Scene {
   private readout?: Phaser.GameObjects.Text;
   private overlay: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
   private readouts: { obj: Phaser.GameObjects.Text; id: string }[] = [];
-  /** the live table — the options tab stages changes; the shoe boundary applies them */
-  private table: TableConfig = loadTable();
+  /** the campaign's progression — the level the felt boots, the unlocks, the shoes played at this level (erratum E16) */
+  private progress: ProgressState = load();
+  /** the felt's count-visualizer toggle — every exposed card flashes its Hi-Lo tag (ruled 2026-11-06) */
+  private countViz = (() => {
+    try {
+      return localStorage.getItem("numero.viz") === "1";
+    } catch {
+      return false;
+    }
+  })();
+  /** the first ceremony stages the boot shoe — it never counts as a played one */
+  private shoesSeen = false;
+  /** the live table — the campaign boots its level's table; the sandbox boots the player's own stored table (the menu persists there) */
+  private table: TableConfig =
+    featureEnabled("ladder") && this.progress.level !== "sandbox"
+      ? tableOf(LEVELS[this.progress.level])
+      : loadTable();
   /** the options tab's staged config — the felt adopts it only when the driver commits the swap */
   private pendingTable?: TableConfig;
 
@@ -113,6 +133,9 @@ export class FeltScene extends Phaser.Scene {
   private human?: HumanStrategy;
   private book?: ReturnType<typeof mountBook>;
   private help?: ReturnType<typeof mountHelp>;
+  /** the soundscape — the campaign's rooms set it at boot and at every level change */
+  private soundscape?: BlackjackSoundscape;
+  /** the wager builder — the money layer's no-drag door (WCAG 2.5.7) */
   private wager?: WagerHandle;
   private menuLayout?: (l: TableLayout) => void;
   private accuracy?: AccuracyTally;
@@ -226,7 +249,7 @@ export class FeltScene extends Phaser.Scene {
         this,
         this.deck,
         this.layout,
-        COREYS.bankroll,
+        LEVELS[this.progress.level].buyIn,
         cardCountOf(this.table),
         (key) => this.controls?.handles(key) ?? false,
         announce,
@@ -269,12 +292,15 @@ export class FeltScene extends Phaser.Scene {
       sfx.load();
       // the soundscape: sampled atmosphere under the synth feedback voice —
       // created once, self-waits the autoplay unlock, lazy-loads per level;
-      // the demo build clamps the ladder to the Quiet Card Room (ruled 2026-11-04)
-      const soundscape = new BlackjackSoundscape(this, ESCALATION_LEVELS[0], {
+      // the demo build clamps the ladder to the Quiet Card Room (ruled 2026-11-04);
+      // the campaign boots at its level's room — Tutorial and 1 share room 1 (ruled 2026-11-06)
+      const soundscape = new BlackjackSoundscape(this, ESCALATION_LEVELS[LEVELS[this.progress.level].room], {
         levels: featureEnabled("ladder") ? ESCALATION_LEVELS : [ESCALATION_LEVELS[0]],
         keysFor: (lvl) => levelAssetKeys(lvl),
         ensureAudio: (keys) => this.ensureAudio(keys),
       });
+      this.soundscape = soundscape;
+      this.soundscape = soundscape;
       // the credit hooks: songs fire on track start, sounds on first play, beds when a room goes live —
       // the director's collision law arbitrates the boot burst (first shows, the rest wait for their next trigger)
       soundscape.onTrackChange = (key) => {
@@ -325,7 +351,7 @@ export class FeltScene extends Phaser.Scene {
         onWagerPrompt: (mode) => this.wager?.open(mode),
         pixelChips: () => this.deck?.pixel ?? false,
       });
-      chips.boot(COREYS.bankroll); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape
+      chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape (the level's buy-in, E16)
       this.chips = chips;
       // the wager builder — the money layer's no-drag door (WCAG 2.5.7): one dialog serves every regime
       this.wager = mountWagerPanel({
@@ -415,6 +441,9 @@ export class FeltScene extends Phaser.Scene {
       const bookPort: RenderPort = {
         ...moneyPort,
         cutFlow: async (cards: number) => {
+          if (this.shoesSeen) this.progress = playedShoe(this.progress); // the previous shoe completed — E16's one-shoe count; the boot's staging never counts
+          this.shoesSeen = true;
+          save(this.progress);
           ceremonyBegun = true; // the player is doing the cut — the ambience may now wake (once the song is live)
           wakeAmbience();
           accuracy.endShoe();
@@ -431,7 +460,25 @@ export class FeltScene extends Phaser.Scene {
           const at = await moneyPort.cutFlow(cards);
           // the shoe paints at the ceremony's close, never during it — the cut gathers a clean table (ruled 2026-11-05)
           this.render?.setCards(cards, this.table.decks);
+          if (qualified(this.progress, this.chips?.bankroll() ?? 0)) await this.promptAdvance(); // E16's gate: the pit calls at the shoe's end
           return at;
+        },
+        dealCard: async (dest, line, role, card) => {
+          await moneyPort.dealCard(dest, line, role, card);
+          if (this.countViz && role !== "hole" && card !== undefined) this.flashTag(dest, line, card); // the visualizer: exposed cards flash their tag — the hole waits for its reveal
+        },
+        revealHole: async (card) => {
+          await moneyPort.revealHole(card);
+          if (this.countViz && card !== undefined) this.flashTag("dealer", -1, card);
+        },
+        sideBetSettled: async (spot, bet, tier, won, net) => {
+          await moneyPort.sideBetSettled?.(spot, bet, tier, won, net);
+          this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows the settle (ruled 2026-11-06)
+        },
+        endRound: async () => {
+          await moneyPort.endRound();
+          this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
+          this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
         reconstructFlow: async (cards: number) => {
@@ -460,6 +507,24 @@ export class FeltScene extends Phaser.Scene {
         table: {
           get: () => this.table,
           set: (cfg) => this.applyTable(cfg),
+        },
+        tableLocked: () => this.tableLocked(),
+        levels: featureEnabled("testLevel")
+          ? {
+              list: () => LEVEL_ORDER.map((id) => ({ id, label: LEVELS[id].name })),
+              jump: (id) => this.jumpToLevel(id as LevelId),
+            }
+          : undefined,
+        viz: {
+          get: () => this.countViz,
+          set: (on) => {
+            this.countViz = on;
+            try {
+              localStorage.setItem("numero.viz", on ? "1" : "0");
+            } catch {
+              // storage is a nicety, never a gate
+            }
+          },
         },
       });
       this.menuLayout = (l) => menu.layout(l);
@@ -637,7 +702,8 @@ export class FeltScene extends Phaser.Scene {
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
   private retrySession(): void {
     if (!this.chips) return;
-    this.chips.retrySession(COREYS.bankroll);
+    const buyIn = LEVELS[this.progress.level].buyIn; // the level's own buy-in (E16) — the sandbox's is Corey's $200
+    this.chips.retrySession(buyIn);
     this.accuracy?.reset();
     this.accuracyView?.layout(
       this.layout as TableLayout,
@@ -645,7 +711,108 @@ export class FeltScene extends Phaser.Scene {
     );
     this.render?.setBankroll(this.chips.bankroll());
     this.controls?.setMode("idle");
-    announce(retryPhrase(COREYS.bankroll), { important: true });
+    announce(retryPhrase(buyIn), { important: true });
+  }
+
+  /** The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish). */
+  private promptAdvance(): Promise<void> {
+    const next = LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(this.progress.level) + 1] ?? this.progress.level];
+    const net = (this.chips?.bankroll() ?? 0) - LEVELS[this.progress.level].buyIn;
+    return new Promise<void>((resolve) => {
+      const panel = document.createElement("div");
+      panel.id = "numero-advance";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-label", "The pit invites you to the next table");
+      panel.style.cssText =
+        "position:fixed;z-index:82;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,14,12,0.96);color:#e8f5ee;border:1px solid #3a5a4a;border-radius:8px;font:13px/1.45 monospace;padding:14px 18px;max-width:min(92vw,480px);";
+      const h = document.createElement("h2");
+      h.textContent = "THE PIT CALLS";
+      panel.appendChild(h);
+      const body = document.createElement("p");
+      body.textContent = `You're up ${formatMoney(net)} at this table. ${next.name} — ${formatMoney(next.min)} to ${formatMoney(next.max)}, buy-in ${formatMoney(next.buyIn)}.`;
+      panel.appendChild(body);
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px;margin-top:10px;";
+      const done = (go: boolean): void => {
+        window.removeEventListener("keydown", onKey, true);
+        panel.remove();
+        resolve();
+        if (go) {
+          this.progress = advance(this.progress);
+          save(this.progress);
+          announce(`The ${next.name} table opens — buy-in ${formatMoney(next.buyIn)}.`, { important: true });
+          this.applyLevel();
+        } else {
+          announce("Staying at this table — the invitation stands at the next shuffle.", { important: true });
+        }
+      };
+      const mk = (label: string, aria: string, go: boolean): HTMLButtonElement => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.setAttribute("aria-label", aria);
+        b.style.cssText =
+          "min-height:44px;font:600 13px monospace;color:#e8f5ee;background:#0b5d3b;border:1px solid #3a5a4a;border-radius:6px;cursor:pointer;padding:6px 10px;";
+        b.addEventListener("click", () => done(go));
+        row.appendChild(b);
+        return b;
+      };
+      const advanceBtn = mk(`Advance to ${next.name}`, `Advance to ${next.name} — buy-in ${formatMoney(next.buyIn)}`, true);
+      mk("Stay", "Stay at this table", false);
+      panel.appendChild(row);
+      const onKey = (e: KeyboardEvent): void => {
+        if (e.key === "y" || e.key === "Y" || e.key === "Enter") {
+          e.preventDefault();
+          done(true);
+        } else if (e.key === "n" || e.key === "N" || e.key === "Escape") {
+          e.preventDefault();
+          done(false);
+        }
+      };
+      window.addEventListener("keydown", onKey, true);
+      document.body.appendChild(panel);
+      advanceBtn.focus();
+    });
+  }
+
+  /** Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it. */
+  private applyLevel(): void {
+    const level = LEVELS[this.progress.level];
+    this.pendingTable = tableOf(level);
+    void this.commitTable();
+    this.chips?.retrySession(level.buyIn);
+    this.soundscape?.setLevel(level.room);
+  }
+
+  /** The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06). */
+  private flashTag(dest: string, line: number, card: number): void {
+    const sprite = dest === "dealer" ? this.render?.dealerSprites().at(-1) : this.render?.lineSprites(line).at(-1);
+    if (!sprite) return;
+    const tag = tagTable("hilo")[cardRankIdx(card)];
+    const t = this.add
+      .text(sprite.x, sprite.y - 46, tag > 0 ? `+${tag}` : `${tag}`, {
+        fontFamily: "monospace",
+        fontSize: "16px",
+        color: tag > 0 ? "#7dffa0" : tag < 0 ? "#ff6b6b" : "#e8f5ee",
+        stroke: "#000000",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(60);
+    this.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
+  }
+
+  /** The testLevel door's jump: straight to a level — the table, the buy-in, the room (local builds only). */
+  private jumpToLevel(id: LevelId): void {
+    this.progress = setLevel(this.progress, id);
+    save(this.progress);
+    this.applyLevel();
+  }
+
+  /** The campaign's table lock: a level plays the house's rules — the sandbox's table menu lives in the sandbox (ruled 2026-11-06). */
+  private tableLocked(): boolean {
+    return featureEnabled("ladder") && this.progress.level !== "sandbox";
   }
 
   /** Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport. */
@@ -733,6 +900,10 @@ export class FeltScene extends Phaser.Scene {
 
   /** The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round. */
   private applyTable(cfg: TableConfig): void {
+    if (this.tableLocked()) {
+      announce("The house sets this table while you play a level — the LEVELS tab jumps tables.", { important: true });
+      return;
+    }
     this.pendingTable = cfg;
     saveTable(cfg);
     this.driver?.requestTableChange();

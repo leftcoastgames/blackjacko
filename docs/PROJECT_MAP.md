@@ -289,6 +289,28 @@ bottom, and one calculated card size shared by buttons and every card.
 - `unionRects(a: Rect, b: Rect)` — The bounding rectangle of two rects — the stack bleed extents live here too.
 - `solveTable(width: number, height: number, opts: TableOptions = {})` — Solve the table for a viewport — pure: identical inputs, identical layout.
 
+## src/levels/levels.ts
+
+The campaign ladder (erratum E16, the five levels plus Corey's sandbox):
+each entry's table, roster, stakes, buy-in, and win threshold — pure data
+the felt and the progression read. The website build plays the sandbox.
+
+- `tableOf(level: LevelDef)` — The level's full table config — the shape merged over Corey's defaults, stakes and picks folded in.
+
+## src/levels/progress.ts
+
+The campaign's progression state: the felt's current level, the unlocked
+set, and the current level's shoe count — persisted between sessions, the
+win gates (erratum E16) decided here, never on the felt.
+
+- `initial()` — The fresh felt: Corey's sandbox — the campaign starts when the player jumps into a level from the door (ruled 2026-11-06).
+- `load()` — Load the persisted progression — absent or malformed, the fresh campaign stands (storage is a nicety).
+- `save(s: ProgressState)` — Persist the progression — a nicety, never a gate.
+- `playedShoe(s: ProgressState)` — One full shoe played at the current level — E16's minimum before a level can end.
+- `qualified(s: ProgressState, bankroll: number)` — The level's win gate (E16): a full shoe played, and the bankroll is buy-in plus the win threshold.
+- `advance(s: ProgressState)` — Advance to the next campaign level — unlocks it, zeroes the shoe count; the Bonus is the terminus.
+- `setLevel(s: ProgressState, id: LevelId)` — Jump straight to a level (the testLevel door) — the shoe count resets with the table.
+
 ## src/main.ts
 
 The bootstrap: one Phaser.Game in RESIZE scale mode inside the #game
@@ -313,6 +335,11 @@ everything; the driver owns the game, the scene owns the table.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
+  - `promptAdvance()` — The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish).
+  - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
+  - `flashTag(dest: string, line: number, card: number)` — The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06).
+  - `jumpToLevel(id: LevelId)` — The testLevel door's jump: straight to a level — the table, the buy-in, the room (local builds only).
+  - `tableLocked()` — The campaign's table lock: a level plays the house's rules — the sandbox's table menu lives in the sandbox (ruled 2026-11-06).
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
@@ -925,7 +952,7 @@ and sound listed by family, each with an arm/disarm toggle and an immediate
 isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
 
 - `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the utility cluster beside it, the panel, the keyboard hook. Returns the panel's layout handle — the felt re-frames it on every reflow.
-- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit.
+- `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit and the lock refresher.
 - `loadChipPrefs()` — Load the chip prefs; storage is a nicety — defaults stand.
 - `saveChipPrefs(prefs: ChipPrefs)` — Persist the chip prefs (a nicety — defaults stand wherever storage is absent).
 - `trayToolsSection(api: ChipMenuApi)` — The tray tools: the money layer's operator triggers, table-side — grant, color-up, sweep, clear slots — a 2×2 grid of full-cell buttons (the phone's thumbs ruled).

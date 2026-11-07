@@ -51,8 +51,12 @@ export async function key(page: Page, k: string): Promise<void> {
   await page.keyboard.press(k);
 }
 
-/** Boot to the cut prompt: the opening ceremony plays itself out. */
+/** Boot to the cut prompt: the opening ceremony plays itself out. The journeys play the SANDBOX —
+ *  the campaign's level boot has its own beats (the ladder's journeys opt into numero.progress). */
 export async function bootToCut(page: Page, seed: number): Promise<void> {
+  await page.addInitScript(() =>
+    localStorage.setItem("numero.progress", JSON.stringify({ level: "sandbox", unlocked: ["sandbox", "tutorial"], shoes: 0 })),
+  );
   await page.goto(`/?seed=${seed}`);
   await heard(page, "Cut the deck.");
 }

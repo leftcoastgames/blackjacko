@@ -1133,7 +1133,7 @@ points. Creation flows through the render kit; lifetimes through reap.
 - `shoeSpot(ctx: FxContext)` — The shoe's mouth — trails and glints launch from here.
 - `betSpot(ctx: FxContext)` — The bet circle's center — chips, stomps, and shockwaves call it home.
 - `stampText(ctx: FxContext, x: number, y: number, word: string, color: string, ms = 1100)` — Slam a rubber-stamp word at a point: big ink, back-ease scale, shake, fade.
-- `floatText(ctx: FxContext, x: number, y: number, word: string, color: string, dy = -60, ms = 1300)` — Float a short line of text up or down from a point, then vanish.
+- `floatText(ctx: FxContext, x: number, y: number, word: string, color: string, dy = -60, ms = 1300)` — Float a short line of text up or down from a point, then vanish — the spawn clamps onto the felt (a float never leaves it).
 - `starArcPair(ctx: FxContext, x: number, y: number, ms = 950)` — A pair of golden stars firing up-left and up-right in little gravity arcs — the 21 celebration.
 - `burst(…)` — One particle explosion at a point; the emitter destroys itself after.
 - `wash(ctx: FxContext, color: number, peak: number, ms: number, blend: Phaser.BlendModes = Phaser.BlendModes.ADD)` — A full-screen color wash: fade in, hold, fade out (alpha peaks at peak).

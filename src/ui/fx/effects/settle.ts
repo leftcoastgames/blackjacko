@@ -406,7 +406,8 @@ export const SETTLE_EFFECTS: FxDef[] = [
       if (delta <= 0) return;
       const l = ctx.layout();
       const id = fxId("odo");
-      const t = text(ctx.scene, l.bankrollPoint.x, l.bankrollPoint.y - 34, "+0", {
+      // born with the final word to measure its grown width, clamped onto the felt like every float, then the count runs
+      const t = text(ctx.scene, l.bankrollPoint.x, l.bankrollPoint.y - 34, `+${delta}`, {
         id,
         sr: "A payout count-up readout.",
         color: "#7dffa0",
@@ -416,6 +417,8 @@ export const SETTLE_EFFECTS: FxDef[] = [
         strokeWidth: 4,
       });
       t.setOrigin(0.5);
+      t.x = Math.max(l.safe.x + t.width / 2 + 2, Math.min(l.bankrollPoint.x, l.safe.x + l.safe.w - t.width / 2 - 2));
+      t.setText("+0");
       t.setDepth(ctx.layer + 30);
       ctx.transient(t, id);
       const proxy = { n: 0 };

@@ -139,7 +139,7 @@ export function stampText(ctx: FxContext, x: number, y: number, word: string, co
   });
 }
 
-/** Float a short line of text up or down from a point, then vanish. */
+/** Float a short line of text up or down from a point, then vanish — the spawn clamps onto the felt (a float never leaves it). */
 export function floatText(ctx: FxContext, x: number, y: number, word: string, color: string, dy = -60, ms = 1300): void {
   const id = fxId("float");
   const t = text(ctx.scene, x, y, word, {
@@ -152,6 +152,8 @@ export function floatText(ctx: FxContext, x: number, y: number, word: string, co
     strokeWidth: 4,
   });
   t.setOrigin(0.5);
+  const s = ctx.layout().safe;
+  t.x = Math.max(s.x + t.width / 2 + 2, Math.min(x, s.x + s.w - t.width / 2 - 2));
   t.setDepth(ctx.layer + 30);
   ctx.transient(t, id);
   ctx.scene.tweens.add({

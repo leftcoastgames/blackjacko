@@ -4134,3 +4134,31 @@ double-press) with the tables in frame; the pin 23/23; check green; the
 exchange canary 5 passed.
 
 **Rider to 124** — the pay tables' feet raised one readout line-slot (`textSize * 1.3`, the felt's own line law): both blocks clear the Last Mistake line's band by construction, at every viewport and relayout; verified in the probe frame.
+
+### Addendum 125 — 2026-11-06 — the bankroll stamps stay on the felt
+
+**The nit:** the round-end bankroll stamps (the fx `bankroll-delta` float and
+the `payout-odometer` count-up) spawned at `bankrollPoint` — the right felt
+border, 4px in — with center origin, hanging half off the felt. The readout
+itself was re-lawed inward on 2026-10-30; the floats never got the law.
+
+**The fix, under the Correct!/Incorrect. stamp's clamp law:** `floatText`
+now clamps every float's spawn x into the safe rect after creation (a float
+never leaves the felt — the insurance floats at the bet spot are no-ops), and
+the odometer is born with its final word to measure its grown width, clamps,
+then runs the count. Orientation-agnostic: the axisFlip mirror is covered.
+
+**The probe chase (three lessons, filed for the next hunter):** (1) the
+announce history lives forever — `heard()`-style anchors resolve instantly on
+stale lines; anchors must be fresh-indexed (the probe gained `heardFresh`).
+(2) Rapid CDP screenshots at ~350ms cadence starve RAF on this machine and
+stall the pump's tween-driven promises — the felt freezes mid-beat (the
+seed-23 "stall" was this family). At ~1s cadence the choreography completes;
+the probe now breathes. (3) `setBankroll` fires at the deal flow's close, not
+at settle — delta-0 reads are normal when the sweep hasn't landed; the floats
+fire on the first deal after the rack recovers. The live frame remains
+probe-elusive (the float's 1.2s life vs the frame cadence); the clamp is
+correct by construction and the operator's own felt is the acceptance test.
+
+Gates: check green (97 modules, a11y, credits 0 FAIL). Frames and the race
+evidence: /tmp/sidebet-probe/.

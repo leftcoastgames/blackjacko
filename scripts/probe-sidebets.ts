@@ -14,10 +14,23 @@ type Page = import("@playwright/test").Page;
 
 const bankroll = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __numero?: { bankroll(): number } }).__numero?.bankroll() ?? -1);
 const spoken = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "");
+const spokenLen = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.length ?? 0);
 async function heard(page: Page, frag: string, timeout = 30_000): Promise<void> {
   await page.waitForFunction(
     (f: string) => ((window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "").includes(f),
     frag,
+    { timeout },
+  );
+}
+/** Wait for a FRESH announce — one spoken after marker n (the history is forever; stale lines resolve instantly otherwise). */
+async function heardFresh(page: Page, marker: number, frag: string, timeout = 90_000): Promise<void> {
+  await page.waitForFunction(
+    (arg: unknown) => {
+      const [n, f] = arg as [number, string];
+      const a = (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken ?? [];
+      return a.length > n && a.slice(n).join("\n").includes(f);
+    },
+    [marker, frag],
     { timeout },
   );
 }
@@ -75,8 +88,40 @@ await heard(page, "Your hand:", 60_000);
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${OUT}/mid-hand.png` }); // the stakes stand at the ears through the hand
 await page.keyboard.press("s");
+await page.waitForFunction(
+  (v: number) => (window as unknown as { __numero?: { bankroll(): number } }).__numero?.bankroll() === v,
+  before + 10,
+  { timeout: 90_000 },
+); // the ledger flips when the settle applies — the floats fire within this window
 await heard(page, "Round over", 60_000);
-await page.waitForTimeout(2500); // the settle + the round-end sweep home
+await heard(page, "Round over", 60_000);
+const m1 = await spokenLen(page);
+await page.keyboard.press("d"); // round 2's deal — its closing setBankroll carries round 1's +15: the floats' birth
+for (let i = 0; i < 6; i++) {
+  await page.screenshot({ path: `${OUT}/settle-burst-${i}.png` }); // the delta float + odometer — slow cadence: rapid CDP captures starve RAF and stall the pump's tweens (the freeze lesson)
+  await page.waitForTimeout(1000);
+}
+await heardFresh(page, m1, "Your hand:");
+await page.waitForTimeout(1300); // the controls' mode flips after the announce — the original probe's proven pacing
+await page.keyboard.press("s"); // round 2: stand — its settle moves the ledger again
+await heardFresh(page, m1, "Round over"); // round 2's OWN round-over (the history is forever — stale lines would resolve instantly)
+await page.waitForTimeout(2500); // the settle choreography completes before the next deal
+const m2 = await spokenLen(page);
+await page.keyboard.press("d"); // deal 3: setBankroll now carries round 2's delta — the floats' birth
+let built3 = true;
+try {
+  await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 2000 });
+} catch {
+  built3 = false; // dealt straight through on the standing bet
+}
+if (built3) {
+  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
+  await page.waitForTimeout(150);
+  await page.getByRole("button", { name: /Place bet — the staged \$5/ }).click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press("d");
+}
+await heardFresh(page, m2, "Your hand:");
 await page.screenshot({ path: `${OUT}/settled.png` });
 const after = await bankroll(page);
 console.log(`bankroll ${before} -> ${after} (delta ${after - before})`);

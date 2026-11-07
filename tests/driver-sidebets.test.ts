@@ -34,7 +34,10 @@ function fakePort(balanceBox: { balance: number }): { port: RenderPort; log: str
     insuranceOffered: () => { log.push("ins-offer"); },
     decision: (action) => { log.push(`act:${action}`); },
     insuranceTaken: () => { log.push("ins-taken"); },
-    sideBetSettled: async (_spot, _bet, _tier, _won, net) => { balanceBox.balance += net; log.push(`side:${net}`); },
+    sideBetSettled: async (spot, _bet, _tier, _won, net) => {
+      balanceBox.balance += net;
+      log.push(`side@${spot}:${net}`);
+    },
     endRound: async () => { log.push("end"); },
     burnCard: async () => { log.push("burn"); },
     updateCounts: () => {},
@@ -98,10 +101,10 @@ describe("the driver's side-bet pump", () => {
     const { log, balanceBox } = await playOnce([c(11, 1), c(3, 3), c(11, 1), c(12, 3), c(4, 3)], () => [
       { bet: "lucky-ladies", stake: 2 },
     ]);
-    expect(log).toContain("side:250");
+    expect(log).toContain("side@0:250");
     // bankroll: 200 + side 250 (the 125:1 pair at stake 2) + main win 1
     expect(balanceBox.balance).toBe(451);
-    expect(log.indexOf("side:250")).toBeLessThan(log.indexOf("end"));
+    expect(log.indexOf("side@0:250")).toBeLessThan(log.indexOf("end"));
   });
 
   it("maps two staked bets to their felt spots and settles both", async () => {
@@ -110,10 +113,19 @@ describe("the driver's side-bet pump", () => {
       { bet: "lucky-ladies", stake: 1 },
       { bet: "buster", stake: 3 },
     ]);
-    expect(log).toContain("side:-1");
-    expect(log).toContain("side:6");
+    expect(log).toContain("side@0:-1");
+    expect(log).toContain("side@1:6");
     // bankroll: 200 - 1 (ladies) + 6 (buster) + 1 (player 18 v dealer bust 23)
     expect(balanceBox.balance).toBe(206);
+  });
+
+  it("maps a lone right-ear stake to its own spot — the loss lands where the chips stand, never the empty left", async () => {
+    // player 6+5=11 stands, dealer 7+9=16 draws a two -> 18 stands: the Buster loses, the main loses
+    const { log, balanceBox } = await playOnce([c(6, 1), c(7, 0), c(5, 2), c(9, 3), c(2, 3)], () => [
+      { bet: "buster", stake: 3, spot: 1 },
+    ]);
+    expect(log).toContain("side@1:-3"); // the loss is spoken at the RIGHT ear — the empty left never swallows it
+    expect(balanceBox.balance).toBe(196); // 200 - 3 (buster) - 1 (main 11 v 18)
   });
 
   it("no side-wager door: no side calls, the round plays untouched", async () => {

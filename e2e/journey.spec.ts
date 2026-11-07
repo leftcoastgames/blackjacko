@@ -105,9 +105,8 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await page.getByRole("button", { name: /^Options — toggle/ }).click();
     await page.getByRole("button", { name: /^Table —/ }).click();
     await page.getByLabel("Table minimum bet").fill("1000");
-    await page.keyboard.press("Escape"); // closing commits the staged table batch
-    await heard(page, "The table is now"); // the swap landed at the ceremony
-    await heard(page, "The shoe is fresh");
+    await page.keyboard.press("Escape"); // closing commits the staged batch — the clean break: save and reload
+    await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new
     await key(page, "d");
     await heard(page, "Your bank is under the table minimum");
     // the bar flipped to the retry door
@@ -276,12 +275,10 @@ test.describe("the golden journey — touch", () => {
     await page.getByRole("button", { name: /^Table —/ }).tap();
     console.log("[touch-bust] timeOrigin@menu:", await page.evaluate(() => performance.timeOrigin));
     await page.getByLabel("Table minimum bet").fill("1000");
-    await page.getByRole("button", { name: /Close the options menu/ }).tap(); // the Close is Escape's button path — closing commits the staged batch
-    await heard(page, "The table is now");
-    await heard(page, "The table is now");
-    await heard(page, "The shoe is fresh");
-    // the swap lands at the ceremony: the fresh shoe waits at the cut — the D button is Standard Cut now
-    await page.getByRole("button", { name: /Standard Cut/ }).tap();
+    await page.getByRole("button", { name: /Close the options menu/ }).tap(); // the Close is Escape's button path — closing commits the staged batch: the clean break, save and reload
+    await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new, the new minimum is live
+    await page.getByRole("button", { name: /Standard Cut/ }).tap(); // the cut mode's own button — the standard cut deals straight into the bust gate
+    await heard(page, "Cut set.");
     await heard(page, "Your bank is under the table minimum");
     // the retry door is a named, tappable button — not a dead end (C1)
     await page.getByRole("button", { name: /New Buy-In/ }).tap();

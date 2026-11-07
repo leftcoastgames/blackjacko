@@ -300,8 +300,8 @@ describe("the resolver's side-bet moments", () => {
 
 describe("the announcement map", () => {
   it("phrases side-bet settlement for speech and captions, never empty", () => {
-    const win = phraseFor({ kind: "sidebet-settled", bet: "lucky-lucky", tier: "suited 777", won: true, pays: 200, stake: 1, net: 200 });
-    const loss = phraseFor({ kind: "sidebet-settled", bet: "over13", tier: "loss", won: false, pays: 0, stake: 1, net: -1 });
+    const win = phraseFor({ kind: "sidebet-settled", index: 0, bet: "lucky-lucky", tier: "suited 777", won: true, pays: 200, stake: 1, net: 200 });
+    const loss = phraseFor({ kind: "sidebet-settled", index: 1, bet: "over13", tier: "loss", won: false, pays: 0, stake: 1, net: -1 });
     expect(win).toContain("Lucky Lucky");
     expect(win).toContain("200");
     expect(loss).toContain("Over 13");

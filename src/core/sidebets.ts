@@ -127,6 +127,8 @@ export interface SideBetWager {
   bet: SideBetId;
   /** the stake in units (dollars on the felt) */
   stake: number;
+  /** the felt ear the wager stands on (0 left, 1 right) — the settle routes back to it */
+  spot?: 0 | 1;
 }
 
 /** The visible-card truth a side bet resolves against, gathered at its moment. */

@@ -4236,3 +4236,48 @@ literal must be inlined (the exchange spec's pattern).
 Gates: check green (543 unit tests — the walker's first pass on the new row —
 map 97 modules, a11y-lint 63 files, credits 0 FAIL); the full matrix 21
 passed / 0 failed (42 declared skips). The felt eyeball: the operator's own.
+
+### Addendum 129 — 2026-11-06 — Phase 4, the levels finalization
+
+**The ladder is live (erratum E16):** `src/levels/levels.ts` — the five
+levels plus Corey's sandbox as pure data (the tables, the rosters, the
+stakes, the buy-ins, the win thresholds, the soundscape rooms — pinned by
+test against E16's exact numbers), and `src/levels/progress.ts` — the mode,
+the unlocks, the shoe count, and the win gate (**bankroll ≥ buy-in +
+winnings AND ≥ 1 full shoe**), persisted under `numero.progress`.
+
+**The mode machine (ruled 2026-11-06):** the fresh felt boots the **sandbox**
+— Corey's Table, room 1, the Over/Under 13 ears, $1–$25, $200 — and the
+campaign starts from the **LEVELS door** (the testLevel registry id, local
+builds only; the website profile excludes it). A level locks the table menu
+(the house's rules — the editor dims behind a notice, and `applyTable` refuses
+the commit at the felt: the LEVELS list is the way through). The rooms ride
+the corrected mapping: **T and 1 share room 1; 2→2; 3→3; Bonus→4**.
+
+**The gate's beat:** every ceremony after the boot's counts a played shoe;
+at the shoe's end, a qualified player meets **THE PIT CALLS** — the advance
+prompt (Advance/Stay, Y/N, named buttons) — advancing unlocks the next level,
+re-seeds the buy-in, moves the room, and commits the table through the swap
+law. The bust retry re-seeds at the level's own buy-in. E16's flagged core
+gap is closed: **the resolver redoubles** — the Bonus level plays true.
+
+**The CSM stands in:** E16's own flag defers the machine to 0.12.0 — level 3
+lands as the 6:5 full-shoe table (`bjPayout: 1.2`, now a TableConfig field
+through `rulesetOf`; `freshShoe` rides beside it for the machine era).
+
+**The sandbox's practice aids (E9):** the **count visualizer** — the Table
+tab's toggle (`numero.viz`); when on, every exposed card flashes its Hi-Lo
+tag at the card (the hole waits for its reveal) — proven live: the 7♠ wears
+its 0. The **per-shoe summary** rides the existing accuracy beats.
+
+**The journeys' migration:** `bootToCut` boots the SANDBOX now (the journeys'
+own tables and flows unchanged); the campaign's boot is its own beat. Two
+filed lessons: the init-script closure dies at the page boundary (inline the
+literals), and the STAKE TARGET row moved the builder's tab order — the
+golden walk's budget grows with it.
+
+Gates: check green (553 unit tests — the ladder's pins aboard — map 99
+modules, a11y-lint 63 files, credits 0 FAIL); the full matrix **21 passed / 0
+failed** (42 declared skips). The frames: the campaign's locked table menu
+with the LEVELS list, the sandbox's unlocked editor, the visualizer's live
+tag (/tmp/sidebet-probe/p4-*.png, vizb-*.png).

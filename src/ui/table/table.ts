@@ -30,6 +30,10 @@ export interface TableConfig {
   deckMode: "fixed" | "random";
   /** Easy to Read Cards: the override rewrites the deck to the large-number sublist (ruled 2026-11-04) */
   easyToRead: boolean;
+  /** the CSM: reshuffle before every round, no cut card (erratum E16's level 3) */
+  freshShoe?: boolean;
+  /** natural blackjack payout multiplier (1.5 = 3:2, 1.2 = 6:5 — erratum E16's level 3); absent is 3:2 */
+  bjPayout?: number;
   /** the felt's two side-bet picks (erratum E21) — absent means the spots stand empty; the stakes live on the felt (ruled 2026-11-06) */
   sideA?: SideBetId;
   sideB?: SideBetId;
@@ -55,6 +59,9 @@ export const COREYS_DEFAULT: TableConfig = {
   deckId: "english",
   deckMode: "fixed",
   easyToRead: false,
+  /** Corey's default roster: the Over/Under 13 pair (the website's ears, ruled 2026-11-06) */
+  sideA: "over13",
+  sideB: "under13",
   startTc: 0,
   pen: 0.75,
   min: 1,
@@ -106,6 +113,8 @@ export function rulesetOf(cfg: TableConfig): Ruleset {
     surrender: cfg.surrender,
     pen: cfg.pen,
     burn: cfg.burn,
+    freshShoe: cfg.freshShoe ?? false,
+    bjPayout: cfg.bjPayout ?? 1.5,
   });
 }
 

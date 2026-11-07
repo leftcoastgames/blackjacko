@@ -21,6 +21,12 @@ export interface DebugMenuDeps {
   chips?: ChipMenuApi;
   /** the switchable table sandbox, when the felt is mounted */
   table?: TableMenuApi;
+  /** the campaign's table lock — a level plays the house's rules; the editor stands down (ruled 2026-11-06) */
+  tableLocked?: () => boolean;
+  /** the testLevel door (local builds): the level-jump list */
+  levels?: { list(): { id: string; label: string }[]; jump(id: string): void };
+  /** the count visualizer's persisted toggle (E9's practice aid) */
+  viz?: { get(): boolean; set(on: boolean): void };
   /** the soundscape manager, when the felt is mounted — the Audio tab's dials drive it */
   soundscape?: BlackjackSoundscape;
   /** the credits seen-log's reset door, when the felt is mounted */
@@ -126,21 +132,21 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
       setOpen(true);
     }
   });
-  const commitMenu = buildPanel(panel, deps);
-  if (commitMenu) {
-    const prev = setOpen;
-    setOpen = (open: boolean): void => {
-      if (!open && panel.dataset.open !== "true") return; // the re-entrant onClose re-close is a no-op — one commit, one ceremony
-      prev(open);
-      if (!open) {
-        commitMenu(); // closing the menu applies the staged table batch at once (ruled 2026-10-30)
-        // the close returns the player to the felt: a form control holding focus (the deck select, a dial)
-        // mutes the felt's single-key shortcuts (2.1.4) — release it so Deal answers after a swap
-        const el = document.activeElement as HTMLElement | null;
-        if (el && (el.tagName === "SELECT" || el.tagName === "INPUT" || el.tagName === "TEXTAREA")) el.blur();
-      }
-    };
-  }
+  const built = buildPanel(panel, deps);
+  const prev = setOpen;
+  setOpen = (open: boolean): void => {
+    if (!open && panel.dataset.open !== "true") return; // the re-entrant onClose re-close is a no-op — one commit, one ceremony
+    prev(open);
+    if (!open) {
+      built.commit(); // closing the menu applies the staged table batch at once (ruled 2026-10-30)
+      // the close returns the player to the felt: a form control holding focus (the deck select, a dial)
+      // mutes the felt's single-key shortcuts (2.1.4) — release it so Deal answers after a swap
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === "SELECT" || el.tagName === "INPUT" || el.tagName === "TEXTAREA")) el.blur();
+    } else {
+      built.refresh(); // the lock state may have moved since the last open — a jump, an advance
+    }
+  };
   // the explicit Close button — Escape's button path (Book, Help, and the builder all have one;
   // a touch-only SR player has no Escape key) — Label in Name: "Close" lives inside the name (2.5.3)
   const close = document.createElement("button");
@@ -158,8 +164,8 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
   };
 }
 
-/** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit. */
-function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | undefined {
+/** Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit and the lock refresher. */
+function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () => void; refresh: () => void } {
   const head = document.createElement("div");
   head.id = "numero-fx-head";
   const title = document.createElement("h2");
@@ -209,6 +215,51 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   accBtn.addEventListener("click", () => setTab("acc"));
   audioBtn.addEventListener("click", () => setTab("audio"));
   setTab("table");
+  // the campaign's lock note, the testLevel door's jump list, and the visualizer's toggle (ruled 2026-11-06)
+  const lockNote = document.createElement("p");
+  lockNote.style.cssText = "color:#f2d06b;margin:0 0 10px;display:none;";
+  lockNote.textContent = "The house sets this table while you play a level — the LEVELS list below jumps tables.";
+  tbl.appendChild(lockNote);
+  if (deps.levels) {
+    const section = document.createElement("div");
+    section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;"; // the jumps stay live under the lock — the way out is the way through
+    const h = document.createElement("h3");
+    h.textContent = "LEVELS";
+    section.appendChild(h);
+    for (const entry of deps.levels.list()) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
+      b.textContent = entry.label;
+      b.setAttribute("aria-label", `Jump to ${entry.label}`);
+      b.addEventListener("click", () => {
+        deps.levels?.jump(entry.id);
+        panel.querySelector<HTMLElement>("#numero-fx-close")?.click(); // the jump closes the menu — the felt commits under it
+      });
+      section.appendChild(b);
+    }
+    tbl.appendChild(section);
+  }
+  if (deps.viz) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const lab = document.createElement("label");
+    lab.style.cssText = "display:flex;align-items:center;gap:8px;cursor:pointer;";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = deps.viz.get();
+    box.addEventListener("change", () => deps.viz?.set(box.checked));
+    lab.append(box, " Count visualizer — tag every exposed card's Hi-Lo value");
+    row.appendChild(lab);
+    tbl.appendChild(row);
+  }
+  const applyLock = (): void => {
+    const locked = deps.tableLocked?.() ?? false;
+    lockNote.style.display = locked ? "" : "none";
+    tbl.style.pointerEvents = locked ? "none" : "";
+    tbl.style.opacity = locked ? "0.45" : "";
+  };
+  applyLock();
   let commitTable: (() => void) | undefined;
   if (deps.table) commitTable = buildTableSection(tbl, deps.table);
   // the reset-credits door (ruled 2026-11-05): under the table menu — the seen-log forgets, every credit shows again
@@ -416,7 +467,11 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): (() => void) | 
   // the tray tools: the money layer's operator triggers, table-side (ruled 2026-11-03)
   if (deps.chips) tbl.appendChild(trayToolsSection(deps.chips));
 
-  return commitTable;  return commitTable;
+  applyLock();
+  return {
+    commit: () => commitTable?.(),
+    refresh: applyLock,
+  };
 }
 
 /** The chip prefs, persisted and re-saved — the fidget rows share one book. */

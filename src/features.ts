@@ -5,7 +5,7 @@
  */
 
 /** Every feature the builds can discriminate on — grow this as features land. */
-export type FeatureId = "ladder" | "studio";
+export type FeatureId = "ladder" | "studio" | "testLevel";
 
 /** Parse a raw exclude list ("ladder,studio") into ids — empty and absent mean nothing excluded. */
 export function parseExcluded(raw: string | undefined): string[] {

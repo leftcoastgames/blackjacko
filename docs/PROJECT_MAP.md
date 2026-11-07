@@ -695,7 +695,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
   - `sideBetStacks()` — Every stack standing on the side-bet spots (stakes and parked payouts).
-  - `onSideBetStake(i: number, amount: number)` — A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06).
+  - `onSideBetStake(i: number, amount: number)` — A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). False on a refusal — the refusals speak here.
   - `sideBetValue(i: number)` — The staked value standing on side spot i (0–1) — the door reads it at round start.
   - `onSideBetSettle(i: number, won: boolean, profit: number)` — A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home).
   - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
@@ -1291,6 +1291,7 @@ engine, and every animation through the skippable runner.
   - `setSideBets(bets: readonly SideBetId[])` — The table's side-bet config: which spots carry which bets — circles and labels redrawn.
   - `rebuildSideSpots()` — Draw the active side-bet spots: an outlined circle and its short label at the solver's zones.
   - `sideBetSettled(spot: number, _bet: SideBetId, _tier: string, won: boolean, _net: number)` — A staked side bet resolves: its spot's circle flashes gold or red (the money moves at the board).
+  - `sideStakeSpoken(spot: number, value: number)` — The ear's spoken stake — the label's registry line carries the standing value (ruled 2026-11-06).
   - `beginRound()` — A round begins: the offer line's backstop fades, the spots stand from their own config.
   - `dealCard(…)` — Deal one card into its choreographed spot.
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.

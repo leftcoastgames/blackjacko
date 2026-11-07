@@ -32,6 +32,10 @@ export interface WagerBoardApi {
   stageIntoSlot(n: number, target: readonly number[]): boolean;
   /** press a saved slot: its composition goes to the circle — the digit keys' button path */
   betSlot(n: number): void;
+  /** commit a staged multiset to a picked side spot — the cage fills it fresh (the keys' replace law); false on a refusal */
+  stakeSide(spot: 0 | 1, target: readonly number[]): boolean;
+  /** the picked side bets per ear — undefined when the spot carries no bet */
+  sidePicks(): [string | undefined, string | undefined];
   /** return every chip on the felt home to the rack — the bankroll tap's hidden gesture, given its button */
   reclaimFelt(): void;
   /** break the largest breakable rack chip into change */
@@ -143,6 +147,15 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   actions.setAttribute("aria-label", "Commit or cancel the staged bet");
   panel.appendChild(actions);
 
+  const targetsHead = document.createElement("h3");
+  targetsHead.textContent = "STAKE TARGET";
+  panel.appendChild(targetsHead);
+  const targets = document.createElement("div");
+  targets.className = "actions";
+  targets.setAttribute("role", "group");
+  targets.setAttribute("aria-label", "Where the staged chips go — the circle or a picked side spot");
+  panel.appendChild(targets);
+
   const slotsHead = document.createElement("h3");
   slotsHead.textContent = "SAVE TO SLOT";
   panel.appendChild(slotsHead);
@@ -193,7 +206,13 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     const focusSig = hadFocus ? focusSignature(active as HTMLButtonElement) : null;
     const stakes = api.stakes();
     const slotMode = mode.kind === "slot" ? (mode as { kind: "slot"; slot: number }).slot : undefined;
-    title.textContent = slotMode === undefined ? "BUILD YOUR BET" : `BUILD SLOT ${slotMode}`;
+    const sideMode = mode.kind === "side" ? mode.spot : undefined;
+    const picks = api.sidePicks();
+    title.textContent = slotMode !== undefined
+      ? `BUILD SLOT ${slotMode}`
+      : sideMode !== undefined
+        ? `STAKE THE ${(picks[sideMode] ?? "side").toUpperCase()} SPOT`
+        : "BUILD YOUR BET";
     readout.textContent = `Staged ${formatMoney(stagedTotal(model))} · Spendable ${formatMoney(availableTotal(model))} · Table ${formatMoney(stakes.min)}–${formatMoney(stakes.max)}`;
 
     denomGroup.textContent = "";
@@ -240,18 +259,34 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     actions.textContent = "";
     const place = document.createElement("button");
     place.type = "button";
-    place.textContent = "Place bet";
-    place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))} goes to the circle`);
-    place.disabled = !verdict.ok;
-    place.addEventListener("click", () => {
-      if (api.placeWager(model.staged)) close();
-      else {
-        // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
-        refreshPool();
-        render();
-        announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
-      }
-    });
+    if (sideMode !== undefined) {
+      const name = picks[sideMode] ?? "side";
+      place.textContent = `Stake ${formatMoney(stagedTotal(model))}`;
+      place.setAttribute("aria-label", `Stake the staged ${formatMoney(stagedTotal(model))} on the ${name} spot`);
+      place.disabled = !verdict.ok || model.staged.length === 0;
+      place.addEventListener("click", () => {
+        if (api.stakeSide(sideMode, model.staged)) close();
+        else {
+          // the cage could not compose the side stake — reconcile and say so, never a silent nothing
+          refreshPool();
+          render();
+          announce("That side stake couldn't be staged exactly — restage around the change.", { important: true });
+        }
+      });
+    } else {
+      place.textContent = "Place bet";
+      place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))} goes to the circle`);
+      place.disabled = !verdict.ok;
+      place.addEventListener("click", () => {
+        if (api.placeWager(model.staged)) close();
+        else {
+          // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
+          refreshPool();
+          render();
+          announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
+        }
+      });
+    }
     actions.appendChild(place);
 
     const clearBtn = document.createElement("button");
@@ -273,10 +308,39 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     cancel.addEventListener("click", () => close());
     actions.appendChild(cancel);
 
-    // the slot row: hidden while a named slot's save is the primary action
+    // the stake target's toggle: the circle or a picked ear — one builder serves every destination (ruled 2026-11-06)
+    const showTargets = slotMode === undefined && picks.some((p) => p !== undefined);
+    targetsHead.style.display = showTargets ? "" : "none";
+    targets.style.display = showTargets ? "" : "none";
+    targets.textContent = "";
+    if (showTargets) {
+      const mk = (label: string, active: boolean, go: () => void): void => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+        b.addEventListener("click", () => {
+          go();
+          render();
+        });
+        targets.appendChild(b);
+      };
+      mk("Main circle", mode.kind === "bet", () => {
+        mode = { kind: "bet" };
+      });
+      for (const s of [0, 1] as const) {
+        const name = picks[s];
+        if (name === undefined) continue;
+        mk(`${name} spot`, sideMode === s, () => {
+          mode = { kind: "side", spot: s };
+        });
+      }
+    }
+
+    // the slot row: hidden while a named slot's save is the primary action, and in side-stake mode
     slots.textContent = "";
-    slotsHead.style.display = slotMode === undefined ? "" : "none";
-    slots.style.display = slotMode === undefined ? "" : "none";
+    slotsHead.style.display = slotMode === undefined && sideMode === undefined ? "" : "none";
+    slots.style.display = slotMode === undefined && sideMode === undefined ? "" : "none";
     if (slotMode === undefined) {
       for (let n = 1; n <= 6; n++) {
         const standing = api.slotValue(n);
@@ -410,7 +474,9 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       announce(
         m.kind === "bet"
           ? `Bet builder open. ${formatMoney(availableTotal(model))} spendable, table ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
-          : `Bet builder open for slot ${m.slot}. ${formatMoney(availableTotal(model))} spendable.`,
+          : m.kind === "side"
+            ? `Bet builder open — staking the ${api.sidePicks()[m.spot] ?? "side"} spot. ${formatMoney(availableTotal(model))} spendable.`
+            : `Bet builder open for slot ${m.slot}. ${formatMoney(availableTotal(model))} spendable.`,
         { important: true },
       );
     },

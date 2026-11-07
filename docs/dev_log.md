@@ -4320,3 +4320,19 @@ journeys anchor on the reload's own boot ceremony ("Cut the deck.") and tap
 the Standard Cut through it — which is also this addendum's live proof of fix
 2. Gates: check green; the full matrix **21 passed / 0 failed** (42 declared
 skips); the bust-retry pair (keyboard + touch) green through the reload.
+
+### Addendum 131 — 2026-11-07 — the exhausted shoe shuffles
+
+**The operator's report:** the Tutorial dealt the same hands over and over.
+**The root:** `Shoe.reconstruct` — the mid-hand exhaustion rebuild — restored
+the queue in **canonical deck order minus the live cards, with no shuffle**;
+its own docstring promised a seeded shuffle the implementation never carried.
+The Tutorial (1 deck, 100% penetration) exhausts mid-hand every few rounds, so
+its post-exhaustion hands resumed from a near-identical order every time.
+**The fix:** the rebuild now runs the shoe's own Fisher-Yates (one line —
+`this.shuffle()`), the count re-derivation after it untouched. Deterministic
+under a seeded URL (the replay battery holds by construction — both sides
+share the class), fresh otherwise. **Footnote:** a `?seed=` URL replays per
+clean-break reload by design — the same symptom from the tool, not the bug.
+
+Gates: check green; the full matrix 21 passed / 0 failed (42 declared skips).

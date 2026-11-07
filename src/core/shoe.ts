@@ -111,6 +111,7 @@ export class Shoe {
       else rebuilt.push(c);
     }
     this.cards = rebuilt;
+    this.shuffle(); // the promised seeded shuffle — an exhausted shoe resumes in a fresh order, never the canonical one (the operator's report, 2026-11-07)
     this.pos = 0;
     this.deadCards = 0;
     this.discards.length = 0;

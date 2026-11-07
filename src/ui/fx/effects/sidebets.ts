@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import type { FxContext, FxDef } from "../types.ts";
 import type { SideBetId } from "../../../core/sidebets.ts";
-import { betSpot, burst, dealerSpot, fxId, glowSpot, ripple, wash } from "../helpers.ts";
+import { burst, dealerSpot, fxId, glowSpot, ripple, sideBetSpot, wash } from "../helpers.ts";
 import { image } from "../../kit.ts";
 import { coinTexture, heartTexture, shardTexture, sparkTexture, starTexture } from "../textures.ts";
 
@@ -47,7 +47,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     sideBets: ["over13", "under13"],
     events: ["sidebet", "manual"],
     play: (ctx, e) => {
-      const spot = betSpot(ctx);
+      const spot = sideBetSpot(ctx, e);
       // the direction rides the bet id (over13 / under13 are separate bets); the manual demo shows both arrows
       const over = !e || e.type !== "sidebet" || e.bet === "over13";
       const under = !e || e.type !== "sidebet" || e.bet === "under13";
@@ -75,7 +75,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     sideBets: ["perfect-pairs"],
     events: ["sidebet", "manual"],
     play: (ctx, e) => {
-      const spot = betSpot(ctx);
+      const spot = sideBetSpot(ctx, e);
       const m = ctx.layout().metrics;
       for (let i = 0; i < 2; i++) {
         const id = fxId("pair");
@@ -115,8 +115,8 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     sideBets: ["royal-match"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
-      const spot = betSpot(ctx);
+    play: (ctx, e) => {
+      const spot = sideBetSpot(ctx, e);
       burst(ctx, spot.x, spot.y - 40, starTexture(ctx.scene), { count: 18, tint: 0xffd700, speed: [120, 340], lifespan: 1200, scale: [1, 0.2], gravityY: 240 });
       ripple(ctx, spot.x, spot.y, 2.6, 600, 0xffd700);
       ctx.sfx.play("sb-royal-fanfare");
@@ -131,8 +131,8 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     sideBets: ["lucky-ladies"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
-      const spot = betSpot(ctx);
+    play: (ctx, e) => {
+      const spot = sideBetSpot(ctx, e);
       for (let i = 0; i < 10; i++) {
         ctx.scene.time.delayedCall(i * 110, () => {
           burst(ctx, spot.x + Phaser.Math.Between(-60, 60), spot.y + Phaser.Math.Between(-10, 20), heartTexture(ctx.scene), {
@@ -185,8 +185,8 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     sideBets: ["lucky-lucky"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
-      const spot = betSpot(ctx);
+    play: (ctx, e) => {
+      const spot = sideBetSpot(ctx, e);
       const coinId = fxId("wellcoin");
       const coin = image(ctx.scene, coinTexture(ctx.scene), spot.x - 120, spot.y - 120, { id: coinId, sr: "A coin arcing into the well." });
       coin.setDepth(ctx.layer);
@@ -216,7 +216,7 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     sideBets: ["twenty-one-plus-three"],
     events: ["sidebet", "manual"],
     play: (ctx, e) => {
-      const spot = betSpot(ctx);
+      const spot = sideBetSpot(ctx, e);
       const steps: Record<string, { t: number; go: () => void }> = {
         "sb-213-flush": { t: 0, go: () => { wash(ctx, 0x2f7fd6, 0.16, 700); ctx.sfx.play("sb-213-flush"); } },
         "sb-213-straight": { t: 0, go: () => { ctx.sfx.play("sb-213-straight"); for (let i = 0; i < 3; i++) glowSpot(ctx, spot.x + (i - 1) * 46, spot.y - 30, 1, 0x7dffa0, 420); } },
@@ -238,8 +238,8 @@ export const SIDEBET_EFFECTS: FxDef[] = [
     defaultEnabled: true,
     sideBets: ["match-the-dealer"],
     events: ["sidebet", "manual"],
-    play: (ctx) => {
-      const from = betSpot(ctx);
+    play: (ctx, e) => {
+      const from = sideBetSpot(ctx, e);
       const to = dealerSpot(ctx);
       for (let i = 0; i < 3; i++) {
         ctx.scene.time.delayedCall(i * 380, () => {

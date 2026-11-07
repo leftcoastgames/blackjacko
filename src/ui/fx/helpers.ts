@@ -103,6 +103,13 @@ export function betSpot(ctx: FxContext): { x: number; y: number } {
   return { x: p.x + p.w / 2, y: p.y + p.h };
 }
 
+/** The side-bet spot a settle belongs to — the event's ear's center; the main circle when unwired (the menu's demo). */
+export function sideBetSpot(ctx: FxContext, e?: FxEvent): { x: number; y: number } {
+  const l = ctx.layout();
+  const s = e?.type === "sidebet" ? l.sideBetSpots[Math.min(Math.max(e.spot, 0), l.sideBetSpots.length - 1)] : undefined;
+  return s ? { x: s.x + s.w / 2, y: s.y + s.h / 2 } : betSpot(ctx);
+}
+
 /** Slam a rubber-stamp word at a point: big ink, back-ease scale, shake, fade. */
 export function stampText(ctx: FxContext, x: number, y: number, word: string, color: string, ms = 1100): void {
   const id = fxId("stamp");

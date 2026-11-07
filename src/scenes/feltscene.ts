@@ -109,11 +109,11 @@ export class FeltScene extends Phaser.Scene {
     const wagers: SideBetWager[] = [];
     if (this.table.sideA) {
       const stake = this.chips?.sideBetValue(0) ?? 0;
-      if (stake > 0) wagers.push({ bet: this.table.sideA, stake });
+      if (stake > 0) wagers.push({ bet: this.table.sideA, stake, spot: 0 });
     }
     if (this.table.sideB) {
       const stake = this.chips?.sideBetValue(1) ?? 0;
-      if (stake > 0) wagers.push({ bet: this.table.sideB, stake });
+      if (stake > 0) wagers.push({ bet: this.table.sideB, stake, spot: 1 });
     }
     return wagers;
   }
@@ -133,8 +133,6 @@ export class FeltScene extends Phaser.Scene {
   private human?: HumanStrategy;
   private book?: ReturnType<typeof mountBook>;
   private help?: ReturnType<typeof mountHelp>;
-  /** the soundscape — the campaign's rooms set it at boot and at every level change */
-  private soundscape?: BlackjackSoundscape;
   /** the wager builder — the money layer's no-drag door (WCAG 2.5.7) */
   private wager?: WagerHandle;
   private menuLayout?: (l: TableLayout) => void;
@@ -299,8 +297,6 @@ export class FeltScene extends Phaser.Scene {
         keysFor: (lvl) => levelAssetKeys(lvl),
         ensureAudio: (keys) => this.ensureAudio(keys),
       });
-      this.soundscape = soundscape;
-      this.soundscape = soundscape;
       // the credit hooks: songs fire on track start, sounds on first play, beds when a room goes live —
       // the director's collision law arbitrates the boot burst (first shows, the rest wait for their next trigger)
       soundscape.onTrackChange = (key) => {
@@ -778,11 +774,8 @@ export class FeltScene extends Phaser.Scene {
 
   /** Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it. */
   private applyLevel(): void {
-    const level = LEVELS[this.progress.level];
-    this.pendingTable = tableOf(level);
-    void this.commitTable();
-    this.chips?.retrySession(level.buyIn);
-    this.soundscape?.setLevel(level.room);
+    save(this.progress);
+    location.reload(); // the clean break: the boot derives the table, the buy-in, and the room from the saved progression (ruled 2026-11-06)
   }
 
   /** The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06). */
@@ -904,9 +897,8 @@ export class FeltScene extends Phaser.Scene {
       announce("The house sets this table while you play a level — the LEVELS tab jumps tables.", { important: true });
       return;
     }
-    this.pendingTable = cfg;
     saveTable(cfg);
-    this.driver?.requestTableChange();
+    location.reload(); // the clean break: a table change starts the game over, exactly like a refresh (ruled 2026-11-06)
   }
 
   /** The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle). */

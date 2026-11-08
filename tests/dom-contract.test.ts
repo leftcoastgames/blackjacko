@@ -21,7 +21,7 @@ import {
 import type { RoundEvent } from "../src/core/resolver.ts";
 
 /** Every mode the bar can wear. */
-const ALL_MODES: ControlMode[] = ["idle", "play", "insurance", "busy", "cut", "bust"];
+const ALL_MODES: ControlMode[] = ["idle", "play", "insurance", "busy", "cut", "bust", "defeat"];
 
 /** The button-path law: for every command kind, some mode's bar carries an enabled
  *  button for it — with the legality that lights that binding. The Book rides
@@ -39,6 +39,7 @@ const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book" | "sidebet-stake">
   redouble: ["play", { rescue: true, redouble: true }],
   insurance: ["insurance", { afford: true }],
   retry: ["bust", {}],
+  defeat: ["defeat", {}],
 };
 
 describe("the command contract — no command without a button (2.1.1)", () => {
@@ -129,6 +130,7 @@ describe("the command contract — no command without a phrase (spec E8)", () =>
     retry: () => retryPhrase(200),
     bet: () => wagerSlotSavedPhrase(3, 15),
     "sidebet-stake": () => "CTRL or ALT plus a slot digit presses that slot's value onto a side bet ear.",
+    defeat: () => "You have busted. Retry level? Yes or No.",
   };
 
   for (const [kind, phrase] of Object.entries(PHRASES) as [CommandKind, () => string][]) {

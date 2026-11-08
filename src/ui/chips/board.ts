@@ -175,14 +175,15 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Seed the buy-in as the house rack: all $5 reds from top center. */
-  seed(amount: number): void {
-    const fives = Math.max(0, Math.floor(amount / 5));
-    for (let i = 0; i < fives; i++) this.spawnTrayChip(5, this.topCenter());
+  /** The boot rain: the buy-in denominates by the table's minimum stake — the largest chip that can still make a min bet anchors it (ruled 2026-11-07). */
+  seed(amount: number, min?: number): void {
+    const comps = min !== undefined ? breakdown(amount, min + 0.5) : breakdown(amount);
+    for (const denom of comps) this.spawnTrayChip(denom, this.topCenter());
   }
 
   /** The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape. */
-  boot(bankroll: number): void {
-    this.seed(bankroll);
+  boot(bankroll: number, min?: number): void {
+    this.seed(bankroll, min);
     this.loadSlots();
   }
 
@@ -1862,27 +1863,8 @@ export class ChipBoard implements ChipMenuApi {
     return this.slotStack(n)?.value ?? 0;
   }
 
-  /** Compose an exact multiset across the spendable pool, breaking larger chips as ordered — the withdraw/mint law, one home. */
-  private composeAcrossPool(target: readonly number[]): Chip[] | null {
-    const combined = this.wagerPool();
-    const plan = composeMultiset(target, combined);
-    if (!plan) return null;
-    for (const v of plan.breaks) {
-      const big = this.findSpendable(v);
-      if (!big) return null; // unreachable — the plan came from this pool
-      this.breakSpendable(big);
-    }
-    const chips: Chip[] = [];
-    for (const d of plan.picks) {
-      const chip = this.pullDenom(d) ?? this.pullSlotDenom(d);
-      if (!chip) return null; // unreachable — same law
-      chips.push(chip);
-    }
-    return chips;
-  }
-
-  /** Place a staged wager: standing bets go home first (set semantics), then the exact multiset flies to the circle. */
-  placeWager(target: readonly number[]): boolean {
+  /** Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape. */
+  async placeWager(target: readonly number[]): Promise<boolean> {
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
     if (value <= 0) return false;
@@ -1892,43 +1874,94 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
-    const chips = this.composeAcrossPool(target);
-    if (!chips) return false;
     const anchor = this.betAnchor(0);
     const bet = this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y);
     bet.line = 0;
     if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
-    void this.absorbInto(bet, chips).then(() => this.seatBet(bet)).then(() => this.colorUpStack(bet)); // the placed chips color to the bet's shape at placement (ruled 2026-11-05)
+    // the multi-step color-up (ruled 2026-11-07) — the saved-slot fill's law on the circle:
+    // the bay caps at maxStack chips, so the cage fills a tranche, compacts through the
+    // mint, and fills again until the value lands — never a spill, never a short stake
+    let have = bet.value;
+    let guard = 0;
+    while (have + 1e-9 < value && guard++ < 40) {
+      const tranche = this.withdraw(value - have) ?? this.pullValueLoose(value - have) ?? [];
+      if (sumChips(tranche.map((c) => c.denom)) <= 1e-9) break; // the rack genuinely can't cover more
+      for (let i = 0; i < tranche.length; ) {
+        const room = CHIPS.maxStack - bet.count;
+        if (room <= 0) {
+          await this.colorUpStack(bet); // compact: the mint frees the circle for the next tranche
+          continue;
+        }
+        const slice = tranche.slice(i, i + room);
+        i += slice.length;
+        await this.absorbInto(bet, slice);
+        have = bet.value;
+        if (have + 1e-9 >= value) break;
+        if (bet.count >= CHIPS.maxStack) await this.colorUpStack(bet);
+      }
+    }
+    if (have + 1e-9 < value) {
+      this.absorbChipsIntoTray(bet.takeAll());
+      this.retire(bet);
+      this.deps.announce("The cage can't cover that from the rack — color up and try again.");
+      return false;
+    }
+    await this.seatBet(bet);
+    void this.colorUpStack(bet, target); // the placed value mints the staged shape (ruled 2026-11-07)
     this.deps.announce(wagerPlacedPhrase(value));
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
     return true;
   }
 
-  /** Stage a player-authored composition into saved slot n: the old bay goes home, the new multiset flies in, the memory adopts it. */
-  stageIntoSlot(n: number, target: readonly number[]): boolean {
+  /** Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape. */
+  async stageIntoSlot(n: number, target: readonly number[]): Promise<boolean> {
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
     if (value <= 0) return false;
-    // the old bay's chips rejoin the pool before the compose — a rebuild is a rewrite
+    // the old bay's chips rejoin the pool before the fill — a rebuild is a rewrite
     const old = this.slotStack(n);
     if (old && !old.empty) {
       const chips = old.takeAll();
       this.retire(old);
       this.absorbChipsIntoTray(chips);
     }
-    const chips = this.composeAcrossPool(target);
-    if (!chips) return false;
     const a = this.slotAnchor(n);
     const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
     home.slot = n;
     if (home.count === 0) home.setBase(a.x, a.y);
-    void this.absorbInto(home, chips).then(() => {
-      this.colorUpStack(home).then(() => this.rememberSlot(n));
-    });
+    // the multi-step color-up: a bay holds maxStack chips, so the cage fills a tranche,
+    // compacts it through the mint, and fills again until the value lands — a $500 saved
+    // bet fills from a $5 rack in cage passes, never a spill (ruled 2026-11-07)
+    let have = home.value;
+    let guard = 0;
+    while (have + 1e-9 < value && guard++ < 40) {
+      const tranche = this.withdraw(value - have) ?? this.pullValueLoose(value - have) ?? [];
+      if (sumChips(tranche.map((c) => c.denom)) <= 1e-9) break; // the rack genuinely can't cover more
+      for (let i = 0; i < tranche.length; ) {
+        const room = CHIPS.maxStack - home.count;
+        if (room <= 0) {
+          await this.colorUpStack(home); // compact: the mint frees the bay for the next tranche
+          continue;
+        }
+        const slice = tranche.slice(i, i + room);
+        i += slice.length;
+        await this.absorbInto(home, slice);
+        have = home.value;
+        if (have + 1e-9 >= value) break;
+        if (home.count >= CHIPS.maxStack) await this.colorUpStack(home);
+      }
+    }
+    if (have + 1e-9 < value) {
+      this.absorbChipsIntoTray(home.takeAll());
+      this.retire(home);
+      this.deps.announce("The cage can't cover that from the rack — color up and try again.");
+      return false;
+    }
     this.deps.announce(wagerSlotSavedPhrase(n, value));
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
+    void this.colorUpStack(home, target).then(() => this.rememberSlot(n));
     return true;
   }
 
@@ -1953,14 +1986,14 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive. */
-  retrySession(bankroll: number): void {
+  retrySession(bankroll: number, min?: number): void {
     this.releaseDrag();
     this.roundLocked = false;
     this.lineDoubles.clear();
     for (const stack of [...this.stacks]) this.burnStack(stack);
     this.stacks = [];
     // the saved slots survive by memory: loadSlots restages them from the fresh rack, exactly like boot
-    this.seed(bankroll);
+    this.seed(bankroll, min);
     this.loadSlots();
     this.restackTray();
     this.notifyRack();

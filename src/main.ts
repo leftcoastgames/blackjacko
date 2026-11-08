@@ -25,6 +25,7 @@ const game = new Phaser.Game({
   },
   scene: [FeltScene],
 });
+(window as unknown as { __game?: Phaser.Game }).__game = game; // TEMP: the audio diagnosis (Addendum 134)
 
 // the mobile rotation race: resize fires with stale dimensions (or not at all on some
 // Androids) — a settle, a forced parent re-measure, and the DOM zones re-solve fresh

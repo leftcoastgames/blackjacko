@@ -128,6 +128,48 @@ describe("the driver's side-bet pump", () => {
     expect(balanceBox.balance).toBe(196); // 200 - 3 (buster) - 1 (main 11 v 18)
   });
 
+  it("awaits the settle's flight before the round-end sweep — the natural path cannot strand a landing mint at the ear", async () => {
+    // player T+7 = 17 — over 13 WINS; dealer A+T — the natural settles the initial group right at the reveal,
+    // so the sweep sits milliseconds behind the mint: the pump must await it or the chips land after the sweep
+    // and the next door stakes them (the operator's report, ruled 2026-11-07)
+    let settled = false;
+    let raced = false;
+    const balanceBox = { balance: 200 };
+    const { port, log } = fakePort(balanceBox);
+    port.sideBetSettled = async (spot, _bet, _tier, _won, net) => {
+      await new Promise((r) => setTimeout(r, 30)); // the mint's flight takes real milliseconds
+      settled = true;
+      balanceBox.balance += net;
+      log.push(`side@${spot}:${net}`);
+    };
+    port.endRound = async () => {
+      raced = !settled;
+      log.push("end");
+    };
+    const handlers: ((c: { kind: string }) => void)[] = [];
+    const ruleset = blackjackRuleset({ decks: 6, s17: true });
+    new RoundDriver({
+      bus: { on: (h) => { handlers.push(h); return () => undefined; } },
+      strategy: stander,
+      port,
+      controls: { setMode: () => undefined },
+      announce: () => undefined,
+      ruleset,
+      rulesetOf: () => ruleset,
+      makeShoe: () => scriptedShoe([c(9, 1), c(0, 0), c(6, 3), c(9, 0)]),
+      bankrollProvider: () => balanceBox.balance,
+      betUnits: 1,
+      wager: () => 1,
+      sideBets: () => [{ bet: "over13", stake: 1, spot: 0 }],
+    });
+    for (const h of handlers) h({ kind: "deal" });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(settled).toBe(true); // the flight really resolved
+    expect(raced).toBe(false); // endRound waited for it — the sweep never ran blind
+    expect(log.indexOf("side@0:1")).toBeLessThan(log.indexOf("end"));
+    expect(balanceBox.balance).toBe(200); // 200 + 1 (over 13 wins at 1:1) - 1 (the main loses to the natural)
+  });
+
   it("no side-wager door: no side calls, the round plays untouched", async () => {
     const { log } = await playOnce([c(11, 1), c(3, 3), c(11, 1), c(12, 3), c(4, 3)]);
     expect(log.some((l) => l.startsWith("side:"))).toBe(false);

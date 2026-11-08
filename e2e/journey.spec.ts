@@ -163,7 +163,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await key(page, "d");
     await heard(page, "Bet builder open.");
     await page.getByRole("button", { name: /^Make change/ }).click();
-    await heard(page, "One $5 chip breaks into change.");
+    await heard(page, "One $1 chip breaks into change."); // the whites rain (ruled 2026-11-07): the largest breakable chip is the white
     await page.getByRole("button", { name: /^Sort rack/ }).click();
     await heard(page, "The rack sorts.");
   });
@@ -222,7 +222,7 @@ test.describe("the golden journey — touch", () => {
     // Rack tools (K4/T4's button homes) — betting the slot closed the builder, so knock again —
     await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
     await page.getByRole("button", { name: /^Make change/ }).tap();
-    await heard(page, "One $5 chip breaks into change.");
+    await heard(page, "One $1 chip breaks into change."); // the whites rain (ruled 2026-11-07): the largest breakable chip is the white
     await page.getByRole("button", { name: /^Sort rack/ }).tap();
     await heard(page, "The rack sorts.");
     await page.getByRole("button", { name: /Close the bet builder/ }).tap();

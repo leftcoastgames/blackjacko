@@ -15,6 +15,7 @@ export type Command =
   | { kind: "rescue" }
   | { kind: "redouble" }
   | { kind: "insurance"; take: boolean }
+  | { kind: "defeat"; take: boolean }
   | { kind: "book" }
   | { kind: "retry" }
   | { kind: "bet"; slot: number }

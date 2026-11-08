@@ -475,9 +475,12 @@ export class FeltScene extends Phaser.Scene {
           await moneyPort.endRound();
           this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
           this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
+          if (qualified(this.progress, this.chips?.bankroll() ?? 0)) await this.promptAdvance(); // E16's gate, deferred to the hand's end — the pit never calls mid-hand
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
         reconstructFlow: async (cards: number) => {
+          this.progress = playedShoe(this.progress); // a reconstruction IS a shoe dealt to its end — the pen-1.0 tables (the Tutorial) only ever end this way (ruled 2026-11-07)
+          save(this.progress);
           const at = await moneyPort.cutFlow(cards);
           this.render?.setCards(cards, this.table.decks); // the same close paint: the shoe appears when the ceremony ends
           return at;
@@ -613,6 +616,15 @@ export class FeltScene extends Phaser.Scene {
         else {
           this.chips?.onSideBetStake(c.spot, slot);
           this.render?.sideStakeSpoken?.(c.spot, this.chips?.sideBetValue(c.spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+        }
+      }
+      if (c.kind === "defeat") {
+        if (c.take) {
+          this.retrySession(); // Yes — the level's own buy-in re-seeds, the accuracy resets, the slots restage
+          this.controls?.setMode("idle");
+        } else {
+          this.controls?.setMode("bust"); // No — the New Buy-In door stands as the manual path
+          announce("Staying down — the New Buy-In door stands.", { important: true });
         }
       }
     });

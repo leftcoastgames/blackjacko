@@ -922,7 +922,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The driver's wager provider: the derived game-over gate, color up, and hand back the stake. */
   prepareDeal(): number | null {
     if (this.inv.gameOver(this.stakes().min)) {
-      this.deps.announce("Your bank is under the table minimum — the night ends here. Press D for a new buy-in.");
+      this.deps.announce("Your bank is under the table minimum — you have busted. Retry level? Yes or No.");
       return null;
     }
     this.releaseDrag();
@@ -1454,11 +1454,9 @@ export class ChipBoard implements ChipMenuApi {
   /** The hedge settles: won pays 2:1 beside it, lost flies the hedge away. */
   async onInsurance(won: boolean, payout: number): Promise<void> {
     const hedges = this.insuranceStacks();
-    if (!won) {
-      await Promise.all(hedges.map((s) => this.flyOffTop(s)));
-      for (const s of hedges) this.retire(s);
-      return;
-    }
+    await Promise.all(hedges.map((s) => this.flyOffTop(s))); // the premium is the house's either way — the win pays beside the line, it never refunds the stake
+    for (const s of hedges) this.retire(s);
+    if (!won) return;
     const g = this.geom();
     const hedge = this.insuranceAnchor();
     const anchor = { x: hedge.x + g.r * 2.6, y: hedge.y };

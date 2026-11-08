@@ -57,11 +57,11 @@ function fakeBoard(pool: number[]): WagerBoardApi & { placed: number[][]; slots:
     placeWager: (target) => {
       state.placed.push([...target]);
       state.pool = state.pool.filter((v) => ![...target].includes(v)); // simplification: exact multiset pull
-      return true;
+      return Promise.resolve(true);
     },
     stageIntoSlot: (n, target) => {
       state.slots.set(n, [...target]);
-      return true;
+      return Promise.resolve(true);
     },
     betSlot: () => undefined,
     reclaimFelt: () => state.log.push("sweep"),
@@ -179,7 +179,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     wager.destroy();
   });
 
-  it("the builder stages, guards, and commits through the board", () => {
+  it("the builder stages, guards, and commits through the board", async () => {
     const board = fakeBoard([5, 5, 5, 5, 5, 25]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
@@ -209,6 +209,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     ) as HTMLButtonElement;
     expect(place.disabled).toBe(false);
     place.click();
+    await vi.advanceTimersByTimeAsync(0); // the commit is async now — drain the cage's answer under the suite's fake timers
     expect(board.placed).toEqual([[5, 5]]);
     expect(anyModalOpen()).toBe(false);
     wager.destroy();
@@ -219,10 +220,10 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     const steep: WagerBoardApi = {
       wagerPool: () => [5],
       slotValue: () => 0,
-      placeWager: () => false,
+      placeWager: () => Promise.resolve(false),
       stakeSide: () => false,
       sidePicks: () => [undefined, undefined],
-      stageIntoSlot: () => true,
+      stageIntoSlot: () => Promise.resolve(true),
       betSlot: () => undefined,
       reclaimFelt: () => undefined,
       breakLargestRackChip: () => false,
@@ -243,7 +244,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     w.destroy();
   });
 
-  it("slot mode saves the staged composition to the named slot", () => {
+  it("slot mode saves the staged composition to the named slot", async () => {
     const board = fakeBoard([5, 5, 5, 5, 5, 25]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "slot", slot: 3 });
@@ -257,6 +258,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
       (b) => b.textContent === "Save to slot 3",
     ) as HTMLButtonElement;
     save.click();
+    await vi.advanceTimersByTimeAsync(0); // the commit is async now — drain the cage's answer under the suite's fake timers
     expect(board.slots.get(3)).toEqual([5, 5]);
     expect(anyModalOpen()).toBe(false);
     wager.destroy();

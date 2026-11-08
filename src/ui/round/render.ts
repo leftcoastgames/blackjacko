@@ -418,7 +418,15 @@ export class TableRenderer implements RenderPort {
       const table = paytableFor(bet);
       const ratio = (p: number): string => `${p}:1`;
       const left = i === 0;
-      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8 - l.metrics.textSize * 1.3, [def.name.toUpperCase(), ...table.map((r) => `${r.tier.toUpperCase()}  ${ratio(r.pays)}`)].join("\n"), {
+      // the wrap law: a tier line longer than 24 chars paints as two rows — the description, then the ratio —
+      // so Lucky Ladies' top tier can never run off the window edge (ruled 2026-11-07)
+      const rows: string[] = [def.name.toUpperCase()];
+      for (const r of table) {
+        const line = `${r.tier.toUpperCase()}  ${ratio(r.pays)}`;
+        if (line.length > 24) rows.push(r.tier.toUpperCase(), ratio(r.pays));
+        else rows.push(line);
+      }
+      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8 - l.metrics.textSize * 1.3, rows.join("\n"), {
         id: `side bet pay table ${i + 1}`,
         sr: `${def.name} pay table: ${table.map((r) => `${r.tier} pays ${ratio(r.pays)}`).join(", ")}.`,
         color: "#d8d4c0",
@@ -972,14 +980,6 @@ export class TableRenderer implements RenderPort {
   /** The ceremony's close: one clock — every card chases a moving midpoint, above its start and left of its row spot, depths untouched (ruled 2026-11-05). */
   private async fanHome(deck: CenterDeck): Promise<void> {
     const m = this.layout.metrics;
-    const floater = this.cutFloat;
-    const cutMarker = this.stack?.cut();
-    const cutFrom = floater && cutMarker ? { x: floater.x, y: floater.y } : undefined;
-    const cutTo = floater && cutMarker ? { x: cutMarker.x, y: cutMarker.y } : undefined;
-    if (floater && cutTo) {
-      const rowDepth = Math.min(...(this.stack?.sprites ?? []).map((s) => s.depth));
-      floater.setDepth((Number.isFinite(rowDepth) ? rowDepth : -1) - 1); // the cut slides in behind the row — the buried marker takes over at the landing (ruled 2026-11-05)
-    }
     const spots = deck.sprites.map((sp) => {
       const s = { x: sp.x, y: sp.y }; // the start: the cut column spot
       return { sp, s };
@@ -1001,15 +1001,9 @@ export class TableRenderer implements RenderPort {
         sp.setPosition(a.x + (wx - a.x) * s, a.y + (wy - a.y) * s);
         sp.setAngle(90 * k);
       }
-      if (cutFrom && cutTo) {
-        this.cutFloat?.setPosition(cutFrom.x + (cutTo.x - cutFrom.x) * s, cutFrom.y + (cutTo.y - cutFrom.y) * s); // the cut flies with the fan into the row (ruled 2026-11-05)
-        this.cutFloat?.setAngle(90 * k); // it rotates with the deck's own clock — the buried marker it becomes sits at 90 (ruled 2026-11-06)
-      }
     }, easeInOutSine);
-    for (const sp of deck.sprites) sp.destroy(); // the fan's sprites give way to the real row — pixel-identical in the same spots
+    for (const sp of deck.sprites) sp.destroy(); // the fan's sprites give way to the real row — pixel-identical in the same spots; the cut rode as a member and gives way with its fellows
     deck.sprites = [];
-    this.cutFloat?.destroy(); // the cut's flight ended buried in the row — the standing marker is the gate's law (ruled 2026-11-05)
-    this.cutFloat = undefined;
     this.stackStanding = true; // the row stands again — a resize repositions it, never resurrects one (ruled 2026-11-05)
     for (const s of this.stack?.sprites ?? []) s.setVisible(true); // the real row steps back in exactly where the fan landed (ruled 2026-10-30)
   }
@@ -1465,13 +1459,18 @@ export class TableRenderer implements RenderPort {
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: penY }, ANIM.cutSeq.insert);
       if (this.runner.skipCount > s0 || this.cutSkipAll) f.setPosition(cx, penY);
+      // the cut becomes a deck member: spliced at its slot, every sprite behind bumps one —
+      // the fan and the close transform it exactly like every card, no second clock (ruled 2026-11-07)
+      const slot = order[row + penRow];
+      deck.sprites.splice(slot === undefined ? deck.sprites.length : slot, 0, f);
+      this.cutFloat = undefined; // ownership transfers to the deck array
     }
     // the deck flies home — the deck ceremony's close; the ASM flow holds the sprites for its own fan (ruled 2026-10-30)
     if (close === "hold") return;
     s0 = this.runner.skipCount;
     const home = this.shoePoint();
     const foot = { w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
-    const everything: Phaser.GameObjects.Image[] = [...deck.sprites, ...(f ? [f] : [])];
+    const everything: Phaser.GameObjects.Image[] = [...deck.sprites]; // the cut rides as a member — one clock, one law (ruled 2026-11-07)
     await Promise.all(
       everything.map((s) =>
         Promise.all([
@@ -1524,5 +1523,11 @@ export class TableRenderer implements RenderPort {
     if (this.hole) this.setDealer(this.hole, 0);
     if (this.up) this.setDealer(this.up, this.revealed ? 1 : 0);
     for (const [k, img] of this.dealerHits.entries()) this.setDealer(img, 2 + k);
+    if (this.cutFloor && this.stack) {
+      // the cut floor rides the deck's own fit law — the same box the ceremony landed it on, re-solved with the fresh layout (ruled 2026-11-07)
+      const e = this.layout.deckExtra;
+      const cb = this.stack.cutBox();
+      this.cutFloor.setPosition(e.x + e.w / 2, e.y + e.h - cb.w / 2 - 4);
+    }
   }
 }

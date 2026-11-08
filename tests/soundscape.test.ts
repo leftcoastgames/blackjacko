@@ -97,6 +97,43 @@ describe("the lazy-load chain", () => {
   });
 });
 
+describe("the boot level law", () => {
+  it("the manager derives its boot level from the passed room config — a level-2 config boots level 2's keys", async () => {
+    const loads: string[][] = [];
+    const manager = new BlackjackSoundscape({} as never, ESCALATION_LEVELS[2], {
+      levels: ESCALATION_LEVELS,
+      adapter: fakeAdapter(loads),
+      keysFor: (lvl) => levelAssetKeys(lvl),
+      ensureAudio: async (keys) => {
+        loads.push(keys);
+      },
+    });
+    expect(manager.levelIndex).toBe(2); // the config IS the level — they can never disagree (ruled 2026-11-07)
+    manager.start();
+    await settle();
+    expect(loads[0]).toEqual(levelAssetKeys(2)); // room 2's keys, never room 0's
+    manager.destroy();
+  });
+
+  it("a failed lazy load still starts the room — the step runs behind the catch", async () => {
+    const tracks: string[] = [];
+    const manager = new BlackjackSoundscape({} as never, ESCALATION_LEVELS[1], {
+      levels: ESCALATION_LEVELS,
+      adapter: fakeAdapter([]),
+      keysFor: (lvl) => levelAssetKeys(lvl),
+      ensureAudio: async () => {
+        throw new Error("the shelf is bare");
+      },
+    });
+    manager.onTrackChange = (key) => tracks.push(key);
+    manager.start();
+    await settle();
+    expect(manager.levelIndex).toBe(1); // the room stands anyway — the engine tolerates missing keys
+    expect(tracks).toHaveLength(1); // the start body ran despite the load failure
+    manager.destroy();
+  });
+});
+
 describe("the soundscape prefs", () => {
   it("round-trip through localStorage and stay failure-tolerant without it", async () => {
     const { localStoragePrefs } = await import("../src/ui/soundscape/prefs.ts");

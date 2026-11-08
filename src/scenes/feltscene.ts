@@ -336,6 +336,7 @@ export class FeltScene extends Phaser.Scene {
         }, 8000);
       };
       this.events.once(Phaser.Scenes.Events.DESTROY, () => soundscape.destroy());
+      (window as unknown as { __soundscape?: BlackjackSoundscape }).__soundscape = soundscape; // TEMP: the audio diagnosis (Addendum 134)
       // the physical money layer: the board seeds the rack, answers the wager
       // door, and flies the settle moments — the chipPort taps it in-line
       const chips = new ChipBoard({
@@ -347,7 +348,7 @@ export class FeltScene extends Phaser.Scene {
         onWagerPrompt: (mode) => this.wager?.open(mode),
         pixelChips: () => this.deck?.pixel ?? false,
       });
-      chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape (the level's buy-in, E16)
+      chips.boot(LEVELS[this.progress.level].buyIn, LEVELS[this.progress.level].min); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape (the level's buy-in, E16)
       this.chips = chips;
       // the wager builder — the money layer's no-drag door (WCAG 2.5.7): one dialog serves every regime
       this.wager = mountWagerPanel({
@@ -711,7 +712,7 @@ export class FeltScene extends Phaser.Scene {
   private retrySession(): void {
     if (!this.chips) return;
     const buyIn = LEVELS[this.progress.level].buyIn; // the level's own buy-in (E16) — the sandbox's is Corey's $200
-    this.chips.retrySession(buyIn);
+    this.chips.retrySession(buyIn, LEVELS[this.progress.level].min);
     this.accuracy?.reset();
     this.accuracyView?.layout(
       this.layout as TableLayout,

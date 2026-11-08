@@ -109,7 +109,10 @@ export class BlackjackSoundscape {
   ) {
     this.config = config;
     this.levels = opts?.levels ?? null;
-    this.currentLevel = opts?.initialLevel ?? 0;
+    // the boot level: the explicit override, else the passed room config's own index —
+    // config and currentLevel can never disagree (the silent rooms fix, ruled 2026-11-07)
+    this.currentLevel =
+      opts?.initialLevel ?? (config as Partial<SoundscapeLevel>).info?.index ?? 0;
     this.adapter = opts?.adapter ?? new SoundAdapter(scene);
     this.ensureAudio = opts?.ensureAudio;
     this.keysFor = opts?.keysFor;
@@ -140,16 +143,16 @@ export class BlackjackSoundscape {
     this.loadThen(keys, () => this.beginStart(opts));
   }
 
-  /** Runs a step behind the load chain — a failed load never bricks the room (the engine tolerates missing keys). */
+  /** Runs a step behind the load chain — a failed load never bricks the room: the step runs regardless (ruled 2026-11-07; the old catch swallowed it and rooms 1-3 booted silent). */
   private loadThen(keys: string[], step: () => void): void {
     const ensure = this.ensureAudio && keys.length ? this.ensureAudio(keys) : Promise.resolve();
     this.loadChain = this.loadChain
       .then(() => ensure)
+      .catch(() => {
+        /* a failed load must never brick the room — the engine tolerates missing keys */
+      })
       .then(() => {
         if (!this.destroyed) step();
-      })
-      .catch(() => {
-        /* a failed load must never brick the room */
       });
   }
 

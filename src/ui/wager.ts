@@ -27,9 +27,9 @@ export interface WagerBoardApi {
   /** one saved slot's standing value (0 when empty) */
   slotValue(n: number): number;
   /** commit a staged multiset to the betting circle */
-  placeWager(target: readonly number[]): boolean;
+  placeWager(target: readonly number[]): Promise<boolean>;
   /** commit a staged multiset to saved slot n */
-  stageIntoSlot(n: number, target: readonly number[]): boolean;
+  stageIntoSlot(n: number, target: readonly number[]): Promise<boolean>;
   /** press a saved slot: its composition goes to the circle — the digit keys' button path */
   betSlot(n: number): void;
   /** commit a staged multiset to a picked side spot — the cage fills it fresh (the keys' replace law); false on a refusal */
@@ -278,13 +278,16 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))} goes to the circle`);
       place.disabled = !verdict.ok;
       place.addEventListener("click", () => {
-        if (api.placeWager(model.staged)) close();
-        else {
-          // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
-          refreshPool();
-          render();
-          announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
-        }
+        void api.placeWager(model.staged).then((ok) => {
+          if (ok) {
+            close();
+          } else {
+            // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
+            refreshPool();
+            render();
+            announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
+          }
+        });
       });
     }
     actions.appendChild(place);
@@ -353,7 +356,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         );
         b.disabled = model.staged.length === 0;
         b.addEventListener("click", () => {
-          if (api.stageIntoSlot(n, model.staged)) close();
+          void api.stageIntoSlot(n, model.staged).then((ok) => { if (ok) close(); });
         });
         slots.appendChild(b);
       }
@@ -369,7 +372,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       );
       save.disabled = model.staged.length === 0;
       save.addEventListener("click", () => {
-        if (api.stageIntoSlot(n, model.staged)) close();
+        void api.stageIntoSlot(n, model.staged).then((ok) => { if (ok) close(); });
       });
       actions.appendChild(save);
     }

@@ -307,6 +307,40 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   // the soundscape masters — the dials live only while the engine is mounted, and persist in the tab's own prefs
   if (deps.soundscape) {
     const scPrefs = localStoragePrefs();
+    // the master toggles return: the retired soundscape tab wrote them, and a stored `music: false`
+    // must never outlive its only undo (the operator's silent felt, diagnosed 2026-11-07)
+    const musicToggle = document.createElement("input");
+    musicToggle.type = "checkbox";
+    musicToggle.id = "numero-fx-musictoggle";
+    musicToggle.checked = deps.soundscape.isMusicEnabled;
+    const musicToggleLabel = document.createElement("label");
+    musicToggleLabel.htmlFor = "numero-fx-musictoggle";
+    musicToggleLabel.textContent = "music on";
+    musicToggle.setAttribute("aria-label", "Music master toggle");
+    musicToggle.addEventListener("change", () => {
+      deps.soundscape?.setMusicEnabled(musicToggle.checked);
+      scPrefs.write({ ...scPrefs.read(), music: musicToggle.checked });
+    });
+    const musicToggleRow = document.createElement("div");
+    musicToggleRow.className = "row";
+    musicToggleRow.append(musicToggle, musicToggleLabel);
+    aud.appendChild(musicToggleRow);
+    const ambToggle = document.createElement("input");
+    ambToggle.type = "checkbox";
+    ambToggle.id = "numero-fx-ambtoggle";
+    ambToggle.checked = deps.soundscape.isAmbienceEnabled;
+    const ambToggleLabel = document.createElement("label");
+    ambToggleLabel.htmlFor = "numero-fx-ambtoggle";
+    ambToggleLabel.textContent = "ambience on";
+    ambToggle.setAttribute("aria-label", "Ambience master toggle");
+    ambToggle.addEventListener("change", () => {
+      deps.soundscape?.setAmbienceEnabled(ambToggle.checked, 2);
+      scPrefs.write({ ...scPrefs.read(), ambience: ambToggle.checked });
+    });
+    const ambToggleRow = document.createElement("div");
+    ambToggleRow.className = "row";
+    ambToggleRow.append(ambToggle, ambToggleLabel);
+    aud.appendChild(ambToggleRow);
     const musicRow = document.createElement("div");
     musicRow.className = "row";
     const musicLabel = document.createElement("label");

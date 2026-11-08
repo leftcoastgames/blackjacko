@@ -197,10 +197,14 @@ export class RoundDriver {
     }
     const stake = this.resolveStake();
     if (stake <= 0) {
-      // the wager door refused the deal: a bust flips the bar to the retry door,
-      // anything else (no bet, table limits) reopens the idle bar
+      // the wager door refused the deal: a bust asks the defeat question — Yes retries the level,
+      // No settles into the retry door; anything else (no bet, table limits) reopens the idle bar
       this.state = "idle";
-      this.deps.controls.setMode(this.deps.isBusted?.() === true ? "bust" : "idle");
+      if (this.deps.isBusted?.() === true) {
+        this.deps.controls.setMode("defeat");
+      } else {
+        this.deps.controls.setMode("idle");
+      }
       return;
     }
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)

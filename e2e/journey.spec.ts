@@ -109,7 +109,11 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new
     await key(page, "d");
     await heard(page, "Your bank is under the table minimum");
-    // the bar flipped to the retry door
+    // the defeat question — the same Yes/No bindings as insurance (ruled 2026-11-07)
+    await heard(page, "you have busted. Retry level? Yes or No.");
+    await expect(page.getByRole("button", { name: /^No/ })).toBeEnabled();
+    await key(page, "n"); // No first — the manual door stands beneath the question (C1)
+    await heard(page, "Staying down — the New Buy-In door stands.");
     await expect(page.getByRole("button", { name: /New Buy-In/ })).toBeVisible();
     await key(page, "d");
     await heard(page, "New buy-in — $200 in red chips. The night continues.");
@@ -280,6 +284,10 @@ test.describe("the golden journey — touch", () => {
     await page.getByRole("button", { name: /Standard Cut/ }).tap(); // the cut mode's own button — the standard cut deals straight into the bust gate
     await heard(page, "Cut set.");
     await heard(page, "Your bank is under the table minimum");
+    // the defeat question — answered No: the manual retry door stands beneath it (C1)
+    await heard(page, "you have busted. Retry level? Yes or No.");
+    await page.getByRole("button", { name: /^No/ }).tap();
+    await heard(page, "Staying down — the New Buy-In door stands.");
     // the retry door is a named, tappable button — not a dead end (C1)
     await page.getByRole("button", { name: /New Buy-In/ }).tap();
     await heard(page, "New buy-in — $200 in red chips. The night continues.");

@@ -4336,3 +4336,13 @@ share the class), fresh otherwise. **Footnote:** a `?seed=` URL replays per
 clean-break reload by design — the same symptom from the tool, not the bug.
 
 Gates: check green; the full matrix 21 passed / 0 failed (42 declared skips).
+
+### Addendum 132 — 2026-11-07 — the shoe counts, the defeat question, and the insurance premium's refund
+
+**The tutorial couldn't be won — the shoe counter never saw its shoe end.** The counter rode the boundary ceremony (`cutFlow`), and a pen-1.0 table never has one: the exhaustion reconstruction bypassed it entirely. Fixed at both paths: the reconstruction counts (`playedShoe` + save — a reconstruction IS a shoe dealt to its end), and **the pit's call deferred to the round's settle** (`endRound`, after the sweep) — the universal end-of-hand moment, never mid-hand with money at risk. Proven live: the campaign Tutorial, money granted past $115, the shoe played to its exhaustion — **THE PIT CALLS** at the settle, Advance → the clean break → Level 1, bank $500, the progression persisted (`level: "one"`).
+
+**The defeat prompt** — the bust gate asks instead of announcing: "You have busted. Retry level? Yes or No." on the insurance bindings (Hit=Yes/Y, Stand=No/N). Yes re-seeds the level's buy-in; No settles into the New Buy-In door (C1 stands beneath). Proven live: busted at bank 0, the question spoken, No → the door → $75. The bust-retry journeys (keyboard + touch) migrated to answer the question first.
+
+**The insurance premium refunded itself on a dealer natural** — the third report, convicted by the natural-ladies take (the dealer's AH+10D natural against the Q-heart pair, Lucky Ladies staked on the right ear): insurance taken for 2.5, the pay 5 landed, the main lost — and the ledger read +2.5 over the true net. Root: `onInsurance`'s **win branch never sent the premium to the house** (the loss branch flew it off top; the win minted beside a standing hedge) — `endRound`'s sweep then returned it home. Fixed: the premium flies to the house either way; the win pays beside the line. Proven CONSERVED: delta 4997.5 = the summed flows exactly (main −5, insurance +2.5, the ladies' 1000:1 +5000). The player-side face of the old spot-mapping bug is now structurally closed at every settle.
+
+**Probe lessons** (the drivers' law): `addInitScript` re-runs on every navigation — a progress seed must guard on a marker, or the advance's clean break re-seeds the old level over its own save (this clobbered the first advance proof); the helpers' `heard` honors `since` only — its timeout is a hardcoded 30s; and the studio's felt takes are player-driven — the dry-run's automation does not ride the felt, so the driver bets, deals, and answers as the hand demands.

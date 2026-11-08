@@ -106,8 +106,20 @@ export const I18_TOP_FIVE: Take = {
   ],
 };
 
+/** The operator's repro (Addendum 130's live proof): the dealer's natural against a lone Lucky Ladies win on the right ear — the sweep and the mint, in one hand. */
+export const NATURAL_LADIES: Take = {
+  id: "natural-ladies",
+  title: "The pit's natural vs. the ladies",
+  blurb: "The dealer turns a natural while the player's queen-of-hearts pair pays the top tier on the right ear — the win, the sweep, and the ledger, in one hand.",
+  table: { decks: 8, sideB: "lucky-ladies" },
+  seed: 5,
+  hands: [
+    { player: "QH+QH", dealerUp: "AH", dealerHole: "10D", insurance: true, actions: [], label: "Q-heart pair 1000:1 on the right ear, v the dealer's natural" },
+  ],
+};
+
 /** Every take the registry knows, in the order the dry-run prints them. */
-export const ALL_TAKES: Take[] = [ALWAYS_DOUBLE, HOT_SHOE_NATURALS, DEALER_STREAK, SP21_TOUGH_PLAYS, I18_TOP_FIVE];
+export const ALL_TAKES: Take[] = [ALWAYS_DOUBLE, HOT_SHOE_NATURALS, DEALER_STREAK, SP21_TOUGH_PLAYS, I18_TOP_FIVE, NATURAL_LADIES];
 
 /** Look a take up by id (undefined when unknown). */
 export function takeById(id: string): Take | undefined {

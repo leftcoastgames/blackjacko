@@ -16,4 +16,4 @@ playwright-report/
 axe-report/
 
 # the deploy target — server info stays on this machine, never in the repo
-deploy.local.json
+deploy.local.jsonnohup.out

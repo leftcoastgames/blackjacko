@@ -43,8 +43,8 @@ export interface RenderPort {
   settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus): Promise<void>;
   /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
   sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
-  /** Insurance resolves: won carries the 2:1 payout — the felt may celebrate a hedged round. */
-  insuranceSettled(won: boolean, payout: number): void;
+  /** The insurance settles — the pump awaits the money flight (the sweep may not race it, ruled 2026-11-07). */
+  insuranceSettled(won: boolean, payout: number): Promise<void> | void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
   dealerBusted(total: number): void;
   /** The player draws to 21 (not a natural) — the felt may mark the moment. */
@@ -392,13 +392,13 @@ export class RoundDriver {
         await this.deps.port.settleLine(e.line, e.outcome, e.net, e.bonus);
         break;
       case "insurance-settled":
-        this.deps.port.insuranceSettled(e.won, e.payout);
+        await this.deps.port.insuranceSettled(e.won, e.payout);
         break;
       case "sidebet-settled": {
         // the spot rides the door's own ear tag, the event's index as the fallback — never a bet-id lookup (the lone-ear loss, ruled 2026-11-06)
         const w = this.staked[e.index];
         const spot = w?.spot ?? Math.max(0, e.index);
-        this.deps.port.sideBetSettled?.(spot, e.bet, e.tier, e.won, e.net);
+        await this.deps.port.sideBetSettled?.(spot, e.bet, e.tier, e.won, e.net); // awaited — the round-end sweep may not race a landing mint to the ear (ruled 2026-11-07)
         break;
       }
       case "dealer-busted":

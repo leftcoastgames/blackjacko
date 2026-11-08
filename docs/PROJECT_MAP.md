@@ -643,8 +643,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
-  - `seed(amount: number)` — Seed the buy-in as the house rack: all $5 reds from top center.
-  - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
+  - `seed(amount: number, min?: number)` — The boot rain: the buy-in denominates by the table's minimum stake — the largest chip that can still make a min bet anchors it (ruled 2026-11-07).
+  - `boot(bankroll: number, min?: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
@@ -744,12 +744,11 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
   - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
-  - `composeAcrossPool(target: readonly number[])` — Compose an exact multiset across the spendable pool, breaking larger chips as ordered — the withdraw/mint law, one home.
-  - `placeWager(target: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the exact multiset flies to the circle.
-  - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, the new multiset flies in, the memory adopts it.
+  - `placeWager(target: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape.
+  - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
-  - `retrySession(bankroll: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
+  - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
   - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
   - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.

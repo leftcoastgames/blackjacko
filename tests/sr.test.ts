@@ -25,10 +25,10 @@ function mountShellHtml(): void {
 const fakeBoard: WagerBoardApi = {
   wagerPool: () => [5, 5, 5, 5, 5, 25],
   slotValue: () => 0,
-  placeWager: () => true,
+  placeWager: () => Promise.resolve(true),
   stakeSide: () => true,
   sidePicks: () => [undefined, undefined],
-  stageIntoSlot: () => true,
+  stageIntoSlot: () => Promise.resolve(true),
   betSlot: () => undefined,
   reclaimFelt: () => undefined,
   breakLargestRackChip: () => true,

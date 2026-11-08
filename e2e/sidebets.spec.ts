@@ -2,11 +2,11 @@
  * The side-bet regime journeys (the sidebets row's cells): the keyboard path
  * stakes both ears from saved slots and closes the ledger exactly on the
  * round's net; the touch path stakes through the builder's named buttons with
- * no key at all. Seed 46 (soft 20 v seven): the main hand wins, Perfect Pairs
- * loses, and the Buster pays 2:1 on the forced dealer completion — net +10.
+ * no key at all. Seed 46 (soft 20 v seven): the main hand wins, Twin Match
+ * loses, and the Demolition pays 2:1 on the forced dealer completion — net +10.
  */
 import { test, expect } from "@playwright/test";
-import { heard, bankroll, mark, bootToCut, cutWithKeyboard, key, playRound, SEED_PLAIN } from "./helpers.ts";
+import { heard, bankroll, mark, bootToCut, cutWithKeyboard, key, playRound, transcript, SEED_PLAIN } from "./helpers.ts";
 
 test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
@@ -49,12 +49,34 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it
   await expect(page.locator("#sr-state")).toContainText("$5 staked");
 
-  // the round settles: PP loses, Buster pays 2:1 on the forced completion, the main hand wins — net +10
+  // the round settles: the twin loses, the demolition pays 2:1 on the forced completion, the main hand wins — net +10
   await playRound(page, ["s"]);
-  await heard(page, "Perfect Pairs side bet loses.");
-  await heard(page, /Buster Blackjack.*plus 10 units/);
+  await heard(page, "Twin Match side bet loses.");
+  await heard(page, /Demolition.*plus 10 units/);
   const after = await bankroll(page);
   expect(after - before).toBe(10); // the ledger closes exactly on the announced net — the conservation law
+
+  // the second deal: the sweep carried the winnings home — the ears stake nothing they weren't given
+  // (the stranding bug, ruled 2026-11-07: a landing mint raced the sweep and the next door staked it)
+  await expect(page.locator("#sr-state")).not.toContainText("$5 staked"); // the ears went home with the sweep
+  const before2 = await bankroll(page);
+  const m2 = await mark(page);
+  for (let i = 0; i < 12 && (await page.locator("#numero-wager").getAttribute("data-open")) !== "true"; i++) {
+    await key(page, "d"); // the busy bar refuses the door — the retry rides until the sweep lets go
+    await page.waitForTimeout(600);
+  }
+  await expect(page.locator("#numero-wager")).toBeVisible();
+  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
+  await page.getByRole("button", { name: /Place bet — the staged \$5/ }).click();
+  await expect(page.locator("#numero-wager")).toBeHidden();
+  await expect(page.locator("#sr-state")).not.toContainText("$5 staked"); // the door heard no side stakes
+  await playRound(page, ["s"], { since: m2 });
+  const t2 = (await transcript(page)).slice(m2);
+  expect(t2).not.toMatch(/pays \d+ to 1/); // no side wager existed to settle — the leftover can't stake itself
+  const line2 = t2.match(/Round over, (plus|minus) (-?[\d.,]+) units/);
+  expect(line2).not.toBeNull();
+  const net2 = (line2![1] === "minus" ? -1 : 1) * parseFloat(line2![2].replace(/,/g, ""));
+  expect(await bankroll(page) - before2).toBe(net2); // the second ledger closes on its own net alone
 });
 
 test("e2e: the side bet stakes through the builder's buttons", async ({ page }) => {
@@ -67,9 +89,9 @@ test("e2e: the side bet stakes through the builder's buttons", async ({ page }) 
   // the Deal button opens the builder; the STAKE TARGET row routes the staged chips to an ear — no key touched
   await page.locator("#numero-btn-deal-double").click();
   await expect(page.locator("#numero-wager")).toBeVisible();
-  await page.getByRole("button", { name: "Buster Blackjack spot", exact: true }).click();
+  await page.getByRole("button", { name: "Demolition spot", exact: true }).click();
   await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
-  await page.getByRole("button", { name: /Stake the staged \$5 on the Buster Blackjack spot/ }).click();
+  await page.getByRole("button", { name: /Stake the staged \$5 on the Demolition spot/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   await heard(page, "$5 to the right side spot");
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it

@@ -48,6 +48,7 @@ Standing commands:
 - The human is the designer and final authority; the agent is the one writing the code. Significant decisions get a brief "what and why" in chat.
 - When the human pastes code or an error: diagnose before fixing — read the error, form a hypothesis, test it, land the fix, and say what it was.
 - When the human asks how something works, teach it; when they ask for a change, build it.
+- **File edits use the editor tools only.** Every create/modify of a text file goes through the editor tool (or a direct IDE edit) — never shell heredocs, never `python -c` rewrites, never `sed -i`, never `cat > file`. Shell commands read, grep, run, and test; they do not write files.
 
 ## 5. Memory bank maintenance (your standing duty)
 

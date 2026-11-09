@@ -354,6 +354,9 @@ everything; the driver owns the game, the scene owns the table.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
+  - `onPromosStaked(chips_: { denom: number; id: PromoId }[])` — A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks.
+  - `applyDeepPen(wins: number)` — Deep Pen's consumed ramp: the felt owns the number, the next makeShoe applies it (E6b).
+  - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
   - `promptAdvance()` — E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer.
   - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
   - `flashTag(dest: string, line: number, card: number)` — The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06).
@@ -663,7 +666,15 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
   - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07).
-  - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
+  - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape; the promo shelf loads last (S4).
+  - `shelfStacks()` — The shelf's one-chip stacks, in held order.
+  - `placeShelf()` — Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07).
+  - `homeDrag(drag: ChipStack)` — A promo drag comes home: the chips return to the shelf, the drag retires (ruled 2026-11-07).
+  - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
+  - `savePromos()` — Persist the shelf's held promos; safe where storage is absent.
+  - `loadPromos()` — The shelf's boot: every stored promo mints onto the bays (S4's collection).
+  - `stakedPromos()` — Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5).
+  - `shelfPositions()` — TEMP (probe-side): the shelf chips' anchors and names — the drag probe aims by them; ditched at the arc's close.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
@@ -671,7 +682,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
-  - `factory(denom: number)` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs.
+  - `factory(denom: number, promo?: { id: PromoId })` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura.
+  - `chipPromo(chip: Chip)` — The promo identity of a chip — the inventory record is the truth.
+  - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a copper/silver/gold ring behind a promo chip — collectible at a glance (ruled 2026-11-07).
   - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild with the bake gate re-fired (a chip minted in the other mode has no baked texture yet), because setTexture glitched on staged chips (ruled 2026-11-05).
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
@@ -679,6 +692,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `bankroll()` — The derived bankroll — every chip everywhere, money at risk included.
   - `stakes()` — The table's live stakes — the felt injects them; the gate and the captions read them fresh.
   - `funds()` — The funds gate the strategy legs against: doubles, splits, and the hedge draw on the rack AND the saved slots.
+  - `fundsDebug()` — TEMP (probe-side): the funds gate's live numbers — available and the line's stake; ditched at the arc's close.
   - `placeOf(stack: ChipStack)` — The inventory place a stack stands at — zones map one for one.
   - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
@@ -729,14 +743,17 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `clearGlow()` — Destroy every live glow copy — no glow survives a left target (ruled 2026-10-30).
   - `buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number })` — The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30).
   - `whiteKeyFor(key: string)` — The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30).
-  - `onDouble(line: number)` — The player doubles: the wager's clones arrive left of the block — one new stack per prior stack's worth (ruled 2026-10-30).
+  - `fundStake(need: number)` — Fund a stake: the plain auto-draft first; then whole promos summing exactly; then one covering promo — with the destruction warning (ruled 2026-11-07).
+  - `exactPromoSubset(chips: Chip[], need: number)` — The smallest whole-promo subset summing exactly to the need — the cap keeps the search tiny.
+  - `takeShelfChips(chips: Chip[])` — Lift promo chips off the shelf: the shelf stacks retire, the chips move to the caller's hands.
+  - `onDouble(line: number)` — The player doubles: the added stake funds through the cage — the last resort is the shelf (ruled 2026-11-07).
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand, colored to the main's composition.
   - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean, shape?: readonly number[])` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. `shape` colors the stake to the donor's composition (ruled 2026-11-05).
   - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05).
   - `layoutWagerBlock(line: number)` — The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30).
   - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
   - `payoutMirror(line: number, mains: ChipStack[], net: number)` — The payout mirror: one clone of each wager stack beside it — same row, one column further left; value-true chips (ruled 2026-10-30).
-  - `onSettle(line: number, outcome: LineOutcome, net: number)` — One line settles: payout lands, losses fly, pushes breathe.
+  - `onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger)` — One line settles: payout lands, losses fly, pushes breathe.
   - `onInsuranceTaken(amount: number)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: won pays 2:1 beside it, lost flies the hedge away.
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
@@ -841,8 +858,9 @@ it stands (rack, slot, bet line, winnings, insurance, held). Bankroll sums
 from this list alone; house pays spawn, house takes burn, all else preserves.
 
 - **class ChipInventory** — The one ledger of owned chips — the bankroll's single source of truth.
-  - `spawn(denom: number, place: Place)` — Mint one chip into a place — the house pays, the buy-in seeds, change appears.
+  - `spawn(denom: number, place: Place, promo?: { id: PromoId })` — Mint one chip into a place — the house pays, the buy-in seeds, change appears; a promo identity rides the chip (S4).
   - `spawnMany(denoms: readonly number[], place: Place)` — Mint many chips into one place, in order.
+  - `chipPromo(id: number)` — A chip's promo identity, or undefined for a plain chip.
   - `destroy(id: number)` — Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id.
   - `chipsAt(place: Place)` — Every chip standing at one place.
   - `move(id: number, to: Place)` — Move one chip to a place.
@@ -1065,6 +1083,8 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `clearProbes()` — Remove the debug probe divs.
 - `sectionOf(id: string, role: string)` — One registry entry's section — heading navigation for the state panel (S8).
 - `renderState()` — Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes.
+- `showPromoTip(text: string, x: number, y: number)` — The promo tooltip popup — the shelf chip's law follows the pointer (ruled 2026-11-07).
+- `hidePromoTip()` — Hide the promo tooltip — the pointer left the chip.
 
 ## src/ui/fx/director.ts
 

@@ -5,7 +5,7 @@
  */
 import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
-import { playRound } from "../../core/resolver.ts";
+import { playRound, type PromoLedger } from "../../core/resolver.ts";
 import type { SideBetId, SideBetWager } from "../../core/sidebets.ts";
 import type { PromoChip } from "../../core/promos.ts";
 import type { Ruleset } from "../../core/rules.ts";
@@ -29,6 +29,8 @@ export interface DriverShoe {
   discard(card: number): void;
   /** CSM only: the refill — everything rejoins unknown, the count resets */
   recycleDiscards(): void;
+  /** Known removal (Hot Hand's burn, E6): lows out of the next window, seen and counted */
+  removeKnown?(n: number, klass: "low" | "high", windowSize?: number): number[];
   readonly total: number;
   readonly cutIndex: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
@@ -45,7 +47,7 @@ export interface RenderPort {
   /** A split: the band re-solves, cards resize and re-place. */
   createLine(hands: number, line: number, from: number): Promise<void>;
   /** A line settles: the flash, then the money's flight — net carries the swing; bonus names a Sp21 bonus win. */
-  settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus): Promise<void>;
+  settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus, promo?: PromoLedger): Promise<void>;
   /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
   sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
   /** Psychic/Peek's sight: the private knowledge arrives — the felt surfaces it, the count already quantified (E6b, optional). */
@@ -179,6 +181,12 @@ export class RoundDriver {
         field: PromoChip[];
         lostLastHand: boolean;
       } | undefined;
+      /** a promo lands on the circle — Hot Hand's burn and the felt's effects fire here (S4's (L)) */
+      onPromoStaked?: (chips: PromoChip[]) => void;
+      /** Deep Pen's consumed ramp — the felt owns the number, the next makeShoe applies it (E6b) */
+      onDeepPen?: (wins: number) => void;
+      /** the destruction warning's ask — the yes/no machinery on the insurance bindings (ruled 2026-11-07) */
+      askConfirm?: (question: string) => Promise<boolean>;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -238,7 +246,7 @@ export class RoundDriver {
     this.staked = this.deps.sideBets?.() ?? [];
     this.deps.port.beginRound();
     this.announceEvent({ kind: "round-start" });
-    await playRound({
+    const res = await playRound({
       ruleset: this.ruleset,
       shoe: this.shoe as unknown as Shoe,
       strategy: this.deps.strategy,
@@ -270,6 +278,7 @@ export class RoundDriver {
       },
     });
     await this.pumpIdle();
+    if (res.deepPenWins) this.deps.onDeepPen?.(res.deepPenWins); // Deep Pen's consumed ramp — the felt owns the number (E6b)
     this.deps.port.setBankroll(this.deps.bankrollProvider());
     // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
     // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
@@ -369,7 +378,7 @@ export class RoundDriver {
           continue;
         }
         this.deps.announce(splitSettlePhrase(run.map((r) => r.e)), { important: true });
-        await Promise.all(run.map((r) => this.deps.port.settleLine(r.e.line, r.e.outcome, r.e.net, r.e.bonus)));
+        await Promise.all(run.map((r) => this.deps.port.settleLine(r.e.line, r.e.outcome, r.e.net, r.e.bonus, r.e.promo)));
       }
     } finally {
       this.draining = false;
@@ -414,7 +423,7 @@ export class RoundDriver {
         await this.deps.port.createLine(this.hands, e.line, e.from);
         break;
       case "line-settled":
-        await this.deps.port.settleLine(e.line, e.outcome, e.net, e.bonus);
+        await this.deps.port.settleLine(e.line, e.outcome, e.net, e.bonus, e.promo);
         break;
       case "insurance-settled":
         await this.deps.port.insuranceSettled(e.won, e.payout);

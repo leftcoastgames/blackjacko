@@ -4,9 +4,10 @@
  * from this list alone; house pays spawn, house takes burn, all else preserves.
  */
 import { breakdown, composeMultiset, sameMoney, sumChips } from "./defs.ts";
+import type { PromoId } from "../../core/promos.ts";
 
 /** The kinds of place a chip can stand — the board's zones, one for one. */
-export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "held";
+export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "held" | "shelf";
 
 /** Where a chip stands — a kind plus the line or slot it belongs to. */
 export interface Place {
@@ -20,6 +21,8 @@ export interface InvChip {
   id: number;
   denom: number;
   place: Place;
+  /** a promo identity (S4) — the ability rides the chip; its tier derives from the roster */
+  promo?: { id: PromoId };
 }
 
 /** The result of breaking one chip: the destroyed record and its exact change. */
@@ -74,9 +77,9 @@ export class ChipInventory {
   private chips = new Map<number, InvChip>();
   private seq = 0;
 
-  /** Mint one chip into a place — the house pays, the buy-in seeds, change appears. */
-  spawn(denom: number, place: Place): InvChip {
-    const chip: InvChip = { id: ++this.seq, denom, place };
+  /** Mint one chip into a place — the house pays, the buy-in seeds, change appears; a promo identity rides the chip (S4). */
+  spawn(denom: number, place: Place, promo?: { id: PromoId }): InvChip {
+    const chip: InvChip = promo ? { id: ++this.seq, denom, place, promo } : { id: ++this.seq, denom, place };
     this.chips.set(chip.id, chip);
     return chip;
   }
@@ -84,6 +87,11 @@ export class ChipInventory {
   /** Mint many chips into one place, in order. */
   spawnMany(denoms: readonly number[], place: Place): InvChip[] {
     return denoms.map((d) => this.spawn(d, place));
+  }
+
+  /** A chip's promo identity, or undefined for a plain chip. */
+  chipPromo(id: number): { id: PromoId } | undefined {
+    return this.chips.get(id)?.promo;
   }
 
   /** Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id. */

@@ -4543,6 +4543,55 @@ color-up), the bay remembers and restages through the cage with the same fallbac
 `onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
 21 passed / 0 failed; check green (568).
 
+### Addendum 137 — 2026-11-07 — Landing 3, the chip model
+
+The promo arc's felt-side chassis lands whole — the rack-resident law, exactly as ruled:
+
+- **Promos are real chips** (`InvChip.promo`): face value at risk, the ability riding the
+  identity; the tier derives from the roster. The shelf is **structural**: one-chip stacks in a
+  `shelf` zone, resting on top of the saved-bet bays (empty bay → its floor), one per bay up to
+  six — the shelf and the 6-held cap share one shape. Never stacked with plain chips, excluded
+  from every auto-draft, composer, and pool **by architecture** (the shelf is no one's stack).
+- **The drop law**: a promo stakes the main circle only — the ears refuse it aloud, anywhere
+  else it comes home to the shelf; the stake fires the board's `onPromoStaked` (S4's (L)) and
+  the felt answers: **Hot Hand's burn lands at stake time** — `removeKnown` from the next 20,
+  seen and counted, the count shift spoken (the CSM-legal composition effect rides the tray).
+- **Win/push returns, loss takes**: the settle ledger (`PromoLedger`) threads from the resolver
+  through the pump, the port, and the wire into `onSettle` — a plain loss flies the whole stake
+  to the house (promos included); **Airbag's ledger inverts it**: the shield's chips fly to the
+  house, the line's rest walks home — and the homecoming peels promos back onto the shelf.
+- **The last-resort funding**: doubles, splits, and the hedge fill from the plain pool first;
+  then whole promos summing exactly (the ≤12-chip subset search); then one covering promo —
+  **with the destruction warning** on the new `confirm` yes/no mode ("Making this bet requires
+  destroying your {name} promo chip, continue?"). The three funding sites are async now; the
+  wire awaits them.
+- **The cage's sell-a-joker move**: a double-tap on a shelf promo sacrifices it at face value —
+  plain chips take its place, the seat empties.
+- **The persistence** (`numero.promos`) and **Deep Pen's ramp** (`numero.penRamp`): both
+  survive the clean break; the ramp applies at `makeShoe` — +1 pen-point per point at a shoe,
+  +1 hand between CSM returns at the machine (the dual-mode ruling).
+- **The tooltip**: one DOM popup (`numero-promo-tip`, role=tooltip) serving the rack hover —
+  the chip's name, tier, and law — through the board's hover hook.
+
+**Evidence** (`scripts/probe-promos.mjs`, TEMP): the seeded shelf loads; the drag stakes
+Hot Hand II $25 onto the circle — bank delta 0, **the burn fires — 5 low cards, the count
+shifts, the composition reorders the hand**; the round settles a win +25 —
+**VERDICT: CONSERVED + STAKED + BURNED**, delta === net, zero page errors.
+
+**Gates**: tsc clean; 607 unit tests green; check exit 0 (the a11y-lint convicted the aura's
+raw `scene.add` — rebuilt through the kit's `graphics` door); the full matrix re-run.
+
+**Rider to 137 — the ghost-chip law (the probe's own catch).** The funds-conviction probe
+caught Landing 3's own bug before it shipped: the reworked `colorUpStack` destroyed the plain
+chips' records and sprites **without taking them from the stack** — the dead Chip objects
+stayed in `stack.chips`, and every color-up compounded the stack's ghost model ($100 → $200 →
+$400 at the play prompt while the inventory truth held $200; the funds gate read the ghost and
+disabled the double). The law restored: **everything leaves the stack** (`takeAll`), the plain
+destroy and mint the shape, **the promos re-seat beside the mint** — the stack's model and the
+inventory can never diverge again. The timeline sampler (250ms stakes across the deal) was the
+convicting instrument; the funds gate's live reads rode a TEMP `fundsDebug` surface.
+
+
 ### Addendum 136 — 2026-11-07 — Landing 2, the engine seams
 
 The promo arc's engine graft lands whole — everything opt-in (`RoundEnv.promos` absent means

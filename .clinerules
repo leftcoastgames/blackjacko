@@ -39,6 +39,10 @@
 
 - Small, scoped diffs; one concern per change. Nothing is committed and
   nothing is pushed without an explicit human go.
+- **File edits use the editor tools only.** Every create/modify of a text
+  file goes through the editor tool (or a direct IDE edit) — never shell
+  heredocs, never `python -c` rewrites, never `sed -i`, never `cat > file`.
+  Shell commands read, grep, run, and test; they do not write files.
 - Design ambiguities: ask, never assume (`docs/spec-0.2.md` is the canonical
   vision, updateable by the human at any time).
 - Memory bank duty: update `docs/` at the end of every working session,

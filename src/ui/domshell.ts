@@ -777,3 +777,37 @@ function renderState(): void {
     }
   }
 }
+
+let promoTipEl: HTMLDivElement | undefined;
+
+/** The promo tooltip popup — the shelf chip's law follows the pointer (ruled 2026-11-07). */
+export function showPromoTip(text: string, x: number, y: number): void {
+  if (!promoTipEl) {
+    promoTipEl = document.createElement("div");
+    promoTipEl.id = "numero-promo-tip";
+    promoTipEl.setAttribute("role", "tooltip");
+    const st = promoTipEl.style;
+    st.position = "fixed";
+    st.maxWidth = "280px";
+    st.padding = "8px 10px";
+    st.background = "rgba(12,10,8,0.92)";
+    st.color = "#f3e9d2";
+    st.border = "1px solid #b87333";
+    st.borderRadius = "6px";
+    st.fontSize = "13px";
+    st.lineHeight = "1.35";
+    st.pointerEvents = "none";
+    st.zIndex = "60";
+    st.display = "none";
+    document.body.appendChild(promoTipEl);
+  }
+  promoTipEl.textContent = text;
+  promoTipEl.style.display = "block";
+  promoTipEl.style.left = `${Math.min(x + 14, window.innerWidth - 292)}px`;
+  promoTipEl.style.top = `${Math.min(y + 14, window.innerHeight - 130)}px`;
+}
+
+/** Hide the promo tooltip — the pointer left the chip. */
+export function hidePromoTip(): void {
+  if (promoTipEl) promoTipEl.style.display = "none";
+}

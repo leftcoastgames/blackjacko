@@ -10,7 +10,7 @@ import { registerObject, feltKeysMuted, singleKeysEnabled, announce, appRoot } f
 import { insuranceRefusalPhrase } from "../announcements.ts";
 
 /** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), cut (the end-of-shoe flow), or bust (the bank is under the minimum — the retry door). */
-export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut" | "bust" | "defeat";
+export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut" | "bust" | "defeat" | "confirm";
 
 /** Legality flags the round driver passes alongside the play mode. */
 export interface ControlLegality {
@@ -64,6 +64,7 @@ export const CONTROL_SPECS: Spec[] = [
       play: { label: "Hit", key: "H", kind: "hit" },
       insurance: { label: "Yes", key: "Y", kind: "insurance", take: true },
       defeat: { label: "Yes", key: "Y", kind: "defeat", take: true },
+      confirm: { label: "Yes", key: "Y", kind: "confirm", take: true },
     },
   },
   {
@@ -73,6 +74,7 @@ export const CONTROL_SPECS: Spec[] = [
       play: { label: "Stand", key: "S", kind: "stand" },
       insurance: { label: "No", key: "N", kind: "insurance", take: false },
       defeat: { label: "No", key: "N", kind: "defeat", take: false },
+      confirm: { label: "No", key: "N", kind: "confirm", take: false },
     },
   },
   {
@@ -221,7 +223,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
     if (!r.enabled) return;
     uiPlay?.("ui-press");
     const c: Command =
-      r.kind === "insurance" || r.kind === "defeat"
+      r.kind === "insurance" || r.kind === "defeat" || r.kind === "confirm"
         ? { kind: r.kind, take: r.take ?? false }
         : { kind: r.kind };
     bus.emit(c);

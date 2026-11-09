@@ -40,6 +40,7 @@ const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book" | "sidebet-stake">
   insurance: ["insurance", { afford: true }],
   retry: ["bust", {}],
   defeat: ["defeat", {}],
+  confirm: ["confirm", {}],
 };
 
 describe("the command contract — no command without a button (2.1.1)", () => {
@@ -131,6 +132,7 @@ describe("the command contract — no command without a phrase (spec E8)", () =>
     bet: () => wagerSlotSavedPhrase(3, 15),
     "sidebet-stake": () => "CTRL or ALT plus a slot digit presses that slot's value onto a side bet ear.",
     defeat: () => "You have busted. Retry level? Yes or No.",
+    confirm: () => "Continue?",
   };
 
   for (const [kind, phrase] of Object.entries(PHRASES) as [CommandKind, () => string][]) {

@@ -4542,3 +4542,35 @@ the standing stake flies home, the bay's physical chips take the ear (compositio
 color-up), the bay remembers and restages through the cage with the same fallback announce.
 `onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
 21 passed / 0 failed; check green (568).
+
+### Addendum 136 — 2026-11-07 — Landing 2, the engine seams
+
+The promo arc's engine graft lands whole — everything opt-in (`RoundEnv.promos` absent means
+the stage-1 game untouched, pinned by a scripted byte-identity test and the untouched suite):
+
+- **The settlement modifiers** (S5's resolver over the felt's staked promos): Insurance Scam
+  raises the insurance odds additively (two Scam IIs pay the worked 6:1); Martingale's Ghost
+  doubles its line's whole settlement after a lost hand — naturals 3:2 → 3:1, Sp21 bonuses
+  included, split siblings unaffected, two Ghosts triple (never multiply); Push Power converts
+  any push to a win — a pushed natural converts at its own 3:2 (the blessed default); Airbag's
+  loss takes only the Airbag chips — the wager's rest walks (both-eaten stacked, don't).
+- **The deal-time seams**: Perfect Prediction swaps the hole for a random live ten-value —
+  composition conserved, nothing counted at the swap, the reveal counts the replacement
+  (Spanish narrows the class to J/Q/K); Peek quantifies the hole on sight.
+- **The sight law** (E6b): the CountEngine gains the seen-not-drawn multiset — quantify on
+  sight, absorb at exposure or removal, occurrence-counted for multideck. Psychic re-sights
+  every new top while staked; Peek speaks once at the deal.
+- **Mulligan's action** (E6): `M` joins the decision space — the line's last card discards
+  (seen and counted), a replacement draws (`rehit` role), uses are line-bound and exhaust;
+  illegal/doubled M clamps to Stand.
+- **Deep Pen's emission**: won lines carrying it report `deepPenWins` — the felt/driver ramps
+  the pen or the CSM refill window at consumption time.
+- **The wiring**: the driver's `promos` door (inert until Landing 3's board method), the pump's
+  no-op-default ports (sight/mulligan/predictionSwap), the announcements phrases for every new
+  event kind (the Scam odds line, the Ghost multiplier, the Airbag's walk, the sights, the
+  Deep Pen count).
+
+**Gates**: tsc clean; 605 unit tests green (the 13 seam laws aboard); the sidebets battery
+9 PASS + 1 NEAR — the anchors unmoved (the opt-in proof at scale); the full matrix 21 passed /
+0 failed / 42 declared skips; check green. The felt's effects, the chassis UI, the drop economy,
+and the battery are Landings 3–6.

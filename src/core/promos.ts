@@ -1,0 +1,179 @@
+/**
+ * The promo chip law: the ruled 12-chip roster (E6/E6a/E6b), the stacking
+ * resolver (S5), and the drop economy's pure core (E21). A promo is a real
+ * chip — face value at risk, the ability live only while staked.
+ */
+
+import { cardRankIdx, isTenValue } from "./card.ts";
+import { tagTable } from "./count.ts";
+import type { RngFn } from "./rng.ts";
+
+/** A card byte — the one-byte rankIdx×4+suit encoding (card.ts). */
+type Card = number;
+
+/** The rarity classes — S4's ~70/25/5 weights govern drops; E6's battery owns the final stamps. */
+export type PromoTier = "common" | "uncommon" | "rare";
+
+/** The ability families — the drop roll's keys; ranked abilities append their rank. */
+export type PromoBase =
+  | "hot-hand" | "airbag" | "mulligan" | "insurance-scam" | "perfect-prediction"
+  | "martingales-ghost" | "push-power" | "deep-pen" | "peek" | "camouflage" | "psychic" | "tourist";
+
+/** A concrete promo chip id — ranked abilities carry one id per rank. */
+export type PromoId =
+  | "hot-hand-1" | "hot-hand-2" | "hot-hand-3" | "airbag" | "mulligan-1" | "mulligan-2"
+  | "insurance-scam-1" | "insurance-scam-2" | "insurance-scam-3" | "perfect-prediction"
+  | "martingales-ghost" | "push-power" | "deep-pen" | "peek" | "camouflage" | "psychic" | "tourist";
+
+/** A promo chip: face value at risk, the ability, and its stamped tier (S4). */
+export interface PromoChip {
+  denom: number;
+  id: PromoId;
+}
+
+/** One roster entry: the effect's numeric payload rides `params` per family. */
+export interface PromoDef {
+  id: PromoId;
+  base: PromoBase;
+  name: string;
+  tier: PromoTier;
+  params: { lows?: number; uses?: number; oddsBonus?: number; penDelta?: number };
+  /** The tooltip / SR line — what the chip does while staked. */
+  describe: string;
+}
+
+/** The settlement adjustments S5 combines for one line: numerics add across the field, states are any-wins. */
+export interface SettleMods {
+  /** Σ Insurance Scam odds bonuses from the whole field — the caller adds the base insurance odds. */
+  insuranceOddsBonus: number;
+  /** Σ +1 per staked Martingale's Ghost on this line, gated on the lost last hand (0 or n). */
+  lineWinBonus: number;
+  /** Any staked Push Power converts a push on this hand to a win. */
+  pushWins: boolean;
+  /** Σ staked Airbags on this line — on a loss the house takes these instead of the line's rest. */
+  airbags: number;
+}
+
+const HILO = tagTable("hilo");
+
+/** The ruled roster (E6), tiers as currently stamped — the battery re-stamps from measured EV (the arc's battery landing). */
+export const PROMOS: PromoDef[] = [
+  { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "common", params: { lows: 3 }, describe: "Staked: burns 3 low cards out of the next 20 — the count knows." },
+  { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "uncommon", params: { lows: 5 }, describe: "Staked: burns 5 low cards out of the next 20 — the count knows." },
+  { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "rare", params: { lows: 8 }, describe: "Staked: burns 8 low cards out of the next 20 — the count knows." },
+  { id: "airbag", base: "airbag", name: "Airbag", tier: "common", params: {}, describe: "Staked on a line: on a loss the house takes only this chip — the rest of the line walks." },
+  { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "common", params: { uses: 1 }, describe: "Staked on a line: discard and rehit once per hand — the discard is seen and counted." },
+  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "uncommon", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
+  { id: "insurance-scam-1", base: "insurance-scam", name: "Insurance Scam I", tier: "common", params: { oddsBonus: 1 }, describe: "Staked anywhere: insurance odds +1 while it rides." },
+  { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "uncommon", params: { oddsBonus: 2 }, describe: "Staked anywhere: insurance odds +2 while it rides." },
+  { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "rare", params: { oddsBonus: 3 }, describe: "Staked anywhere: insurance odds +3 while it rides." },
+  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random 10-value card." },
+  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "uncommon", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
+  { id: "push-power", base: "push-power", name: "Push Power", tier: "uncommon", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
+  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the shoe (+1% each) — or add a hand between CSM returns." },
+  { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
+  { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "common", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
+  { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },
+  { id: "tourist", base: "tourist", name: "Tourist", tier: "uncommon", params: {}, describe: "Staked: losing this chip resets the heat. (The pit isn't watching yet.)" },
+];
+
+const BY_ID = new Map<string, PromoDef>(PROMOS.map((d) => [d.id, d]));
+
+/** Each family's rank cap — a Rare roll on a two-rank family lands its top rank. */
+const RANK_CAP: Partial<Record<PromoBase, number>> = { "hot-hand": 3, mulligan: 2, "insurance-scam": 3 };
+
+/** The def a drop hands out: the rolled family at the rolled tier, capped at the family's top rank. */
+export function promoFor(base: PromoBase, tier: PromoTier): PromoDef {
+  const cap = RANK_CAP[base];
+  if (!cap) return promoDef(base as PromoId);
+  const rank = tier === "common" ? 1 : tier === "uncommon" ? Math.min(2, cap) : cap;
+  return promoDef(`${base}-${rank}` as PromoId);
+}
+
+/** The def for a chip id — the roster is total over the id union. */
+export function promoDef(id: PromoId): PromoDef {
+  const def = BY_ID.get(id);
+  if (!def) throw new Error(`no such promo: ${id}`);
+  return def;
+}
+
+/** The drop tiers' weights (S4) — the battery may re-stamp tiers, never these. */
+export const TIER_WEIGHTS: Record<PromoTier, number> = { common: 70, uncommon: 25, rare: 5 };
+
+/** The ruled drop rates per rolled chip (E21): main payouts, side payouts, each buy-in chip. */
+export const DROP_RATES = { main: 1 / 20, side: 1 / 10, buyIn: 1 / 20 } as const;
+
+/** The held-promo cap: drops auto-decline while six ride the rack (S4's overflow law). */
+export const MAX_HELD_PROMOS = 6;
+
+/** S4's diegetic overflow decline — spoken at the moment a promo roll is refused. */
+export const OVERFLOW_LINE = 'The dealer slides you plain chips: "Rack\'s full, friend. Color up if you want the good ones."';
+
+/** S4's diegetic holder reminder — spoken after five hands holding promos but staking none. */
+export const FRAME_EM_LINE = "You gonna play those or frame 'em?";
+
+/** The drop roll's family list — uniform over the ruled twelve. */
+export const PROMO_BASES: PromoBase[] = [
+  "hot-hand", "airbag", "mulligan", "insurance-scam", "perfect-prediction", "martingales-ghost",
+  "push-power", "deep-pen", "peek", "camouflage", "psychic", "tourist",
+];
+
+/** Roll a tier by S4's weights against one rng draw. */
+export function rollTier(rng: RngFn): PromoTier {
+  const roll = rng() * 100;
+  return roll < TIER_WEIGHTS.common ? "common" : roll < TIER_WEIGHTS.common + TIER_WEIGHTS.uncommon ? "uncommon" : "rare";
+}
+
+/** Roll a whole promo: a uniform family, then its tier (S4's order — rarity governs drops). */
+export function rollPromo(rng: RngFn): PromoDef {
+  const base = PROMO_BASES[Math.floor(rng() * PROMO_BASES.length)];
+  return promoFor(base, rollTier(rng));
+}
+
+/** S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b). */
+export function settleModsFor(line: PromoChip[], field: PromoChip[], lostLastHand: boolean): SettleMods {
+  let insuranceOddsBonus = 0;
+  let pushWins = false;
+  for (const chip of field) {
+    const def = promoDef(chip.id);
+    if (def.base === "insurance-scam") insuranceOddsBonus += def.params.oddsBonus ?? 0;
+    if (def.base === "push-power") pushWins = true;
+  }
+  let lineWinBonus = 0;
+  let airbags = 0;
+  for (const chip of line) {
+    const def = promoDef(chip.id);
+    if (def.base === "martingales-ghost" && lostLastHand) lineWinBonus += 1;
+    if (def.base === "airbag") airbags += 1;
+  }
+  return { insuranceOddsBonus, lineWinBonus, pushWins, airbags };
+}
+
+/** Σ Mulligan uses on a line (stake-order additive — S5). */
+export function mulliganUsesFor(line: PromoChip[]): number {
+  return line.reduce((sum, chip) => sum + (promoDef(chip.id).params.uses ?? 0), 0);
+}
+
+/** Σ low cards a line's staked Hot Hands burn from the next 20 (stake-order additive — S5). */
+export function hotHandLows(stakes: PromoChip[]): number {
+  return stakes.reduce((sum, chip) => sum + (promoDef(chip.id).params.lows ?? 0), 0);
+}
+
+/** Burn the `lows` lowest-tagged cards from the deal window (ties take the earliest) — the burn is seen and counted. */
+export function hotHandBurn(window: Card[], lows: number): { burned: Card[]; kept: Card[] } {
+  const burnIdx = window
+    .map((c, i) => ({ i, tag: HILO[cardRankIdx(c)] }))
+    .filter(({ tag }) => tag > 0)
+    .sort((a, b) => a.tag - b.tag || a.i - b.i)
+    .slice(0, Math.max(0, lows))
+    .map(({ i }) => i)
+    .sort((a, b) => a - b);
+  const burnSet = new Set(burnIdx);
+  return { burned: burnIdx.map((i) => window[i]), kept: window.filter((_, i) => !burnSet.has(i)) };
+}
+
+/** Perfect Prediction's swap class — Spanish tables narrow it to the face cards (S6's variant note). */
+export function isPredictionTarget(card: Card, spanish: boolean): boolean {
+  const rank = cardRankIdx(card);
+  return spanish ? rank >= 10 && rank <= 12 : isTenValue(card);
+}

@@ -15,24 +15,24 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     },
     dealCard: async (dest, line, role, card) => {
       await inner.dealCard(dest, line, role, card);
-      if (dest === "player" && role === "double") board.onDouble(line);
+      if (dest === "player" && role === "double") await board.onDouble(line);
     },
     revealHole: (card) => inner.revealHole(card),
     createLine: async (hands, line, from) => {
       await inner.createLine(hands, line, from);
-      board.onSplit(line);
+      await board.onSplit(line);
     },
-    settleLine: async (line, outcome, net) => {
+    settleLine: async (line, outcome, net, bonus, promo) => {
       await inner.settleLine(line, outcome, net);
-      await board.onSettle(line, outcome, net);
+      await board.onSettle(line, outcome, net, promo); // the promo ledger steers the flights — the Airbag shields, the loss takes (ruled 2026-11-07)
     },
     peek: () => inner.peek(),
     peekClean: () => inner.peekClean(),
     insuranceOffered: () => inner.insuranceOffered(),
     decision: (action) => inner.decision(action),
-    insuranceTaken: (amount) => {
+    insuranceTaken: async (amount) => {
       inner.insuranceTaken(amount);
-      board.onInsuranceTaken(amount);
+      await board.onInsuranceTaken(amount);
     },
     insuranceSettled: (won, payout) => {
       inner.insuranceSettled(won, payout);

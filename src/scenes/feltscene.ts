@@ -12,7 +12,7 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
 import { CreditLowerThird } from "../ui/credits/lower-third.ts";
@@ -42,6 +42,9 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
+import type { Ruleset } from "../core/rules.ts";
+import { promoDef } from "../core/promos.ts";
+import type { PromoId } from "../core/promos.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { SIDE_BETS } from "../core/sidebets.ts";
@@ -357,6 +360,12 @@ export class FeltScene extends Phaser.Scene {
         announce,
         stakes: () => this.table,
         onWagerPrompt: (mode) => this.wager?.open(mode),
+        onPromoStaked: (chips_) => this.onPromosStaked(chips_), // the board's own hook — the burn fires at the stake (S4's (L))
+        askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
+        promoTip: (text, x, y) => {
+          if (text) showPromoTip(text, x, y);
+          else hidePromoTip();
+        },
         pixelChips: () => this.deck?.pixel ?? false,
       });
       chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain (the /40 law) and the saved-slot fill fly in the same wave (the level's buy-in, E16)
@@ -444,6 +453,7 @@ export class FeltScene extends Phaser.Scene {
         COREYS.bankroll,
       );
       const moneyPort = chipPort(fxPort, chips);
+      this.moneyPort = moneyPort;
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
       const bookPort: RenderPort = {
         ...moneyPort,
@@ -572,20 +582,36 @@ export class FeltScene extends Phaser.Scene {
       makeShoe: () => {
         const rs = rulesetOf(this.table);
         const stream = deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193);
+        // Deep Pen's ramp (E6b): the won hands deepen the shoe — or lengthen the CSM's return window
+        const effRs: Ruleset = this.penRamp > 0
+          ? {
+              ...rs,
+              pen: Math.min(1, rs.pen + this.penRamp / 100),
+              csm: rs.csm ? { ...rs.csm, refillEvery: rs.csm.refillEvery + this.penRamp } : undefined,
+            }
+          : rs;
         // the studio's take rides a ScriptedShoe — the script is consulted at deal time, immune to the ceremony
-        const shoe = this.studio ? new ScriptedShoe(rs, stream, this.studio) : new Shoe(rs, stream);
+        const shoe = this.studio ? new ScriptedShoe(effRs, stream, this.studio) : new Shoe(effRs, stream);
+        this.shoeRef = shoe; // the felt's burn handle — the stake-time trigger lands here even before the ceremony
         if (this.table.startTc !== 0) {
           shoe.forceTc(this.table.startTc); // the forced count: removals counted as seen, before the ceremony (the stack paints at the close)
         }
         return shoe;
       },
-      onShoePrepared: (shoe: DriverShoe) => this.prepareShoe(shoe),
+      onShoePrepared: (shoe: DriverShoe) => {
+        this.shoeRef = shoe;
+        this.prepareShoe(shoe);
+      },
       onTableApplied: () => this.commitTable(),
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
       wager: () => chips.prepareDeal(),
       sideBets: () => this.sideWagers(),
       isBusted: () => chips.isBust(),
+      promos: () => this.chips?.stakedPromos(),
+      onPromoStaked: (chips_) => this.onPromosStaked(chips_),
+      onDeepPen: (wins) => this.applyDeepPen(wins),
+      askConfirm: (q) => this.askConfirm(q),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
         const rs = rulesetOf(this.table);
@@ -623,6 +649,9 @@ export class FeltScene extends Phaser.Scene {
         isBust: () => this.chips?.isBust() ?? false,
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
+        shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
+        funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
+        fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close
         soundscape, // the soundscape manager — live state for probes and the studio era
         studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
       };
@@ -657,6 +686,10 @@ export class FeltScene extends Phaser.Scene {
           this.controls?.setMode("bust"); // No — the New Buy-In door stands as the manual path
           announce("Staying down — the New Buy-In door stands.", { important: true });
         }
+      }
+      if (c.kind === "confirm") {
+        this.confirmResolve?.(c.take ?? false); // the destruction warning's answer — the awaiting fill resumes or cancels
+        this.confirmResolve = undefined;
       }
     });
     const rules = rulesetOf(this.table);
@@ -759,8 +792,53 @@ export class FeltScene extends Phaser.Scene {
 
   /** The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish). */
   /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
+  private moneyPort!: RenderPort;
   private csmCards = 0;
   private csmAskedAt = 0;
+
+  /** Deep Pen's ramp (E6b): +1 pen-point per won carrying hand — shoe %, or CSM return-window hands; persists across shoes. */
+  private penRamp = 0;
+  /** the driver's live shoe — Hot Hand's burn lands here the moment its chip stakes (S4's (L)) */
+  private shoeRef?: DriverShoe;
+  /** the pending destruction-warning answer (the yes/no machinery, ruled 2026-11-07) */
+  private confirmResolve?: (ok: boolean) => void;
+
+  /** A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks. */
+  private onPromosStaked(chips_: { denom: number; id: PromoId }[]): void {
+    for (const chip of chips_) {
+      const def = promoDef(chip.id);
+      if (def.base === "hot-hand") {
+        const lows = def.params.lows ?? 0;
+        const burned = this.shoeRef?.removeKnown?.(lows, "low", 20) ?? [];
+        announce(`Hot Hand burns ${burned.length} low card${burned.length === 1 ? "" : "s"} from the next 20 — the count knows.`);
+      } else {
+        announce(`${def.name} rides the bet — ${def.describe}`);
+      }
+    }
+    const rc = this.shoeRef?.count.runningCount() ?? 0;
+    const tc = this.shoeRef?.count.trueCount() ?? 0;
+    this.moneyPort.updateCounts(rc, tc, this.shoeRef?.dealtCount() ?? 0, 0);
+  }
+
+  /** Deep Pen's consumed ramp: the felt owns the number, the next makeShoe applies it (E6b). */
+  private applyDeepPen(wins: number): void {
+    this.penRamp += wins;
+    try {
+      localStorage.setItem("numero.penRamp", String(this.penRamp));
+    } catch {
+      // storage absent — the ramp lives for the session
+    }
+    announce(`Deep Pen deepens the shoe — plus ${this.penRamp} point${this.penRamp === 1 ? "" : "s"} and counting.`);
+  }
+
+  /** The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07). */
+  private askConfirm(question: string): Promise<boolean> {
+    announce(question, { important: true });
+    this.controls?.setMode("confirm");
+    return new Promise<boolean>((resolve) => {
+      this.confirmResolve = resolve;
+    });
+  }
   private csmShoeCounted = false;
 
   /** E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer. */

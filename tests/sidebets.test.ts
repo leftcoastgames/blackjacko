@@ -312,22 +312,22 @@ describe("the announcement map", () => {
 describe("the felt pay tables (2026-11-06)", () => {
   it("pin the tables the felt prints — a drift breaks here before it lies to the player", () => {
     expect(paytableFor("perfect-pairs")).toEqual([
-      { tier: "perfect pair", pays: 25 },
-      { tier: "any other pair", pays: 10 },
+      { tier: "perfect pair", short: "PERFECT PAIR", pays: 25 },
+      { tier: "any other pair", short: "OTHER PAIR", pays: 10 },
     ]);
     expect(paytableFor("lucky-ladies")).toEqual([
-      { tier: "queen of hearts pair with dealer blackjack", pays: 1000 },
-      { tier: "queen of hearts pair", pays: 125 },
-      { tier: "matched 20", pays: 19 },
-      { tier: "suited 20", pays: 9 },
-      { tier: "unsuited 20", pays: 4 },
+      { tier: "queen of hearts pair with dealer blackjack", short: "Q♥ PAIR + BJ", pays: 1000 },
+      { tier: "queen of hearts pair", short: "Q♥ PAIR", pays: 125 },
+      { tier: "matched 20", short: "MATCHED 20", pays: 19 },
+      { tier: "suited 20", short: "SUITED 20", pays: 9 },
+      { tier: "unsuited 20", short: "ANY 20", pays: 4 },
     ]);
     expect(paytableFor("buster")).toEqual([
-      { tier: "bust with 8+ cards", pays: 250 },
-      { tier: "bust with 7 cards", pays: 50 },
-      { tier: "bust with 6 cards", pays: 12 },
-      { tier: "bust with 5 cards", pays: 4 },
-      { tier: "bust with 3-4 cards", pays: 2 },
+      { tier: "bust with 8+ cards", short: "BUST 8+ CARDS", pays: 250 },
+      { tier: "bust with 7 cards", short: "BUST 7 CARDS", pays: 50 },
+      { tier: "bust with 6 cards", short: "BUST 6 CARDS", pays: 12 },
+      { tier: "bust with 5 cards", short: "BUST 5 CARDS", pays: 4 },
+      { tier: "bust with 3-4 cards", short: "BUST 3-4", pays: 2 },
     ]);
   });
   it("every bet prints a table, best tier first, all pays positive", () => {

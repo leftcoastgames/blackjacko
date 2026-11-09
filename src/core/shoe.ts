@@ -28,13 +28,13 @@ export class Shoe {
   constructor(ruleset: Ruleset, rng: RngFn) {
     this.ruleset = ruleset;
     this.rng = rng;
-    const deck = buildDeck(ruleset.decks, ruleset.spanish);
+    const deck = buildDeck(ruleset.csm?.decks ?? ruleset.decks, ruleset.spanish);
     this.cards = deck.slice();
     this.total = deck.length;
     const system: CountSystem =
       ruleset.countSystem === 'monkey' ? 'monkey' : ruleset.countSystem === 'hilo' ? 'hilo' : 'none';
     this.count = new CountEngine(system, this.total, ruleset.spanish);
-    this.cutIndex = Math.floor(this.total * ruleset.pen);
+    this.cutIndex = ruleset.csm ? this.total : Math.floor(this.total * ruleset.pen); // the machine never cuts
     this.shuffle();
   }
 
@@ -170,13 +170,29 @@ export class Shoe {
     return this.pos;
   }
 
-  /** True when a new round must trigger a shuffle first (cut card is out). */
+  /** True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07). */
   needsShuffle(): boolean {
+    if (this.ruleset.csm) return false;
     return this.pos >= this.cutIndex;
   }
 
-  /** Stage a finished round's card for the CSM (already counted at exposure). */
+  /** Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07). */
   discard(card: number): void {
+    if (this.ruleset.csm) {
+      // removeKnown's exact mechanism: shift the whole live region left over the card — the prefix (unstaged dealt)
+      // shrinks by one, the array's dead tail grows by one, and the tray becomes the card's only home (ruled 2026-11-07)
+      const hi = this.cards.length - this.deadCards;
+      for (let i = 0; i < this.pos; i++) {
+        if (this.cards[i] === card) {
+          for (let j = i; j < hi - 1; j++) this.cards[j] = this.cards[j + 1] as number;
+          this.pos -= 1;
+          this.deadCards += 1;
+          this.discards.push(card);
+          return;
+        }
+      }
+      return; // not in the dealt prefix — already staged; never duplicate into the tray
+    }
     this.discards.push(card);
   }
 
@@ -202,15 +218,16 @@ export class Shoe {
       }
     }
     for (const c of removed) this.count.knownRemoval(c);
+    if (this.ruleset.csm) this.discards.push(...removed); // the burn lands in the tray at a CSM — out of the machine, counted, back at the refill (ruled 2026-11-07)
     return removed;
   }
 
-  /** CSM recycle (S12): discards rejoin the queue and become unknown again. */
+  /** CSM recycle (S12, the refill law of 2026-11-07): the machine reshuffles EVERYTHING — the dealt prefix, the undealt, known removals, and the staged discards all rejoin unknown; the count resets to zero. */
   recycleDiscards(): void {
-    if (this.discards.length === 0) return;
-    for (const c of this.discards) this.count.recycle(c);
+    if (this.pos === 0 && this.deadCards === 0 && this.discards.length === 0) return;
     const queue: number[] = [];
-    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) queue.push(this.cards[i] as number);
+    const live = this.cards.length - this.deadCards;
+    for (let i = 0; i < live; i++) queue.push(this.cards[i] as number);
     for (const c of this.discards) queue.push(c);
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(this.rng() * (i + 1));
@@ -218,8 +235,11 @@ export class Shoe {
       queue[i] = queue[j] as number;
       queue[j] = tmp;
     }
-    for (let i = 0; i < queue.length; i++) this.cards[this.pos + i] = queue[i] as number;
+    this.cards = queue;
+    this.pos = 0;
+    this.deadCards = 0;
     this.discards.length = 0;
-    void this.ruleset;
+    this.count.reset();
+    if (this.forcedRemovals.length > 0) this.count.expose(...this.forcedRemovals);
   }
 }

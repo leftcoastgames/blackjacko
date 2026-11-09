@@ -24,6 +24,10 @@ export interface DriverShoe {
   needsShuffle(): boolean;
   shuffle(): void;
   cut(at: number): void;
+  /** CSM only: stage a finished card into the machine's tray (compacted out of the dealt prefix) */
+  discard(card: number): void;
+  /** CSM only: the refill — everything rejoins unknown, the count resets */
+  recycleDiscards(): void;
   readonly total: number;
   readonly cutIndex: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
@@ -63,6 +67,10 @@ export interface RenderPort {
   insuranceTaken(amount: number): void;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
+  /** CSM only: the machine slides into the shoe cell — no cut ceremony, nothing to cut (ruled 2026-11-07) */
+  csmIntro?(): Promise<void>;
+  /** CSM only: the discard tray flies home across the pit — the refill beat (ruled 2026-11-07) */
+  csmRefill?(): Promise<void>;
   /** A burned card flies to the discard, face down — unseen, uncounted (E15). */
   burnCard(): Promise<void>;
   /** Counts and shoe state after the latest event — the HUD never recounts. */
@@ -126,6 +134,11 @@ export class RoundDriver {
   private idleResolvers: (() => void)[] = [];
   private cutAnnounced = false;
   private staked: SideBetWager[] = [];
+
+  /** the CSM hand counter — hands since the last discard return (ruled 2026-11-07) */
+  private csmRounds = 0;
+  /** Deep Pen's CSM ramp — hands added between returns by staked wins (ruled 2026-11-07) */
+  private csmPenHands = 0;
 
   constructor(
     private readonly deps: {
@@ -247,31 +260,18 @@ export class RoundDriver {
     // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
     // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
     if (this.shoe.needsShuffle() || this.tableDirty) {
-      await this.runCutCeremony();
-      this.state = "idle";
-      this.deps.controls.setMode("idle");
-      this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
-      if (this.dealQueued) {
-        this.dealQueued = false;
-        void this.startRound();
-      }
+      await this.refreshShoe(); // the swap + the ceremony (or the machine's intro) live in refreshShoe now (ruled 2026-11-07)
       return;
     }
     this.state = "idle";
     this.deps.controls.setMode("idle");
   }
 
-  /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. A dirty table stages the new shoe here: new ruleset, new deck, new count. */
+  /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.) */
   private async runCutCeremony(): Promise<void> {
     this.cutRunning = true;
     this.deps.controls.setMode("cut");
     try {
-      if (this.tableDirty) {
-        this.deps.onTableApplied?.(); // the staged table commits here — one state, one swap, never mid-round (ruled 2026-10-29)
-        this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
-        this.ruleset = this.deps.rulesetOf();
-        this.tableDirty = false;
-      }
       const at = await this.deps.port.cutFlow(this.shoe.total);
       this.shoe.shuffle();
       this.shoe.cut(at);
@@ -311,7 +311,17 @@ export class RoundDriver {
   private async refreshShoe(): Promise<void> {
     this.state = "busy";
     this.deps.controls.setMode("busy");
-    await this.runCutCeremony();
+    if (this.tableDirty) {
+      this.deps.onTableApplied?.(); // the staged table commits here — one state, one swap, never mid-round (ruled 2026-10-29)
+      this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
+      this.ruleset = this.deps.rulesetOf();
+      this.tableDirty = false;
+    }
+    if (this.ruleset.csm) {
+      await this.deps.port.csmIntro?.(); // the machine slides in — no cut card, nothing to cut (ruled 2026-11-07)
+    } else {
+      await this.runCutCeremony();
+    }
     this.state = "idle";
     this.deps.controls.setMode("idle");
     this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
@@ -378,6 +388,7 @@ export class RoundDriver {
         break;
       case "card":
         await this.deps.port.dealCard(e.to, e.line, e.role, e.card);
+        if (this.ruleset.csm && e.card !== undefined) this.shoe?.discard(e.card); // the dealt card stages for the machine's next refill (ruled 2026-11-07)
         this.deps.port.updateCounts(rc, tc, dealt, cutAt);
         break;
       case "hole-revealed":
@@ -425,9 +436,20 @@ export class RoundDriver {
       case "insurance-taken":
         this.deps.port.insuranceTaken(e.amount);
         break;
-      case "round-end":
+      case "round-end": {
         await this.deps.port.endRound();
+        if (this.ruleset.csm) {
+          this.csmRounds += 1;
+          const machine = this.ruleset.csm;
+          if (this.csmRounds >= machine.refillEvery + this.csmPenHands || (this.shoe?.remaining() ?? 999) < 15) {
+            this.csmRounds = 0;
+            this.shoe?.recycleDiscards(); // the operator's cadence — or the machine ran dry under a long Deep Pen window (ruled 2026-11-07)
+            await this.deps.port.csmRefill?.();
+            this.deps.announce("The machine swallows the discards — the count starts fresh.", { important: true });
+          }
+        }
         break;
+      }
     }
   }
 

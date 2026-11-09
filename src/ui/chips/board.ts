@@ -13,7 +13,7 @@ import { findFreeSpot, type RackArea, type Reservation } from "./placement.ts";
 import { registerObject, hapticTick } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
-import { breakdown, breaksEvenly, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
+import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
@@ -27,7 +27,7 @@ const SLOT_STORE_KEY = "numero.chips.slots";
  *  touch slop is a tap, not a drag (T3); 10 covers the slop and the shake. */
 const CLICK_SLOP = 10;
 
-/** Where the wager builder opens from — the circle, or a named empty slot. */
+/** Where the wager builder opens from — the circle, a named empty slot, or an ear's clean tap. */
 export type WagerPrompt = { kind: "bet" } | { kind: "slot"; slot: number } | { kind: "side"; spot: 0 | 1 };
 
 /** The board's injected dependencies: scene, live layout, sound, the announcer, the table's live stakes, and the wager builder's door. */
@@ -175,15 +175,15 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Seed the buy-in as the house rack: all $5 reds from top center. */
-  /** The boot rain: the buy-in denominates by the table's minimum stake — the largest chip that can still make a min bet anchors it (ruled 2026-11-07). */
-  seed(amount: number, min?: number): void {
-    const comps = min !== undefined ? breakdown(amount, min + 0.5) : breakdown(amount);
+  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07). */
+  seed(amount: number): void {
+    const comps = breakdown(amount, closestDenom(amount / 40) + 0.5);
     for (const denom of comps) this.spawnTrayChip(denom, this.topCenter());
   }
 
   /** The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape. */
-  boot(bankroll: number, min?: number): void {
-    this.seed(bankroll, min);
+  boot(bankroll: number): void {
+    this.seed(bankroll);
     this.loadSlots();
   }
 
@@ -664,10 +664,12 @@ export class ChipBoard implements ChipMenuApi {
       this.betFromSlot(bay);
       return;
     }
-    if (this.inBetSpot(px, py)) {
-      // the no-drag door: a tap on the empty circle builds the bet with buttons (WCAG 2.5.7)
-      this.deps.announce("The betting circle — opening the bet builder.");
-      this.deps.onWagerPrompt?.({ kind: "bet" });
+    const tapped = this.stakeTargetAt(px, py);
+    if (tapped !== undefined) {
+      // the no-drag door: a clean tap builds with buttons — the circle and the ears share it (WCAG 2.5.7)
+      if (tapped === "bet") this.deps.announce("The betting circle — opening the bet builder.");
+      else this.deps.announce(`The ${tapped === 0 ? "left" : "right"} side spot — opening the bet builder.`);
+      this.deps.onWagerPrompt?.(tapped === "bet" ? { kind: "bet" } : { kind: "side", spot: tapped });
     }
   }
 
@@ -721,25 +723,30 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("chip-colorup");
   }
 
-  /** True when a point sits inside the first betting spot's circle — the builder's tap door. */
-  private inBetSpot(px: number, py: number): boolean {
-    const anchor = this.betAnchor(0);
-    const spot = this.deps.layout().betSpots[0];
+  /** The stake target under a point: the main circle or an ear, nearest-center wins — one law for the tap door, the drop, and the freeze (ruled 2026-11-07). */
+  private stakeTargetAt(px: number, py: number): "bet" | 0 | 1 | undefined {
+    const l = this.deps.layout();
     const g = this.geom();
-    return (
-      !!spot &&
-      px >= anchor.x - spot.w / 2 - g.r &&
-      px <= anchor.x + spot.w / 2 + g.r &&
-      Math.abs(py - anchor.y) <= spot.h / 2 + g.r * 1.4
-    );
+    const candidates: { target: "bet" | 0 | 1; spot: { x: number; y: number; w: number; h: number } | undefined }[] = [
+      { target: "bet", spot: l.betSpots[0] },
+      { target: 0, spot: l.sideBetSpots[0] },
+      { target: 1, spot: l.sideBetSpots[1] },
+    ];
+    let best: { target: "bet" | 0 | 1; d: number } | undefined;
+    for (const { target, spot } of candidates) {
+      if (!spot) continue;
+      const cx = spot.x + spot.w / 2;
+      const cy = spot.y + spot.h / 2;
+      const d = Math.hypot(px - cx, py - cy);
+      if (d <= spot.w / 2 + g.r && d < (best?.d ?? Number.POSITIVE_INFINITY)) best = { target, d };
+    }
+    return best?.target;
   }
 
-  /** Resolve a drop: the bet circle first, then the tray, else fly home. */
   /** Resolve a drop: the click flips a piece, the zones own everything else. */
   dropDrag(handle: DragHandle, px: number, py: number): void {
     const drag = handle.stack;
     const l = this.deps.layout();
-    const anchor = this.betAnchor(0);
     const g = this.geom();
     hapticTick(); // the drop's tick — the hand knows the pile landed
     // pulling from a bay is a player-authored drain — its memory becomes the post-grab truth
@@ -756,49 +763,26 @@ export class ChipBoard implements ChipMenuApi {
       return;
     }
     // a mid-flight click resolves as a normal drop — the second coin is never stranded
-    const spot = l.betSpots[0];
-    const betHit = spot
-      ? px >= anchor.x - spot.w / 2 - g.r &&
-        px <= anchor.x + spot.w / 2 + g.r &&
-        Math.abs(py - anchor.y) <= spot.h / 2 + g.r * 1.4
-      : false;
-    if (betHit && this.roundLocked) {
-      // the at-risk money freezes mid-hand: a locked bet-area drop clamps to the nearest tray rail
-      this.clampToTray(drag, px, py);
-      return;
-    }
-    if (betHit) {
-      const bet = this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y);
-      bet.line = 0;
-      if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
-      const chips = drag.takeAll();
-      this.retire(drag);
-      void this.absorbInto(bet, chips).then(() => this.seatBet(bet)).then(() => this.colorUpStack(bet)); // the placed chips color to the bet's shape (ruled 2026-11-05)
-      return;
-    }
-    // the ears are drop targets too: the dropped chips stand as that spot's stake — the replace law clears the ear first (ruled 2026-11-06)
-    if (!this.roundLocked) {
-      const ears = l.sideBetSpots;
-      for (let i = 0; i < ears.length; i++) {
-        const ear = ears[i];
-        if (!ear) continue;
-        if (Math.hypot(px - (ear.x + ear.w / 2), py - (ear.y + ear.h / 2)) > ear.w / 2 + g.r) continue;
-        for (const stack of this.sideBetStacks().filter((s) => s.line === i && s !== drag)) {
-          const chips = stack.takeAll();
-          this.retire(stack);
-          this.absorbChipsIntoTray(chips);
-        }
-        const chips = drag.takeAll();
-        this.retire(drag);
-        const a = this.sideBetAnchor(i);
-        const stack = this.newStack("sidebet", a.x, a.y);
-        stack.line = i;
-        stack.addChips(chips);
-        this.syncStack(stack);
-        stack.sync();
-        this.deps.announce(`${formatMoney(stack.value)} to the ${i === 0 ? "left" : "right"} side spot.`);
+    // the stake targets share one drop law: additive, the full flight law, frozen to the
+    // tray rail when the round locks — the main circle and the ears are identical (ruled 2026-11-07)
+    const target = this.stakeTargetAt(px, py);
+    if (target !== undefined) {
+      if (this.roundLocked) {
+        this.clampToTray(drag, px, py);
         return;
       }
+      const anchor = target === "bet" ? this.betAnchor(0) : this.sideBetAnchor(target);
+      const stack =
+        target === "bet"
+          ? this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y)
+          : this.sideBetStacks().find((s) => s.line === target) ?? this.newStack("sidebet", anchor.x, anchor.y);
+      stack.line = target === "bet" ? 0 : target;
+      if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
+      const chips = drag.takeAll();
+      this.retire(drag);
+      void this.absorbInto(stack, chips).then(() => this.seatBet(stack)).then(() => this.colorUpStack(stack)); // the placed chips color to the stake's shape (ruled 2026-11-05)
+      if (target !== "bet") this.deps.announce(`${formatMoney(stack.value)} to the ${target === 0 ? "left" : "right"} side spot.`);
+      return;
     }
     const bay = this.bayAt(px, py);
     // staging is rack-family furniture: it follows the same freedoms as the tray, any time
@@ -871,6 +855,8 @@ export class ChipBoard implements ChipMenuApi {
     const flight = 620 + Math.random() * 160;
     const img = chip.img;
     const restScaleY = img.scaleY;
+    const restDepth = img.depth;
+    img.setDepth(60); // the flipping coin rides above everything — hands, chips, the conveyor — until it lands (ruled 2026-11-07)
     this.flippingStacks.add(stack);
     this.deps.sfx.play("half-flip");
     // altitude: quad-out rise, the yoyo's reverse is the accelerating fall — a gravity parabola
@@ -895,6 +881,7 @@ export class ChipBoard implements ChipMenuApi {
       ease: "Sine.easeInOut",
       onComplete: () => {
         // the model catches up: the drift is the coin's new resting offset — it parks where it lies
+        img.setDepth(restDepth); // back to its band the instant it lands
         chip.ox = dev;
         chip.oy = 0;
         stack.setZone("free");
@@ -1806,6 +1793,37 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("chip-stack-ladder");
   }
 
+  /** Press a saved slot onto a side spot: the standing stake flies home, the slot's chips take the ear, the slot restages — betFromSlot aimed at the ear (ruled 2026-11-07). */
+  sideBetFromSlot(i: 0 | 1, n: number): void {
+    if (this.roundLocked) return;
+    const slot = this.slotStack(n);
+    if (!slot || slot.empty) {
+      this.deps.announce(`Bet slot ${n} is empty — save a bet to it first.`);
+      return;
+    }
+    const multiset = this.inv.multisetAt(slotPlace(n));
+    const value = slot.value;
+    // the replace law: whatever stands on the ear flies home before the slot takes it
+    for (const stack of this.sideBetStacks().filter((s) => s.line === i)) {
+      const chips = stack.takeAll();
+      this.retire(stack);
+      this.absorbChipsIntoTray(chips);
+    }
+    const anchor = this.sideBetAnchor(i);
+    const stake = this.sideBetStacks().find((s) => s.line === i) ?? this.newStack("sidebet", anchor.x, anchor.y);
+    stake.line = i;
+    if (stake.count === 0) stake.setBase(anchor.x, anchor.y);
+    const chips = slot.takeAll();
+    this.retire(slot);
+    void this.absorbInto(stake, chips).then(() => this.seatBet(stake)); // the slot's composition lands true — no color-up, same as the circle
+    // the refill is the cage exchange, identical to the circle's: the bay colors back to the saved shape
+    if (!this.exchangeIntoSlot(n, multiset)) {
+      this.deps.announce(`Slot ${n} will restage when the rack can cover it.`);
+    }
+    this.deps.announce(`Slot ${n} — ${formatMoney(value)} to the ${i === 0 ? "left" : "right"} side spot.`);
+    this.deps.sfx.play("chip-stack-ladder");
+  }
+
   /** Persist the six saved slots' remembered multisets; safe where storage is absent. */
   private saveSlots(): void {
     try {
@@ -1993,7 +2011,7 @@ export class ChipBoard implements ChipMenuApi {
     for (const stack of [...this.stacks]) this.burnStack(stack);
     this.stacks = [];
     // the saved slots survive by memory: loadSlots restages them from the fresh rack, exactly like boot
-    this.seed(bankroll, min);
+    this.seed(bankroll); // the /40 law — the anchor rides the buy-in, not the stakes (ruled 2026-11-07)
     this.loadSlots();
     this.restackTray();
     this.notifyRack();

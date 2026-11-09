@@ -110,7 +110,7 @@ export class AccuracyView {
     this.lastLayout = l;
     const x = l.controls.x; // the Book button's left edge — the felt's inner margin
     const size = l.metrics.textSize;
-    const bottom = l.controls.y - size * 0.5;
+    const bottom = l.readoutLineY; // the shared readout line — the session line and the bankroll text align on it (ruled 2026-11-07)
     const lines = [
       `Last Mistake: ${snap.mistake}`,
       `This shoe ${snap.shoe}`,

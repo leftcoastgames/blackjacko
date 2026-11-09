@@ -87,7 +87,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
   },
   'twenty-one-plus-three': {
     id: 'twenty-one-plus-three',
-    name: 'The Poker Trio',
+    name: '3-Card Poker',
     short: 'POKER',
     group: 'initial',
     note: 'First three cards as a poker hand: flush, straight, three of a kind, straight flush, or suited pair all pay 9:1 (version 1, flat 9)',
@@ -365,56 +365,56 @@ export class SideBetTally implements SideBetLedger {
   }
 }
 
-/** The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it). */
-export function paytableFor(id: SideBetId): { tier: string; pays: number }[] {
+/** The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it). `short` is the print's concise label; `tier` speaks. */
+export function paytableFor(id: SideBetId): { tier: string; short: string; pays: number }[] {
   switch (id) {
     case 'over13':
-      return [{ tier: 'over 13', pays: 1 }];
+      return [{ tier: 'over 13', short: 'OVER 13', pays: 1 }];
     case 'under13':
-      return [{ tier: 'under 13', pays: 1 }];
+      return [{ tier: 'under 13', short: 'UNDER 13', pays: 1 }];
     case 'perfect-pairs':
-      return [{ tier: 'perfect pair', pays: 25 }, { tier: 'any other pair', pays: 10 }];
+      return [{ tier: 'perfect pair', short: 'PERFECT PAIR', pays: 25 }, { tier: 'any other pair', short: 'OTHER PAIR', pays: 10 }];
     case 'royal-match':
-      return [{ tier: 'royal match', pays: 25 }, { tier: 'suited blackjack', pays: 5 }, { tier: 'easy match', pays: 2.5 }];
+      return [{ tier: 'royal match', short: 'ROYAL MATCH', pays: 25 }, { tier: 'suited blackjack', short: 'SUITED BJ', pays: 5 }, { tier: 'easy match', short: 'EASY MATCH', pays: 2.5 }];
     case 'lucky-ladies':
       return [
-        { tier: 'queen of hearts pair with dealer blackjack', pays: 1000 },
-        { tier: 'queen of hearts pair', pays: 125 },
-        { tier: 'matched 20', pays: 19 },
-        { tier: 'suited 20', pays: 9 },
-        { tier: 'unsuited 20', pays: 4 },
+        { tier: 'queen of hearts pair with dealer blackjack', short: 'Q♥ PAIR + BJ', pays: 1000 },
+        { tier: 'queen of hearts pair', short: 'Q♥ PAIR', pays: 125 },
+        { tier: 'matched 20', short: 'MATCHED 20', pays: 19 },
+        { tier: 'suited 20', short: 'SUITED 20', pays: 9 },
+        { tier: 'unsuited 20', short: 'ANY 20', pays: 4 },
       ];
     case 'buster':
-      return [{ tier: 'bust with 8+ cards', pays: 250 }, { tier: 'bust with 7 cards', pays: 50 }, { tier: 'bust with 6 cards', pays: 12 }, { tier: 'bust with 5 cards', pays: 4 }, { tier: 'bust with 3-4 cards', pays: 2 }];
+      return [{ tier: 'bust with 8+ cards', short: 'BUST 8+ CARDS', pays: 250 }, { tier: 'bust with 7 cards', short: 'BUST 7 CARDS', pays: 50 }, { tier: 'bust with 6 cards', short: 'BUST 6 CARDS', pays: 12 }, { tier: 'bust with 5 cards', short: 'BUST 5 CARDS', pays: 4 }, { tier: 'bust with 3-4 cards', short: 'BUST 3-4', pays: 2 }];
     case 'lucky-lucky':
       return [
-        { tier: 'suited 777', pays: 200 },
-        { tier: 'suited 678', pays: 100 },
-        { tier: 'unsuited 777', pays: 50 },
-        { tier: 'unsuited 678', pays: 30 },
-        { tier: 'suited 21', pays: 15 },
-        { tier: '21', pays: 3 },
-        { tier: '20', pays: 2 },
-        { tier: '19', pays: 2 },
+        { tier: 'suited 777', short: 'SUITED 777', pays: 200 },
+        { tier: 'suited 678', short: 'SUITED 678', pays: 100 },
+        { tier: 'unsuited 777', short: 'UNSUITED 777', pays: 50 },
+        { tier: 'unsuited 678', short: 'UNSUITED 678', pays: 30 },
+        { tier: 'suited 21', short: 'SUITED 21', pays: 15 },
+        { tier: '21', short: 'ANY 21', pays: 3 },
+        { tier: '20', short: 'ANY 20', pays: 2 },
+        { tier: '19', short: 'ANY 19', pays: 2 },
       ];
     case 'twenty-one-plus-three':
       return [
-        { tier: 'straight flush', pays: 9 },
-        { tier: 'suited three of a kind', pays: 9 },
-        { tier: 'suited pair', pays: 9 },
-        { tier: 'flush', pays: 9 },
-        { tier: 'three of a kind', pays: 9 },
-        { tier: 'straight', pays: 9 },
+        { tier: 'straight flush', short: 'STR. FLUSH', pays: 9 },
+        { tier: 'suited three of a kind', short: 'SUITED TRIPS', pays: 9 },
+        { tier: 'suited pair', short: 'SUITED PAIR', pays: 9 },
+        { tier: 'flush', short: 'FLUSH', pays: 9 },
+        { tier: 'three of a kind', short: 'THREE KIND', pays: 9 },
+        { tier: 'straight', short: 'STRAIGHT', pays: 9 },
       ];
     case 'match-the-dealer':
       return [
-        { tier: 'two suited matches', pays: 24 },
-        { tier: 'suited and unsuited matches', pays: 15 },
-        { tier: 'suited match', pays: 12 },
-        { tier: 'two unsuited matches', pays: 6 },
-        { tier: 'unsuited match', pays: 3 },
+        { tier: 'two suited matches', short: 'TWO SUITED', pays: 24 },
+        { tier: 'suited and unsuited matches', short: 'SUITED + ANY', pays: 15 },
+        { tier: 'suited match', short: 'SUITED ONE', pays: 12 },
+        { tier: 'two unsuited matches', short: 'TWO UNSUITED', pays: 6 },
+        { tier: 'unsuited match', short: 'UNSUITED ONE', pays: 3 },
       ];
     case 'buster-spanish':
-      return [{ tier: 'bust with 8+ cards', pays: 250 }, { tier: 'bust with 7 cards', pays: 50 }, { tier: 'bust with 6 cards', pays: 12 }, { tier: 'bust with 5 cards', pays: 4 }, { tier: 'bust with 3-4 cards', pays: 2 }];
+      return [{ tier: 'bust with 8+ cards', short: 'BUST 8+ CARDS', pays: 250 }, { tier: 'bust with 7 cards', short: 'BUST 7 CARDS', pays: 50 }, { tier: 'bust with 6 cards', short: 'BUST 6 CARDS', pays: 12 }, { tier: 'bust with 5 cards', short: 'BUST 5 CARDS', pays: 4 }, { tier: 'bust with 3-4 cards', short: 'BUST 3-4', pays: 2 }];
   }
 }

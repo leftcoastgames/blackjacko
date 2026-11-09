@@ -125,13 +125,15 @@ describe("layout: the ratio sweep", () => {
           // the solver's points
           expect(l.captionPoint.x, where).toBeCloseTo(l.safe.x + l.safe.w / 2);
           expect(l.captionPoint.y, where).toBeCloseTo(l.safe.y + bandH * 4);
-          // the bankroll anchors at the felt border on the chip column's side, growing inward
+          // the bankroll anchors at the felt border on the chip column's side, growing inward —
+          // it stands on the shared readout line, the same distance above the controls panel (ruled 2026-11-07)
           expect(l.bankrollPoint.x, where).toBeCloseTo(axisFlip ? l.safe.x + 4 : l.safe.x + l.safe.w - 4);
-          expect(l.bankrollPoint.y, where).toBeCloseTo(l.chipTray.y + l.chipTray.h);
+          expect(l.bankrollPoint.y, where).toBeCloseTo(l.readoutLineY); // the shared readout line (ruled 2026-11-07)
+          expect(l.readoutLineY, where).toBeCloseTo(l.controls.y - l.metrics.textSize * 0.15);
           expect(l.stakesPoint.x, where).toBeCloseTo(l.pit.x + l.pit.w / 2);
           expect(l.stakesPoint.y, where).toBeCloseTo(l.pit.y + l.pit.h);
-          expect(l.rulesPoint.x, where).toBeCloseTo(l.deckExtra.x + l.deckExtra.w / 2);
-          expect(l.rulesPoint.y, where).toBeCloseTo(l.deckExtra.y + l.deckExtra.h);
+          expect(l.rulesPoint.x, where).toBeCloseTo(l.discard.x + l.discard.w / 2); // the discard tray, centered both ways (ruled 2026-11-07)
+          expect(l.rulesPoint.y, where).toBeCloseTo(l.discard.y + l.discard.h / 2);
         }
       }
     });

@@ -159,10 +159,10 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `dealTenValue()` — Deal the next ten-value card (testing only).
   - `remaining()` — Cards left in the live queue (total minus dead minus dealt).
   - `dealtCount()` — Cards dealt so far (penetration diagnostics).
-  - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out).
-  - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure).
+  - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07).
+  - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
   - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards from the next `windowSize`, face-down out of play (stage-3 promos).
-  - `recycleDiscards()` — CSM recycle (S12): discards rejoin the queue and become unknown again.
+  - `recycleDiscards()` — CSM recycle (S12, the refill law of 2026-11-07): the machine reshuffles EVERYTHING — the dealt prefix, the undealt, known removals, and the staged discards all rejoin unknown; the count resets to zero.
 
 ## src/core/sidebets.ts
 
@@ -188,7 +188,7 @@ paytables are the researched rulings, sources and fractions in docs/sidebets.md.
 - `busterSpanishTier(cards: number)` — The Spanish Buster tiers — the battery-tuned derivation (docs/sidebets.md).
 - `resolveSideBet(bet: SideBetId, ctx: SideBetContext)` — Resolve one bet against its moment's visible cards: the winning tier and its profit multiple (0 on a loss).
 - `settleSideBet(wager: SideBetWager, ctx: SideBetContext)` — Settle one wager against its moment: the full outcome with the money folded in.
-- `paytableFor(id: SideBetId)` — The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it).
+- `paytableFor(id: SideBetId)` — The felt pay table for one bet — the winning tiers and their pay multiples, best first (the ruled record as data; the render prints it, the tests pin it). `short` is the print's concise label; `tier` speaks.
 
 ## src/core/strategy/basic-woo.ts
 
@@ -335,7 +335,7 @@ everything; the driver owns the game, the scene owns the table.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
-  - `promptAdvance()` — The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish).
+  - `promptAdvance()` — E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer.
   - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
   - `flashTag(dest: string, line: number, card: number)` — The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06).
   - `jumpToLevel(id: LevelId)` — The testLevel door's jump: straight to a level — the table, the buy-in, the room (local builds only).
@@ -643,8 +643,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
-  - `seed(amount: number, min?: number)` — The boot rain: the buy-in denominates by the table's minimum stake — the largest chip that can still make a min bet anchors it (ruled 2026-11-07).
-  - `boot(bankroll: number, min?: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
+  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07).
+  - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
@@ -684,7 +684,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `pickStack(px: number, py: number)` — The stack under a point, nearest-center first — the one grab and break share.
   - `hitTest(px: number, py: number)` — True when a chip stack sits under the point — the cut flow's press discriminator.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
-  - `inBetSpot(px: number, py: number)` — True when a point sits inside the first betting spot's circle — the builder's tap door.
+  - `stakeTargetAt(px: number, py: number)` — The stake target under a point: the main circle or an ear, nearest-center wins — one law for the tap door, the drop, and the freeze (ruled 2026-11-07).
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
   - `flipPiece(stack: ChipStack, originX: number, originY: number)` — The flipped coin goes home: its origin bay if the grab started in one, the rack otherwise.
@@ -740,6 +740,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `slotStacks()` — Every saved-slot stack.
   - `slotAnchor(n: number)` — The slot stack's base anchor: near the bay's floor, so the pile rises inside the well.
   - `betFromSlot(n: number)` — Press a saved slot: the standing bet flies home, the slot takes the circle, the slot restages.
+  - `sideBetFromSlot(i: 0 | 1, n: number)` — Press a saved slot onto a side spot: the standing stake flies home, the slot's chips take the ear, the slot restages — betFromSlot aimed at the ear (ruled 2026-11-07).
   - `saveSlots()` — Persist the six saved slots' remembered multisets; safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
@@ -789,6 +790,7 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `denomOf(value: number)` — One denomination's definition by value; the $1 white is the never-miss floor.
 - `formatMoney(v: number)` — Format dollars for readouts, captions, and chip faces: $2.50, $1,250, $10,000.
 - `sumChips(values: readonly number[])` — Sum a list of denomination values.
+- `closestDenom(target: number)` — The buy-in anchor: the catalogue chip closest to the target — the /40 law, ruled 2026-11-07.
 - `breakdown(amount: number, capBelow?: number)` — The color-up solver: the fewest chips summing to the amount — the half-dollar piece ends the ladder.
 - `exactChange(amount: number)` — True when an amount can be paid exactly by the whole ladder (no rounding).
 - `breaksEvenly(value: number)` — True when one chip of this value breaks into exact smaller change — with the piece, everything does.
@@ -1021,6 +1023,8 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `utilityCluster()` — The utility cluster, when mounted.
 - `chipScale()` — The chip art's scale multiplier (0.5–2, clamped).
 - `setChipScale(v: number)` — Set the chip art scale, persist it, and let the felt re-solve on its next resize/flow.
+- `textScale()` — The table text's scale multiplier (0.5–2, clamped).
+- `setTextScale(v: number)` — Set the table text's scale, persist it, and let the felt re-solve on its next resize/flow.
 - `cardScale()` — The card art's scale multiplier (0.5–2, clamped).
 - `setCardScale(v: number)` — Set the card art scale, persist it, and let the felt re-solve on its next resize/flow.
 - `utilityBarEnabled()` — Whether the accessibility/utility bar shows: with the option on, always; off, only while one of its dialogs stands open.
@@ -1279,7 +1283,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
-  - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. A dirty table stages the new shoe here: new ruleset, new deck, new count.
+  - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.)
   - `requestTableChange()` — The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle.
   - `stageTableForBoot()` — Stage the boot shoe for its opening ceremony — the felt calls once at create (ruled 2026-10-30).
   - `runOpening()` — The opening ceremony: the boot shoe becomes official only once it has been cut; resolves with the felt idle.
@@ -1305,6 +1309,13 @@ engine, and every animation through the skippable runner.
   - `applyCutGate(dealt: number)` — The in-stack cut card's visibility law: a buried sliver until erosion reaches it, hidden until its deal beat, shown once escaped (spec E15).
   - `nextBack()` — The never-repeat back rule: a fresh shoe never shows the same back twice running (spec E15).
   - `shoePoint()` — The shoe stack's position — every card flies from here.
+  - `setCsm(on: boolean)` — The CSM marker: the conveyor replaces the depleting row — the felt sets it before any build (ruled 2026-11-07).
+  - `csmSlot()` — The conveyor's slot pitch — cards ride nearly on top of each other, a small gap only, like the shoe row (ruled 2026-11-07).
+  - `buildConveyor()` — The CSM's conveyor: a reversed mini shoe at the shoe cell — exactly eight cards, the left card rides top-Z, the trail sinks right (ruled 2026-11-07).
+  - `csmIntro()` — The CSM session's opening: the conveyor slides in from the right edge — no cut card, nothing to cut (ruled 2026-11-07).
+  - `queueCsmShift()` — The conveyor's public door: queue one shift on the chain — beside the dealt card's flight, never a beat of its own (ruled 2026-11-07).
+  - `csmShift()` — One shift: the taken card's sprite goes with the deal, the row slides a slot left, a fresh back feeds from the screen edge — always exactly eight.
+  - `csmRefill()` — The refill: the discard pile flies directly right at its own height — across the pit, over the conveyor, off the screen — the machine takes its cards back (ruled 2026-11-07).
   - `activeHands()` — The live hand count — the felt's re-solve input for splits and resizes.
   - `lineSprites(line: number)` — The live sprites of one player line, oldest first — the effects window in.
   - `dealerSprites()` — The dealer's live sprites: hole, up, then hits — the effects window in.
@@ -1319,13 +1330,14 @@ engine, and every animation through the skippable runner.
   - `sideBetSettled(spot: number, _bet: SideBetId, _tier: string, won: boolean, _net: number)` — A staked side bet resolves: its spot's circle flashes gold or red (the money moves at the board).
   - `sideStakeSpoken(spot: number, value: number)` — The ear's spoken stake — the label's registry line carries the standing value (ruled 2026-11-06).
   - `beginRound()` — A round begins: the offer line's backstop fades, the spots stand from their own config.
-  - `dealCard(…)` — Deal one card into its choreographed spot.
-  - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place.
+  - `raiseHands(dest: "player" | "dealer")` — The acting hand rides top: the dealer's band lifts over the player's while the dealer deals, the player's lifts on their cards (ruled 2026-11-07).
+  - `dealCard(…)` — Deal one card into its choreographed spot — the acting side's band rides top (ruled 2026-11-07).
+  - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07).
   - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
-  - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor.
-  - `discardY(i: number)` — The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15).
-  - `reseatDiscards()` — Compress the pile to its law and keep its SR count honest (E8).
+  - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor — the base card always fits onto the felt (ruled 2026-11-07).
+  - `reseatDiscards()` — The tray's stack law: one sprite per four cards, the deck's own step — the bottom card on the floor, the newest in front (ruled 2026-11-07).
+  - `arriveDiscard(img: Phaser.GameObjects.Image)` — A card's sprite arrives in the tray: every fourth joins the stack — the rest were the flight (ruled 2026-11-07).
   - `burnCard()` — A burned card: a back flies from the shoe to the pile, face down, never seen (E15).
   - `hideInsuranceLine()` — The insurance line's backstop: hidden and reset (ruled 2026-10-30).
   - `endRound()` — The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15).
@@ -1666,6 +1678,8 @@ and consumed by the felt, the driver, and the options tab.
 - `saveTable(cfg: TableConfig)` — Persist the table — applied at the next shoe boundary by the felt.
 - `rulesetOf(cfg: TableConfig)` — Derive the ruleset for a table config — the driver, the referee, and the Book all consume this one ruleset.
 - `cardCountOf(cfg: TableConfig)` — The table's true card count — deck count times deck size (52, or 48 Spanish).
+- `payoutPhrase(cfg: TableConfig)` — The natural-payout clause for summaries and the welcome — the two rungs, Spanish rides the bonus law.
+- `payoutTag(bjPayout: number)` — The felt print's payout tag — the rung derived from the ruleset, never a constant (the 6:5 truth, ruled 2026-11-07). At a Spanish table the rules line carries no payout at all — the felt's bonus print owns those numbers.
 - `describeTable(cfg: TableConfig)` — The marquee line for a table config — the felt's announcement and the tab's summary.
 
 ## src/ui/wager-model.ts

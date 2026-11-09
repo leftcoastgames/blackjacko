@@ -44,6 +44,9 @@ export interface Ruleset {
   /** US hole-card game: dealer peeks on A/10 up */
   peek: boolean;
 
+  /** the CSM: a {decks}-deck machine that refills its discards every {refillEvery} hands — no cut card, the count resets at refill (E16's level 3) */
+  csm?: { decks: number; refillEvery: number };
+
   // --- Spanish 21 flags ---
   player21AlwaysWins: boolean;
   playerBjBeatsDealerBj: boolean;
@@ -135,6 +138,7 @@ export function describeRuleset(r: Ruleset): string {
   if (r.surrender) parts.push('LS');
   if (!r.peek) parts.push('no-peek');
   if (r.freshShoe) parts.push('fresh');
+  if (r.csm) parts.push(`CSM ${r.csm.decks}d refill ${r.csm.refillEvery}`);
   else parts.push(`pen ${(r.pen * 100).toFixed(0)}%`);
   if (r.burn) parts.push('burn');
   return parts.join(' ');

@@ -82,6 +82,7 @@ class Probe {
       canSplit: false,
       canSurrender: cards.length === 2,
       canRescue: false,
+      canMulligan: false,
       tc: null,
       rawTc: null,
       runningCount: null,

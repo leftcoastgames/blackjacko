@@ -31,6 +31,8 @@ export class CountEngine {
   readonly tags: Int8Array;
   private rc = 0;
   private seen = 0;
+  /** cards quantified on sight (Peek/Psychic, E6b) — their later exposure is absorbed, occurrence-counted for multideck */
+  private peeked = new Map<number, number>();
   private readonly totalCards: number;
   private readonly cardsPerDeck: number;
 
@@ -48,21 +50,41 @@ export class CountEngine {
   reset(): void {
     this.rc = 0;
     this.seen = 0;
+    this.peeked.clear();
   }
 
-  /** A card (or cards) becomes visible / quantified. */
+  /** A card (or cards) becomes visible / quantified — an on-sight quantified occurrence is absorbed here (E6b). */
   expose(...cards: number[]): void {
     for (const c of cards) {
+      const p = this.peeked.get(c) ?? 0;
+      if (p > 0) {
+        this.peeked.set(c, p - 1);
+        continue;
+      }
       this.rc += this.tags[cardRankIdx(c)];
       this.seen++;
     }
   }
 
-  /** Known removal from play (Hot Hand / Cold Deck): face-down out-of-play counts as seen (S12). */
+  /** Known removal from play (Hot Hand / Cold Deck): face-down out-of-play counts as seen (S12) — on-sight quantified occurrences absorb. */
   knownRemoval(...cards: number[]): void {
+    for (const c of cards) {
+      const p = this.peeked.get(c) ?? 0;
+      if (p > 0) {
+        this.peeked.set(c, p - 1);
+        continue;
+      }
+      this.rc += this.tags[cardRankIdx(c)];
+      this.seen++;
+    }
+  }
+
+  /** Psychic/Peek quantify-on-sight (E6b): the card counts now; its later exposure or removal is absorbed. */
+  peekQuantify(...cards: number[]): void {
     for (const c of cards) {
       this.rc += this.tags[cardRankIdx(c)];
       this.seen++;
+      this.peeked.set(c, (this.peeked.get(c) ?? 0) + 1);
     }
   }
 

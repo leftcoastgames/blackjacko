@@ -1,7 +1,7 @@
 /**
- * HandResolver (S12, stage-1 scope: no promo hooks — dispatch points marked `// PROMO:`).
- * Round: deal+expose → insurance (ace up) → US peek → player turn (hit/stand/double/split/
- * LS/rescue, resplitMax, aces per ruleset) → dealer turn → settle; the hole counts only at reveal (S3).
+ * HandResolver (S12): round = deal+expose → insurance (ace up) → US peek →
+ * player turn (hit/stand/double/split/LS/rescue, resplitMax, aces, Mulligan)
+ * → dealer turn → settle; the hole counts only at reveal (S3).
  */
 import type { Ruleset } from './rules.ts';
 import type { Shoe } from './shoe.ts';
@@ -16,6 +16,8 @@ import {
 import type { Sp21Bonus } from './hand.ts';
 import { cardFaceValue, cardValue, isAce, isTenValue } from './card.ts';
 import { SIDE_BETS, settleSideBet, type SideBetGroup, type SideBetId, type SideBetLedger, type SideBetWager } from './sidebets.ts';
+import type { PromoBase, PromoChip } from './promos.ts';
+import { mulliganUsesFor, promoDef, settleModsFor, type SettleMods } from './promos.ts';
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 
 type Phase = 'play' | 'standing' | 'done';
@@ -41,6 +43,8 @@ export interface RoundResult {
   totalAtRisk: number;
   hands: number;
   naturals: number;
+  /** won lines carrying a staked Deep Pen — the felt/driver ramps pen or the CSM window per count (E6b) */
+  deepPenWins?: number;
 }
 
 export interface RoundTally {
@@ -89,17 +93,27 @@ export type LineOutcome =
   | 'surrender'
   | 'rescue';
 
+/** The promo effects applied to one settled line — the felt's money layer animates from it (E6b). */
+export interface PromoLedger {
+  /** the line's payout multiplier from staked Ghosts (1 = none) */
+  ghostMult: number;
+  /** a staked Push Power converted this line's push to a win */
+  pushConverted: boolean;
+  /** the face values of the Airbags the house took on a line loss */
+  airbagTaken: number[];
+}
+
 /** The render feed for one round: the sim ignores these, the felt animates from them. Hole identities stay hidden until 'hole-revealed'. */
 export type RoundEvent =
   | { kind: 'round-start' }
   | { kind: 'burn' }
-  | { kind: 'card'; to: 'player' | 'dealer'; line: number; role: 'initial' | 'hit' | 'double' | 'up' | 'hole'; card?: number }
+  | { kind: 'card'; to: 'player' | 'dealer'; line: number; role: 'initial' | 'hit' | 'rehit' | 'double' | 'up' | 'hole'; card?: number }
   | { kind: 'hole-revealed'; card: number }
   | { kind: 'decision'; line: number; action: Action }
   | { kind: 'line-created'; line: number; from: number }
-  | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome; bonus?: Sp21Bonus }
+  | { kind: 'line-settled'; line: number; net: number; outcome: LineOutcome; bonus?: Sp21Bonus; promo?: PromoLedger }
   | { kind: 'sidebet-settled'; index: number; bet: SideBetId; tier: string; won: boolean; pays: number; stake: number; net: number }
-  | { kind: 'insurance-settled'; won: boolean; payout: number }
+  | { kind: 'insurance-settled'; won: boolean; payout: number; odds?: number }
   | { kind: 'dealer-busted'; total: number }
   | { kind: 'peek' }
   | { kind: 'peek-clean' }
@@ -107,6 +121,9 @@ export type RoundEvent =
   | { kind: 'insurance-taken'; amount: number }
   | { kind: 'player-twenty-one'; line: number }
   | { kind: 'dealer-blackjack' }
+  | { kind: 'sight'; what: 'hole' | 'top'; card: number }
+  | { kind: 'mulligan'; line: number; discarded: number }
+  | { kind: 'prediction-swap'; from: number; to: number }
   | { kind: 'round-end'; result: RoundResult };
 
 export interface RoundEnv {
@@ -125,6 +142,12 @@ export interface RoundEnv {
   sideBets?: readonly SideBetWager[];
   /** optional per-bet accumulator for the battery and diagnostics */
   sideLedger?: SideBetLedger;
+  /** the staked promos (S4/S5): per line in stake order, the table's field, and Ghost's lost-last-hand trigger — absent means the stage-1 game, untouched */
+  promos?: {
+    lines: readonly (readonly PromoChip[])[];
+    field: readonly PromoChip[];
+    lostLastHand: boolean;
+  };
 }
 
 /** A fresh play-phase line carrying one stake. */
@@ -139,7 +162,7 @@ function wagerOf(line: Line): number {
 
 /** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. */
 export async function playRound(env: RoundEnv): Promise<RoundResult> {
-  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion } = env;
+  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion, promos } = env;
   const emit = (e: RoundEvent): void => {
     events?.(e);
   };
@@ -150,8 +173,31 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   let net = 0;
   let atRisk = 0;
   let naturals = 0;
+  let deepPenWins = 0;
+  const mulligansUsed: number[] = [];
 
-  // PROMO: dispatch(PRE_DEAL) — Hot Hand removals / Deep Pen live here in stage 3
+  // --- the promo scopes (S5): the field's effects, the line's own, and the per-line helpers ---
+  const NO_MODS: SettleMods = { insuranceOddsBonus: 0, lineWinBonus: 0, pushWins: false, airbags: 0 };
+  const modsFor = (idx: number): SettleMods =>
+    promos ? settleModsFor(promos.lines[idx] ?? [], promos.field, promos.lostLastHand) : NO_MODS;
+  const lineCarries = (idx: number, base: PromoBase): boolean =>
+    promos ? (promos.lines[idx] ?? []).some((c) => promoDef(c.id).base === base) : false;
+  const fieldCarries = (base: PromoBase): boolean =>
+    promos ? promos.field.some((c) => promoDef(c.id).base === base) : false;
+  const airbagDenoms = (idx: number): number[] =>
+    promos ? (promos.lines[idx] ?? []).filter((c) => promoDef(c.id).base === 'airbag').map((c) => c.denom) : [];
+  const mulliganUsesLeft = (idx: number): number =>
+    promos ? mulliganUsesFor(promos.lines[idx] ?? []) - (mulligansUsed[idx] ?? 0) : 0;
+
+  // --- the sights (E6b): Peek's hole at the deal, Psychic's top at every new top while staked ---
+  const psychic = fieldCarries('psychic');
+  const sightTop = (): void => {
+    if (!psychic) return;
+    const top = shoe.nextCard();
+    if (top === undefined) return;
+    shoe.count.peekQuantify(top);
+    emit({ kind: 'sight', what: 'top', card: top });
+  };
 
   // --- the shoe guard: mid-hand exhaustion reconstructs the shoe Vegas-style —
   // discards return to the queue, the table's live cards stay out, the player cuts ---
@@ -168,6 +214,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     await ensureCards();
     const c = shoe.deal();
     roundCards.push(c);
+    sightTop(); // Psychic: every new top card is seen and quantified while staked (E6b)
     return c;
   };
 
@@ -187,7 +234,15 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const p1 = await drawOne();
   const up = await drawOne();
   const p2 = await drawOne();
-  const hole = await drawOne();
+  let hole = await drawOne();
+  if (fieldCarries('perfect-prediction')) {
+    // Perfect Prediction (E6): the hole becomes a random live ten-value — the original returns unseen
+    const replacement = shoe.swapForPrediction(hole);
+    if (replacement !== hole) {
+      emit({ kind: 'prediction-swap', from: hole, to: replacement });
+      hole = replacement;
+    }
+  }
   holeByte = hole;
   const dealerCards: number[] = [up, hole];
 
@@ -199,6 +254,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   shoe.count.expose(p2);
   emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p2 });
   emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole' }); // the hole: uncounted until reveal
+  if (fieldCarries('peek')) {
+    // Peek (E6a, unconditional): the hole is the player's knowledge now — quantified on sight, the reveal absorbs (E6b)
+    shoe.count.peekQuantify(hole);
+    emit({ kind: 'sight', what: 'hole', card: hole });
+  }
 
   const upVal = cardFaceValue(up);
   const upIsAce = isAce(up);
@@ -273,7 +333,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const finish = (handsCount: number): RoundResult => {
     exposeHole(); // the universal reveal: the hole always shows before the round's cards discard (ruled 2026-10-30)
     for (const c of roundCards) shoe.discard(c);
-    const result: RoundResult = { net, initialWager: betUnits, totalAtRisk: atRisk, hands: handsCount, naturals };
+    const result: RoundResult = { net, initialWager: betUnits, totalAtRisk: atRisk, hands: handsCount, naturals, deepPenWins };
     emit({ kind: 'round-end', result });
     return result;
   };
@@ -284,23 +344,36 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     if (dealerHasNatural) {
       exposeHole();
       emit({ kind: 'dealer-blackjack' });
-      if (insuranceBet > 0) net += insuranceBet * 2;
-      if (insuranceBet > 0) emit({ kind: 'insurance-settled', won: true, payout: insuranceBet * 2 });
+      if (insuranceBet > 0) {
+        // Insurance Scam (E6): the field's staked Scams raise the odds — additive (S5)
+        const odds = 2 + modsFor(0).insuranceOddsBonus;
+        const pay = insuranceBet * odds;
+        net += pay;
+        emit({ kind: 'insurance-settled', won: true, payout: pay, odds });
+      }
       if (tally) tally.dealerNaturals++;
       if (tally && insuranceBet > 0) tally.insuranceWon++;
       if (!preSettled) {
+        const gm = modsFor(0);
         if (isNatural([p1, p2])) {
           naturals++;
           if (rules.playerBjBeatsDealerBj) {
             net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
             emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
+          } else if (gm.pushWins) {
+            // Push Power (E6a): the pushed natural converts — the natural pays its own rate
+            const won = betUnits * rules.bjPayout;
+            net += won;
+            emit({ kind: 'line-settled', line: 0, net: won, outcome: 'blackjack', promo: { ghostMult: 1, pushConverted: true, airbagTaken: [] } });
           } else {
             // standard: natural pushes against dealer natural
             emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
           }
         } else {
-          net -= betUnits;
-          emit({ kind: 'line-settled', line: 0, net: -betUnits, outcome: 'lose' });
+          const taken = airbagDenoms(0);
+          const loss = gm.airbags > 0 && taken.length > 0 ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -betUnits;
+          net += loss;
+          emit({ kind: 'line-settled', line: 0, net: loss, outcome: 'lose', promo: taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined });
         }
         atRisk += betUnits;
       }
@@ -339,11 +412,17 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   if (main.natural) {
     main.phase = 'done';
     main.net = main.stake * rules.bjPayout;
+    const gm = modsFor(0);
+    if (gm.lineWinBonus > 0) main.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the natural's settlement (E6b: 3:2 → 3:1)
+    if (lineCarries(0, 'deep-pen')) deepPenWins++;
     if (tally) tally.naturals++;
     net += main.net;
     naturals++;
     atRisk += betUnits;
-    emit({ kind: 'line-settled', line: 0, net: main.net, outcome: 'blackjack' });
+    emit({
+      kind: 'line-settled', line: 0, net: main.net, outcome: 'blackjack',
+      promo: gm.lineWinBonus > 0 ? { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] } : undefined,
+    });
     exposeHole(); // dealer reveals the hole when paying
     // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
     if (dealerSideActive) {
@@ -355,10 +434,21 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   }
   atRisk += betUnits;
 
+  // --- a line loss with a staked Airbag: the house takes the Airbag chips, the line's rest walks (E6) ---
+  const takeAirbagLoss = (line: Line, lineIdx: number): PromoLedger | undefined => {
+    const taken = airbagDenoms(lineIdx);
+    const gm = modsFor(lineIdx);
+    if (!(gm.airbags > 0 && taken.length > 0)) return undefined;
+    line.net = -(taken.reduce((a, b) => a + b, 0) / unitDollars);
+    return { ghostMult: 1, pushConverted: false, airbagTaken: taken };
+  };
+
   // --- Spanish 21 21-win settlement (player 21 always wins) ---
   const settleSp21Win = (line: Line, lineIdx: number): void => {
     let outcome: LineOutcome = 'twenty-one';
     let desc: Sp21Bonus | undefined;
+    const gm = modsFor(lineIdx);
+    let ledger: PromoLedger | undefined;
     if (rules.superBonus && isSuitedTripleSeven(line.cards) && upVal === 7 && !line.doubled && !line.fromSplit) {
       const betDollars = line.stake * unitDollars;
       line.net = (betDollars >= 25 ? 5000 : 1000) / unitDollars;
@@ -383,9 +473,15 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         else tally.plain21Wins++;
       }
     }
+    // Martingale's Ghost doubles the whole settlement — Sp21 bonus payouts included (E6b)
+    if (gm.lineWinBonus > 0) {
+      line.net *= 1 + gm.lineWinBonus;
+      ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] };
+    }
+    if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
     line.phase = 'done';
     net += line.net;
-    emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, bonus: desc });
+    emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, bonus: desc, promo: ledger });
   };
 
   // --- player turn ---
@@ -440,7 +536,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       continue;
     }
 
-    const view = buildView(line, lines, up, upVal, rules, shoe);
+    const view = buildView(line, lines, up, upVal, rules, shoe, mulliganUsesLeft(idx) > 0 && line.cards.length >= 2 && !line.doubled);
     const action = clampAction(await strategy.play(view), view);
     emit({ kind: 'decision', line: idx, action });
 
@@ -454,11 +550,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
         const t2 = handTotal(line.cards);
         if (t2.total > 21) {
-          line.net = -wagerOf(line);
+          const ledger = takeAirbagLoss(line, idx);
+          if (!ledger) line.net = -wagerOf(line);
           line.phase = 'done';
           net += line.net;
           if (tally) tally.busts++;
-          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
+          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
         } else if (t2.total === 21) {
           emit({ kind: 'player-twenty-one', line: idx }); // every drawn 21 announces its moment — hit, double, redouble, both games (ruled 2026-10-30)
           if (rules.player21AlwaysWins) settleSp21Win(line, idx);
@@ -469,6 +566,37 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       case 'S':
         line.phase = 'standing';
         break;
+      case 'M': {
+        // Mulligan (E6): the line's last card discards — seen and counted — and a replacement draws; uses bound it
+        if (line.cards.length < 2 || mulliganUsesLeft(idx) <= 0) {
+          line.phase = 'standing'; // a refused mulligan stands (the clamp's law)
+          break;
+        }
+        const discarded = line.cards.pop() as number;
+        shoe.discard(discarded); // already counted at exposure — the tray takes it, the knowledge stays
+        mulligansUsed[idx] = (mulligansUsed[idx] ?? 0) + 1;
+        emit({ kind: 'mulligan', line: idx, discarded });
+        await ensureCards();
+        const c = shoe.deal();
+        roundCards.push(c);
+        line.cards.push(c);
+        shoe.count.expose(c);
+        emit({ kind: 'card', to: 'player', line: idx, role: 'rehit', card: c });
+        const tm = handTotal(line.cards);
+        if (tm.total > 21) {
+          const ledger = takeAirbagLoss(line, idx);
+          if (!ledger) line.net = -wagerOf(line);
+          line.phase = 'done';
+          net += line.net;
+          if (tally) tally.busts++;
+          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
+        } else if (tm.total === 21) {
+          emit({ kind: 'player-twenty-one', line: idx });
+          if (rules.player21AlwaysWins) settleSp21Win(line, idx);
+          else line.phase = 'standing';
+        }
+        break;
+      }
       case 'D': {
         // the double, and any redoubles: one card per double, the post-double decision after each (ruled 2026-10-30)
         for (;;) {
@@ -485,11 +613,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           if (tally) tally.doubles++;
           const t2 = handTotal(line.cards);
           if (t2.total > 21) {
-            line.net = -wagerOf(line);
+            const ledger = takeAirbagLoss(line, idx);
+            if (!ledger) line.net = -wagerOf(line);
             line.phase = 'done';
             net += line.net;
             if (tally) tally.busts++;
-            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust' });
+            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
             break;
           }
           if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
@@ -554,15 +683,34 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       if (line.phase !== 'standing') continue;
       const pt = handTotal(line.cards).total;
       const wager = wagerOf(line);
+      const gm = modsFor(lineIdx);
+      let ledger: PromoLedger | undefined;
       let outcome: LineOutcome;
       if (dealerTotal > 21 || pt > dealerTotal) {
         line.net = wager;
         outcome = 'win';
         if (tally) tally.wins++;
+        if (gm.lineWinBonus > 0) {
+          line.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the line's settlement (E6b)
+          ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] };
+        }
+        if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
       } else if (pt < dealerTotal) {
-        line.net = -wager;
         outcome = 'lose';
+        ledger = takeAirbagLoss(line, lineIdx);
+        if (!ledger) line.net = -wager;
         if (tally) tally.losses++;
+      } else if (gm.pushWins) {
+        // Push Power (E6a): any push converts to a win (no per-shoe cap)
+        line.net = wager;
+        outcome = 'win';
+        if (tally) tally.wins++;
+        ledger = { ghostMult: 1, pushConverted: true, airbagTaken: [] };
+        if (gm.lineWinBonus > 0) {
+          line.net *= 1 + gm.lineWinBonus; // a converted win is a win — Ghost rides it too (S5: every staked promo triggers)
+          ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: true, airbagTaken: [] };
+        }
+        if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
       } else {
         line.net = 0;
         outcome = 'push';
@@ -570,7 +718,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       }
       line.phase = 'done';
       net += line.net;
-      emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome });
+      emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, promo: ledger });
     }
   }
   if (dealerSideActive) settleSideBets('dealer', false, dealerBust);
@@ -620,7 +768,7 @@ function canRedouble(line: Line, rules: Ruleset): boolean {
 }
 
 /** Assemble the PlayerView for a line, computing every legality flag and the live count values. */
-function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe): PlayerView {
+function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false): PlayerView {
   const ht = handTotal(line.cards);
   const cardCount = line.cards.length;
   const canDbl =
@@ -646,6 +794,7 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     canSplit: canSplit(line, lines, rules),
     canSurrender: rules.surrender && !line.fromSplit && cardCount === 2 && !line.doubled,
     canRescue: rules.rescue && line.doubled,
+    canMulligan,
     tc: shoe.count.trueCount(),
     rawTc: shoe.count.rawTrueCount(),
     runningCount: shoe.count.runningCount(),
@@ -653,7 +802,7 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
   };
 }
 
-/** Force an illegal action to its standard fallback (D→H, P→S, R→H, doubled hands → RESCUE/REDOUBLE/S). */
+/** Force an illegal action to its standard fallback (D→H, P→S, R→H, M→S, doubled hands → RESCUE/REDOUBLE/S). */
 function clampAction(action: Action, view: PlayerView): Action {
   if (view.doubled) {
     if (action === 'RESCUE' && view.canRescue) return 'RESCUE';
@@ -663,6 +812,7 @@ function clampAction(action: Action, view: PlayerView): Action {
   if (action === 'D' && !view.canDouble) return 'H';
   if (action === 'P' && !view.canSplit) return 'S';
   if (action === 'R' && !view.canSurrender) return 'H';
+  if (action === 'M' && !view.canMulligan) return 'S';
   if (action === 'RESCUE') return 'S';
   return action;
 }

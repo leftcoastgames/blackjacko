@@ -13,8 +13,8 @@ import type { Deck } from "../decks/deck.ts";
 
 /** One live-table moment, tapped from the render port and routed to effects. */
 export type FxEvent =
-  | { type: "deal-start"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "double" | "up" | "hole"; card?: number }
-  | { type: "deal"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "double" | "up" | "hole"; card?: number }
+  | { type: "deal-start"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "rehit" | "double" | "up" | "hole"; card?: number }
+  | { type: "deal"; dest: "player" | "dealer"; line: number; role: "initial" | "hit" | "rehit" | "double" | "up" | "hole"; card?: number }
   | { type: "peek" }
   | { type: "peek-clean" }
   | { type: "insurance-offer" }

@@ -131,7 +131,7 @@ export function rollPromo(rng: RngFn): PromoDef {
 }
 
 /** S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b). */
-export function settleModsFor(line: PromoChip[], field: PromoChip[], lostLastHand: boolean): SettleMods {
+export function settleModsFor(line: readonly PromoChip[], field: readonly PromoChip[], lostLastHand: boolean): SettleMods {
   let insuranceOddsBonus = 0;
   let pushWins = false;
   for (const chip of field) {
@@ -150,7 +150,7 @@ export function settleModsFor(line: PromoChip[], field: PromoChip[], lostLastHan
 }
 
 /** Σ Mulligan uses on a line (stake-order additive — S5). */
-export function mulliganUsesFor(line: PromoChip[]): number {
+export function mulliganUsesFor(line: readonly PromoChip[]): number {
   return line.reduce((sum, chip) => sum + (promoDef(chip.id).params.uses ?? 0), 0);
 }
 

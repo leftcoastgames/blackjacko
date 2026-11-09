@@ -52,7 +52,7 @@ describe("announcement map (spec E8)", () => {
       ruleset: blackjackRuleset(),
       cards: [], total: 16, soft: false, cardCount: 2, doubled: false, doubles: 0,
       upcard: 0, up: 11,
-      canDouble: false, canRedouble: false, canSplit: false, canSurrender: false, canRescue: false,
+      canDouble: false, canRedouble: false, canSplit: false, canSurrender: false, canRescue: false, canMulligan: false,
       tc: 0, rawTc: 0, runningCount: 0, decksRemaining: 6,
     };
     expect(promptPhrase({ ...base, fromSplit: true, splitOf: 8 } as PlayerView)).toMatch(/a pair of eights/);

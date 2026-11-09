@@ -7,6 +7,7 @@ import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import { playRound } from "../../core/resolver.ts";
 import type { SideBetId, SideBetWager } from "../../core/sidebets.ts";
+import type { PromoChip } from "../../core/promos.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
@@ -38,7 +39,7 @@ export interface RenderPort {
   /** A round begins: clear the table's old sprites, show the bet marker. */
   beginRound(): void;
   /** Deal one card into its choreographed spot; hole cards arrive face down. */
-  dealCard(dest: "player" | "dealer", line: number, role: "initial" | "hit" | "double" | "up" | "hole", card: number | undefined): Promise<void>;
+  dealCard(dest: "player" | "dealer", line: number, role: "initial" | "hit" | "rehit" | "double" | "up" | "hole", card: number | undefined): Promise<void>;
   /** The hole flips: identity arrives only now. */
   revealHole(card: number): Promise<void>;
   /** A split: the band re-solves, cards resize and re-place. */
@@ -47,6 +48,12 @@ export interface RenderPort {
   settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus): Promise<void>;
   /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
   sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
+  /** Psychic/Peek's sight: the private knowledge arrives — the felt surfaces it, the count already quantified (E6b, optional). */
+  sight?(what: "hole" | "top", card: number): void;
+  /** Mulligan's discard-and-rehit: the discarded card's flight precedes the rehit's deal (E6, optional). */
+  mulligan?(line: number, discarded: number): Promise<void> | void;
+  /** Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b, optional). */
+  predictionSwap?(from: number, to: number): void;
   /** The insurance settles — the pump awaits the money flight (the sweep may not race it, ruled 2026-11-07). */
   insuranceSettled(won: boolean, payout: number): Promise<void> | void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
@@ -166,6 +173,12 @@ export class RoundDriver {
       onShoePrepared?: (shoe: DriverShoe) => void;
       /** the staked side bets (erratum E21) — read at round start, resolved inside the round; absent means none staked */
       sideBets?: () => SideBetWager[];
+      /** the staked promos (S4/S5) — read at round start with Ghost's trigger; absent until the rack carries promo chips (Landing 3) */
+      promos?: () => {
+        lines: PromoChip[][];
+        field: PromoChip[];
+        lostLastHand: boolean;
+      } | undefined;
     },
   ) {
     this.shoe = deps.makeShoe();
@@ -232,6 +245,7 @@ export class RoundDriver {
       betUnits: stake,
       unitDollars: 1,
       sideBets: this.staked.length > 0 ? this.staked : undefined,
+      promos: this.deps.promos?.(),
       onExhaustion: async (live: readonly number[]) => {
         const cards = this.shoe.cards.length - live.length;
         this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
@@ -435,6 +449,15 @@ export class RoundDriver {
         break;
       case "insurance-taken":
         this.deps.port.insuranceTaken(e.amount);
+        break;
+      case "sight":
+        this.deps.port.sight?.(e.what, e.card); // the private knowledge surface — the count already quantified on sight (E6b)
+        break;
+      case "mulligan":
+        await this.deps.port.mulligan?.(e.line, e.discarded); // awaited — the discard's flight precedes the rehit's card
+        break;
+      case "prediction-swap":
+        this.deps.port.predictionSwap?.(e.from, e.to); // Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b)
         break;
       case "round-end": {
         await this.deps.port.endRound();

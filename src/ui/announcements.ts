@@ -16,6 +16,7 @@ const ACTION_WORDS: Record<Action, string> = {
   D: "double down",
   P: "split",
   R: "surrender",
+  M: "mulligan — the last card goes to the discard and a replacement draws",
   RESCUE: "rescue the doubled hand",
   REDOUBLE: "redouble",
 };
@@ -94,7 +95,9 @@ export function phraseFor(e: RoundEvent): string {
       return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.`;
     }
     case "insurance-settled":
-      return e.won ? `Insurance pays ${e.payout} units.` : "The insurance bet is lost.";
+      return e.won
+        ? `Insurance pays ${e.payout} units${e.odds !== undefined && e.odds !== 2 ? ` at ${e.odds} to 1 — the Scam rides` : ""}.`
+        : "The insurance bet is lost.";
     case "dealer-busted":
       return `Dealer busts with ${e.total}!`;
     case "peek":
@@ -109,13 +112,35 @@ export function phraseFor(e: RoundEvent): string {
       return `You draw to twenty-one on hand ${e.line + 1}.`;
     case "dealer-blackjack":
       return "The dealer turns over a natural.";
+    case "sight":
+      return e.what === "hole" ? `Peek — the dealer's hole card is the ${speakCard(e.card)}.` : `Psychic — the shoe's next card is the ${speakCard(e.card)}.`;
+    case "mulligan":
+      return `Mulligan — the ${speakCard(e.discarded)} goes to the discard, and a replacement draws.`;
+    case "prediction-swap":
+      return `Perfect Prediction — the dealer's hole card becomes the ${speakCard(e.to)}.`;
     case "sidebet-settled": {
       const name = SIDE_BETS[e.bet].name;
       if (!e.won) return `${name} side bet loses.`;
       return `${name}: ${e.tier}, pays ${e.pays} to 1 — plus ${e.net} units.`;
     }
-    case "round-end":
-      return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.`;
+    case "line-settled": {
+      const net = e.net === 0 ? "" : e.net > 0 ? `, plus ${e.net} units` : `, minus ${Math.abs(e.net)} units`;
+      const bonus = e.bonus ? `, ${BONUS_WORDS[`${e.bonus.id}-${e.bonus.suits}`]}` : "";
+      const promo = e.promo
+        ? e.promo.airbagTaken.length > 0
+          ? " — the Airbag takes the loss, the rest of the line walks."
+          : e.promo.pushConverted
+            ? " — Push Power pays the push as a win."
+            : e.promo.ghostMult > 1
+              ? ` — Martingale's Ghost multiplies it ${e.promo.ghostMult}-fold.`
+              : ""
+        : "";
+      return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.${promo}`;
+    }
+    case "round-end": {
+      const pen = e.result.deepPenWins ? ` Deep Pen deepens ${e.result.deepPenWins} ${e.result.deepPenWins === 1 ? "hand" : "hands"}.` : "";
+      return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.${pen}`;
+    }
   }
 }
 

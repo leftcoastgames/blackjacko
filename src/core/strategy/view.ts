@@ -5,7 +5,7 @@
  */
 import type { Ruleset } from '../rules.ts';
 
-export type Action = 'H' | 'S' | 'D' | 'P' | 'R' | 'RESCUE' | 'REDOUBLE';
+export type Action = 'H' | 'S' | 'D' | 'P' | 'R' | 'RESCUE' | 'REDOUBLE' | 'M';
 
 export interface PlayerView {
   ruleset: Ruleset;
@@ -30,6 +30,8 @@ export interface PlayerView {
   canSurrender: boolean;
   /** Spanish 21 double-down rescue available on this doubled hand */
   canRescue: boolean;
+  /** a staked Mulligan has a use left on this line — discard the last card and rehit (E6) */
+  canMulligan: boolean;
   /** floored true count at the moment the hand is being played, null if count off */
   tc: number | null;
   /** raw (unfloored) true count */

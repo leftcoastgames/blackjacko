@@ -44,8 +44,9 @@ Knowledge rule: counts anything seen or quantified — the hole card only at rev
 
 - **class CountEngine** — Running/true count over one ruleset's shoe; exposure events drive it, not deals.
   - `reset()` — Zero rc and the seen count (fresh shoe).
-  - `expose(...cards: number[])` — A card (or cards) becomes visible / quantified.
-  - `knownRemoval(...cards: number[])` — Known removal from play (Hot Hand / Cold Deck): face-down out-of-play counts as seen (S12).
+  - `expose(...cards: number[])` — A card (or cards) becomes visible / quantified — an on-sight quantified occurrence is absorbed here (E6b).
+  - `knownRemoval(...cards: number[])` — Known removal from play (Hot Hand / Cold Deck): face-down out-of-play counts as seen (S12) — on-sight quantified occurrences absorb.
+  - `peekQuantify(...cards: number[])` — Psychic/Peek quantify-on-sight (E6b): the card counts now; its later exposure or removal is absorbed.
   - `recycle(...cards: number[])` — CSM recycle: discards return to unknown — their tags are subtracted.
   - `runningCount()` — The raw running count.
   - `cardsSeen()` — Cards exposed (or quantified) so far.
@@ -105,11 +106,27 @@ Sp21: count chart + rescue (E4). Bets flat/ramp/Kelly/wong; insurance by I18 #1.
   - `play(v: PlayerView)` — The action for the active line: rescue → Sp21 (canonical ± I18 by tier) → Fab 4 → I18 → LS overlay → base chart.
   - `chartAction(…)` — Base-chart lookup with legality fallbacks (resplit cap, canDouble, treatAsHard).
 
+## src/core/promos.ts
+
+The promo chip law: the ruled 12-chip roster (E6/E6a/E6b), the stacking
+resolver (S5), and the drop economy's pure core (E21). A promo is a real
+chip — face value at risk, the ability live only while staked.
+
+- `promoFor(base: PromoBase, tier: PromoTier)` — The def a drop hands out: the rolled family at the rolled tier, capped at the family's top rank.
+- `promoDef(id: PromoId)` — The def for a chip id — the roster is total over the id union.
+- `rollTier(rng: RngFn)` — Roll a tier by S4's weights against one rng draw.
+- `rollPromo(rng: RngFn)` — Roll a whole promo: a uniform family, then its tier (S4's order — rarity governs drops).
+- `settleModsFor(line: readonly PromoChip[], field: readonly PromoChip[], lostLastHand: boolean)` — S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b).
+- `mulliganUsesFor(line: readonly PromoChip[])` — Σ Mulligan uses on a line (stake-order additive — S5).
+- `hotHandLows(stakes: PromoChip[])` — Σ low cards a line's staked Hot Hands burn from the next 20 (stake-order additive — S5).
+- `hotHandBurn(window: Card[], lows: number)` — Burn the `lows` lowest-tagged cards from the deal window (ties take the earliest) — the burn is seen and counted.
+- `isPredictionTarget(card: Card, spanish: boolean)` — Perfect Prediction's swap class — Spanish tables narrow it to the face cards (S6's variant note).
+
 ## src/core/resolver.ts
 
-HandResolver (S12, stage-1 scope: no promo hooks — dispatch points marked `// PROMO:`).
-Round: deal+expose → insurance (ace up) → US peek → player turn (hit/stand/double/split/
-LS/rescue, resplitMax, aces per ruleset) → dealer turn → settle; the hole counts only at reveal (S3).
+HandResolver (S12): round = deal+expose → insurance (ace up) → US peek →
+player turn (hit/stand/double/split/LS/rescue, resplitMax, aces, Mulligan)
+→ dealer turn → settle; the hole counts only at reveal (S3).
 
 - `newTally()` — A zeroed RoundTally for optional diagnostics collection.
 - `newLine(stake: number)` — A fresh play-phase line carrying one stake.
@@ -119,8 +136,8 @@ LS/rescue, resplitMax, aces per ruleset) → dealer turn → settle; the hole co
 - `splitLine(line: Line, lines: Line[], betUnits: number)` — Pop the pair's second card into a child line; both lines carry fromSplit/splitAces and the pair's value.
 - `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11'; restricted ranges are hard totals only).
 - `canRedouble(line: Line, rules: Ruleset)` — Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap.
-- `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
-- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, doubled hands → RESCUE/REDOUBLE/S).
+- `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
+- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, M→S, doubled hands → RESCUE/REDOUBLE/S).
 
 ## src/core/rng.ts
 
@@ -162,6 +179,8 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07).
   - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
   - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards from the next `windowSize`, face-down out of play (stage-3 promos).
+  - `swapForPrediction(hole: number)` — Perfect Prediction (E6): the hole swaps for a random live ten-value card — the original returns to the queue unseen; composition conserved, nothing counted (the reveal counts the replacement).
+  - `nextCard()` — The queue's next card without dealing it (Psychic's sight); undefined past the live region.
   - `recycleDiscards()` — CSM recycle (S12, the refill law of 2026-11-07): the machine reshuffles EVERYTHING — the dealt prefix, the undealt, known removals, and the staged discards all rejoin unknown; the count resets to zero.
 
 ## src/core/sidebets.ts

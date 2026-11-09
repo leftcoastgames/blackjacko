@@ -222,6 +222,25 @@ export class Shoe {
     return removed;
   }
 
+  /** Perfect Prediction (E6): the hole swaps for a random live ten-value card — the original returns to the queue unseen; composition conserved, nothing counted (the reveal counts the replacement). */
+  swapForPrediction(hole: number): number {
+    const live: number[] = [];
+    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
+      if (isTenValue(this.cards[i] as number)) live.push(i);
+    }
+    if (live.length === 0) return hole; // no ten-value left in play — the law degrades to a no-op
+    const pick = live[Math.floor(this.rng() * live.length)];
+    const replacement = this.cards[pick] as number;
+    this.cards[pick] = hole; // the original re-enters the live queue — it will deal and count as any card
+    return replacement;
+  }
+
+  /** The queue's next card without dealing it (Psychic's sight); undefined past the live region. */
+  nextCard(): number | undefined {
+    if (this.remaining() <= 0) return undefined;
+    return this.cards[this.pos];
+  }
+
   /** CSM recycle (S12, the refill law of 2026-11-07): the machine reshuffles EVERYTHING — the dealt prefix, the undealt, known removals, and the staged discards all rejoin unknown; the count resets to zero. */
   recycleDiscards(): void {
     if (this.pos === 0 && this.deadCards === 0 && this.discards.length === 0) return;

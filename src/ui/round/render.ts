@@ -13,7 +13,7 @@ import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, pl
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, circle, destroy, graphics, image, interactive, text } from "../kit.ts";
+import { cutCard, circle, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
 import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
@@ -58,6 +58,12 @@ export class TableRenderer implements RenderPort {
   private dealt = 0;
   /** the table's deck count — deck-stack vs shoe-row derives from it (ruled 2026-10-29) */
   private decks = 1;
+  /** the CSM marker — the conveyor replaces the depleting row when the table is a machine (ruled 2026-11-07) */
+  private csm = false;
+  /** the conveyor's card sprites: the left card is top-Z, the trail runs off the right edge (ruled 2026-11-07) */
+  private conveyor: Phaser.GameObjects.Image[] = [];
+  /** the conveyor's shift chain — shifts serialize with each other but never block the deal beat (ruled 2026-11-07) */
+  private csmChain: Promise<void> = Promise.resolve();
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
   /** the rack-sort tap — the feltscene bridges it to the chip board */
@@ -81,8 +87,6 @@ export class TableRenderer implements RenderPort {
   private cutActive = false;
   private cutSkipAll = false;
   private cutFloat?: Phaser.GameObjects.Image;
-  /** the ear tap: the felt opens the builder pre-targeted at the tapped spot (ruled 2026-11-06) */
-  sideSpotTap?: (spot: 0 | 1) => void;
   /** the insurance line's drawn arc and its word — drawn on offer, faded after resolution (ruled 2026-10-30) */
   private insuranceLineArt?: Phaser.GameObjects.Graphics;
   private insuranceLineText?: Phaser.GameObjects.Text;
@@ -92,6 +96,8 @@ export class TableRenderer implements RenderPort {
   private cutPromptLive = false;
   /** the discard pile: settled cards, face down, count-true (spec E15) */
   private discards: Phaser.GameObjects.Image[] = [];
+  /** the physical cards in the tray — one painted sprite per four (ruled 2026-11-07) */
+  private discardCount = 0;
   /** the ceremony deck's post-shuffle order: slot → sprite; row truth after the waterfall (spec E15) */
   private ceremonyOrder?: number[];
   /** the ceremony's cards-per-sprite — the screen-reactive compression ruling (2026-10-29) */
@@ -237,6 +243,10 @@ export class TableRenderer implements RenderPort {
 
   /** The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29). */
   private rebuildStack(): void {
+    if (this.csm) {
+      this.buildConveyor(); // the CSM's conveyor replaces the depleting row — no cut card, no erosion (ruled 2026-11-07)
+      return;
+    }
     this.stackStanding = true; // a build is a standing shoe
     // the escaped cut card survives rebuilds while it waits on the floor (spec E15)
     if (this.stack) for (const s of this.stack.sprites) if (s !== this.cutFloor) s.destroy();
@@ -299,6 +309,100 @@ export class TableRenderer implements RenderPort {
     return { x: s.x + s.w / 2, y: s.y + s.h / 2 };
   }
 
+  /** The CSM marker: the conveyor replaces the depleting row — the felt sets it before any build (ruled 2026-11-07). */
+  setCsm(on: boolean): void {
+    this.csm = on;
+  }
+
+  /** The conveyor's slot pitch — cards ride nearly on top of each other, a small gap only, like the shoe row (ruled 2026-11-07). */
+  private csmSlot(): number {
+    return this.layout.metrics.cardW * 0.12;
+  }
+
+  /** The CSM's conveyor: a reversed mini shoe at the shoe cell — exactly eight cards, the left card rides top-Z, the trail sinks right (ruled 2026-11-07). */
+  private buildConveyor(): void {
+    this.conveyor.forEach((s) => s.destroy());
+    this.conveyor = [];
+    this.stackStanding = true; // the conveyor stands — a resize repositions it, never conjures one (ruled 2026-11-07)
+    const cell = this.layout.shoe;
+    const m = this.layout.metrics;
+    const slot = this.csmSlot();
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const b = backSprite(
+        this.scene,
+        this.deck,
+        this.backIdx, // the machine never gets a new shoe — one deck back, for the machine's whole life (ruled 2026-11-07)
+        { x: cell.x + m.cardW / 2 + i * slot, y: cell.y + cell.h / 2, w: m.cardW, h: m.cardH },
+        { id: `csm conveyor ${i + 1} of ${n}`, debug: false },
+      );
+      b.setDepth(-5 - (n - i) * 0.01); // the band below every live hand, above the felt print — the left card rides highest
+      this.conveyor.push(b);
+    }
+  }
+
+  /** The CSM session's opening: the conveyor slides in from the right edge — no cut card, nothing to cut (ruled 2026-11-07). */
+  async csmIntro(): Promise<void> {
+    this.buildConveyor();
+    const slot = this.csmSlot();
+    const s0 = this.runner.skipCount;
+    const targets = this.conveyor.map((s) => s.x);
+    const edge = this.layout.safe.x + this.layout.safe.w + this.layout.metrics.cardW * 2;
+    this.conveyor.forEach((s, i) => s.setX(edge + i * slot));
+    await Promise.all(
+      this.conveyor.map((s, i) => place(this.runner, s, { x: edge + i * slot, y: s.y }, { x: targets[i], y: s.y }, ANIM.cutSeq.ret)),
+    );
+    if (this.runner.skipCount > s0) this.conveyor.forEach((s, i) => s.setX(targets[i]));
+  }
+
+  /** The conveyor's public door: queue one shift on the chain — beside the dealt card's flight, never a beat of its own (ruled 2026-11-07). */
+  queueCsmShift(): void {
+    // fire-and-forget by law: the conveyor's slide runs beside the dealt card's flight — CSM hands keep shoe speed (ruled 2026-11-07)
+    this.csmChain = this.csmChain.then(() => this.csmShift()).catch(() => undefined);
+  }
+
+  /** One shift: the taken card's sprite goes with the deal, the row slides a slot left, a fresh back feeds from the screen edge — always exactly eight. */
+  private async csmShift(): Promise<void> {
+    if (this.conveyor.length === 0) return;
+    const slot = this.csmSlot();
+    const s0 = this.runner.skipCount;
+    const taken = this.conveyor.shift() as Phaser.GameObjects.Image; // the taken card's sprite — the dealt card flies from this spot
+    taken.destroy();
+    const moves = this.conveyor.map((s) => ({ s, from: s.x }));
+    const last = this.conveyor[this.conveyor.length - 1];
+    const edge = this.layout.safe.x + this.layout.safe.w + this.layout.metrics.cardW;
+    const fresh = backSprite(
+      this.scene,
+      this.deck,
+      this.backIdx, // the machine's one back — the feed never changes it (ruled 2026-11-07)
+      { x: edge, y: last.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
+      { id: "csm conveyor feed", debug: false },
+    );
+    fresh.setDepth(-5 - 0.01); // the stream's newest rides deepest, behind the trail
+    this.conveyor.push(fresh);
+    await Promise.all([
+      ...moves.map(({ s, from }) => place(this.runner, s, { x: from, y: s.y }, { x: from - slot, y: s.y }, ANIM.cutSeq.ret)),
+      place(this.runner, fresh, { x: edge, y: last.y }, { x: last.x, y: last.y }, ANIM.cutSeq.ret),
+    ]);
+    this.conveyor.forEach((s, i) => s.setDepth(-5 - (this.conveyor.length - i) * 0.01)); // the band renormalizes after the slide
+    if (this.runner.skipCount > s0) fresh.setX(last.x);
+  }
+
+  /** The refill: the discard pile flies directly right at its own height — across the pit, over the conveyor, off the screen — the machine takes its cards back (ruled 2026-11-07). */
+  async csmRefill(): Promise<void> {
+    if (this.discards.length === 0) return;
+    const pile = [...this.discards];
+    this.discards = [];
+    this.discardCount = 0;
+    const edge = this.layout.safe.x + this.layout.safe.w + this.layout.metrics.cardW * 2;
+    const s0 = this.runner.skipCount;
+    pile.forEach((img) => img.setDepth(30)); // the return rides above everything while it flies
+    await Promise.all(
+      pile.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: edge, y: img.y }, ANIM.cutSeq.ret).then(() => img.destroy())),
+    );
+    if (this.runner.skipCount > s0) for (const img of pile) img.destroy();
+  }
+
   /** The live hand count — the felt's re-solve input for splits and resizes. */
   get activeHands(): number {
     return this.handCount;
@@ -329,12 +433,15 @@ export class TableRenderer implements RenderPort {
 
   /** A player card's position: the slot's column, the stack rising from the circle's top. */
   private playerPoint(line: number, index: number): { x: number; y: number } {
-    const slot = this.layout.lineSlots[Math.min(line, this.layout.lineSlots.length - 1)];
+    const spot = this.layout.betSpots[Math.min(line, this.layout.betSpots.length - 1)];
     const dx = this.layout.metrics.stackDX * this.deck.stackDX;
     const dy = this.layout.metrics.stackDY * this.deck.stackDY;
-    const x = slot.x + slot.w / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx); // the card's center on the slot's center
-    const y =
-      this.circleTop() - this.layout.metrics.cardH * CARD.restFrac - this.layout.metrics.cardH / 2 - index * dy;
+    const x = spot.x + spot.w / 2 + (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * dx); // the card's stack centers on its bet circle — the circle and the cards move as one (ruled 2026-11-07)
+    // the landing line always clears the side-bet ears: the anchor is the higher of the circle's top and the ears' top
+    // (a small gap below the ear rings), so the first card's bottom never touches a circle (ruled 2026-11-07)
+    const earTop = this.layout.sideBetSpots[0]?.y ?? Number.POSITIVE_INFINITY;
+    const anchor = Math.min(this.circleTop(), earTop - this.layout.metrics.textSize * 0.4);
+    const y = anchor - this.layout.metrics.cardH * CARD.restFrac - this.layout.metrics.cardH / 2 - index * dy;
     return { x, y };
   }
 
@@ -357,7 +464,7 @@ export class TableRenderer implements RenderPort {
   private dealerPoint(index: number): { x: number; y: number } {
     const d = this.layout.dealer;
     const m = this.layout.metrics;
-    const y = d.y + m.cardH / 2; // the cards hang from the top of the dealer zone — the ceiling law (ruled 2c.2)
+    const y = d.y; // the cards center on the dealer/pit border — the border law experiment (ruled 2026-11-07; reverts to the 2c.2 ceiling law)
     const base = d.x + m.cardW / 2; // the hole's seat — it never moves
     if (index === 0) return { x: base, y }; // the hole holds its seat
     if (index === 1) return { x: base - m.cardW - m.dealerGap, y }; // the up card's place, one position left
@@ -399,9 +506,7 @@ export class TableRenderer implements RenderPort {
         stroke: 0xffd700,
         strokeWidth: 2,
       });
-      circleImg.setDepth(-20);
-      interactive(circleImg); // the ear tap opens the builder, pre-targeted (ruled 2026-11-06) — the kit's one interactivity door
-      circleImg.on("pointerup", () => this.sideSpotTap?.(i as 0 | 1));
+      circleImg.setDepth(-20); // the tap door lives on the board's tapAt now — identical discrimination to the main circle (ruled 2026-11-07)
       // the label sits INSIDE the circle like the main spot's BET text, width-fit to the ring
       const label = text(this.scene, spot.x + spot.w / 2, spot.y + spot.h / 2, def.short, {
         id: `side bet label ${i + 1}`,
@@ -413,31 +518,49 @@ export class TableRenderer implements RenderPort {
       });
       label.setOrigin(0.5, 0.5);
       label.setDepth(-19);
-      // the felt-print pay table beside its ear, growing OUTWARD so the two blocks never collide, raised one readout
-      // line-slot so its feet clear the Last Mistake line's band — under everything, read between hands (ruled 2026-11-06)
+      // the felt-print pay tables: bordered boxes in the Spanish print's format — centered title, two-column
+      // rows on the monospace grid (`short` tiers), side by side under the stakes, one shared width (ruled 2026-11-07)
       const table = paytableFor(bet);
       const ratio = (p: number): string => `${p}:1`;
+      const size = Math.max(9, Math.round(l.metrics.textSize * 0.62));
+      const pad = 5;
+      const titleH = size * 1.25;
+      const gap = l.metrics.textSize * 0.4;
       const left = i === 0;
-      // the wrap law: a tier line longer than 24 chars paints as two rows — the description, then the ratio —
-      // so Lucky Ladies' top tier can never run off the window edge (ruled 2026-11-07)
-      const rows: string[] = [def.name.toUpperCase()];
-      for (const r of table) {
-        const line = `${r.tier.toUpperCase()}  ${ratio(r.pays)}`;
-        if (line.length > 24) rows.push(r.tier.toUpperCase(), ratio(r.pays));
-        else rows.push(line);
-      }
-      const pay = text(this.scene, left ? spot.x - 8 : spot.x + spot.w + 8, spot.y - 8 - l.metrics.textSize * 1.3, rows.join("\n"), {
+      const colW = Math.max(...table.map((r) => r.short.length));
+      const bodyStr = table.map((r) => `${r.short.padEnd(colW, " ")} — ${ratio(r.pays)}`).join("\n");
+      const body = text(this.scene, 0, 0, bodyStr, {
         id: `side bet pay table ${i + 1}`,
         sr: `${def.name} pay table: ${table.map((r) => `${r.tier} pays ${ratio(r.pays)}`).join(", ")}.`,
         color: "#d8d4c0",
-        size: Math.max(9, Math.round(l.metrics.textSize * 0.62)),
-        align: left ? "right" : "left",
+        size,
         ...meta,
       });
-      pay.setOrigin(left ? 1 : 0, 1);
-      pay.setAlpha(0.72);
-      pay.setDepth(-21);
-      this.sideBetUi.push({ circle: circleImg, label, bet, pay });
+      body.setOrigin(0, 0);
+      body.setDepth(-21);
+      const boxW = body.width + pad * 2;
+      const boxH = body.height + pad * 2 + titleH;
+      const boxX = left ? l.pit.x + l.pit.w / 2 - gap - boxW : l.pit.x + l.pit.w / 2 + gap;
+      const boxY = l.stakesPoint.y + gap;
+      body.setPosition(boxX + pad, boxY + pad + titleH);
+      const title = text(this.scene, boxX + boxW / 2, boxY + pad * 0.6, def.name.toUpperCase(), {
+        id: `side bet pay title ${i + 1}`,
+        sr: `${def.name} pay table.`,
+        color: "#d8d4c0",
+        size,
+        align: "center",
+        ...meta,
+      });
+      title.setOrigin(0.5, 0);
+      title.setDepth(-21);
+      rect(this.scene, { x: boxX, y: boxY, w: boxW, h: boxH }, {
+        id: `side bet pay box ${i + 1}`,
+        sr: `The ${def.name} pay table box.`,
+        color: 0xd8d4c0,
+        alpha: 0,
+        outlined: true,
+      }).setDepth(-20);
+      this.sideBetUi.push({ circle: circleImg, label, bet, pay: body });
     });
   }
 
@@ -461,7 +584,14 @@ export class TableRenderer implements RenderPort {
     this.hideInsuranceLine(); // a declined offer never resolves — the round boundary is the backstop (ruled 2026-10-30)
   }
 
-  /** Deal one card into its choreographed spot. */
+  /** The acting hand rides top: the dealer's band lifts over the player's while the dealer deals, the player's lifts on their cards (ruled 2026-11-07). */
+  private raiseHands(dest: "player" | "dealer"): void {
+    for (const [, list] of this.lines) list.forEach((img, i) => img.setDepth(dest === "player" ? 12 + i : 4 + i));
+    const dealer = [this.hole, this.up, ...this.dealerHits].filter((img): img is Phaser.GameObjects.Image => Boolean(img));
+    dealer.forEach((img, i) => img.setDepth(dest === "dealer" ? 12 + i : 2 + i)); // hole lowest, up over it, hits above — within the band
+  }
+
+  /** Deal one card into its choreographed spot — the acting side's band rides top (ruled 2026-11-07). */
   async dealCard(
     dest: "player" | "dealer",
     line: number,
@@ -483,9 +613,9 @@ export class TableRenderer implements RenderPort {
         id: `hand ${line} card ${list.length + 1}`,
         debug: false,
       });
-      face.setDepth(10 + list.length); // the player's hand rides above the dealer's band — huge cards overlap by the seat, not the deal (ruled 2026-11-03)
       list.push(face);
       this.lines.set(line, list);
+      this.raiseHands("player"); // the player's hand rides top while they act (ruled 2026-11-07)
       await place(this.runner, face, from, to, ANIM.place);
       return;
     }
@@ -494,14 +624,15 @@ export class TableRenderer implements RenderPort {
       // the hole wears the shoe's one back — never the deck's default index (spec E15)
       const back = backSprite(this.scene, this.deck, this.backIdx, box, { id: "dealer hole", debug: false });
       this.hole = back;
+      this.raiseHands("dealer"); // the dealer is dealing — their band rides top
       await place(this.runner, back, from, to, ANIM.place);
       return;
     }
     if (role === "up") {
       // the up card lands ON the hole, then slides left at the reveal
       const face = cardSprite(this.scene, this.deck, card ?? 0, box, { id: "dealer up", debug: false });
-      face.setDepth(2);
       this.up = face;
+      this.raiseHands("dealer");
       await place(this.runner, face, from, this.dealerPoint(0), ANIM.place);
       return;
     }
@@ -511,6 +642,7 @@ export class TableRenderer implements RenderPort {
       debug: false,
     });
     this.dealerHits.push(face); // the arrival counts before its target solves — one count, one pitch
+    this.raiseHands("dealer"); // the dealer's draws ride top while they complete the hand (ruled 2026-11-07)
     const to = this.dealerPoint(index);
     // the hand squares up: earlier cards slide to their compressed slots as the new card lands (ruled 2c.7)
     const reseat = this.dealerHits.slice(0, -1).map((img, i) =>
@@ -519,12 +651,13 @@ export class TableRenderer implements RenderPort {
     await Promise.all([...reseat, place(this.runner, face, from, to, ANIM.place)]);
   }
 
-  /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place. */
+  /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07). */
   async revealHole(card: number): Promise<void> {
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
     this.revealed = true;
+    this.raiseHands("dealer");
     if (this.up) {
       await place(this.runner, this.up, { x: this.up.x, y: this.up.y }, this.dealerPoint(1), ANIM.place);
     }
@@ -558,26 +691,34 @@ export class TableRenderer implements RenderPort {
     await Promise.all(list.map((img) => flash(this.runner, img, tint, ANIM.flash)));
   }
 
-  /** The discard tray's stack anchor: bottom-center of the tray, resting on the floor. */
+  /** The discard tray's stack anchor: bottom-center of the tray, resting on the floor — the base card always fits onto the felt (ruled 2026-11-07). */
   private discardHome(): { x: number; y: number } {
     const d = this.layout.discard;
-    return { x: d.x + d.w / 2, y: d.y + d.h - this.layout.metrics.cardH / 2 - 4 };
+    const fit = fitIn({ x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH }, this.deck.aspect);
+    // the floor anchor at the tray's bottom; when the card outgrows the band, the clamp keeps its body on the felt —
+    // the stacked sprites above may overflow freely (the count visual, ruled 2026-11-07)
+    const y = Math.max(d.y + d.h - fit.h / 2 - 4, this.layout.safe.y + fit.h / 2 + 2);
+    return { x: d.x + d.w / 2, y };
   }
 
-  /** The i-th discard's row: the pile grows upward, its spacing compressing to stay in the tray (the fit law, E15). */
-  private discardY(i: number): number {
-    const d = this.layout.discard;
-    const spacing = Math.min(3, Math.max(0.5, (d.h - this.layout.metrics.cardH - 8) / Math.max(1, this.discards.length)));
-    return this.discardHome().y - i * spacing;
-  }
-
-  /** Compress the pile to its law and keep its SR count honest (E8). */
+  /** The tray's stack law: one sprite per four cards, the deck's own step — the bottom card on the floor, the newest in front (ruled 2026-11-07). */
   private reseatDiscards(): void {
-    for (const [i, img] of this.discards.entries()) {
-      img.setPosition(this.discardHome().x, this.discardY(i));
-      img.setDepth(-0.5 - i * 0.01);
-    }
-    registerObject("discard pile", "pile", `Discards: ${this.discards.length} cards.`);
+    const d = this.layout.discard;
+    const home = this.discardHome();
+    const step = Math.min(CARD_STACK.deckPx, Math.max(0.5, (d.h - this.layout.metrics.cardH - 8) / Math.max(1, this.discards.length)));
+    this.discards.forEach((img, k) => {
+      img.setPosition(home.x, home.y - k * step);
+      img.setDepth(-0.5 + k * 0.002); // the newest in front — a real deck's law (ruled 2026-11-07)
+    });
+    registerObject("discard pile", "pile", `Discards: ${this.discardCount} cards.`);
+  }
+
+  /** A card's sprite arrives in the tray: every fourth joins the stack — the rest were the flight (ruled 2026-11-07). */
+  private arriveDiscard(img: Phaser.GameObjects.Image): void {
+    this.discardCount += 1;
+    if (this.discardCount % 4 === 1) this.discards.push(img);
+    else img.destroy();
+    this.reseatDiscards();
   }
 
   /** A burned card: a back flies from the shoe to the pile, face down, never seen (E15). */
@@ -588,10 +729,9 @@ export class TableRenderer implements RenderPort {
       id: `burned card ${this.discards.length + 1}`,
       debug: false,
     });
-    back.setDepth(-0.5 - this.discards.length * 0.01);
-    await place(this.runner, back, from, { x: this.discardHome().x, y: this.discardY(this.discards.length) }, ANIM.place);
-    this.discards.push(back);
-    this.reseatDiscards();
+    back.setDepth(-0.45);
+    await place(this.runner, back, from, this.discardHome(), ANIM.place);
+    this.arriveDiscard(back);
   }
 
   /** The insurance line's backstop: hidden and reset (ruled 2026-10-30). */
@@ -616,14 +756,13 @@ export class TableRenderer implements RenderPort {
       img.setVisible(true); // the settle effects end invisible — the sweep restores them (ruled 2026-11-05)
     }
     const backKey = this.deck.backFor(this.backIdx).key;
-    const base = this.discards.length;
     await Promise.all(
-      all.map((img, i) => {
+      all.map((img) => {
         // the flip restores the card's own fit, captured before the flip — the box never re-stretches it (ruled 2026-11-04)
         const w = img.displayWidth;
         const h = img.displayHeight;
         return Promise.all([
-          place(this.runner, img, { x: img.x, y: img.y }, { x: this.discardHome().x, y: this.discardY(base + i) }, ANIM.place),
+          place(this.runner, img, { x: img.x, y: img.y }, this.discardHome(), ANIM.place),
           flip(this.runner, img, () => {
             img.setTexture(backKey);
             img.setDisplaySize(w, h);
@@ -631,8 +770,7 @@ export class TableRenderer implements RenderPort {
         ]);
       }),
     );
-    for (const img of all) this.discards.push(img);
-    this.reseatDiscards();
+    for (const img of all) this.arriveDiscard(img);
     this.lines.clear();
     this.hole = undefined;
     this.up = undefined;
@@ -652,6 +790,7 @@ export class TableRenderer implements RenderPort {
       }),
     );
     this.discards = [];
+    this.discardCount = 0;
   }
 
   /** Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts. */
@@ -780,7 +919,7 @@ export class TableRenderer implements RenderPort {
     this.decks = decks;
     this.cutAt = Math.round(CARD_STACK.pen * n);
     this.dealt = 0;
-    if (build) this.rebuildStack();
+    if (build && !this.csm) this.rebuildStack(); // at a CSM the conveyor stands — the round's close never resets it (ruled 2026-11-07)
   }
 
   /** The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count. */
@@ -801,6 +940,7 @@ export class TableRenderer implements RenderPort {
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       this.ceremonyGroup = ceremonyGroup(this.cards, this.layout.metrics.cardH * CEREMONY.scale, this.layout.safe.h - CEREMONY.marginPx, CEREMONY.minStep, CEREMONY.runFrac);
       const deck = this.spawnCenterDeck(this.stackStanding); // the deck is born where a shoe stands — mid-session at the shoe, at boot at center, never a ghost at the top (ruled 2026-11-05)
+      deck.sprites.forEach((s, i) => s.setDepth(50 - i * 0.01)); // the ceremony rides the top band — above every hand and chip, under the mid-flip coin (ruled 2026-11-07)
       await this.growToCenter(deck);
       await this.shuffleRitual(deck);
       if (this.cutSkipAll) {
@@ -1529,5 +1669,7 @@ export class TableRenderer implements RenderPort {
       const cb = this.stack.cutBox();
       this.cutFloor.setPosition(e.x + e.w / 2, e.y + e.h - cb.w / 2 - 4);
     }
+    this.rebuildSideSpots(); // the ears and their bordered pay boxes re-derive at the fresh metrics (ruled 2026-11-07)
+    this.reseatDiscards(); // the tray's deck-law stack re-seats at the fresh metrics (ruled 2026-11-07)
   }
 }

@@ -155,6 +155,11 @@ export function mountDomShell(): void {
         const v = Number(rawChipScale);
         if (Number.isFinite(v) && v > 0) chipScalePref = Math.max(0.5, Math.min(2, v));
       }
+      const rawTextScale = localStorage.getItem(TEXT_SCALE_KEY);
+      if (rawTextScale !== null) {
+        const v = Number(rawTextScale);
+        if (Number.isFinite(v) && v > 0) textScalePref = Math.max(0.5, Math.min(2, v));
+      }
     } catch {
       // storage is a nicety — the default stands
     }
@@ -501,6 +506,10 @@ let cardScalePref = 1;
 const CHIP_SCALE_KEY = "numero.chip-scale";
 let chipScalePref = 1;
 
+/** The table text's persisted scale — every felt readout scales by it, independent of the card dial (ruled 2026-11-07). */
+const TEXT_SCALE_KEY = "numero.text-scale";
+let textScalePref = 1;
+
 /** The chip art's scale multiplier (0.5–2, clamped). */
 export function chipScale(): number {
   return chipScalePref;
@@ -510,7 +519,22 @@ export function chipScale(): number {
 export function setChipScale(v: number): void {
   chipScalePref = Math.max(0.5, Math.min(2, v));
   try {
-    localStorage.setItem(CHIP_SCALE_KEY, String(chipScale));
+    localStorage.setItem(CHIP_SCALE_KEY, String(chipScalePref));
+  } catch {
+    // storage is a nicety — the default stands
+  }
+}
+
+/** The table text's scale multiplier (0.5–2, clamped). */
+export function textScale(): number {
+  return textScalePref;
+}
+
+/** Set the table text's scale, persist it, and let the felt re-solve on its next resize/flow. */
+export function setTextScale(v: number): void {
+  textScalePref = Math.max(0.5, Math.min(2, v));
+  try {
+    localStorage.setItem(TEXT_SCALE_KEY, String(textScalePref));
   } catch {
     // storage is a nicety — the default stands
   }
@@ -525,7 +549,7 @@ export function cardScale(): number {
 export function setCardScale(v: number): void {
   cardScalePref = Math.max(0.5, Math.min(2, v));
   try {
-    localStorage.setItem(CARD_SCALE_KEY, String(cardScale));
+    localStorage.setItem(CARD_SCALE_KEY, String(cardScalePref));
   } catch {
     // storage is a nicety — the default stands
   }

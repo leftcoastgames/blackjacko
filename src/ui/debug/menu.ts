@@ -5,7 +5,7 @@
  */
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
-import { captionsEnabled, cardScale, chipScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
+import { captionsEnabled, cardScale, chipScale, textScale, setTextScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
 import { etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
 import type { BlackjackSoundscape } from "../soundscape/manager.ts";
 import { localStoragePrefs } from "../soundscape/prefs.ts";
@@ -188,9 +188,14 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   audioBtn.className = "numero-fx-tab";
   audioBtn.textContent = "Audio";
   audioBtn.setAttribute("aria-label", "Audio — game sounds, music, and ambience volumes");
+  const debugBtn = document.createElement("button");
+  debugBtn.type = "button";
+  debugBtn.className = "numero-fx-tab";
+  debugBtn.textContent = "Debug";
+  debugBtn.setAttribute("aria-label", "Debug — the LEVELS door and local tools");
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  tabs.append(tableBtn, accBtn, audioBtn);
+  tabs.append(tableBtn, accBtn, audioBtn, debugBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -202,27 +207,31 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const aud = document.createElement("div");
   aud.id = "numero-fx-audio";
   aud.style.display = "none";
-  panel.append(tbl, acc, aud);
-  const setTab = (tab: "table" | "acc" | "audio"): void => {
+  const dbg = document.createElement("div");
+  dbg.id = "numero-fx-dbg";
+  dbg.style.display = "none";
+  panel.append(tbl, acc, aud, dbg);
+  let activeTab: "table" | "acc" | "audio" | "debug" = "table";
+  const setTab = (tab: "table" | "acc" | "audio" | "debug"): void => {
+    activeTab = tab;
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
     aud.style.display = tab === "audio" ? "flex" : "none";
+    dbg.style.display = tab === "debug" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
     audioBtn.dataset.active = tab === "audio" ? "true" : "false";
+    debugBtn.dataset.active = tab === "debug" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
   audioBtn.addEventListener("click", () => setTab("audio"));
+  debugBtn.addEventListener("click", () => setTab("debug"));
   setTab("table");
   // the campaign's lock note, the testLevel door's jump list, and the visualizer's toggle (ruled 2026-11-06)
-  const lockNote = document.createElement("p");
-  lockNote.style.cssText = "color:#f2d06b;margin:0 0 10px;display:none;";
-  lockNote.textContent = "The house sets this table while you play a level — the LEVELS list below jumps tables.";
-  tbl.appendChild(lockNote);
   if (deps.levels) {
     const section = document.createElement("div");
-    section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;"; // the jumps stay live under the lock — the way out is the way through
+    section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;";
     const h = document.createElement("h3");
     h.textContent = "LEVELS";
     section.appendChild(h);
@@ -238,7 +247,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
       });
       section.appendChild(b);
     }
-    tbl.appendChild(section);
+    dbg.appendChild(section);
   }
   if (deps.viz) {
     const row = document.createElement("div");
@@ -255,9 +264,8 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   }
   const applyLock = (): void => {
     const locked = deps.tableLocked?.() ?? false;
-    lockNote.style.display = locked ? "" : "none";
-    tbl.style.pointerEvents = locked ? "none" : "";
-    tbl.style.opacity = locked ? "0.45" : "";
+    tableBtn.style.display = locked ? "none" : ""; // in a level the Table tab is gone entirely — the house sets the rules (ruled 2026-11-07)
+    if (locked && activeTab === "table") setTab("debug");
   };
   applyLock();
   let commitTable: (() => void) | undefined;
@@ -493,10 +501,33 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   cardSlider.addEventListener("input", () => {
     setCardScale(Number(cardSlider.value) / 100);
     cardReadout.textContent = `${cardSlider.value}%`;
-    window.dispatchEvent(new Event("resize")); // the felt re-solves and repaints at the new scale
+    window.dispatchEvent(new Event("numero-refit")); // the felt re-solves and repaints everything at the new scale
   });
   cardRow.append(cardLabel, cardSlider, cardReadout);
   acc.appendChild(cardRow);
+
+  // the text scale: the felt readouts' dial — the felt re-solves on the resize the dial dispatches (ruled 2026-11-07)
+  const textSlider = document.createElement("input");
+  textSlider.type = "range";
+  textSlider.min = "50";
+  textSlider.max = "200";
+  textSlider.id = "numero-fx-text-scale";
+  textSlider.setAttribute("aria-label", "Text scale percent");
+  const textLabel = document.createElement("label");
+  textLabel.htmlFor = "numero-fx-text-scale";
+  textLabel.textContent = "text scale";
+  const textReadout = document.createElement("span");
+  textReadout.textContent = `${Math.round(textScale() * 100)}%`;
+  textSlider.value = String(Math.round(textScale() * 100));
+  textSlider.addEventListener("input", () => {
+    setTextScale(Number(textSlider.value) / 100);
+    textReadout.textContent = `${textSlider.value}%`;
+    window.dispatchEvent(new Event("numero-refit")); // the felt re-solves and repaints everything at the new scale
+  });
+  const textRow = document.createElement("div");
+  textRow.className = "row";
+  textRow.append(textLabel, textSlider, textReadout);
+  acc.appendChild(textRow);
 
   // the tray tools: the money layer's operator triggers, table-side (ruled 2026-11-03)
   if (deps.chips) tbl.appendChild(trayToolsSection(deps.chips));
@@ -620,7 +651,7 @@ function chipAccessibilityRows(api: ChipMenuApi, prefs: ChipPrefs, save: () => v
   scale.addEventListener("input", () => {
     setChipScale(Number(scale.value) / 100);
     readout.textContent = `${scale.value}%`;
-    window.dispatchEvent(new Event("resize")); // the felt re-solves — chips ride their own dial now (ruled 2026-11-03)
+    window.dispatchEvent(new Event("numero-refit")); // the felt re-solves — chips ride their own dial now (ruled 2026-11-03)
   });
   row([scaleLabel, scale, readout]);
   return rows;
@@ -763,6 +794,14 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   s17.addEventListener("change", () => { draft.s17 = s17.checked; stage(); });
   row("Dealer stands on soft 17", s17, "numero-fx-s17");
 
+  const payout = document.createElement("input");
+  payout.type = "checkbox";
+  payout.id = "numero-fx-payout";
+  payout.checked = draft.bjPayout === 1.2;
+  payout.setAttribute("aria-label", "Naturals pay 6 to 5 — applies at the next shoe");
+  payout.addEventListener("change", () => { draft.bjPayout = payout.checked ? 1.2 : 1.5; stage(); });
+  const payoutRow = row("Naturals pay 6:5", payout, "numero-fx-payout");
+
   const das = document.createElement("input");
   das.type = "checkbox";
   das.id = "numero-fx-das";
@@ -893,7 +932,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   row("Side bet B", sideSelect("B"), "numero-fx-side-b");
 
   // the game law: the fixed-rule rows live only under Blackjack, the variable Spanish rules only under Spanish 21
-  const bjRows = [dasRow, rsaRow, lsRow];
+  const bjRows = [payoutRow, dasRow, rsaRow, lsRow];
   const sp21Rows = [rdRow, spLsRow, spRescueRow];
   const syncGame = (): void => {
     const g = draft.game;

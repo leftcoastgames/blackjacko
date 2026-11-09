@@ -62,6 +62,7 @@ function scriptedShoe(script: number[]) {
     shuffle: () => real.shuffle(),
     cut: (at: number) => real.cut(at),
     discard: (card: number) => real.discard(card),
+    recycleDiscards: () => real.recycleDiscards(),
     reconstruct: (q: number[], seen: number[], at: number) => real.reconstruct(q, seen, at),
     cards: real.cards,
     total: real.total,

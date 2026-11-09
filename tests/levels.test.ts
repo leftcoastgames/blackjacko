@@ -31,7 +31,7 @@ describe("the ladder's data (E16)", () => {
     expect(LEVELS.two.max).toBe(500);
     expect(LEVELS.two.buyIn).toBe(2000);
     expect(LEVELS.two.winningsToWin).toBe(1500);
-    expect(LEVELS.three.table).toMatchObject({ decks: 6, s17: false, freshShoe: true, bjPayout: 1.2 });
+    expect(LEVELS.three.table).toMatchObject({ decks: 6, s17: false, csm: { decks: 4, refillEvery: 3 }, bjPayout: 1.2 }); // the machine replaces the freshShoe stand-in (ruled 2026-11-07)
     expect(LEVELS.three.sideA).toBe("lucky-lucky");
     expect(LEVELS.three.sideB).toBe("twenty-one-plus-three");
     expect(LEVELS.three.min).toBe(50);

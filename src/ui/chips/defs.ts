@@ -70,6 +70,20 @@ export function sumChips(values: readonly number[]): number {
   return snap(values.reduce((acc, v) => acc + v, 0));
 }
 
+/** The buy-in anchor: the catalogue chip closest to the target — the /40 law, ruled 2026-11-07. */
+export function closestDenom(target: number): number {
+  let best = Number.POSITIVE_INFINITY;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const d of DENOMS) {
+    const dist = Math.abs(d.value - target);
+    if (dist < bestDist) {
+      best = d.value;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
 /** The color-up solver: the fewest chips summing to the amount — the half-dollar piece ends the ladder. */
 export function breakdown(amount: number, capBelow?: number): number[] {
   const v = snap(amount);

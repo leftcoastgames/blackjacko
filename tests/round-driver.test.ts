@@ -95,6 +95,7 @@ class FakeShoe implements DriverShoe {
   }
 
   discard(): void {}
+  recycleDiscards(): void {}
 }
 
 /** A script-following strategy: pops one action per decision, and reports its prompts. */

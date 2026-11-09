@@ -12,7 +12,7 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, utilityCluster } from "../ui/domshell.ts";
+import { announce, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
 import { CreditLowerThird } from "../ui/credits/lower-third.ts";
@@ -42,7 +42,7 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
-import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, type TableConfig } from "../ui/table/table.ts";
+import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { SIDE_BETS } from "../core/sidebets.ts";
 import { formatMoney } from "../ui/chips/defs.ts";
@@ -83,7 +83,15 @@ export class FeltScene extends Phaser.Scene {
   /** the felt's count-visualizer toggle — every exposed card flashes its Hi-Lo tag (ruled 2026-11-06) */
   private countViz = (() => {
     try {
-      return localStorage.getItem("numero.viz") === "1";
+      const stored = localStorage.getItem("numero.viz");
+      if (stored !== null) return stored === "1";
+      // no stored preference: the practice aid defaults on at the Tutorial — the learning table (ruled 2026-11-07)
+      try {
+        const p = JSON.parse(localStorage.getItem("numero.progress") ?? "{}") as { level?: string };
+        return p.level === "tutorial";
+      } catch {
+        return false;
+      }
     } catch {
       return false;
     }
@@ -233,6 +241,7 @@ export class FeltScene extends Phaser.Scene {
     }
     this.reflow(this.scale.gameSize.width, this.scale.gameSize.height);
     this.scale.on("resize", (size: Phaser.Structs.Size) => this.reflow(size.width, size.height));
+    window.addEventListener("numero-refit", () => this.reflow(this.scale.gameSize.width, this.scale.gameSize.height)); // the dials' door: a same-size full recompute (ruled 2026-11-07)
     this.controls = mountControls(this.bus);
     if (this.layout) this.controls.layout(this.layout);
     this.controls.setMode("idle");
@@ -256,7 +265,9 @@ export class FeltScene extends Phaser.Scene {
         (x: number, y: number) => this.chips?.hitTest(x, y) ?? false,
       );
       this.render.setLayout(this.layout);
-      this.render.setCards(cardCountOf(this.table), this.table.decks, false); // the shoe's form is a boot fact — data only: the ceremony dispatches shoe-style, and the sprites paint at the close (ruled 2026-11-05)
+      this.render.setCsm(!!this.table.csm);
+      const machineCards = this.table.csm ? this.table.csm.decks * 52 : cardCountOf(this.table);
+      this.render.setCards(machineCards, this.table.decks, false); // the shoe's form is a boot fact — data only: the ceremony dispatches shoe-style, and the sprites paint at the close (ruled 2026-11-05)
       this.render.setSideBets(this.activeSideBets()); // the table's side-bet picks render their spots at boot (erratum E21)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
@@ -348,7 +359,7 @@ export class FeltScene extends Phaser.Scene {
         onWagerPrompt: (mode) => this.wager?.open(mode),
         pixelChips: () => this.deck?.pixel ?? false,
       });
-      chips.boot(LEVELS[this.progress.level].buyIn, LEVELS[this.progress.level].min); // the seed rain and the saved-slot fill fly in the same wave — the rack keeps its shape (the level's buy-in, E16)
+      chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain (the /40 law) and the saved-slot fill fly in the same wave (the level's buy-in, E16)
       this.chips = chips;
       // the wager builder — the money layer's no-drag door (WCAG 2.5.7): one dialog serves every regime
       this.wager = mountWagerPanel({
@@ -368,8 +379,7 @@ export class FeltScene extends Phaser.Scene {
         },
         sidePicks: () => [this.table.sideA ? SIDE_BETS[this.table.sideA].name : undefined, this.table.sideB ? SIDE_BETS[this.table.sideB].name : undefined],
       });
-      // the ear tap: the builder opens pre-targeted at the tapped spot (ruled 2026-11-06)
-      if (this.render) this.render.sideSpotTap = (spot) => this.wager?.open({ kind: "side", spot });
+      // the ear tap rides the board's tapAt now (identical discrimination to the main circle); the builder opens pre-targeted through onWagerPrompt
       this.bus.on((c) => {
         if (c.kind === "bet") chips.betFromSlot(c.slot);
       });
@@ -462,7 +472,18 @@ export class FeltScene extends Phaser.Scene {
         },
         dealCard: async (dest, line, role, card) => {
           await moneyPort.dealCard(dest, line, role, card);
+          if (this.table.csm && card !== undefined) {
+            this.csmCards += 1;
+            this.render?.queueCsmShift?.(); // beside the flight, never a beat of its own — CSM play is shoe-fast (ruled 2026-11-07)
+          }
           if (this.countViz && role !== "hole" && card !== undefined) this.flashTag(dest, line, card); // the visualizer: exposed cards flash their tag — the hole waits for its reveal
+        },
+        csmIntro: async () => {
+          await this.render?.csmIntro?.();
+        },
+        csmRefill: async () => {
+          await this.render?.csmRefill?.();
+          announce("The machine swallows the discards.");
         },
         revealHole: async (card) => {
           await moneyPort.revealHole(card);
@@ -476,7 +497,16 @@ export class FeltScene extends Phaser.Scene {
           await moneyPort.endRound();
           this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
           this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
-          if (qualified(this.progress, this.chips?.bankroll() ?? 0)) await this.promptAdvance(); // E16's gate, deferred to the hand's end — the pit never calls mid-hand
+          if (this.table.csm && this.csmCards >= 208 && !this.csmShoeCounted) {
+            this.csmShoeCounted = true; // the machine's first full pass is E16's one-shoe count at a CSM (ruled 2026-11-07)
+            this.progress = playedShoe(this.progress);
+            save(this.progress);
+          }
+          const cooled = !this.table.csm || this.csmCards - this.csmAskedAt >= 208; // the re-ask cooldown: one machine pass between pit calls
+          if (cooled && qualified(this.progress, this.chips?.bankroll() ?? 0)) {
+            await this.promptAdvance(); // E16's gate, deferred to the hand's end — the pit never calls mid-hand
+            this.csmAskedAt = this.csmCards; // Stay or Advance — the pit holds its peace for the next machine pass
+          }
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
         reconstructFlow: async (cards: number) => {
@@ -615,8 +645,8 @@ export class FeltScene extends Phaser.Scene {
         if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
         else if (slot <= 0) announce(`Slot ${c.slot} is empty — save a bet to it first.`);
         else {
-          this.chips?.onSideBetStake(c.spot, slot);
-          this.render?.sideStakeSpoken?.(c.spot, this.chips?.sideBetValue(c.spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+          this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07)
+          this.render?.sideStakeSpoken?.(c.spot as 0 | 1, this.chips?.sideBetValue(c.spot as 0 | 1) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
         }
       }
       if (c.kind === "defeat") {
@@ -629,7 +659,11 @@ export class FeltScene extends Phaser.Scene {
         }
       }
     });
-    announce(`Welcome to Numero. Corey's Backroom: ${describeTable(this.table)}, blackjack pays 3 to 2, and you may resplit aces. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
+    const rules = rulesetOf(this.table);
+    const level = LEVELS[this.progress.level];
+    const venue = level.id === "sandbox" ? "Corey's Backroom" : level.name;
+    const resplit = rules.rsa ? ", and you may resplit aces" : "";
+    announce(`Welcome to Numero. ${venue}: ${describeTable(this.table)}${resplit}. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
     if (this.deck) {
       // the browsed-map entry registers at boot; the visual fires on the shoe's first card now (ruled 2026-11-04)
       registerObject("deck credit", "text", `Deck: ${creditLines(creditableFromDeck(this.deck)).join(", ")}.`);
@@ -724,6 +758,12 @@ export class FeltScene extends Phaser.Scene {
   }
 
   /** The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish). */
+  /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
+  private csmCards = 0;
+  private csmAskedAt = 0;
+  private csmShoeCounted = false;
+
+  /** E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer. */
   private promptAdvance(): Promise<void> {
     const next = LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(this.progress.level) + 1] ?? this.progress.level];
     const net = (this.chips?.bankroll() ?? 0) - LEVELS[this.progress.level].buyIn;
@@ -806,7 +846,7 @@ export class FeltScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5)
       .setDepth(60);
-    this.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, y: t.y - 42, alpha: 0, duration: 3000, onComplete: () => t.destroy() });
   }
 
   /** The testLevel door's jump: straight to a level — the table, the buy-in, the room (local builds only). */
@@ -826,7 +866,7 @@ export class FeltScene extends Phaser.Scene {
     const n = hands ?? this.render?.activeHands ?? 1;
     const sizeChanged = this.lastSize?.w !== w || this.lastSize?.h !== h;
     this.lastSize = { w, h };
-    this.layout = solveTable(w, h, { hands: n, cardScale: cardScale(), chipScale: chipScale() });
+    this.layout = solveTable(w, h, { hands: n, cardScale: cardScale(), chipScale: chipScale(), textScale: textScale() });
     if (sizeChanged) {
       if (this.wood) destroy(this, this.wood, "wood rail");
       this.wood = paintWood(this, { x: 0, y: 0, w, h }, this.layout.safe, this.seed ?? sessionSeed());
@@ -893,13 +933,63 @@ export class FeltScene extends Phaser.Scene {
       ),
     );
     this.readouts.push({ obj: rules, id: "table rules" });
+    // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
+    // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)
+    if (rulesetOf(this.table).spanish) {
+      const size = Math.max(9, Math.round(l.metrics.textSize * 0.62));
+      const pad = 6;
+      const boxBottom = l.controls.y - l.metrics.textSize * 5.6; // the mistake line's top band, one small gap above it
+      const col = (tier: string, pays: string, width: number): string =>
+        `${tier.padEnd(width, " ")} — ${pays}`;
+      const ladderCol = Math.max(...SPANISH_BONUS.ladder.singles.map((r) => r.tier.length), ...SPANISH_BONUS.ladder.tiers.map((t) => t.tier.length));
+      const ladderBody = [
+        ...SPANISH_BONUS.ladder.singles.map((r) => col(r.tier, r.pays, ladderCol)),
+        `   ${SPANISH_BONUS.ladder.sharedNote}`,
+        ...SPANISH_BONUS.ladder.tiers.map((t) => col(t.tier, t.pays, ladderCol)),
+      ].join("\n");
+      const superCol = Math.max(...SPANISH_BONUS.super.rows.map((r) => r.tier.length));
+      const superBody = [
+        SPANISH_BONUS.super.subject,
+        ...SPANISH_BONUS.super.rows.map((r) => col(r.tier, r.pays, superCol)),
+      ].join("\n");
+      const ladderBodyText = text(this, 0, 0, ladderBody, { id: "spanish bonus table", sr: `Spanish bonus pays: ${SPANISH_BONUS.ladder.singles.map((r) => `${r.tier} pays ${r.pays}`).join(", ")}, and for ${SPANISH_BONUS.ladder.sharedNote}: ${SPANISH_BONUS.ladder.tiers.map((t) => `${t.tier.toLowerCase()} pays ${t.pays}`).join(", ")}. ${SPANISH_BONUS.voidNote}`, color: FELT.readout, size });
+      const superBodyText = text(this, 0, 0, superBody, { id: "spanish super bonus", sr: `${SPANISH_BONUS.super.header}: ${SPANISH_BONUS.super.subject}. ${SPANISH_BONUS.super.rows.map((r) => `${r.tier} pays ${r.pays}`).join(", ")}. ${SPANISH_BONUS.voidNote}`, color: FELT.readout, size });
+      for (const t of [ladderBodyText, superBodyText]) {
+        t.setOrigin(0, 0);
+        t.setDepth(-21);
+      }
+      const titleH = size * 1.25; // the title takes its own line — the body never underlaps it (ruled 2026-11-07)
+      const boxW = Math.max(ladderBodyText.width, superBodyText.width) + pad * 2;
+      const ladderH = ladderBodyText.height + pad * 2 + titleH;
+      const superH = superBodyText.height + pad * 2 + titleH;
+      const superTop = boxBottom - superH - l.metrics.textSize * 0.4;
+      const ladderTop = superTop - ladderH - l.metrics.textSize * 0.4;
+      ladderBodyText.setPosition(l.controls.x + pad, ladderTop + pad + titleH);
+      superBodyText.setPosition(l.controls.x + pad, superTop + pad + titleH);
+      const ladderTitle = text(this, l.controls.x + boxW / 2, ladderTop + pad * 0.6, SPANISH_BONUS.ladder.header, { id: "spanish bonus header", sr: `${SPANISH_BONUS.ladder.header}.`, color: FELT.readout, size, align: "center" });
+      ladderTitle.setOrigin(0.5, 0);
+      ladderTitle.setDepth(-21);
+      const superTitle = text(this, l.controls.x + boxW / 2, superTop + pad * 0.6, SPANISH_BONUS.super.header, { id: "spanish super header", sr: `${SPANISH_BONUS.super.header}.`, color: FELT.readout, size, align: "center" });
+      superTitle.setOrigin(0.5, 0);
+      superTitle.setDepth(-21);
+      rect(this, { x: l.controls.x, y: ladderTop, w: boxW, h: ladderH }, {
+        id: "spanish bonus box", sr: "The Spanish bonus pays box.", color: 0xd8d4c0, alpha: 0, outlined: true,
+      }).setDepth(-20);
+      rect(this, { x: l.controls.x, y: superTop, w: boxW, h: superH }, {
+        id: "spanish super bonus box", sr: "The Spanish super bonus box.", color: 0xd8d4c0, alpha: 0, outlined: true,
+      }).setDepth(-20);
+      this.readouts.push({ obj: ladderBodyText, id: "spanish bonus table" });
+      this.readouts.push({ obj: superBodyText, id: "spanish super bonus" });
+    }
   }
 
   /** The live rule tags for the felt's rules readout — derived from the ruleset, never a constant. */
   private tableRuleTags(): string[] {
     const rs = rulesetOf(this.table);
     const dealer = `${rs.s17 ? "S17" : "H17"}${rs.rsa ? " • RSA" : " • No RSA"}${rs.das ? " • DAS" : " • No DAS"}`;
-    const tags = [dealer, "Blackjacks Pay 3:2"];
+    const tags = [dealer];
+    if (!rs.spanish) tags.push(payoutTag(rs.bjPayout)); // at a Spanish table the felt's bonus print owns the numbers (ruled 2026-11-07)
+    if (rs.redoubleMax > 0) tags.push("Redoubling");
     if (rs.surrender) tags.push("Late Surrender");
     return tags;
   }

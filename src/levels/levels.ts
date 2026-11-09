@@ -47,7 +47,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   tutorial: {
     id: "tutorial",
     name: "The Tutorial — one deck, dealt to completion",
-    table: { decks: 1, pen: 1, s17: true },
+    table: { decks: 1, pen: 1, s17: true, surrender: true }, // the learning table: late surrender practices the chart (ruled 2026-11-07)
     sideA: "over13",
     sideB: "under13",
     min: 1,
@@ -82,8 +82,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   three: {
     id: "three",
-    name: "Level 3 — the machine: six decks, 6:5",
-    table: { decks: 6, pen: 0.75, s17: false, freshShoe: true, bjPayout: 1.2 },
+    name: "Level 3 — the machine: six decks",
+    table: { decks: 6, pen: 0.75, s17: false, csm: { decks: 4, refillEvery: 3 }, bjPayout: 1.2 },
     sideA: "lucky-lucky",
     sideB: "twenty-one-plus-three",
     min: 50,

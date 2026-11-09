@@ -4370,3 +4370,175 @@ Fixed: the pump awaits both money hooks — `sidebet-settled` and, in the same c
 **Rider to 134 — the cage's tranche law (the conviction the probes earned).** The stake law's first cut lied by omission: `absorbInto` caps a stack at `CHIPS.maxStack` (20), so a $25 pull from a ones rack kept a 20-chip prefix and **spilled 5 ones into an unowned tray sibling** — the bay then minted the value-true fallback of $20 (four fives; the ladder has no ten), `rememberSlot` recorded $20, and the next hand staked it. The operator's "$24" sighting was the same law wearing its five-and-nineteen-ones keep. **The fix is the ruled multi-step color-up made literal**: both commit paths (`placeWager`, `stageIntoSlot`, now async) fill the destination in **tranches — fill to the stack cap, compact through the mint, fill again** — until the value lands, then mint the authored shape once. A $500 saved bet fills from a $5 rack in five cage passes (fill 20 fives → compact to a black → repeat). Short racks refuse aloud and return every pulled chip. The inventory probe proved it: boot 200 ones → save $25 → bay $25 (mid-settle composition), rack 175, ledger conserved. The async commits moved the builder's door to promises (`ChipMenuApi`), the sync mocks followed, and the dom-behavior journeys drain under the suite's fake timers (`advanceTimersByTimeAsync`).
 
 **Gates (final):** tsc clean; 559 unit tests / 43 files green (the boot-level pins aboard); `npm run check` green (map 99 modules, a11y 63 files, credits FAIL 0); the full e2e matrix **21 passed / 0 failed / 42 declared skips** — including the two journeys whose make-change expectations moved to the whites-rack law ("One $1 chip breaks into change.", the largest breakable chip under the new rain).
+
+### Addendum 135 — 2026-11-07 — Phase 5 opens: the 6:5 truth and the real CSM
+
+**The 6:5 truth.** The boot welcome hardcoded "pays 3 to 2, and you may resplit aces" — a lie at
+level 3 since the ladder landed. The phrase now derives from the ruleset: the payout clause from
+`bjPayout` ("pays 3:2" / "pays 6:5", Sp21 keeps its bonus-table wording), the resplit clause from
+`rules.rsa`; `describeTable` carries the payout clause for the Table tab, which also gained the
+sandbox's 3:2/6:5 settable. Level 3's authored name dropped its own ", 6:5" (it duplicated the
+derived clause — one statement of the payout, everywhere). Pinned in `tests/table-phrase.test.ts`.
+
+**The real CSM** (E16's freshShoe stand-in retired; the sim's `freshShoe` anchor semantics are a
+different law and stay untouched — the felt rides the new `csm: { decks: 4, refillEvery: 3 }`):
+- **Core**: the machine holds 4 decks; `discard()` compacts the dealt prefix (removeKnown's exact
+  mechanism — the tray becomes the card's only home, the machine's array never double-counts);
+  `recycleDiscards()` reshuffles everything (undealt + unstaged prefix + tray — the refill forgives
+  a slipped staging), zeroes the count, re-exposes the forced removals. Pinned in `tests/csm.test.ts`
+  (build, refill reset, Hot Hand's tray round-trip, the natural dry cap under a long Deep Pen window,
+  seeded determinism). The pins convicted the first cut: without the compaction the refill *minted*
+  cards (214 from a 208 machine).
+- **Driver**: `refreshShoe` branches — the machine slides in (`csmIntro`), no cut card, nothing to
+  cut; every dealt card stages to the tray; at each round's end the hand counter ticks toward the
+  cadence (`refillEvery + Deep Pen's ramp`, or the machine running dry) and the refill fires with its
+  spoken line ("The machine swallows the discards — the count starts fresh."). The convicted
+  regression on the way: my first refactor left the round tail calling `runCutCeremony` directly —
+  the dirty-table swap had moved into `refreshShoe`, so a mid-round table change silently stopped
+  swapping shoes (the round-driver's staging test caught it in one run). The tail now defers to
+  `refreshShoe` wholesale.
+- **The gate**: level 3's minimum play is one machine pass — 208 cards dealt — then the pit
+  evaluates every round, with a 208-card cooldown between asks (Stay holds the seat a full machine
+  pass).
+- **Render**: the conveyor — reversed orientation (the next card on top-Z at the left, the stream
+  trailing off the right edge), every deal shifting the row while a new card slides in from the
+  edge; the refill flies the tray across the top of the pit. Frames in /tmp/p135/.
+- **Live proof**: the level-3 probe — the derived "pays 6:5" boot line (once — the dedupe verified),
+  no Standard Cut prompt, three full hands at the machine with the count spoken every round, the
+  refill beat at the 3-hand cadence, zero page errors. Matrix 21 passed / 0 failed; check green
+  (567 tests, the map, a11y, credits).
+
+**Deep Pen's CSM face** (ruled): +1 hand between discard returns per staked win, uncapped by fiat —
+the physics caps it (the machine runs dry, the refill fires mid-window, the count resets).
+**Hot Hand at the machine**: the burn lands in the tray — counted, out of the live composition,
+home at the refill. Both pinned in the core tests.
+
+Next: the promo system proper — the chassis, the drop economy, the twelve.
+
+**Rider to 135 — the conveyor's laws (2026-11-07).** The probe frames convicted three visual
+defects and one print lie, all fixed: (1) the felt's standing rules print hardcoded "Blackjacks
+Pay 3:2" under a docstring promising derivation — `payoutTag(bjPayout, spanish)` now derives the
+rung (pinned; the registry reads 6:5 at level 3, no 3:2 anywhere); (2) the conveyor rode at 0.8
+card-widths' spread with a grow-on-shift array — it is exactly **eight cards at 0.12**, the taken
+card's sprite leaves with the deal, and `setCards` at a CSM builds nothing (the round's close never
+resets the row); (3) the conveyor rode a positive depth band ABOVE the dealer's hand — it sits at
+−5 now, below every live hand; and the **acting-hand law** landed: whoever is acting rides top —
+the dealer's band lifts on the hole/up/draws/reveal, the player's lifts on their cards;
+(4) the refill flies **directly right** at its own height (the up-right arc is dead), riding depth
+30 for the flight; and the flipping coin rides depth 60 until it lands. Frames: /tmp/p135/v7-*.
+
+**Rider 2 to 135 — the CSM's dressing and the settings audit (2026-11-07).** Four laws from play:
+(1) the conveyor's backs are the shoe's one back (`backIdx`) — the machine never gets a new shoe,
+so the backs never churn; (2) the shift rides **beside** the dealt card's flight — `queueCsmShift`
+enqueues on a promise chain, the pump never waits on the row's slide, CSM hands keep shoe speed;
+(3) the buy-in rain denominates by the **/40 law** — `closestDenom(buyIn / 40)` anchors it
+(Corey's $200 → 40 reds; the Tutorial's $75 → 30 pinks; Level 3's $5,000 → 50 blacks; the Bonus's
+$8,000 → 32 purples), `seed`'s min parameter is dead; (4) **the settings audit** convicted chip and
+card scale never persisting — the setters wrote `String(getter)` (the function's source text!), the
+loads read NaN and stood down silently; both write the clamped value now, and the live audit pass
+(every control set through the real menu — scales, speed, captions, haptics, single keys, the
+utility bar, the visualizer, the music master and its volume — then a reload) reads **ALL
+SURVIVED**. The speed dial's 60% → 0.36× is the ruled sqrt curve, not drift. The make-change
+journeys updated to the reds rack ("One $5 chip breaks into change"). Frames: /tmp/p135/v7-*;
+audit log: /tmp/p135/audit8.log.
+
+**Rider 3 to 135 — the felt's furniture rearranged (2026-11-07).** Four layout laws from play:
+(1) the side-bet pay tables leave the ears — they stack **centered under the pit, directly under
+the table stakes line**, one tier per row (the wrap law and the outward-growth law are dead at the
+pit's width), clamped into the safe edge; (2) the rules line moves **into the pit, centered, one
+line-slot above the stakes** (the deckExtra floor is dead); (3) the ears tighten to ±2.8 chip-radii
+and rise to −2.7, and the **player's first card derives its landing line from the ears' top** —
+the card's bottom always clears the circles, at every card-scale dial position; (4) the content
+law: at a Spanish table the rules line carries **no payout tag at all** — the felt's own bonus
+print owns the numbers — and **"Redoubling" joins the rule lines** when the ruleset allows it.
+The bonus print (`SPANISH_BONUS_ROWS`, the single source read by the Book's legend and the felt)
+sits on the left directly above the Last Mistake line's band. Probes: level 3 reads 6:5 with no
+Spanish tag; the Bonus reads the print + Redoubling + no "Blackjacks Pay"; frames /tmp/p135/lay-*,
+bonus-felt.
+
+**Rider 4 to 135 — the bonus print's final form (2026-11-07).** The rules line moved to the discard
+tray (centered both ways — it is felt print, the discards pile over it); the pay tables returned to
+**side by side** under the stakes (the mirrored pair off the pit's center); the ears tightened
+further and **welded to the main bet spot** (the offset is in the spot's own units — ±0.85 w,
+−0.85 h — any table, any dial, locked); the main bet circle stands **on the readout line** — the
+session readout and the bankroll text share that line, the same distance above the controls panel,
+and line 0's circle centers between the two texts; and the Spanish bonus print became **two
+bordered boxes** (the kit's outlined rects) with centered titles and monospace two-column rows —
+BONUS PAYS / the singles / the merged "6-7-8 or 7-7-7" ladder (MIXED·SUITED·SPADES), then the
+SUPER BONUS box (SUITED 7-7-7 VS 7, the two bet bands) — one shared width, the single source
+(`SPANISH_BONUS`) read by the felt and the Book alike. Probes: the Bonus registry reads the ladder,
+the merged tiers, the super rows, Redoubling, and no "Blackjacks Pay"; frames /tmp/p135/bonus-v2.
+Matrix 21 passed / 0 failed; check green.
+
+**Rider 5 to 135 — the tweak sweep (2026-11-07).** Nine from play: the Spanish boxes' titles take
+their own line (the body never underlaps them); the readout line drops a quarter text-size closer
+to the panel; every side-bet pay table became a **bordered box in the Spanish print's format** —
+centered title, monospace two-column rows off new `short` tier labels (speech keeps the long
+forms; the pin grew them) — so Sweethearts' widest line is "Q♥ PAIR + BJ" and nothing leaves any
+screen; "The Poker Trio" renamed **3-Card Poker**; the LEVELS door moved out of the Table options
+into a new **Debug tab**; the Table tab **hides entirely while a level plays** (the lock note and
+the dimming died — the tab itself is gone); the Tutorial's table carries **late surrender** and the
+count visualizer **defaults on** there (no stored preference = the level's default); and the
+count tags persist **3 seconds**. Probes: the Tutorial speaks Surrender with the viz defaulted on,
+the Bonus speaks the reorganized boxes, zero page errors. Matrix 21 passed / 0 failed; check green.
+
+**Rider 6 to 135 — the third dial, the shared line, the ceremony on top (2026-11-07).** (1) **Text
+scale joins the dials** — `numero.text-scale` (0.5–2, persisted, the Accessibility pane's third
+slider): every felt readout scales off the **base** card (pre-card-dial) × the text dial, so the
+card and text dials are truly independent; the solver, the boot zones, and the felt's reflow all
+pass it. The audit grew the fourth scale — ALL SURVIVED. (2) **The shared readout line** is now one
+layout field (`readoutLineY`, a hair above the panel at 0.15×textSize) — the session readout, the
+bankroll text, and the bet circles all stand on it; the conviction: the previous round moved only
+the circle while the bankroll and the session carried their own 0.5× offsets — three sources, two
+heights, the gap the player measured. One field, three readers, the pins aligned. (3) **The cut
+ceremony rides the top band** — the fan and its sprites lift to 50+ on spawn (above every hand and
+chip, under only the mid-flip coin at 60), and the close's standing-row rebuild restores the rest
+band; the SP21 intro's grid already rode its own 250 law. Matrix 21 passed / 0 failed (the first
+run's 8 failures were the dev server dying mid-run — ERR_CONNECTION_REFUSED, re-run green); check
+568 green. The ceremony frame probe missed its camera window (the reconstruction never fired in 10
+probe hands) — the lift is code-verified by explicit depth assignment.
+
+**Rider 7 to 135 — the bet moves right (2026-11-07).** The main bet circle and the player's cards
+leave the zone's center for the **right edge of the player zone** — the circle cleared left of the
+bankroll text's column (~12×textSize), the split circles keeping their right-to-left spread on the
+shared readout line, and **the player's cards now stack on their bet circle's center**
+(`playerPoint` reads the circle, not the line slot) — the circle and its cards move as one forever.
+The welded ears ride along by their own law. Frames: /tmp/p135/right-idle/mid/2x (the 2× clearance
+stress included). Matrix 21 passed / 0 failed; check green. An experiment — one constant reverts it.
+
+**Rider 8 to 135 — the third dial's door and the tray's deck law (2026-11-07).** (1) **Text scale
+joined the dials** — `numero.text-scale` (0.5–2, persisted, the Accessibility pane's third slider):
+every felt readout scales off the **base** card (pre-card-dial) × the text dial, so the card and
+text dials are independent; the solver, the boot zones, and the felt's reflow all pass it. (2) The
+**universal recompute door**: the dials' synthetic resize never reached Phaser's scale manager at
+an unchanged window size — the dials recompute nothing. They now dispatch `numero-refit`, and the
+felt answers with its full reflow tail (re-solve + refreshReadouts + render.relayout + the board +
+the accuracy + the controls) — and real resizes gained the readout refresh too. Proven numerically:
+the three dials through the real menu moved textSize 20→21, chipR 23→32, cardW 108→129 — zero
+errors. The audit grew the fourth scale — ALL SURVIVED. (3) **The discard tray's deck law**: one
+sprite per four cards (`discardCount` vs the sprite stack), the bottom sprite at the tray's floor,
+each next above at the deck's own step, the newest in front, the flights kept, the SR count the
+physical truth, the merge and the CSM refill flying the surviving stack (the refill's flight is
+¼ the sprites it was). `render.refit` re-seats the tray at the fresh metrics. Frame:
+/tmp/p135/disc-stack.png. Matrix 21 passed / 0 failed; check 568 green.
+
+**Rider 9 to 135 — the base discard card fits the felt (2026-11-07).** The tray's anchor used the
+raw `metrics.cardH` — at big card-scale dials the card outgrows the tray band, the anchor went
+negative, and the pile floated off the felt's top edge. The anchor now works in the card's **fit
+height** and clamps: the base card's body always sits within the felt (its top never above the
+felt's top + 2px), the floor anchor stands at normal scales, and the stacked sprites above may
+overflow freely — the count visual, by ruling. Numeric proof: 1× top edge 10.3 vs felt top 8; 2×
+clamped at exactly 10 ≥ 8. Frames /tmp/p135/clamp-1x/2x. Matrix 21 passed / 0 failed; check green.
+
+**Rider 10 to 135 — the stake targets homogenized (2026-11-07).** The ears' behavior now matches
+the main circle's in every respect: one resolver (`stakeTargetAt` — nearest center among the three
+circles) serves the tap door, the drop, and the round-lock freeze; the render's sprite-level ear
+`pointerup` (which opened the builder on drag releases) is dead — a clean tap on an ear announces
+and opens the builder pre-targeted through the board's `onWagerPrompt`, exactly the circle's door;
+drops are additive with the full flight law (`absorbInto → seatBet → colorUpStack`) on all three
+targets (superseding the 2026-11-06 ear-drop replace ruling: **a drop always adds, a saved bet
+slot always replaces**); and CTRL/ALT+digit rides `sideBetFromSlot` — betFromSlot aimed at the ear:
+the standing stake flies home, the bay's physical chips take the ear (composition true, no
+color-up), the bay remembers and restages through the cage with the same fallback announce.
+`onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
+21 passed / 0 failed; check green (568).

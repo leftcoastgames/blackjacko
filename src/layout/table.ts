@@ -34,6 +34,8 @@ export interface TableOptions {
   cardScale?: number;
   /** the chip art's scale dial — independent of the card dial (ruled 2026-11-03) */
   chipScale?: number;
+  /** the table text's dial — every felt readout scales by it, independent of the card dial (ruled 2026-11-07) */
+  textScale?: number;
 }
 
 /** A point anchor for readouts and the caption band — solver-derived, one home. */
@@ -92,6 +94,8 @@ export interface TableLayout {
   bankrollPoint: Point;
   /** the pit's floor, centered — the table min/max readout's home */
   stakesPoint: Point;
+  /** the shared readout line — the session readout, the bankroll text, and the bet circles all stand on it (ruled 2026-11-07) */
+  readoutLineY: number;
   /** deck extra's floor, centered — the table-rules readout's home */
   rulesPoint: Point;
   metrics: TableMetrics;
@@ -211,6 +215,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   // and the buttons read the same value so the two can never diverge.
   const cardScaleFit = Math.max(0.5, Math.min(2, opts.cardScale ?? 1));
   const chipScaleFit = Math.max(0.5, Math.min(2, opts.chipScale ?? 1));
+  const textScaleFit = Math.max(0.5, Math.min(2, opts.textScale ?? 1));
   const heightFit = (controls.h * BTN_FILL) / CARD_BOX_ASPECT;
   const widthFit = controls.w / (BTN_COUNT + (BTN_COUNT - 1) * BTN_GAP_FRAC);
   const baseCardW = Math.min(heightFit, widthFit, slots[0].w / HAND_W); // the pre-dial width — the buttons and the chips anchor here, immune to the card dial (ruled 2026-11-03)
@@ -231,23 +236,34 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
       Math.floor((dealer.w + countHud.w + DEALER_GAP * cardW) / (cardW * (1 + DEALER_GAP))),
     ),
     buttonGap,
-    textSize: Math.max(12, Math.round(cardH * TEXT_SCALE)),
+    textSize: Math.max(12, Math.round(((baseCardW * CARD_BOX_ASPECT) / cardScaleFit) * TEXT_SCALE * textScaleFit)), // the text scales off the BASE card — independent of the card dial (ruled 2026-11-07)
   };
 
-  // the stakes: the bet circle centers on the player/controls border (ruled 2026-10-28)
-  const betSpots: Rect[] = slots.map((s) => {
+  // the stakes: the bet circles stand ON the readout line — the session readout and the bankroll text share that
+  // line, all the same distance above the controls panel; line 0's circle sits at the player zone's right edge,
+  // cleared left of the bankroll text's column — and the player's cards follow their circles (ruled 2026-11-07)
+  const readoutY = controls.y - metrics.textSize * 0.15; // a hair above the panel — the shared line (ruled 2026-11-07)
+  const betSpots: Rect[] = slots.map((s, i) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
     const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
-    return { x: s.x + s.w / 2 - d / 2, y: player.y + player.h - d / 2, w: d, h: d };
+    if (i === 0) {
+      // the ensemble flush: the cluster's right extent (the right ear's edge, 0.85d out + half a circle) sits at the zone's edge
+      const cx = player.x + player.w - d * 1.35 - 2;
+      return { x: cx - d / 2, y: readoutY - d / 2, w: d, h: d };
+    }
+    return { x: s.x + s.w / 2 - d / 2, y: readoutY - d / 2, w: d, h: d };
   });
 
-  // the side-bet spots (erratum E21, two slots): the Mickey ears — one bet-sized circle each side, above the main bet
+  // the side-bet spots (erratum E21, two slots): the Mickey ears — WELDED to the main bet spot by an
+  // offset in the spot's own units, so any table or dial keeps them locked (ruled 2026-11-07)
   const bet0 = (betSpots[0] ?? { x: safe.x, y: safe.y, w: 0, h: 0 }) as Rect;
   const sideBetSpots: Rect[] = [0, 1].map((i) => {
     const dir = i === 0 ? -1 : 1; // spot 0 the left ear, spot 1 the right
-    const cx = bet0.x + bet0.w / 2 + dir * metrics.chipR * 3.2;
-    const cy = bet0.y + bet0.h / 2 - metrics.chipR * 2.2;
-    return { x: cx - bet0.w / 2, y: cy - bet0.w / 2, w: bet0.w, h: bet0.w };
+    const cx = bet0.x + bet0.w / 2 + dir * bet0.w * 0.85;
+    const cy = bet0.y + bet0.h / 2 - bet0.h * 0.85;
+    // the ears never leave the player zone: clamped against the zone's edges, the saved-slot bays stay clear (ruled 2026-11-07)
+    const x = Math.min(Math.max(cx - bet0.w / 2, player.x + 2), player.x + player.w - bet0.w - 2);
+    return { x, y: cy - bet0.w / 2, w: bet0.w, h: bet0.w };
   });
 
   // the insurance line: the curved bar's band just under the dealer zone, across the player's width (ruled 2026-10-30)
@@ -279,9 +295,10 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     controls,
     chipTray,
     captionPoint: { x: safe.x + safe.w / 2, y: b4Y },
-    bankrollPoint: { x: axisFlip ? safe.x + 4 : safe.x + safe.w - 4, y: chipTray.y + chipTray.h },
+    readoutLineY: readoutY, // the one line every standing readout stands on — session, bankroll, the bet circles (ruled 2026-11-07)
+    bankrollPoint: { x: axisFlip ? safe.x + 4 : safe.x + safe.w - 4, y: readoutY }, // the bankroll text stands on the shared readout line (ruled 2026-11-07)
     stakesPoint: { x: pit.x + pit.w / 2, y: pit.y + pit.h },
-    rulesPoint: { x: deckExtra.x + deckExtra.w / 2, y: deckExtra.y + deckExtra.h },
+    rulesPoint: { x: (discard.x + discard.w / 2), y: (discard.y + discard.h / 2) }, // the discard tray, centered both ways (ruled 2026-11-07)
     metrics,
   };
 }

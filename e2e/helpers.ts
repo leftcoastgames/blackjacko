@@ -62,6 +62,12 @@ export async function key(page: Page, k: string): Promise<void> {
 /** Boot to the cut prompt: the opening ceremony plays itself out. The journeys play the SANDBOX —
  *  the campaign's level boot has its own beats (the ladder's journeys opt into numero.progress). */
 export async function bootToCut(page: Page, seed: number): Promise<void> {
+  await page.addInitScript(() => {
+    // the deterministic money journeys pin the drops off — the drop economy's coverage is the promo probes;
+    // the merge keeps any staged table (a test's min override survives its own clean-break reload)
+    const stored = JSON.parse(localStorage.getItem("numero.table") ?? "{}");
+    localStorage.setItem("numero.table", JSON.stringify({ ...stored, promoDrops: false }));
+  });
   await page.addInitScript(() =>
     localStorage.setItem("numero.progress", JSON.stringify({ level: "sandbox", unlocked: ["sandbox", "tutorial"], shoes: 0 })),
   );

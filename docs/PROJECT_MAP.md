@@ -116,6 +116,7 @@ chip — face value at risk, the ability live only while staked.
 - `promoDef(id: PromoId)` — The def for a chip id — the roster is total over the id union.
 - `rollTier(rng: RngFn)` — Roll a tier by S4's weights against one rng draw.
 - `rollPromo(rng: RngFn)` — Roll a whole promo: a uniform family, then its tier (S4's order — rarity governs drops).
+- `resolveDrop(…)` — The drop economy's one gate (E21): the rate draw, the family, the tier — and the held cap's decline. The felt calls it at every payout mint; off consumes nothing.
 - `settleModsFor(line: readonly PromoChip[], field: readonly PromoChip[], lostLastHand: boolean)` — S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b).
 - `mulliganUsesFor(line: readonly PromoChip[])` — Σ Mulligan uses on a line (stake-order additive — S5).
 - `hotHandLows(stakes: PromoChip[])` — Σ low cards a line's staked Hot Hands burn from the next 20 (stake-order additive — S5).
@@ -665,8 +666,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
-  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07).
-  - `boot(bankroll: number)` — The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape; the promo shelf loads last (S4).
+  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21).
+  - `boot(bankroll: number)` — The boot ceremony: the promo shelf loads first (its chips survive the clean break), then the saved-slot fill, then the buy-in rain — whose drops land on the shelf without a re-mint (S4 + E21).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `placeShelf()` — Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07).
   - `homeDrag(drag: ChipStack)` — A promo drag comes home: the chips return to the shelf, the drag retires (ruled 2026-11-07).
@@ -675,6 +676,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `loadPromos()` — The shelf's boot: every stored promo mints onto the bays (S4's collection).
   - `stakedPromos()` — Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5).
   - `shelfPositions()` — TEMP (probe-side): the shelf chips' anchors and names — the drag probe aims by them; ditched at the arc's close.
+  - `invDump()` — TEMP (probe-side): the inventory's census by place — the conservation's microscope; ditched at the arc's close.
+  - `invDumpRaw()` — TEMP (probe-side): the raw records for the census — the inventory is the truth, never the sprites.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
@@ -682,6 +685,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
+  - `factoryWithDrop(denom: number, rate: number)` — Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line.
   - `factory(denom: number, promo?: { id: PromoId })` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura.
   - `chipPromo(chip: Chip)` — The promo identity of a chip — the inventory record is the truth.
   - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a copper/silver/gold ring behind a promo chip — collectible at a glance (ruled 2026-11-07).
@@ -703,7 +707,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
   - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground.
-  - `spawnTrayChip(denom: number, from: { x: number; y: number })` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
+  - `spawnTrayChip(denom: number, from: { x: number; y: number }, dropRate = 0)` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
   - `restackTray()` — The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03).
@@ -861,6 +865,7 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
   - `spawn(denom: number, place: Place, promo?: { id: PromoId })` — Mint one chip into a place — the house pays, the buy-in seeds, change appears; a promo identity rides the chip (S4).
   - `spawnMany(denoms: readonly number[], place: Place)` — Mint many chips into one place, in order.
   - `chipPromo(id: number)` — A chip's promo identity, or undefined for a plain chip.
+  - `dumpRaw()` — TEMP (probe-side): every record's denom and place — the conservation's microscope; ditched at the arc's close.
   - `destroy(id: number)` — Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id.
   - `chipsAt(place: Place)` — Every chip standing at one place.
   - `move(id: number, to: Place)` — Move one chip to a place.

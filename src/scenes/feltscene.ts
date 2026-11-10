@@ -26,6 +26,9 @@ import { localStorageStore } from "../ui/credits/store.ts";
 import { paintCutIn, paintWood } from "../ui/wood.ts";
 import { sessionSeed, deriveStream } from "../ui/session.ts";
 import { CUTSEQ_SALT } from "../config.ts";
+
+/** The drop rolls' stream salt (E21) — the felt's own namespace, shared with the probes for the offline seed search. */
+export const PROMO_SALT = 0x5eed;
 import { CommandBus } from "../ui/input/bus.ts";
 import { mountControls } from "../ui/input/controls.ts";
 import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/controls.ts";
@@ -43,8 +46,7 @@ import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
 import type { Ruleset } from "../core/rules.ts";
-import { promoDef } from "../core/promos.ts";
-import type { PromoId } from "../core/promos.ts";
+import { promoDef, resolveDrop, type PromoId } from "../core/promos.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { SIDE_BETS } from "../core/sidebets.ts";
@@ -362,6 +364,10 @@ export class FeltScene extends Phaser.Scene {
         onWagerPrompt: (mode) => this.wager?.open(mode),
         onPromoStaked: (chips_) => this.onPromosStaked(chips_), // the board's own hook — the burn fires at the stake (S4's (L))
         askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
+        resolveDrop: (rate, held) => {
+          this.promoRng ??= deriveStream(seed, PROMO_SALT); // the drops' own stream — deterministic under ?seed (the replay law)
+          return resolveDrop(this.promoRng, rate, this.table.promoDrops !== false, held);
+        },
         promoTip: (text, x, y) => {
           if (text) showPromoTip(text, x, y);
           else hidePromoTip();
@@ -650,6 +656,7 @@ export class FeltScene extends Phaser.Scene {
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
         shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
+        invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close
         soundscape, // the soundscape manager — live state for probes and the studio era
@@ -802,6 +809,8 @@ export class FeltScene extends Phaser.Scene {
   private shoeRef?: DriverShoe;
   /** the pending destruction-warning answer (the yes/no machinery, ruled 2026-11-07) */
   private confirmResolve?: (ok: boolean) => void;
+  /** the drop economy's own stream — deterministic under ?seed, one draw per mint gate (E21) */
+  private promoRng: (() => number) | undefined;
 
   /** A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks. */
   private onPromosStaked(chips_: { denom: number; id: PromoId }[]): void {

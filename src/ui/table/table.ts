@@ -37,6 +37,8 @@ export interface TableConfig {
   /** the felt's two side-bet picks (erratum E21) — absent means the spots stand empty; the stakes live on the felt (ruled 2026-11-06) */
   sideA?: SideBetId;
   sideB?: SideBetId;
+  /** the drop economy's gate (E21) — payouts roll for promos at the bet's rate; absent or false means plain chips (the sandbox's settable, default on) */
+  promoDrops?: boolean;
   /** the forced opening true count — low cards (or high cards, for negatives) leave the next shuffle, counted as seen */
   startTc: number;
   pen: number;

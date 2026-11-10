@@ -65,6 +65,8 @@ export interface ChipMenuApi {
   riffleDemo(): void;
   sweepTable(): void;
   clearSlots(): void;
+  /** mint a $1 copy of a promo chip onto the shelf — the debug tab's testing tool (bypasses the held cap, ruled 2026-11-07) */
+  spawnPromoCopy(id: PromoId): void;
   inputEnabled(): boolean;
   setInputEnabled(v: boolean): void;
   riffleEnabled(): boolean;
@@ -434,7 +436,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The tier aura: a slowly rotating circle of spikes behind a promo chip — copper/silver/gold by rarity, unmistakably alive (ruled 2026-11-07). */
   private applyTierAura(img: Phaser.GameObjects.Image, id: PromoId): void {
     const tier = promoDef(id).tier;
-    const color = tier === "common" ? 0xb87333 : tier === "uncommon" ? 0xc0c0c0 : 0xffd700;
+    const color = tier === "common" ? 0xd2691e : tier === "uncommon" ? 0xdcdcdc : 0xffd700;
     const seq = ++this.seq;
     const aura = graphics(this.deps.scene, { id: `promo-aura-${seq}`, sr: "A promo chip's rarity glow.", debug: false });
     const SPIKES = 12;
@@ -444,7 +446,8 @@ export class ChipBoard implements ChipMenuApi {
       const rInner = rOuter * 0.78;
       phase += 0.0009; // ~one rotation per 7 seconds at 60fps — slow, felt-visible, never a strobe
       aura.clear();
-      aura.fillStyle(color, 0.16);
+      aura.fillStyle(color, 0.55);
+      aura.lineStyle(1.5, 0x101008, 0.9); // the dark edge keeps every tier legible against the felt
       for (let k = 0; k < SPIKES; k++) {
         const a = phase + (k / SPIKES) * Math.PI * 2;
         const half = Math.PI / SPIKES / 2;
@@ -454,6 +457,7 @@ export class ChipBoard implements ChipMenuApi {
         aura.lineTo(img.x + Math.cos(a + half) * rInner, img.y + Math.sin(a + half) * rInner);
         aura.closePath();
         aura.fillPath();
+        aura.strokePath();
       }
       aura.setDepth(img.depth - 0.1);
     };
@@ -1847,6 +1851,12 @@ export class ChipBoard implements ChipMenuApi {
   onSideBetStake(i: number, amount: number): boolean {
     if (this.roundLocked) return false; // the stakes are idle-time moves — the at-risk money freezes
     if (amount <= 0) return false;
+    const stakes = this.stakes();
+    if (amount < stakes.min - 1e-9 || amount > stakes.max + 1e-9) {
+      // the side bet matches the table stakes — a $1 side bet has no place at a $25 table (ruled 2026-11-07)
+      this.deps.announce(`The side bet matches the table stakes — ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`);
+      return false;
+    }
     this.releaseDrag();
     for (const stack of this.sideBetStacks().filter((s) => s.line === i)) {
       const chips = stack.takeAll(); // the standing stake returns home before the new one lands
@@ -2331,7 +2341,7 @@ export class ChipBoard implements ChipMenuApi {
     if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
     await this.seatBet(bet);
     void this.colorUpStack(bet, target); // the placed value mints the staged shape (ruled 2026-11-07)
-    const ridePhrase = staked.length > 0 ? ` and your ${riding.map((r) => r.def.name).join(", ")}` : "";
+    const ridePhrase = staked.length > 0 ? ` Your ${riding.map((r) => r.def.name).join(", ")} rides the bet.` : "";
     this.deps.announce(wagerPlacedPhrase(bet.value) + ridePhrase);
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
@@ -2547,6 +2557,14 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
+  }
+
+  /** The debug tab's testing tool: mint a $1 copy of any promo onto the shelf — the cap is bypassed on purpose (ruled 2026-11-07). */
+  spawnPromoCopy(id: PromoId): void {
+    const def = promoDef(id);
+    const chip = this.factory(1, { id });
+    this.addToShelf([chip]);
+    this.deps.announce(`A $1 ${def.name} joins the shelf — testing copy.`);
   }
 
   /** Paint the six bays: outlined wells with their number and staged value. */

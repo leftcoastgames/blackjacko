@@ -11,6 +11,7 @@ import type { BlackjackSoundscape } from "../soundscape/manager.ts";
 import { localStoragePrefs } from "../soundscape/prefs.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import { SIDE_BETS, type SideBetId } from "../../core/sidebets.ts";
+import { PROMOS, type PromoId } from "../../core/promos.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
 
@@ -247,6 +248,35 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
       });
       section.appendChild(b);
     }
+    dbg.appendChild(section);
+  }
+  // the promo spawn (the testing tool, ruled 2026-11-07): a $1 copy of any promo onto the shelf
+  if (deps.chips) {
+    const section = document.createElement("div");
+    section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;";
+    const h = document.createElement("h3");
+    h.textContent = "PROMO SPAWN";
+    section.appendChild(h);
+    const pick = document.createElement("select");
+    pick.setAttribute("aria-label", "Pick the promo chip to spawn");
+    pick.style.cssText = "display:block;width:100%;margin:4px 0;pointer-events:auto;opacity:1;";
+    for (const def of PROMOS) {
+      const opt = document.createElement("option");
+      opt.value = def.id;
+      opt.textContent = `${def.name} (${def.tier})`;
+      pick.appendChild(opt);
+    }
+    section.appendChild(pick);
+    const spawn = document.createElement("button");
+    spawn.type = "button";
+    spawn.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
+    spawn.textContent = "Spawn a $1 copy";
+    spawn.setAttribute("aria-label", "Spawn a $1 copy of the picked promo chip onto the shelf");
+    spawn.addEventListener("click", () => {
+      deps.chips?.spawnPromoCopy(pick.value as PromoId);
+      panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
+    });
+    section.appendChild(spawn);
     dbg.appendChild(section);
   }
   if (deps.viz) {

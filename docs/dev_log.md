@@ -4564,6 +4564,27 @@ sights, the mulligan, the swap).
 Ghost, the builder line, delta === net). Gates: tsc clean; 620 unit tests; `npm run check` exit
 0 (the walker holds with the new row); the matrix **22 passed / 0 failed / 42 declared skips**.
 
+**Rider to 141 — the seven-nit sweep (2026-11-07).**
+1. The clean break strips `?seed` — the LEVELS jump, the advance, and the table apply navigate
+  seed-free (a new game rolls a new session; the manual refresh keeps the replay tool's seed).
+2. The tier aura strengthened: fill 0.55 with a dark edge, copper → 0xd2691e — the tiers read.
+3a+2c. Psychic's preview is now a **dedicated face sprite parked at the deck's mouth or the
+  conveyor's left slot** (depth just above the host) — re-textured on every sight, immune to the
+  erosion race the sprite-chasing draft died of (the census caught the faced sprite hidden by
+  setDealt within a beat).
+2b. The peeked hole slides by the deck's own stack offset (`stackDX × deck.stackDX`) — the face
+  clears the up card on every deck; the reveal unwinds lift, slide, and ring together.
+3. The side bet stakes match the table — `onSideBetStake` refuses below the minimum or over the
+  maximum, spoken; every door inherits it.
+4. Promo hands skip the accuracy judge — staked promos warp the best-play math; the play and
+  insurance hooks record nothing while any promo rides.
+5. The Debug tab's PROMO SPAWN: a labeled select of all seventeen ids + "Spawn a $1 copy" —
+  mints onto the shelf, cap bypassed on purpose.
+Proven live (the census probe): boot/jump seed-strip asserted; the Psychic face alive at a face
+texture riding the mouth's depth; the hole's transform read (its seat, visible, back texture);
+the spawn landed a $1 Hot Hand I on the shelf. Zero page errors. check exit 0 (620 tests);
+the matrix re-run on the final tree.
+
 **Rider to 141 — the shelf's five nits (2026-11-07).** The operator's eyeball pass:
 1+3. The shelf's seat depended on the slot stacks' heights (`lift` computed at seat time), so at
 boot promos sat at the bay floors and the filling slots grew into them — "promos on the saved

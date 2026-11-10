@@ -684,9 +684,29 @@ export class TableRenderer implements RenderPort {
   /** the hole's identity while Peek holds it — the reveal absorbs (E6b) */
   private holePeeked = false;
   /** Psychic's preview card: the shoe's next card, live while staked (E6b) */
-  private psychicCard?: Phaser.GameObjects.Image;
+  /** the preview's face sprite: parked at the deck's mouth or the conveyor's left slot, destroyed on clear */
+  private psychicFace?: Phaser.GameObjects.Image;
 
-  /** Peek (E6): the hole shows its face under a gold ring — knowledge, not the reveal. */
+  /** TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close. */
+  stackSpritesCensus(): { i: number; visible: boolean; tex: string; depth: number }[] {
+    return (this.stack?.sprites ?? []).map((s, i) => ({ i, visible: s.visible, tex: s.frame?.name ?? "", depth: s.depth }));
+  }
+
+  /** TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close. */
+  holeAlive(): { alive: boolean; x?: number; y?: number; visible?: boolean; depth?: number; tex?: string } {
+    return this.hole
+      ? { alive: this.hole.active, x: Math.round(this.hole.x), y: Math.round(this.hole.y), visible: this.hole.visible, depth: this.hole.depth, tex: this.hole.texture.key }
+      : { alive: false };
+  }
+
+  /** TEMP (probe-side): the psychic preview's face state; ditched at the arc's close. */
+  psychicCensus(): { alive: boolean; tex: string; depth: number } | null {
+    return this.psychicFace
+      ? { alive: this.psychicFace.active, tex: this.psychicFace.texture.key, depth: this.psychicFace.depth }
+      : null;
+  }
+
+  /** Peek (E6): the hole shows its face under a gold ring, slid clear by the deck's own stack offset — knowledge, not the reveal. */
   peekHole(card: number): void {
     const hole = this.hole;
     if (!hole || this.holePeeked) return;
@@ -697,6 +717,7 @@ export class TableRenderer implements RenderPort {
     hole.setTexture(frame.key);
     hole.setDisplaySize(w, h);
     hole.setY(hole.y - 6); // the lift: knowledge reads as a raised card, not the dealer's flip
+    hole.setX(hole.x + this.layout.metrics.stackDX * this.deck.stackDX); // the deck's own offset slides the face fully clear of the up card, every deck (ruled 2026-11-07)
     const aura = graphics(this.scene, { id: `peek ring ${Date.now()}`, sr: "The dealer's hole card is visible.", debug: false });
     aura.lineStyle(2, 0xffd700, 0.9);
     aura.strokeCircle(hole.x, hole.y - 6, hole.displayWidth * 0.62);
@@ -712,25 +733,46 @@ export class TableRenderer implements RenderPort {
     this.peekRing?.destroy();
     this.peekRing = undefined;
     hole.setY(hole.y + 6); // the lift unwinds — the card sits back in the dealer's row
+    hole.setX(hole.x - this.layout.metrics.stackDX * this.deck.stackDX); // the peek's slide unwinds with it
     this.holePeeked = false;
   }
 
-  /** Psychic (E6): the shoe's next card shows at the shoe's side while staked — quantified on sight. */
+  /** Psychic (E6): the shoe's next card shows AS the top sprite — a face parked at the deck's mouth or the conveyor's left slot, re-textured on every sight (ruled 2026-11-07). */
   psychicPreview(card: number): void {
-    this.clearPsychic();
-    const from = this.shoePoint();
-    const box = { x: 0, y: 0, w: this.layout.metrics.cardW * 0.7, h: this.layout.metrics.cardH * 0.7 };
-    const face = cardSprite(this.scene, this.deck, card, box, { id: `psychic preview ${Date.now()}`, debug: false });
-    face.setPosition(from.x + box.w / 2 + 4, from.y - box.h / 2 - 4);
-    face.setAngle(8);
-    face.setDepth(30);
-    this.psychicCard = face;
+    const anchor = this.psychicAnchor();
+    if (!this.psychicFace) {
+      this.psychicFace = cardSprite(this.scene, this.deck, card, anchor.box, { id: `psychic face ${Date.now()}`, debug: false });
+      this.psychicFace.setDepth(anchor.depth);
+    } else {
+      const frame = this.deck.faceFor(card);
+      const w = this.psychicFace.displayWidth;
+      const h = this.psychicFace.displayHeight;
+      this.psychicFace.setTexture(frame.key);
+      this.psychicFace.setDisplaySize(w, h);
+      this.psychicFace.setPosition(anchor.x, anchor.y);
+    }
+  }
+
+  /** The preview's anchor: the conveyor's left slot on a machine, the deck's dealt end otherwise — depth rides just above the host sprite. */
+  private psychicAnchor(): { x: number; y: number; box: { x: number; y: number; w: number; h: number }; depth: number } {
+    const m = this.layout.metrics;
+    const box = { x: 0, y: 0, w: m.cardW, h: m.cardH };
+    if (this.csm) {
+      const cell = this.layout.shoe;
+      return { x: cell.x + m.cardW / 2, y: cell.y + cell.h / 2, box, depth: -5.075 }; // above the conveyor's left card, under the trail
+    }
+    const top = this.stack?.sprites.find((s) => s.visible);
+    if (!top) {
+      const from = this.shoePoint();
+      return { x: from.x, y: from.y, box, depth: 2 };
+    }
+    return { x: top.x, y: top.y, box, depth: top.depth + 0.05 };
   }
 
   /** The preview hides — the round closed or the chip unstaked. */
   clearPsychic(): void {
-    this.psychicCard?.destroy();
-    this.psychicCard = undefined;
+    this.psychicFace?.destroy();
+    this.psychicFace = undefined;
   }
 
   /** Mulligan's anchor: the active hand's last card, offset right — the floating button seats here. */

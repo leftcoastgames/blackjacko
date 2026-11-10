@@ -23,7 +23,7 @@ test("e2e: the promo journey — ride, settle, conserve", async ({ page }) => {
   await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
   await page.getByRole("button", { name: /Place bet — the staged \$5 and your Martingale's Ghost/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
-  await heard(page, "and your Martingale's Ghost");
+  await heard(page, "Your Martingale's Ghost rides the bet.");
 
   // the hand plays out; whatever the net, the ledger closes on it exactly — promo money is money
   const before = await bankroll(page);

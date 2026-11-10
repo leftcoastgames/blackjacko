@@ -417,6 +417,8 @@ export class FeltScene extends Phaser.Scene {
       // so the book's Ds/Dh fallbacks rule the hand instead of demanding the impossible
       this.human = new HumanStrategy(this.bus, gated, chips.funds(), {
         play: (view, action) => {
+          // promo hands skip the judge: a staked chip warps the best-play math in unpredictable ways (ruled 2026-11-07)
+          if ((chips.stakedPromos().field.length ?? 0) > 0) return;
           const judged = {
             ...view,
             canDouble: view.canDouble && chips.funds().double(),
@@ -428,6 +430,7 @@ export class FeltScene extends Phaser.Scene {
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
         insurance: (view, took) => {
+          if ((chips.stakedPromos().field.length ?? 0) > 0) return; // the judge never sees a promo hand (ruled 2026-11-07)
           const correct = judge.insurance(view) === took;
           accuracy.record(correct, correct ? undefined : insuranceMistakePhrase(view, took));
           accuracyView.flash(correct);
@@ -685,6 +688,11 @@ export class FeltScene extends Phaser.Scene {
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
         shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
+        deckCensus: () => ({
+          stackSprites: this.render?.stackSpritesCensus() ?? [],
+          holeAlive: this.render?.holeAlive() ?? false,
+          psychic: this.render?.psychicCensus() ?? null,
+        }), // TEMP (probe-side): the deck's sprite census — ditched at the arc's close
         heldPromos: () => this.chips?.heldPromos() ?? [], // TEMP (probe-side): the held promos' census — ditched at the arc's close
         invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
@@ -1021,10 +1029,17 @@ export class FeltScene extends Phaser.Scene {
     });
   }
 
+  /** The clean break: the progression saved, the seed param stripped (a new game is a new session — the replay tool lives only in a manual refresh), then the reload. */
+  private cleanReload(): void {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("seed");
+    window.location.href = url.href;
+  }
+
   /** Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it. */
   private applyLevel(): void {
     save(this.progress);
-    location.reload(); // the clean break: the boot derives the table, the buy-in, and the room from the saved progression (ruled 2026-11-06)
+    this.cleanReload(); // the clean break: the boot derives the table, the buy-in, and the room from the saved progression (ruled 2026-11-06); the seed goes with the old game (ruled 2026-11-07)
   }
 
   /** The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06). */
@@ -1197,7 +1212,7 @@ export class FeltScene extends Phaser.Scene {
       return;
     }
     saveTable(cfg);
-    location.reload(); // the clean break: a table change starts the game over, exactly like a refresh (ruled 2026-11-06)
+    this.cleanReload(); // the clean break: a table change starts the game over, exactly like a refresh — and a new game rolls a new seed (ruled 2026-11-07)
   }
 
   /** The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle). */

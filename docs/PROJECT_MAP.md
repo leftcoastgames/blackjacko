@@ -363,6 +363,7 @@ everything; the driver owns the game, the scene owns the table.
   - `applyDeepPen(wins: number)` — Deep Pen's consumed ramp: the felt owns the number, the next makeShoe applies it (E6b).
   - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
   - `promptAdvance()` — E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer.
+  - `cleanReload()` — The clean break: the progression saved, the seed param stripped (a new game is a new session — the replay tool lives only in a manual refresh), then the reload.
   - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
   - `flashTag(dest: string, line: number, card: number)` — The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06).
   - `jumpToLevel(id: LevelId)` — The testLevel door's jump: straight to a level — the table, the buy-in, the room (local builds only).
@@ -829,6 +830,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `largestRackChipAtMost(rest: number)` — The largest rack chip denomination at or under the rest.
   - `smallestRackChipOver(rest: number)` — The smallest rack chip denomination strictly over the rest that breaks evenly.
   - `clearSlots()` — The operator's reset: every saved slot empties, its chips go home, storage clears.
+  - `spawnPromoCopy(id: PromoId)` — The debug tab's testing tool: mint a $1 copy of any promo onto the shelf — the cap is bypassed on purpose (ruled 2026-11-07).
   - `paintBays()` — Paint the six bays: outlined wells with their number and staged value.
   - `repaintBays()` — Repaint the bays from a fresh solve (boot, resize, re-flow).
   - `baySr(n: number)` — One bay's screen-reader description — the value speaks, it no longer prints.
@@ -1409,9 +1411,13 @@ engine, and every animation through the skippable runner.
   - `raiseHands(dest: "player" | "dealer")` — The acting hand rides top: the dealer's band lifts over the player's while the dealer deals, the player's lifts on their cards (ruled 2026-11-07).
   - `dealCard(…)` — Deal one card into its choreographed spot — the acting side's band rides top (ruled 2026-11-07).
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07).
-  - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring — knowledge, not the reveal.
+  - `stackSpritesCensus()` — TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close.
+  - `holeAlive()` — TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close.
+  - `psychicCensus()` — TEMP (probe-side): the psychic preview's face state; ditched at the arc's close.
+  - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring, slid clear by the deck's own stack offset — knowledge, not the reveal.
   - `settlePeekedHole()` — The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b).
-  - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card shows at the shoe's side while staked — quantified on sight.
+  - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card shows AS the top sprite — a face parked at the deck's mouth or the conveyor's left slot, re-textured on every sight (ruled 2026-11-07).
+  - `psychicAnchor()` — The preview's anchor: the conveyor's left slot on a machine, the deck's dealt end otherwise — depth rides just above the host sprite.
   - `clearPsychic()` — The preview hides — the round closed or the chip unstaked.
   - `mulliganAnchor(line: number)` — Mulligan's anchor: the active hand's last card, offset right — the floating button seats here.
   - `mulliganDiscard(line: number)` — Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6).

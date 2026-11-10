@@ -17,6 +17,8 @@ export type Command =
   | { kind: "insurance"; take: boolean }
   | { kind: "defeat"; take: boolean }
   | { kind: "confirm"; take: boolean }
+  | { kind: "mulligan" }
+  | { kind: "confirm"; take: boolean }
   | { kind: "book" }
   | { kind: "retry" }
   | { kind: "bet"; slot: number }

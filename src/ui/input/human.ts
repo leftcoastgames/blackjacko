@@ -18,6 +18,7 @@ const PLAY_ACTIONS: Partial<Record<string, Action>> = {
   surrender: "R",
   rescue: "RESCUE",
   redouble: "REDOUBLE",
+  mulligan: "M",
 };
 
 /** The money gate the strategy legs against — the felt's board answers it. */
@@ -45,6 +46,7 @@ export function playLegality(view: PlayerView, action: Action, funds?: FundsGate
   if (action === "D") return view.canDouble && (funds?.double() ?? true);
   if (action === "P") return view.canSplit && (funds?.split() ?? true);
   if (action === "R") return view.canSurrender;
+  if (action === "M") return view.canMulligan;
   if (action === "RESCUE") return view.canRescue;
   return true; // hit and stand are always legal on an undoubled hand
 }
@@ -54,6 +56,7 @@ export function refusalPhrase(view: PlayerView, action: Action, funds?: FundsGat
   if (view.doubled && action === "H") return "A doubled hand can only stand or rescue.";
   if (action === "D" && view.canDouble && !(funds?.double() ?? true)) return "Not enough chips to double.";
   if (action === "P" && view.canSplit && !(funds?.split() ?? true)) return "Not enough chips to split.";
+  if (action === "M" && view.canMulligan === false) return "No mulligan is staked on this hand.";
   return "That play isn't legal on this hand.";
 }
 

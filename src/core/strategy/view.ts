@@ -9,6 +9,8 @@ export type Action = 'H' | 'S' | 'D' | 'P' | 'R' | 'RESCUE' | 'REDOUBLE' | 'M';
 
 export interface PlayerView {
   ruleset: Ruleset;
+  /** the acting line's index — the felt's contextual promo buttons position by it (E6) */
+  line?: number;
   /** player cards (card bytes) for the active line */
   cards: number[];
   total: number;

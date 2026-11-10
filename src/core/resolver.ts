@@ -779,6 +779,7 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     doubleOnOk(rules, ht);
   return {
     ruleset: rules,
+    line: lines.indexOf(line),
     cards: line.cards.slice(),
     total: ht.total,
     soft: ht.soft,

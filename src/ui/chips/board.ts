@@ -207,7 +207,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The shelf's held promos for the builder's line: identity, tier, face, and the chip's law (E6). */
   heldPromos(): { id: string; name: string; tier: string; denom: number; describe: string }[] {
-    return this.shelfStacks().map((stack) => {
+    return this.heldPromoStacks().map((stack) => {
       const chip = stack.chips[stack.chips.length - 1] as Chip;
       const def = this.chipPromo(chip);
       return {
@@ -236,17 +236,19 @@ export class ChipBoard implements ChipMenuApi {
     return true;
   }
 
-  /** Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07). */
+  /** Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07). */
   private placeShelf(): void {
     const bays = this.slotBays();
     const g = this.geom();
+    if (bays.length === 0) return;
+    // the grid's top edge and its full height: every promo seat is its bay's center, lifted the whole grid plus a gap
+    const gridTop = Math.min(...bays.map((b) => b.y));
+    const gridBottom = Math.max(...bays.map((b) => b.y + b.h));
+    const lift = gridBottom - gridTop + g.r * 0.8;
     this.shelfStacks().forEach((stack, i) => {
       const bay = bays[i % bays.length];
       if (!bay) return;
-      const saved = this.slotStack(i + 1);
-      const lift = (saved?.count ?? 0) * g.r * 0.9;
-      const a = this.slotAnchor(i + 1);
-      stack.setBase(a.x, a.y - lift - g.r * 0.25);
+      stack.setBase(bay.x + bay.w / 2, bay.y - lift);
     });
     for (const stack of this.shelfStacks()) stack.sync();
   }
@@ -274,7 +276,7 @@ export class ChipBoard implements ChipMenuApi {
   /** Persist the shelf's held promos; safe where storage is absent. */
   private savePromos(): void {
     try {
-      localStorage.setItem(PROMO_STORE_KEY, JSON.stringify(this.shelfStacks().map((s) => {
+      localStorage.setItem(PROMO_STORE_KEY, JSON.stringify(this.heldPromoStacks().map((s) => {
         const chip = s.chips[s.chips.length - 1];
         return { id: this.chipPromo(chip)?.id ?? "", denom: chip.denom };
       })));
@@ -391,7 +393,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line. */
   private factoryWithDrop(denom: number, rate: number): Chip {
-    const gate = this.deps.resolveDrop?.(rate, this.shelfStacks().length);
+    const gate = this.deps.resolveDrop?.(rate, this.heldPromoStacks().length);
     if (!gate) return this.factory(denom);
     if (gate.chip) {
       this.dropMintCount++;
@@ -429,23 +431,34 @@ export class ChipBoard implements ChipMenuApi {
     return rec ? promoDef(rec.id) : undefined;
   }
 
-  /** The tier aura: a copper/silver/gold ring behind a promo chip — collectible at a glance (ruled 2026-11-07). */
+  /** The tier aura: a slowly rotating circle of spikes behind a promo chip — copper/silver/gold by rarity, unmistakably alive (ruled 2026-11-07). */
   private applyTierAura(img: Phaser.GameObjects.Image, id: PromoId): void {
     const tier = promoDef(id).tier;
     const color = tier === "common" ? 0xb87333 : tier === "uncommon" ? 0xc0c0c0 : 0xffd700;
     const seq = ++this.seq;
     const aura = graphics(this.deps.scene, { id: `promo-aura-${seq}`, sr: "A promo chip's rarity glow.", debug: false });
+    const SPIKES = 12;
+    let phase = 0;
     const draw = (): void => {
-      const r = img.displayWidth * 0.62;
+      const rOuter = img.displayWidth * 0.72;
+      const rInner = rOuter * 0.78;
+      phase += 0.0009; // ~one rotation per 7 seconds at 60fps — slow, felt-visible, never a strobe
       aura.clear();
-      aura.lineStyle(2, color, 0.8);
-      aura.fillStyle(color, 0.25);
-      aura.strokeCircle(img.x, img.y, r);
-      aura.fillCircle(img.x, img.y, r);
+      aura.fillStyle(color, 0.16);
+      for (let k = 0; k < SPIKES; k++) {
+        const a = phase + (k / SPIKES) * Math.PI * 2;
+        const half = Math.PI / SPIKES / 2;
+        aura.beginPath();
+        aura.moveTo(img.x + Math.cos(a - half) * rInner, img.y + Math.sin(a - half) * rInner);
+        aura.lineTo(img.x + Math.cos(a) * rOuter, img.y + Math.sin(a) * rOuter);
+        aura.lineTo(img.x + Math.cos(a + half) * rInner, img.y + Math.sin(a + half) * rInner);
+        aura.closePath();
+        aura.fillPath();
+      }
       aura.setDepth(img.depth - 0.1);
     };
     draw();
-    this.deps.scene.events.on("update", draw); // redraw every frame — the aura rides its chip through every re-seat
+    this.deps.scene.events.on("update", draw); // redraw every frame — the aura rides its chip through every re-seat, its spikes always turning
     img.once("destroy", () => {
       this.deps.scene.events.off("update", draw);
       aura.destroy();
@@ -1029,13 +1042,15 @@ export class ChipBoard implements ChipMenuApi {
       if (target !== "bet") this.deps.announce(`${formatMoney(stack.value)} to the ${target === 0 ? "left" : "right"} side spot.`);
       return;
     }
-    if (dragHasPromo) {
-      this.homeDrag(drag); // a promo dropped anywhere but the circle comes home to the shelf
-      return;
-    }
     const bay = this.bayAt(px, py);
     // staging is rack-family furniture: it follows the same freedoms as the tray, any time
     if (bay !== undefined) {
+      if (dragHasPromo) {
+        // promos never ride saved slots — the shelf (or a park) is their seat (ruled 2026-11-07)
+        this.deps.announce("Promos never ride saved slots — drag a promo onto the circle to stake it.");
+        this.clampToTray(drag, px, py);
+        return;
+      }
       const a = this.slotAnchor(bay);
       const home = this.slotStack(bay) ?? this.newStack("slot", a.x, a.y);
       home.slot = bay;
@@ -1049,10 +1064,12 @@ export class ChipBoard implements ChipMenuApi {
     const tray = l.chipTray;
     if (px >= tray.x - g.r && px <= tray.x + tray.w + g.r && py >= tray.y && py <= tray.y + tray.h) {
       let target: ChipStack | undefined;
-      for (const stack of this.trayStacks()) {
-        if (stack !== drag && stack.hitBody(px, py)) {
-          target = stack;
-          break;
+      if (!dragHasPromo) {
+        for (const stack of this.trayStacks()) {
+          if (stack !== drag && stack.hitBody(px, py)) {
+            target = stack;
+            break;
+          }
         }
       }
       if (target) {
@@ -1140,13 +1157,16 @@ export class ChipBoard implements ChipMenuApi {
     });
   }
 
-  /** The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned). */
+  /** The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned). Promos return to the shelf, never stacked with plain. */
   private cancelDrag(handle: DragHandle): void {
     const drag = handle.stack;
     const chips = drag.takeAll();
     this.retire(drag);
-    this.absorbChipsIntoTray(chips);
-    this.deps.announce("Held chips went home to the rack.");
+    const promos = chips.filter((c) => !!this.chipPromo(c));
+    const plain = chips.filter((c) => !this.chipPromo(c));
+    if (promos.length > 0) this.addToShelf(promos);
+    this.absorbChipsIntoTray(plain);
+    this.deps.announce(promos.length > 0 ? "Held chips went home — the promos to their shelf, the rest to the rack." : "Held chips went home to the rack.");
   }
 
   /** Force-release any live drag (the deal button or a lock demands the felt). */
@@ -2188,9 +2208,16 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction. */
   sortRack(): void {
-    // the chips: every loose chip — rack stacks plus parked free coins — denomination-descending
+    // the chips: every loose chip — rack stacks plus parked free coins — denomination-descending;
+    // promos gather home to the shelf first (never grouped with plain — the shelf law)
     const chips: Chip[] = [];
     for (const stack of [...this.trayStacks(), ...this.stacks.filter((s) => s.zone === "free")]) {
+      if (this.stackHasPromo(stack)) {
+        const promos = stack.takeAll();
+        this.retire(stack);
+        this.addToShelf(promos);
+        continue;
+      }
       chips.push(...stack.takeAll());
       this.retire(stack);
     }
@@ -2438,9 +2465,19 @@ export class ChipBoard implements ChipMenuApi {
     }
   }
 
-  /** The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money. */
+  /** The rack's spendable stacks: the tray plus parked piles, minus any stack carrying a promo chip — promos are never auto-drafted, composed, broken, or pooled (ruled 2026-11-07). */
   private moneyStacks(): ChipStack[] {
-    return [...this.trayStacks(), ...this.stacks.filter((s) => s.zone === "free")];
+    return [...this.trayStacks(), ...this.stacks.filter((s) => s.zone === "free")].filter((s) => !this.stackHasPromo(s));
+  }
+
+  /** True when a stack carries any promo chip — the never-stacked, never-drafted law's one predicate. */
+  private stackHasPromo(stack: ChipStack): boolean {
+    return stack.chips.some((c) => !!this.chipPromo(c));
+  }
+
+  /** Every held promo stack: the shelf plus promos parked in the tray — the cap's count, the persistence, and the builder's line all read this. */
+  private heldPromoStacks(): ChipStack[] {
+    return [...this.shelfStacks(), ...[...this.trayStacks(), ...this.stacks.filter((s) => s.zone === "free")].filter((s) => this.stackHasPromo(s))];
   }
 
   /** Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull. */

@@ -685,6 +685,7 @@ export class FeltScene extends Phaser.Scene {
         accuracy: () => this.accuracy?.snapshot() ?? null,
         tray: () => this.chips?.trayFootprints() ?? [],
         shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
+        heldPromos: () => this.chips?.heldPromos() ?? [], // TEMP (probe-side): the held promos' census — ditched at the arc's close
         invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close

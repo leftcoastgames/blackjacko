@@ -699,7 +699,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The shelf's held promos for the builder's line: identity, tier, face, and the chip's law (E6).
   - `cashOutPromo(index: number)` — The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4).
-  - `placeShelf()` — Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07).
+  - `placeShelf()` — Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07).
   - `homeDrag(drag: ChipStack)` — A promo drag comes home: the chips return to the shelf, the drag retires (ruled 2026-11-07).
   - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
   - `savePromos()` — Persist the shelf's held promos; safe where storage is absent.
@@ -718,7 +718,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `factoryWithDrop(denom: number, rate: number)` — Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line.
   - `factory(denom: number, promo?: { id: PromoId })` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura.
   - `chipPromo(chip: Chip)` — The promo identity of a chip — the inventory record is the truth.
-  - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a copper/silver/gold ring behind a promo chip — collectible at a glance (ruled 2026-11-07).
+  - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a slowly rotating circle of spikes behind a promo chip — copper/silver/gold by rarity, unmistakably alive (ruled 2026-11-07).
   - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild with the bake gate re-fired (a chip minted in the other mode has no baked texture yet), because setTexture glitched on staged chips (ruled 2026-11-05).
   - `newStack(zone: StackZone, x: number, y: number)` — Build an empty stack in a zone at a base point.
   - `halfGeom()` — The half-dollar piece's live geometry — its own dial, smaller and slimmer.
@@ -755,7 +755,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
   - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
   - `flipPiece(stack: ChipStack, originX: number, originY: number)` — The flipped coin goes home: its origin bay if the grab started in one, the rack otherwise.
-  - `cancelDrag(handle: DragHandle)` — The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned).
+  - `cancelDrag(handle: DragHandle)` — The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned). Promos return to the shelf, never stacked with plain.
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
   - `prepareDeal()` — The driver's wager provider: the derived game-over gate, color up, and hand back the stake.
   - `colorUpSlots()` — The slots show what will end up in play: every staged slot morphs to its minimal form at the deal gate.
@@ -822,7 +822,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
   - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
   - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
-  - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — coins on the felt are rack money.
+  - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles, minus any stack carrying a promo chip — promos are never auto-drafted, composed, broken, or pooled (ruled 2026-11-07).
+  - `stackHasPromo(stack: ChipStack)` — True when a stack carries any promo chip — the never-stacked, never-drafted law's one predicate.
+  - `heldPromoStacks()` — Every held promo stack: the shelf plus promos parked in the tray — the cap's count, the persistence, and the builder's line all read this.
   - `pullValueLoose(amount: number)` — Pull rack chips summing to the amount, any denominations, breaking big chips as needed — the cage-exchange pull.
   - `largestRackChipAtMost(rest: number)` — The largest rack chip denomination at or under the rest.
   - `smallestRackChipOver(rest: number)` — The smallest rack chip denomination strictly over the rest that breaks evenly.

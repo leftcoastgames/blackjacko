@@ -4543,6 +4543,37 @@ color-up), the bay remembers and restages through the cage with the same fallbac
 `onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
 21 passed / 0 failed; check green (568).
 
+### Addendum 139 — 2026-11-07 — Landing 5, the felt effects
+
+The promo arc's felt layer lands whole — every staked effect reads on the felt, class by class:
+
+- **Mulligan's machinery**: the floating button (DOM, bar-styled, card-sized) seats right of
+  the hand carrying the chip — split-aware, live exactly while a use remains. The `M` key is
+  **dead unless live** (the ruling): no capture, no caption; the button's tooltip teaches the
+  binding. The press flies the discarded card face-up to the tray (seen and counted) and the
+  replacement deals through the `rehit` role. `PlayerView.line` carries the acting line to
+  position the button; the resolver's clamp already stands an illegal M.
+- **The sight law's surfaces**: Peek's hole shows its face under a gold ring with a slight
+  lift — knowledge, not the reveal; the true reveal settles the ring and unwinds the lift
+  (the count absorbed on sight, never doubled). Psychic's preview card lives at the shoe's
+  side while staked and dies with the round. Perfect Prediction stays silent by design —
+  only Peek teaches the hole.
+- **Hot Hand's burn, made flesh**: the burned lows fly from the shoe to the tray through the
+  burn port, one flight per card — the composition change visible where the count speaks it.
+- **The settlement pulses**: the line-settled ledger drives floating gold lines over the
+  stack — the Ghost's multiplier, Push Power's converted push, the Airbag's walked loss —
+  the ledger's effects readable at a glance beside the spoken lines.
+
+**The boot-order probe also proved the rain's own drops live**: seed 2's buy-in dropped a
+Mulligan I mid-rain — value-neutral, peeled to the shelf, the bank exactly $200 + the seeded
+faces. The drop economy and the chip model verified in one flow.
+
+**Gates**: tsc clean; 615 unit tests green; check exit 0; the full matrix 21 passed / 0
+failed / 42 declared skips. The shortcuts card carries the conditional M line; the
+dom-contract exempts the mulligan from the bar-path law (its button is the floating one) and
+pins its phrase. The custom promo art (glyphs) stays deferred per the ruling — the tier aura
+is the live treatment.
+
 ### Addendum 138 — 2026-11-07 — Landing 4, the drop economy
 
 E21's law lands whole — every house-chip mint rolls, the felt's own seeded stream calls the

@@ -12,7 +12,7 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, rect, text } from "../ui/kit.ts";
-import { announce, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
+import { announce, anyModalOpen, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
 import { CreditLowerThird } from "../ui/credits/lower-third.ts";
@@ -284,7 +284,10 @@ export class FeltScene extends Phaser.Scene {
       onGameSpeed(applySpeed);
       let driver: RoundDriver | undefined;
       const gated: ControlsHandle = {
-        setMode: (mode: ControlMode, legal?: ControlLegality) => driver?.promptGate(mode, legal),
+        setMode: (mode: ControlMode, legal?: ControlLegality) => {
+          if (mode !== "play") this.hideMulliganButton(); // the floating promo button lives only in its hand's prompt
+          driver?.promptGate(mode, legal);
+        },
         handles: (key: string) => this.controls?.handles(key) ?? false,
         layout: (l: TableLayout) => this.controls?.layout(l),
         setUiSounds: (play) => this.controls?.setUiSounds(play),
@@ -362,7 +365,7 @@ export class FeltScene extends Phaser.Scene {
         announce,
         stakes: () => this.table,
         onWagerPrompt: (mode) => this.wager?.open(mode),
-        onPromoStaked: (chips_) => this.onPromosStaked(chips_), // the board's own hook — the burn fires at the stake (S4's (L))
+        onPromoStaked: (chips_) => { void this.onPromosStaked(chips_); }, // the board's own hook — the burn fires at the stake (S4's (L))
         askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
         resolveDrop: (rate, held) => {
           this.promoRng ??= deriveStream(seed, PROMO_SALT); // the drops' own stream — deterministic under ?seed (the replay law)
@@ -407,6 +410,7 @@ export class FeltScene extends Phaser.Scene {
       const accuracyView = new AccuracyView(this);
       this.accuracy = accuracy;
       this.accuracyView = accuracyView;
+      this.attachMulliganKey(); // the M key: live only while the floating button is (ruled 2026-11-07)
       // the referee judges the possible: a funds-blocked double/split reads as unavailable,
       // so the book's Ds/Dh fallbacks rule the hand instead of demanding the impossible
       this.human = new HumanStrategy(this.bus, gated, chips.funds(), {
@@ -509,10 +513,27 @@ export class FeltScene extends Phaser.Scene {
           await moneyPort.sideBetSettled?.(spot, bet, tier, won, net);
           this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows the settle (ruled 2026-11-06)
         },
+        sight: (what, card) => {
+          if (what === "hole") this.render?.peekHole?.(card);
+          else this.render?.psychicPreview?.(card);
+        },
+        mulligan: async (line) => {
+          await this.render?.mulliganDiscard?.(line);
+        },
+        predictionSwap: () => {
+          // silent by design (E6b): only Peek teaches the hole — the swap's knowledge is PP's price
+        },
+        settleLine: async (line, outcome, net, bonus, promo) => {
+          await moneyPort.settleLine(line, outcome, net, bonus, promo);
+          if (promo?.ghostMult && promo.ghostMult > 1) this.render?.promoPulse?.(line, `×${promo.ghostMult} — the Ghost rides`);
+          else if (promo?.pushConverted) this.render?.promoPulse?.(line, "Push Power pays the push");
+          else if (promo?.airbagTaken.length) this.render?.promoPulse?.(line, "The Airbag takes the loss");
+        },
         endRound: async () => {
           await moneyPort.endRound();
           this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
           this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
+          this.render?.clearPsychic?.(); // Psychic's preview dies with the round (E6b)
           if (this.table.csm && this.csmCards >= 208 && !this.csmShoeCounted) {
             this.csmShoeCounted = true; // the machine's first full pass is E16's one-shoe count at a CSM (ruled 2026-11-07)
             this.progress = playedShoe(this.progress);
@@ -577,7 +598,13 @@ export class FeltScene extends Phaser.Scene {
       this.controls?.setUiSounds((id: string) => sfx.play(id));
       driver = new RoundDriver({
         bus: this.bus,
-        strategy: this.human,
+        strategy: {
+          play: async (view) => {
+            this.updateMulliganButton(view); // the floating button lives exactly while a mulligan can act (ruled 2026-11-07)
+            return this.human?.play(view) ?? "S";
+          },
+          insurance: async (v) => this.human?.insurance(v) ?? false,
+        },
         port: bookPort,
         controls: {
           setMode: (mode: ControlMode, legal?: ControlLegality) => this.controls?.setMode(mode, legal),
@@ -615,7 +642,7 @@ export class FeltScene extends Phaser.Scene {
       sideBets: () => this.sideWagers(),
       isBusted: () => chips.isBust(),
       promos: () => this.chips?.stakedPromos(),
-      onPromoStaked: (chips_) => this.onPromosStaked(chips_),
+      onPromoStaked: (chips_) => { void this.onPromosStaked(chips_); },
       onDeepPen: (wins) => this.applyDeepPen(wins),
       askConfirm: (q) => this.askConfirm(q),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
@@ -800,6 +827,84 @@ export class FeltScene extends Phaser.Scene {
   /** The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish). */
   /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
   private moneyPort!: RenderPort;
+  /** the floating Mulligan button — the promo affordance by the active hand (ruled 2026-11-07) */
+  private mulliganBtn?: HTMLButtonElement;
+  /** the key's liveness: true only while the acting line carries a staked Mulligan with a use left */
+  private mulliganLive = false;
+  private mulliganLine = 0;
+
+  /** The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07). */
+  private updateMulliganButton(view: { canMulligan?: boolean; line?: number }): void {
+    const live = view.canMulligan === true;
+    this.mulliganLive = live;
+    this.mulliganLine = view.line ?? 0;
+    const btn = this.mulliganButton();
+    if (!live) {
+      btn.style.display = "none";
+      hidePromoTip();
+      return;
+    }
+    const anchor = this.render?.mulliganAnchor?.(this.mulliganLine);
+    if (!anchor) return;
+    const cv = this.game.canvas.getBoundingClientRect();
+    const fx = cv.width / this.scale.gameSize.width;
+    btn.style.display = "flex";
+    btn.style.left = `${cv.left + (anchor.x + 24) * fx}px`;
+    btn.style.top = `${cv.top + anchor.y * fx - 14}px`;
+  }
+
+  /** The floating button, born once: bar-styled, keyed, tooltip-teaching (ruled 2026-11-07). */
+  private mulliganButton(): HTMLButtonElement {
+    if (this.mulliganBtn) return this.mulliganBtn;
+    const btn = document.createElement("button");
+    btn.id = "numero-btn-mulligan";
+    btn.type = "button";
+    btn.className = "numero-btn";
+    btn.textContent = "Mulligan";
+    btn.setAttribute("aria-label", "Mulligan — discard the last card and draw a replacement (key M)");
+    const st = btn.style;
+    st.position = "fixed";
+    st.display = "none";
+    st.zIndex = "40";
+    st.alignItems = "center";
+    st.justifyContent = "center";
+    btn.addEventListener("click", () => {
+      if (this.mulliganLive) this.bus.emit({ kind: "mulligan" });
+    });
+    btn.addEventListener("mouseenter", (e) => {
+      const promos = this.chips?.stakedPromos();
+      const mull = promos?.lines[this.mulliganLine]?.find((c) => c.id.startsWith("mulligan"));
+      if (!mull) return;
+      const def = promoDef(mull.id);
+      showPromoTip(`${def.name} (${def.tier}) — ${def.describe} Key M.`, e.clientX, e.clientY);
+    });
+    btn.addEventListener("mouseleave", () => hidePromoTip());
+    document.body.appendChild(btn);
+    this.mulliganBtn = btn;
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+      btn.remove();
+      this.mulliganBtn = undefined;
+    });
+    return btn;
+  }
+
+  /** The floating button hides — the prompt closed or the mode moved on. */
+  private hideMulliganButton(): void {
+    this.mulliganLive = false;
+    if (this.mulliganBtn) this.mulliganBtn.style.display = "none";
+    hidePromoTip();
+  }
+
+  /** The M key: dead unless the floating button is live — the tooltip teaches the binding (ruled 2026-11-07). */
+  private attachMulliganKey(): void {
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "m" && e.key !== "M") return;
+      if (!this.mulliganLive || anyModalOpen()) return;
+      e.preventDefault();
+      this.bus.emit({ kind: "mulligan" });
+    });
+  }
+
   private csmCards = 0;
   private csmAskedAt = 0;
 
@@ -813,13 +918,14 @@ export class FeltScene extends Phaser.Scene {
   private promoRng: (() => number) | undefined;
 
   /** A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks. */
-  private onPromosStaked(chips_: { denom: number; id: PromoId }[]): void {
+  private async onPromosStaked(chips_: { denom: number; id: PromoId }[]): Promise<void> {
     for (const chip of chips_) {
       const def = promoDef(chip.id);
       if (def.base === "hot-hand") {
         const lows = def.params.lows ?? 0;
         const burned = this.shoeRef?.removeKnown?.(lows, "low", 20) ?? [];
         announce(`Hot Hand burns ${burned.length} low card${burned.length === 1 ? "" : "s"} from the next 20 — the count knows.`);
+        for (const _card of burned) await this.moneyPort.burnCard(); // the composition change made flesh — the tray takes them
       } else {
         announce(`${def.name} rides the bet — ${def.describe}`);
       }

@@ -94,6 +94,11 @@ export class ChipInventory {
     return this.chips.get(id)?.promo;
   }
 
+  /** TEMP (probe-side): every record's denom and place — the conservation's microscope; ditched at the arc's close. */
+  dumpRaw(): { denom: number; place: Place }[] {
+    return [...this.chips.values()].map((c) => ({ denom: c.denom, place: c.place }));
+  }
+
   /** Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id. */
   destroy(id: number): InvChip | undefined {
     const chip = this.chips.get(id);

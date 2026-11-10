@@ -10,7 +10,7 @@ import { heard, bankroll, mark, betWithKeyboard, playRound } from "./helpers.ts"
 test("the auto-exchange: the double funds, the winnings reach the rack, the re-bet may double", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500 })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
@@ -56,7 +56,7 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
 test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1 repro)", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500 })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
@@ -93,7 +93,7 @@ test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1
 test("the manual-exchange blitz: color-ups, make-change, and the sort are net-zero", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500 })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
@@ -129,7 +129,7 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
 test("the halves round: make-change down to pieces, a piece-bearing bet, and the win conserve value", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500 })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");

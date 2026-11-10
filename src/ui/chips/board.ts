@@ -15,7 +15,7 @@ import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
-import { promoDef, PROMOS, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
+import { promoDef, PROMOS, DROP_RATES, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -49,6 +49,8 @@ export interface ChipBoardDeps {
   askConfirm?: (question: string) => Promise<boolean>;
   /** the promo tooltip — the felt's DOM popup follows the hovered chip (optional) */
   promoTip?: (text: string | undefined, x: number, y: number) => void;
+  /** the drop economy's gate (E21) — the felt owns the seeded stream and the toggle; absent means no rolls anywhere */
+  resolveDrop?: (rate: number, held: number) => { chip: PromoDef | null; declined: boolean };
   /** true while the active deck is pixel — the chips follow it (ruled 2026-11-04) */
   pixelChips?: () => boolean;
 }
@@ -183,18 +185,17 @@ export class ChipBoard implements ChipMenuApi {
     if (this.exchangeDepth === 0) this.tryRefillSlots(); // the quiet chore: a recovered rack restages the drained bays — never mid-exchange (ruled 2026-11-05)
   }
 
-  /** Seed the buy-in as the house rack: all $5 reds from top center. */
-  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07). */
+  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21). */
   seed(amount: number): void {
     const comps = breakdown(amount, closestDenom(amount / 40) + 0.5);
-    for (const denom of comps) this.spawnTrayChip(denom, this.topCenter());
+    for (const denom of comps) this.spawnTrayChip(denom, this.topCenter(), DROP_RATES.buyIn);
   }
 
-  /** The boot ceremony: the buy-in rain and the saved-slot fill in the same wave — the rack keeps its shape; the promo shelf loads last (S4). */
+  /** The boot ceremony: the promo shelf loads first (its chips survive the clean break), then the saved-slot fill, then the buy-in rain — whose drops land on the shelf without a re-mint (S4 + E21). */
   boot(bankroll: number): void {
-    this.seed(bankroll);
-    this.loadSlots();
     this.loadPromos();
+    this.loadSlots();
+    this.seed(bankroll);
   }
 
   // --- the promo shelf (S4): one-chip stacks riding the saved-bet bays' tops, never stacked with plain chips ---
@@ -285,6 +286,8 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Ghost's trigger — the previous round's main line lost (session memory, E6a). */
   private lastMainLost = false;
+  /** the frame-'em reminder's consecutive-hands counter (S4) */
+  private frameCount = 0;
 
   /** TEMP (probe-side): the shelf chips' anchors and names — the drag probe aims by them; ditched at the arc's close. */
   shelfPositions(): { x: number; y: number; name: string; denom: number }[] {
@@ -293,6 +296,26 @@ export class ChipBoard implements ChipMenuApi {
       const def = this.chipPromo(chip);
       return { x: s.baseX, y: s.baseY, name: def?.name ?? "", denom: chip.denom };
     });
+  }
+
+  /** TEMP (probe-side): the inventory's census by place — the conservation's microscope; ditched at the arc's close. */
+  invDump(): { place: string; chips: number; value: number; byDenom: Record<string, number> }[] {
+    const groups = new Map<string, { chips: number; value: number; byDenom: Record<string, number> }>();
+    for (const chip of this.invDumpRaw()) {
+      const key = `${chip.place.kind}${chip.place.line !== undefined ? ":" + chip.place.line : ""}${chip.place.slot !== undefined ? ":" + chip.place.slot : ""}`;
+      const g = groups.get(key) ?? { chips: 0, value: 0, byDenom: {} };
+      g.chips++;
+      g.value += chip.denom;
+      const dk = String(chip.denom);
+      g.byDenom[dk] = (g.byDenom[dk] ?? 0) + 1;
+      groups.set(key, g);
+    }
+    return [...groups.entries()].map(([place, g]) => ({ place, ...g }));
+  }
+
+  /** TEMP (probe-side): the raw records for the census — the inventory is the truth, never the sprites. */
+  private invDumpRaw(): { denom: number; place: Place }[] {
+    return this.inv.dumpRaw();
   }
 
 
@@ -334,6 +357,20 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   // --- stack plumbing ---
+
+  /** Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line. */
+  private factoryWithDrop(denom: number, rate: number): Chip {
+    const gate = this.deps.resolveDrop?.(rate, this.shelfStacks().length);
+    if (!gate) return this.factory(denom);
+    if (gate.chip) {
+      this.dropMintCount++;
+      const chip = this.factory(denom, { id: gate.chip.id });
+      this.deps.announce(`The dealer slides you a ${gate.chip.name} — a ${formatMoney(denom)} chip with a gift inside.`);
+      return chip;
+    }
+    if (gate.declined) this.deps.announce(OVERFLOW_LINE);
+    return this.factory(denom);
+  }
 
   /** Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura. */
   private factory(denom: number, promo?: { id: PromoId }): Chip {
@@ -463,7 +500,7 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** TEMP (probe-side): the funds gate's live numbers — available and the line's stake; ditched at the arc's close. */
-  fundsDebug(): { available: number; stake: number; double: boolean; stacks: { line: number; zone: string; denoms: number[] }[] } {
+  fundsDebug(): { available: number; stake: number; double: boolean; stacks: { line: number; zone: string; denoms: number[] }[]; dropMints: number } {
     const available = (): number =>
       [...this.moneyStacks(), ...this.slotStacks()].reduce((sum, s) => sum + s.value, 0);
     const stake = (): number =>
@@ -473,8 +510,12 @@ export class ChipBoard implements ChipMenuApi {
       stake: stake(),
       double: available() + 1e-9 >= stake(),
       stacks: this.betStacks().map((s) => ({ line: s.line ?? -1, zone: s.zone, denoms: s.chips.map((c) => c.denom) })),
+      dropMints: this.dropMintCount,
     };
   }
+
+  /** TEMP (probe-side): the drop mints' counter — ditched at the arc's close. */
+  private dropMintCount = 0;
 
   /** The inventory place a stack stands at — zones map one for one. */
   private placeOf(stack: ChipStack): Place {
@@ -485,6 +526,7 @@ export class ChipBoard implements ChipMenuApi {
     if (stack.zone === "winnings") return winningsPlace(stack.line);
     if (stack.zone === "sidebet") return sideBetPlace(stack.line ?? 0);
     if (stack.zone === "insurance") return INSURANCE;
+    if (stack.zone === "shelf") return { kind: "shelf" }; // the promo shelf — counted money, hand-moved only (S4)
     return HELD;
   }
 
@@ -650,8 +692,8 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Spawn one fresh chip of a denomination, flying in from a point, auto-stacked. */
-  private spawnTrayChip(denom: number, from: { x: number; y: number }): void {
-    const chip = this.factory(denom);
+  private spawnTrayChip(denom: number, from: { x: number; y: number }, dropRate = 0): void {
+    const chip = dropRate > 0 ? this.factoryWithDrop(denom, dropRate) : this.factory(denom);
     chip.img.setPosition(from.x, from.y);
     this.absorbChipIntoTray(chip);
     this.deps.sfx.play("chip-place");
@@ -1630,7 +1672,7 @@ export class ChipBoard implements ChipMenuApi {
       stack.line = line;
       const top = this.topCenter();
       for (const [k, denom] of target.entries()) {
-        const chip = this.factory(denom);
+        const chip = this.factoryWithDrop(denom, DROP_RATES.main); // the payout mint rolls the main drop rate (E21)
         stack.addChips([chip]);
         chip.ox = top.x - x;
         chip.oy = top.y - k * g.band - (y + slotRel(k, g));
@@ -1730,7 +1772,7 @@ export class ChipBoard implements ChipMenuApi {
     const top = this.topCenter();
     const values = breakdown(payout);
     for (const [i, denom] of values.entries()) {
-      const chip = this.factory(denom);
+      const chip = this.factoryWithDrop(denom, DROP_RATES.main); // the insurance pay rolls the main rate (E21)
       stack.addChips([chip]);
       chip.ox = top.x - anchor.x;
       chip.oy = top.y - i * g.band - (anchor.y + slotRel(i, g));
@@ -1803,7 +1845,7 @@ export class ChipBoard implements ChipMenuApi {
     const top = this.topCenter();
     const values = breakdown(profit);
     for (const [k, denom] of values.entries()) {
-      const chip = this.factory(denom);
+      const chip = this.factoryWithDrop(denom, DROP_RATES.side); // the side-bet payout rolls the side rate — the siren's price (E21)
       stack.addChips([chip]);
       chip.ox = top.x - anchor.x;
       chip.oy = top.y - k * g.band - (anchor.y + slotRel(k, g));
@@ -1941,6 +1983,15 @@ export class ChipBoard implements ChipMenuApi {
   /** The round ends: the felt reopens and the winnings fly home — the rack recovers and the drained bays restage (ruled 2026-11-05: the payout never parks past the hand). */
   onRoundEnd(): void {
     this.roundLocked = false;
+    // the frame-'em reminder (S4): five consecutive hands holding promos but staking none — spoken once, the count restarts
+    const holding = this.shelfStacks().length > 0;
+    const staked = this.stakedPromos().field.length > 0;
+    if (holding && !staked) this.frameCount++;
+    else this.frameCount = 0;
+    if (this.frameCount >= 5) {
+      this.frameCount = 0;
+      this.deps.announce(FRAME_EM_LINE);
+    }
     for (let line = 0; line < 4; line++) this.consolidateHalves(line); // halves pair before the flight — the tray has no half slot (the beat moved here from beginRound, 2026-11-05)
     for (const stack of this.insuranceStacks()) {
       const chips = stack.takeAll();

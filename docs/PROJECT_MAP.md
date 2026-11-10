@@ -397,6 +397,28 @@ e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d
 - `runGroup(name: string, scenarios: Scenario[], hands: number, seed: number)` — Run a scenario list in order, then the monotonic check when the group declares one.
 - `main()` — CLI entry: parse args, dispatch to --list / --scenario / a named suite.
 
+## src/sim/promo-strategies.ts
+
+The promo battery's bespoke strategies (E6b): the four play-changers wrapped
+over a base Strategy, reading the round's live sight feed. Measured lower
+bounds — the record notes each heuristic's conservatism.
+
+- **class MulliganPlayer** — Mulligan (E6b): M whenever the last hit stiffened the hand — a hard 12–16 on 3+ cards with a use left.
+  - `insurance(v: InsuranceView)` — Insurance passes through to the base chart.
+  - `play(v: PlayerView)` — The stiffening-hit mulligan, else the base chart's play.
+- **class PredictionPlayer** — Perfect Prediction (E6b): the forced 10-hole makes ace-up insurance a sure 2:1 — always taken.
+  - `insurance(_v: InsuranceView)` — Always taken: the hole is a forced 10-value, so the dealer's ace-up natural is certain.
+  - `play(v: PlayerView)` — The base chart plays — the chip's information is in the insurance seat.
+- **class PeekPlayer** — Peek (E6b): the known hole overrides the dealer's known total — pat dealers are beaten or dodged, drawing dealers are dodged.
+  - `insurance(v: InsuranceView)` — The known natural is insured for sure; otherwise the base chart decides.
+  - `play(v: PlayerView)` — Informed play against the dealer's known total: pats are beaten or dodged, stiffs are waited out.
+- **class ScamPlayer** — Insurance Scam (E6b): the raised odds only pay if insurance is taken — the measurement always takes it.
+  - `insurance(_v: InsuranceView)` — Always taken: the raised odds only matter when the bet is placed.
+  - `play(v: PlayerView)` — The base chart plays — the chip's value is in the insurance seat.
+- **class PsychicPlayer** — Psychic (E6b): the known top card vetoes busting hits — the base chart plays, the known draw overrules.
+  - `insurance(v: InsuranceView)` — Insurance passes through to the base chart.
+  - `play(v: PlayerView)` — The known draw vetoes busting hits: the base chart's H becomes S when the top would break the hand.
+
 ## src/sim/replay.ts
 
 The replay battery's engine — a headless session mirroring the felt's exact
@@ -416,6 +438,7 @@ Headless simulation runner: N rounds of one scenario, streamed stats.
 Cut card at floor(total × pen); a new round past it reshuffles (rounds always complete).
 freshShoe rulesets reshuffle every round — off-the-top EV with no cut-card effect.
 
+- `promoStrategy(scenario: Scenario, base: SimPlayer, sight: SightRef)` — The promo scenario's strategy wrapper: the play-changers read the live sight feed.
 - `runScenario(scenario: Scenario, hands: number, seed: number)` — Run one scenario for `hands` rounds at `seed`; elapsed time and Kelly rebuys ride along.
 
 ## src/sim/scenarios.ts
@@ -425,6 +448,7 @@ Targets: WoO "Variance in Blackjack" (10B-hand sims — the anchors), WoO "Rule 
 (per-rule deltas — the sweep), WoO "Spanish 21" (0.76% H17 / 0.40% S17 incl. super bonus).
 
 - `sweep(id: string, name: string, deltaPct: number, over: Parameters<typeof blackjackRuleset>[0], note?: string)` — Build one rule-sweep scenario: a single toggle off the fresh-shoe baseline with its WoO delta.
+- `promo(id: PromoId, name: string, denom: number, note?: string)` — One promo scenario: the chip, the standard 6D S17 DAS game, the delta target filled by the checker.
 - `sidebet(…)` — Build one side-bet scenario: the bet, its level's ruleset, and the published EV target.
 - `scenariosByGroup(group: Scenario['group'])` — All scenarios in a group, in declaration order.
 - `scenarioById(id: string)` — Look a scenario up by id (undefined when unknown).

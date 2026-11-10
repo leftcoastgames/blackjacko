@@ -58,22 +58,29 @@ const HILO = tagTable("hilo");
 
 /** The ruled roster (E6), tiers as currently stamped — the battery re-stamps from measured EV (the arc's battery landing). */
 export const PROMOS: PromoDef[] = [
-  { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "common", params: { lows: 3 }, describe: "Staked: burns 3 low cards out of the next 20 — the count knows." },
-  { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "uncommon", params: { lows: 5 }, describe: "Staked: burns 5 low cards out of the next 20 — the count knows." },
-  { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "rare", params: { lows: 8 }, describe: "Staked: burns 8 low cards out of the next 20 — the count knows." },
+  // the tiers are the rarity battery's stamp (E6b): measured EV per hand, top 2 Rare, next 4 Uncommon,
+  // the rest Common; the heat pair stays hand-ruled (Camouflage common, Tourist uncommon, unmeasurable)
+  // until 0.5.0. Measured table (3000 hands × 2 seeds, 6D S17 DAS): ghost +0.240, push-power +0.098,
+  // hot-hand-1 +0.079, psychic +0.070, peek +0.063, hot-hand-3 +0.061, hot-hand-2 +0.054, mulligan-2
+  // +0.046, scam-3 +0.041, airbag +0.035, scam-2 +0.027, mulligan-1 +0.027, scam-1 +0.014, deep-pen
+  // ~0 (the ramp lives on the felt, unmeasurable in a fixed-pen sim), perfect-prediction −0.341 (the
+  // trap chip: the forced 10-hole strengthens the dealer far more than the sure insurance pays).
+  { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "uncommon", params: { lows: 3 }, describe: "Staked: burns 3 low cards out of the next 20 — the count knows." },
+  { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "common", params: { lows: 5 }, describe: "Staked: burns 5 low cards out of the next 20 — the count knows." },
+  { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "uncommon", params: { lows: 8 }, describe: "Staked: burns 8 low cards out of the next 20 — the count knows." },
   { id: "airbag", base: "airbag", name: "Airbag", tier: "common", params: {}, describe: "Staked on a line: on a loss the house takes only this chip — the rest of the line walks." },
   { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "common", params: { uses: 1 }, describe: "Staked on a line: discard and rehit once per hand — the discard is seen and counted." },
-  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "uncommon", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
+  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "common", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
   { id: "insurance-scam-1", base: "insurance-scam", name: "Insurance Scam I", tier: "common", params: { oddsBonus: 1 }, describe: "Staked anywhere: insurance odds +1 while it rides." },
-  { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "uncommon", params: { oddsBonus: 2 }, describe: "Staked anywhere: insurance odds +2 while it rides." },
-  { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "rare", params: { oddsBonus: 3 }, describe: "Staked anywhere: insurance odds +3 while it rides." },
-  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random 10-value card." },
-  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "uncommon", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
-  { id: "push-power", base: "push-power", name: "Push Power", tier: "uncommon", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
-  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the shoe (+1% each) — or add a hand between CSM returns." },
-  { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
+  { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "common", params: { oddsBonus: 2 }, describe: "Staked anywhere: insurance odds +2 while it rides." },
+  { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "common", params: { oddsBonus: 3 }, describe: "Staked anywhere: insurance odds +3 while it rides." },
+  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "common", params: {}, describe: "Staked: the dealer's hole card becomes a random 10-value card. (A gift with a curse inside.)" },
+  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
+  { id: "push-power", base: "push-power", name: "Push Power", tier: "rare", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
+  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "common", params: { penDelta: 1 }, describe: "Won hands while staked deepen the shoe (+1% each) — or add a hand between CSM returns." },
+  { id: "peek", base: "peek", name: "Peek", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
   { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "common", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
-  { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },
+  { id: "psychic", base: "psychic", name: "Psychic", tier: "uncommon", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },
   { id: "tourist", base: "tourist", name: "Tourist", tier: "uncommon", params: {}, describe: "Staked: losing this chip resets the heat. (The pit isn't watching yet.)" },
 ];
 

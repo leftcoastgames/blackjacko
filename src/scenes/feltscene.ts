@@ -383,13 +383,15 @@ export class FeltScene extends Phaser.Scene {
       this.wager = mountWagerPanel({
         wagerPool: () => chips.wagerPool(),
         slotValue: (n) => chips.slotValue(n),
-        placeWager: (target) => chips.placeWager(target),
+        placeWager: (target, promoIds) => chips.placeWager(target, promoIds),
         stageIntoSlot: (n, target) => chips.stageIntoSlot(n, target),
         betSlot: (n) => chips.betFromSlot(n),
         breakLargestRackChip: () => chips.breakLargestRackChip(),
         sortRack: () => chips.sortRack(),
         stakes: () => ({ min: this.table.min, max: this.table.max }),
         reclaimFelt: () => chips.reclaimFelt(),
+        heldPromos: () => chips.heldPromos(),
+        cashOutPromo: (index) => chips.cashOutPromo(index),
         stakeSide: (spot, target) => {
           const ok = this.chips?.onSideBetStake(spot, target.reduce((a, v) => a + v, 0)) ?? false;
           if (ok) this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)

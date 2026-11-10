@@ -33,6 +33,8 @@ const fakeBoard: WagerBoardApi = {
   reclaimFelt: () => undefined,
   breakLargestRackChip: () => true,
   sortRack: () => undefined,
+  heldPromos: () => [],
+  cashOutPromo: () => false,
   stakes: () => ({ min: 1, max: 25 }),
 };
 

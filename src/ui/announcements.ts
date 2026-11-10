@@ -89,11 +89,6 @@ export function phraseFor(e: RoundEvent): string {
       return `You ${ACTION_WORDS[e.action]}.`;
     case "line-created":
       return `Split hand ${e.line + 1} created.`;
-    case "line-settled": {
-      const net = e.net === 0 ? "" : e.net > 0 ? `, plus ${e.net} units` : `, minus ${Math.abs(e.net)} units`;
-      const bonus = e.bonus ? `, ${BONUS_WORDS[`${e.bonus.id}-${e.bonus.suits}`]}` : "";
-      return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.`;
-    }
     case "insurance-settled":
       return e.won
         ? `Insurance pays ${e.payout} units${e.odds !== undefined && e.odds !== 2 ? ` at ${e.odds} to 1 — the Scam rides` : ""}.`

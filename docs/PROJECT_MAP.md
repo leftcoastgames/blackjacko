@@ -697,6 +697,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21).
   - `boot(bankroll: number)` — The boot ceremony: the promo shelf loads first (its chips survive the clean break), then the saved-slot fill, then the buy-in rain — whose drops land on the shelf without a re-mint (S4 + E21).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
+  - `heldPromos()` — The shelf's held promos for the builder's line: identity, tier, face, and the chip's law (E6).
+  - `cashOutPromo(index: number)` — The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4).
   - `placeShelf()` — Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07).
   - `homeDrag(drag: ChipStack)` — A promo drag comes home: the chips return to the shelf, the drag retires (ruled 2026-11-07).
   - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
@@ -813,7 +815,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
   - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
-  - `placeWager(target: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape.
+  - `placeWager(target: readonly number[], promoIds?: readonly string[])` — Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape.
   - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.

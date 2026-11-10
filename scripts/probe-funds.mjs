@@ -13,6 +13,18 @@ await page.keyboard.press("ArrowUp");
 await page.keyboard.press("Enter");
 await page.waitForTimeout(4000);
 
+const BASE = "http://localhost:5173";
+const b = await pwtest.chromium.launch();
+const page = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500 })));
+await page.goto(`${BASE}/?seed=46`);
+await page.waitForTimeout(9000);
+await page.keyboard.press("ArrowUp");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(4000);
+
 await page.keyboard.press("d");
 await page.waitForTimeout(1500);
 const add25 = page.getByRole("button", { name: /Add a \$25 chip/ });

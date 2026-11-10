@@ -11,7 +11,7 @@ import { heard, bankroll, mark, bootToCut, cutWithKeyboard, key, playRound, tran
 test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   // the literal is inlined: the init script serializes without its closure — a module const reads as undefined in the page
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, sideA: "perfect-pairs", sideB: "buster" })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false, sideA: "perfect-pairs", sideB: "buster" })));
   await bootToCut(page, SEED_PLAIN);
   // the pay tables speak for the SR layer — the felt registers them from boot
   await expect(page.locator("#sr-state")).toContainText("pay table");
@@ -81,7 +81,7 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
 
 test("e2e: the side bet stakes through the builder's buttons", async ({ page }) => {
   test.skip(test.info().project.name !== "touch", "touch project only");
-  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, sideA: "perfect-pairs", sideB: "buster" })));
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false, sideA: "perfect-pairs", sideB: "buster" })));
   await bootToCut(page, SEED_PLAIN);
   await cutWithKeyboard(page);
   const before = await bankroll(page);

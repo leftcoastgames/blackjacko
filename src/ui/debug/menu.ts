@@ -931,6 +931,15 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   row("Side bet A", sideSelect("A"), "numero-fx-side-a");
   row("Side bet B", sideSelect("B"), "numero-fx-side-b");
 
+  // the drop economy's gate (E21): payouts roll for promos — a sandbox settable, default on
+  const drops = document.createElement("input");
+  drops.type = "checkbox";
+  drops.id = "numero-fx-promo-drops";
+  drops.checked = draft.promoDrops !== false;
+  drops.setAttribute("aria-label", "Promo chip drops — payouts roll for promo chips at the bet's rate");
+  drops.addEventListener("change", () => { draft.promoDrops = drops.checked; stage(); });
+  row("Promo chip drops", drops, "numero-fx-promo-drops");
+
   // the game law: the fixed-rule rows live only under Blackjack, the variable Spanish rules only under Spanish 21
   const bjRows = [payoutRow, dasRow, rsaRow, lsRow];
   const sp21Rows = [rdRow, spLsRow, spRescueRow];

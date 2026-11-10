@@ -130,6 +130,22 @@ export function rollPromo(rng: RngFn): PromoDef {
   return promoFor(base, rollTier(rng));
 }
 
+/** The drop economy's one gate (E21): the rate draw, the family, the tier — and the held cap's decline. The felt calls it at every payout mint; off consumes nothing. */
+export function resolveDrop(
+  rng: RngFn,
+  rate: number,
+  dropsOn: boolean,
+  held: number,
+): { chip: PromoDef | null; declined: boolean } {
+  if (!dropsOn) return { chip: null, declined: false };
+  const roll = rng();
+  if (roll >= rate) return { chip: null, declined: false };
+  const base = PROMO_BASES[Math.floor(rng() * PROMO_BASES.length)];
+  const def = promoFor(base, rollTier(rng));
+  if (held >= MAX_HELD_PROMOS) return { chip: null, declined: true }; // S4's overflow: the roll hit, the shelf is full — the plain chip pays
+  return { chip: def, declined: false };
+}
+
 /** S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b). */
 export function settleModsFor(line: readonly PromoChip[], field: readonly PromoChip[], lostLastHand: boolean): SettleMods {
   let insuranceOddsBonus = 0;

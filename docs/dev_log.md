@@ -4564,6 +4564,27 @@ sights, the mulligan, the swap).
 Ghost, the builder line, delta === net). Gates: tsc clean; 620 unit tests; `npm run check` exit
 0 (the walker holds with the new row); the matrix **22 passed / 0 failed / 42 declared skips**.
 
+**Rider to 141 — the shelf's five nits (2026-11-07).** The operator's eyeball pass:
+1+3. The shelf's seat depended on the slot stacks' heights (`lift` computed at seat time), so at
+boot promos sat at the bay floors and the filling slots grew into them — "promos on the saved
+slots" and "the spots overlap" were one root. **The shelf is now a fixed grid: the bay grid
+translated up by its own height + a gap** — pure geometry, always above, always separate.
+2. Level 3's name dropped its stale deck count ("the machine" — the machine is 4 decks, the
+config carries the truth).
+4. The promo drop law homogenized with the plain chips': a promo parks anywhere the tray free
+drop reaches, refuses only three doors (the ears, spoken; the bay staging, spoken; plain-stack
+merges, both directions — the never-stacked law). `cancelDrag` homes promos to the shelf, the
+plain folds. **`heldPromoStacks()`** (shelf + parked) is the cap's count, the persistence, and
+the builder's line — a parked promo survives reloads and counts against the 6; `moneyStacks()`
+filters promo stacks, so the auto-draft, the compose, the breaks, and the pool never touch them;
+the sort gathers parked promos home.
+5. The tier aura became a **slowly rotating circle of spikes** (12 spikes, ~7s a rotation,
+rarity-colored) — the static ring read as felt furniture.
+Proven live: boot census (the stored two held), the park (held, off the shelf, the order flips
+to shelf-first), the reload (everything persists plus the boot rain's own drops), zero page
+errors; frames /tmp/p167/. Gates: tsc clean; 620 unit tests; check exit 0; the matrix 22 passed /
+0 failed.
+
 ### Addendum 140 — 2026-11-07 — Landing 6, the battery and the rarity stamp
 
 The promo battery lands: `src/sim/promo-strategies.ts` (the four bespoke wrappers) + the runner's

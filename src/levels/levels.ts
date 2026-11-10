@@ -82,7 +82,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   three: {
     id: "three",
-    name: "Level 3 — the machine: six decks",
+    name: "Level 3 — the machine",
     table: { decks: 6, pen: 0.75, s17: false, csm: { decks: 4, refillEvery: 3 }, bjPayout: 1.2 },
     sideA: "lucky-lucky",
     sideB: "twenty-one-plus-three",

@@ -45,23 +45,39 @@ function spoken(): string {
   return document.getElementById("sr-announcer")?.textContent ?? "";
 }
 
-/** A fake board for the wager panel: a spendable pool, six slots, and a log of every commit. */
-function fakeBoard(pool: number[]): WagerBoardApi & { placed: number[][]; slots: Map<number, number[]>; log: string[] } {
-  const state = { pool: [...pool], placed: [] as number[][], slots: new Map<number, number[]>(), log: [] as string[] };
+/** A fake board for the wager panel: a spendable pool, six slots, a log of every commit — plus the shelf's held promos. */
+function fakeBoard(
+  pool: number[],
+  promos: { id: string; name: string; tier: string; denom: number; describe: string }[] = [],
+): WagerBoardApi & { placed: number[][]; placedPromos: string[][]; slots: Map<number, number[]>; log: string[]; cashed: number[] } {
+  const state = {
+    pool: [...pool],
+    placed: [] as number[][],
+    placedPromos: [] as string[][],
+    slots: new Map<number, number[]>(),
+    log: [] as string[],
+    cashed: [] as number[],
+  };
   return {
     ...state,
     wagerPool: () => [...state.pool],
     slotValue: (n) => (state.slots.get(n) ?? []).reduce((a, b) => a + b, 0),
     stakeSide: () => true,
     sidePicks: () => [undefined, undefined],
-    placeWager: (target) => {
+    placeWager: (target, promoIds) => {
       state.placed.push([...target]);
+      state.placedPromos.push([...(promoIds ?? [])]);
       state.pool = state.pool.filter((v) => ![...target].includes(v)); // simplification: exact multiset pull
       return Promise.resolve(true);
     },
     stageIntoSlot: (n, target) => {
       state.slots.set(n, [...target]);
       return Promise.resolve(true);
+    },
+    heldPromos: () => promos,
+    cashOutPromo: (index) => {
+      state.cashed.push(index);
+      return true;
     },
     betSlot: () => undefined,
     reclaimFelt: () => state.log.push("sweep"),
@@ -228,6 +244,8 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
       reclaimFelt: () => undefined,
       breakLargestRackChip: () => false,
       sortRack: () => undefined,
+      heldPromos: () => [],
+      cashOutPromo: () => false,
       stakes: () => ({ min: 10, max: 100 }),
     };
     const w = mountWagerPanel(steep);
@@ -261,6 +279,85 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     await vi.advanceTimersByTimeAsync(0); // the commit is async now — drain the cage's answer under the suite's fake timers
     expect(board.slots.get(3)).toEqual([5, 5]);
     expect(anyModalOpen()).toBe(false);
+    wager.destroy();
+  });
+
+  it("the promo line's buttons carry the chip's name, tier, and law", async () => {
+    const board = fakeBoard([5, 5, 5], [
+      { id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
+    ]);
+    const wager = mountWagerPanel(board);
+    wager.open({ kind: "bet" });
+    const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
+    ) as HTMLButtonElement;
+    expect(ride).toBeDefined();
+    expect(ride.getAttribute("aria-label")).toMatch(/rare/); // the tier
+    expect(ride.getAttribute("aria-label")).toMatch(/after a lost hand/i); // the law
+    wager.destroy();
+  });
+
+  it("the promo line rides the picked chip through Place, and the side target disables it", async () => {
+    const board = fakeBoard([5, 5, 5], [
+      { id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
+    ]);
+    const wager = mountWagerPanel(board);
+    wager.open({ kind: "bet" });
+    // stage a plain chip first, then pick the ride-along
+    const addFive = [...document.querySelectorAll("#numero-wager .chips button")].find(
+      (b) => b.getAttribute("aria-label") === "Add a $5 chip — the cage makes the change",
+    ) as HTMLButtonElement;
+    addFive.click();
+    // the line renders with the chip's full law on the button
+    const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
+    ) as HTMLButtonElement;
+    expect(ride).toBeDefined();
+    expect(ride.getAttribute("aria-label")).toMatch(/after a lost hand/i);
+    ride.click();
+    // the Place button names the ride-along and passes the id through
+    const place = [...document.querySelectorAll("#numero-wager button")].find(
+      (b) => b.textContent === "Place bet + promo",
+    ) as HTMLButtonElement;
+    expect(place.getAttribute("aria-label")).toMatch(/and your Martingale's Ghost/);
+    place.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(board.placedPromos.at(-1)).toEqual(["martingales-ghost"]);
+    expect(board.placed.at(-1)).toEqual([5]);
+    expect(anyModalOpen()).toBe(false);
+    wager.destroy();
+  });
+
+  it("the promo line's cash-out fires the sell-a-joker move", async () => {
+    const board = fakeBoard([5], [{ id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." }]);
+    const wager = mountWagerPanel(board);
+    wager.open({ kind: "bet" });
+    const cash = [...document.querySelectorAll("#numero-wager button")].find((b) =>
+      b.getAttribute("aria-label")?.includes("Cash out Peek"),
+    ) as HTMLButtonElement;
+    cash.click();
+    expect(board.cashed).toEqual([0]);
+    wager.destroy();
+  });
+
+  it("a side target disables the promo stake with its law on the button", () => {
+    const board = fakeBoard([5, 5], [
+      { id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." },
+    ]);
+    // the sidePicks non-empty fake: override the side picks so the target row shows
+    const withSide: WagerBoardApi = { ...board, sidePicks: () => ["peek", undefined] };
+    const wager = mountWagerPanel(withSide);
+    wager.open({ kind: "bet" });
+    // flip the target to the side spot
+    const side = [...document.querySelectorAll("#numero-wager button")].find(
+      (b) => b.textContent === "peek spot",
+    ) as HTMLButtonElement;
+    side.click();
+    const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith("Add Peek"),
+    ) as HTMLButtonElement;
+    expect(ride.disabled).toBe(true);
+    expect(ride.getAttribute("aria-label")).toMatch(/main bet only/);
     wager.destroy();
   });
 

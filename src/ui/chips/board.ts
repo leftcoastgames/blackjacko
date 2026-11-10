@@ -205,6 +205,37 @@ export class ChipBoard implements ChipMenuApi {
     return this.stacks.filter((s) => s.zone === "shelf" && !s.empty);
   }
 
+  /** The shelf's held promos for the builder's line: identity, tier, face, and the chip's law (E6). */
+  heldPromos(): { id: string; name: string; tier: string; denom: number; describe: string }[] {
+    return this.shelfStacks().map((stack) => {
+      const chip = stack.chips[stack.chips.length - 1] as Chip;
+      const def = this.chipPromo(chip);
+      return {
+        id: def?.id ?? "",
+        name: def?.name ?? "A promo chip",
+        tier: def?.tier ?? "common",
+        denom: chip.denom,
+        describe: def?.describe ?? "",
+      };
+    });
+  }
+
+  /** The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4). */
+  cashOutPromo(index: number): boolean {
+    const stacks = this.shelfStacks();
+    const stack = stacks[index];
+    if (!stack) return false;
+    const chip = stack.chips[stack.chips.length - 1] as Chip;
+    const def = this.chipPromo(chip);
+    const denom = chip.denom;
+    stack.takeAll();
+    this.retire(stack);
+    this.absorbChipIntoTray(this.factory(denom));
+    this.savePromos();
+    this.deps.announce(def ? `The ${def.name} goes to the cage — ${formatMoney(denom)} plain.` : "The chip goes to the cage.");
+    return true;
+  }
+
   /** Seat the shelf: each promo rests on top of its bay's stack — the bays are the cap's shape (ruled 2026-11-07). */
   private placeShelf(): void {
     const bays = this.slotBays();
@@ -841,15 +872,8 @@ export class ChipBoard implements ChipMenuApi {
       this.lastClick = { x: px, y: py, t: now };
       if (dbl && picked.zone === "shelf") {
         // the sell-a-joker move (S4): a double-tap sacrifices the promo at face value — plain chips take its place
-        const chip = picked.chips[picked.chips.length - 1];
-        const def = this.chipPromo(chip);
-        const denom = chip.denom;
-        picked.takeAll();
-        this.retire(picked);
-        const plain = this.factory(denom);
-        this.absorbChipIntoTray(plain);
-        this.savePromos();
-        this.deps.announce(def ? `The ${def.name} goes to the cage — ${formatMoney(denom)} plain.` : "The chip goes to the cage.");
+        const idx = this.shelfStacks().indexOf(picked);
+        this.cashOutPromo(idx);
         return;
       }
       if (dbl && picked.zone === "tray" && picked.count >= 2) {
@@ -2212,10 +2236,21 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape. */
-  async placeWager(target: readonly number[]): Promise<boolean> {
+  async placeWager(target: readonly number[], promoIds?: readonly string[]): Promise<boolean> {
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
-    if (value <= 0) return false;
+    // the ride-along promos: the builder's picked chips stake with the plain — their faces join the standing bet
+    const riding: { stack: ChipStack; chip: Chip; def: PromoDef }[] = [];
+    for (const id of promoIds ?? []) {
+      const stack = this.shelfStacks().find((s) => {
+        const chip = s.chips[s.chips.length - 1] as Chip;
+        return this.chipPromo(chip)?.id === id;
+      });
+      const chip = stack?.chips[stack.chips.length - 1] as Chip | undefined;
+      const def = chip ? this.chipPromo(chip) : undefined;
+      if (stack && chip && def) riding.push({ stack, chip, def });
+    }
+    if (value <= 0 && riding.length === 0) return false;
     // set semantics: all standing bet money returns to the rack first (betFromSlot's law)
     for (const stack of this.betStacks()) {
       const chips = stack.takeAll();
@@ -2254,9 +2289,23 @@ export class ChipBoard implements ChipMenuApi {
       this.deps.announce("The cage can't cover that from the rack — color up and try again.");
       return false;
     }
+    // the ride-along lands after the plain: each promo leaves its shelf seat and joins the standing bet
+    const staked: PromoChip[] = [];
+    for (const ride of riding) {
+      const chip = ride.stack.takeAll()[0] as Chip;
+      this.retire(ride.stack);
+      chip.ox = 0;
+      chip.oy = (bet.chips.length) * 3;
+      bet.chips.push(chip);
+      bet.sync();
+      this.savePromos();
+      staked.push({ id: ride.def.id, denom: chip.denom });
+    }
+    if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
     await this.seatBet(bet);
     void this.colorUpStack(bet, target); // the placed value mints the staged shape (ruled 2026-11-07)
-    this.deps.announce(wagerPlacedPhrase(value));
+    const ridePhrase = staked.length > 0 ? ` and your ${riding.map((r) => r.def.name).join(", ")}` : "";
+    this.deps.announce(wagerPlacedPhrase(bet.value) + ridePhrase);
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
     return true;

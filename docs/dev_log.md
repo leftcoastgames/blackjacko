@@ -4543,6 +4543,27 @@ color-up), the bay remembers and restages through the cage with the same fallbac
 `onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
 21 passed / 0 failed; check green (568).
 
+### Addendum 141 — 2026-11-07 — Landing 7, the a11y arc
+
+The promo system joins the regime law through the builder — the operator's proposal replacing the
+focused-prompt draft: **the builder's PROMO CHIPS line**. Held chips list with name, tier, face,
+and law; the **Ride** toggle includes a chip in the next Place (identity and face ride the line,
+the stake-time triggers fire); **Cash out at face** is the sell-a-joker move's named-button path;
+a side target disables the Ride buttons with the spoken law ("Promo chips stake the main bet
+only"). The drag stays the felt-native fast path; the builder is the no-gesture law's door. The
+double-tap sacrifice and the builder's Cash out share one board method (`cashOutPromo`).
+
+**The regime matrix gains the `promos` row** (stake/cash/read across the four regimes), and its
+cells convicted a real bug on arrival: the announcement map carried **two `line-settled` cases** —
+the base game's early bare case shadowed the promo-aware case entirely, so no Ghost multiplier,
+no Push Power conversion, no Airbag walk ever spoke. The bare case died; the ledger's phrases
+live (the matrix unit test pins Ghost's "multiplies it 2-fold", the Scam's spoken odds, the
+sights, the mulligan, the swap).
+
+**The journeys**: `e2e/promos.spec.ts` — the ride → settle → conserve journey (storage-seeded
+Ghost, the builder line, delta === net). Gates: tsc clean; 620 unit tests; `npm run check` exit
+0 (the walker holds with the new row); the matrix **22 passed / 0 failed / 42 declared skips**.
+
 ### Addendum 140 — 2026-11-07 — Landing 6, the battery and the rarity stamp
 
 The promo battery lands: `src/sim/promo-strategies.ts` (the four bespoke wrappers) + the runner's

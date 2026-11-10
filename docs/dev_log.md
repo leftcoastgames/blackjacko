@@ -4548,11 +4548,11 @@ color-up), the bay remembers and restages through the cage with the same fallbac
 E21's law lands whole — every house-chip mint rolls, the felt's own seeded stream calls the
 shot, and the shelf is the cap:
 
-- **The one gate** (, pure, unit-pinned): the rate draw, the family, the tier,
+- **The one gate** (`resolveDrop`, pure, unit-pinned): the rate draw, the family, the tier,
   and the held cap's decline — off consumes nothing. The rates: 1/20 on every main and
   insurance payout chip and every buy-in seed chip, 1/10 on every side-bet payout chip. The
   dropped chip is born a promo at the rolled chip's own face (the ruling).
-- **The mint sites** (all through ): the buy-in rain (boot and every
+- **The mint sites** (all through `factoryWithDrop`): the buy-in rain (boot and every
   retry's re-seed), the payout mirror, the insurance pay, and the side-bet profit. The cage's
   color-ups and clones never roll — they reshape the player's own money.
 - **The cap and the reminders**: the shelf at six declines the roll with S4's verbatim line
@@ -4562,14 +4562,14 @@ shot, and the shelf is the cap:
   the campaign levels drop always. The deterministic money journeys pin the drops off in
   their boot (the merge keeps a staged table across the reload).
 
-**The boot-order fix the probe caught**: the shelf loaded AFTER the rain, so 
-re-minted what the rain had just dropped and saved — the bank at boot read 10 for a 00
-buy-in. The boot now loads the shelf first, then the slots, then the rain — the drops land on
-the shelf without a re-mint.
+**The boot-order fix the probe caught**: the shelf loaded AFTER the rain, so the shelf's
+loader re-minted what the rain had just dropped and saved — the bank at boot read $210 for a
+$200 buy-in. The boot now loads the shelf first, then the slots, then the rain — the drops
+land on the shelf without a re-mint.
 
-**Evidence** (): the offline seed search (seed 2 drops within
-the first five rain chips) → the live boot holds the shelf (2 promos, 0) with the inventory
-census exact — 40 records, 00. **Gates**: 614 unit tests green (the 7 gate laws aboard);
+**Evidence** (the promo-drops probe): the offline seed search (seed 2 drops within the first
+five rain chips) → the live boot holds the shelf (2 promos, $10) with the inventory census
+exact — 40 records, $200. **Gates**: 614 unit tests green (the 7 gate laws aboard);
 check exit 0; the full matrix 21 passed / 0 failed / 42 declared skips.
 
 ### Addendum 137 — 2026-11-07 — Landing 3, the chip model

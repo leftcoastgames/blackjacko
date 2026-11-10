@@ -22,6 +22,18 @@ const EVENTS: RoundEvent[] = [
   { kind: "line-settled", line: 0, net: 1.5, outcome: "blackjack" },
   { kind: "line-settled", line: 1, net: -2, outcome: "bust" },
   {
+    kind: "line-settled",
+    line: 0,
+    net: 3,
+    outcome: "win",
+    promo: { ghostMult: 2, pushConverted: false, airbagTaken: [] },
+  },
+  { kind: "insurance-settled", won: true, payout: 6, odds: 6 },
+  { kind: "sight", what: "hole", card: 9 },
+  { kind: "sight", what: "top", card: 5 },
+  { kind: "mulligan", line: 0, discarded: 7 },
+  { kind: "prediction-swap", from: 3, to: 25 },
+  {
     kind: "round-end",
     result: { net: 1.5, initialWager: 1, totalAtRisk: 1, hands: 1, naturals: 1 },
   },
@@ -33,6 +45,42 @@ describe("announcement map (spec E8)", () => {
       const p = phraseFor(e);
       expect(p.length, `kind ${e.kind} has no phrase`).toBeGreaterThan(0);
     }
+  });
+
+  it("phrases promo settlements and drops for speech and captions, never empty", () => {
+    // the ledger's modifiers name themselves: Ghost's multiplier, the converted push, the Airbag's walk
+    const ghost = phraseFor({
+      kind: "line-settled",
+      line: 0,
+      net: 3,
+      outcome: "win",
+      promo: { ghostMult: 2, pushConverted: false, airbagTaken: [] },
+    });
+    expect(ghost).toMatch(/Ghost multiplies it 2-fold/);
+    const push = phraseFor({
+      kind: "line-settled",
+      line: 0,
+      net: 1,
+      outcome: "push",
+      promo: { ghostMult: 1, pushConverted: true, airbagTaken: [] },
+    });
+    expect(push.length).toBeGreaterThan(0);
+    const airbag = phraseFor({
+      kind: "line-settled",
+      line: 0,
+      net: -5,
+      outcome: "lose",
+      promo: { ghostMult: 1, pushConverted: false, airbagTaken: [25] },
+    });
+    expect(airbag.length).toBeGreaterThan(0);
+    // the scam's raised odds speak their number
+    const scam = phraseFor({ kind: "insurance-settled", won: true, payout: 6, odds: 6 });
+    expect(scam).toMatch(/6/);
+    // the sights and the mulligan name what happened
+    expect(phraseFor({ kind: "sight", what: "hole", card: 9 })).toMatch(/hole/i);
+    expect(phraseFor({ kind: "sight", what: "top", card: 5 })).toMatch(/next card/i);
+    expect(phraseFor({ kind: "mulligan", line: 0, discarded: 7 })).toMatch(/mulligan/i);
+    expect(phraseFor({ kind: "prediction-swap", from: 3, to: 25 })).toMatch(/hole/i);
   });
 
   it("hides the hole card until it is revealed", () => {

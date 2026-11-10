@@ -114,6 +114,24 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
     },
   },
   {
+    id: "promos",
+    feature: "promo chips — stake, cash out, read",
+    claim:
+      "A held promo chip is listed in the builder with its name, tier, and law: it rides the main bet through a named toggle or the felt's drag, cashes out at face through a named button or the double-tap, every drop and settlement is announced, and promo money obeys the conservation law.",
+    wcag: ["2.1.1", "2.5.8", "4.1.3"],
+    cells: {
+      keyboard: { tests: ["e2e: the promo journey — ride, settle, conserve"] },
+      touch: { tests: ["e2e: the promo journey — ride, settle, conserve"] },
+      sr: {
+        tests: [
+          "the promo line's buttons carry the chip's name, tier, and law",
+          "phrases promo settlements and drops for speech and captions, never empty",
+        ],
+      },
+      voice: { tests: ["e2e: hands-free — every control is name-addressable (2.5.3)"] },
+    },
+  },
+  {
     id: "rack-tools",
     feature: "make change and sort the rack",
     claim:

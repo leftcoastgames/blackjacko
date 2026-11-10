@@ -4543,6 +4543,36 @@ color-up), the bay remembers and restages through the cage with the same fallbac
 `onSideBetStake` survives as the builder's value-compose door only. Canaries 7 passed; matrix
 21 passed / 0 failed; check green (568).
 
+### Addendum 140 — 2026-11-07 — Landing 6, the battery and the rarity stamp
+
+The promo battery lands: `src/sim/promo-strategies.ts` (the four bespoke wrappers) + the runner's
+promo wiring (the env threading, the live sight feed through the round's event sink, Ghost's
+lost-last-hand riding the sim's previous round, and the felt's stake-time burn replicated so the
+Hot Hands measure) + the `promos` scenario group (the baseline + the fourteen measurable ids,
+1-unit flat, the unit-denominated chip) + `scripts/check-promo-ev.ts` (two independent seeds, the
+3-sigma agreement band, and the measured-law anchor: **Perfect Prediction is the trap chip** —
+the forced 10-hole strengthens the dealer far more than the sure insurance pays, delta negative
+at every seed).
+
+**The smoke run convicted three defects before the real measurement**: the checker's seed parse
+collapsed both seeds to one (`Number('--hands')` → NaN → mulberry32(NaN|0)); the scenario denoms
+were $25 chips on $5 lines (Airbag lost 5× the line's wager — the denom is the unit); and the PP
+anchor assumed positive value where the measured truth is the curse.
+
+**The measured table** (3000 hands × 2 seeds, 6D S17 DAS, CONSENT): ghost +0.240, push-power
++0.098, hot-hand-1 +0.079, psychic +0.070, peek +0.063, hot-hand-3 +0.061, hot-hand-2 +0.054,
+mulligan-2 +0.046, scam-3 +0.041, airbag +0.035, scam-2 +0.027, mulligan-1 +0.027, scam-1 +0.014,
+deep-pen ~0 (the ramp lives on the felt; a fixed-pen sim cannot express it), perfect-prediction
+−0.341. Theory checks: Push Power ≈ the push rate (+0.085 predicted), Mulligan II > I.
+
+**The stamp act** (the battery owns rarity, the blessed mapping): Rare — Martingale's Ghost,
+Push Power; Uncommon — Hot Hand I, Psychic, Peek, Hot Hand III; Common — everything else plus
+Deep Pen (hand-noted unmeasurable); the heat pair hand-ruled (Camouflage C, Tourist U). The
+roster re-stamped in `promos.ts` with the measured table in its header; the roster pins re-checked.
+
+**Gates**: tsc clean; 615 unit tests green; `npm run check` exit 0 (101 modules — the two new
+files aboard); the checker CONSENT; the full matrix 21 passed / 0 failed.
+
 ### Addendum 139 — 2026-11-07 — Landing 5, the felt effects
 
 The promo arc's felt layer lands whole — every staked effect reads on the felt, class by class:
@@ -4604,6 +4634,7 @@ exact — 40 records, $200. **Gates**: 614 unit tests green (the 7 gate laws abo
 check exit 0; the full matrix 21 passed / 0 failed / 42 declared skips.
 
 ### Addendum 137 — 2026-11-07 — Landing 3, the chip model
+
 
 The promo arc's felt-side chassis lands whole — the rack-resident law, exactly as ruled:
 

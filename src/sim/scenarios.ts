@@ -6,6 +6,7 @@
 import type { Scenario } from './runner.ts';
 import { blackjackRuleset, spanish21Ruleset } from '../core/rules.ts';
 import type { SideBetId } from '../core/sidebets.ts';
+import type { PromoId } from '../core/promos.ts';
 import type { Ruleset } from '../core/rules.ts';
 import type { RampStep, SimPlayerConfig } from '../core/player.ts';
 
@@ -420,6 +421,57 @@ const WOO_MTD = 'WoO Match the Dealer (3/12 table, 8 Spanish decks)';
 const DERIVED_OU = 'derived: 1-deck combinatorics (Snyder) — over 618/1326, under 596/1326, exactly 13 loses';
 const DERIVED_BUSTER_SP = 'derived by this battery: Buster Spanish tiers tuned on the 8D Spanish shoe (docs/sidebets.md)';
 
+// ---------------------------------------------------------------------------
+// Promos (S4/S5/E6) — one chip staked on the main line every hand, 1-unit flat,
+// the delta vs the promo baseline (the identical scenario, no chip) the verdict.
+// The play-changers (Mulligan, PP, Peek, Psychic) run bespoke strategies; the
+// rest measure on basic. Deep Pen's sim delta is ~0 by design — the sim's fixed
+// pen cannot express the ramp (its value lives on the felt).
+// ---------------------------------------------------------------------------
+
+/** One promo scenario: the chip, the standard 6D S17 DAS game, the delta target filled by the checker. */
+function promo(id: PromoId, name: string, denom: number, note?: string): Scenario {
+  return {
+    id: `promo-${id}`,
+    name,
+    group: 'promos',
+    ruleset: blackjackRuleset({ decks: 6, s17: true, das: true, freshShoe: true }),
+    player: BASIC_FLAT,
+    unitDollars: 5,
+    promo: { id, denom },
+    note,
+  };
+}
+
+const promoBaseline: Scenario = {
+  id: 'promo-baseline',
+  name: 'Promo baseline — the same game, no chip',
+  group: 'promos',
+  ruleset: blackjackRuleset({ decks: 6, s17: true, das: true, freshShoe: true }),
+  player: BASIC_FLAT,
+  unitDollars: 5,
+  note: 'the reference every promo delta divides by',
+};
+
+const promoScenarios: Scenario[] = [
+  promoBaseline,
+  promo('hot-hand-1', 'Hot Hand I — 3 lows burned per hand', 5),
+  promo('hot-hand-2', 'Hot Hand II — 5 lows burned per hand', 5),
+  promo('hot-hand-3', 'Hot Hand III — 8 lows burned per hand', 5),
+  promo('airbag', 'Airbag — the chip eats the loss', 5),
+  promo('mulligan-1', 'Mulligan I — one rehit per hand (stiffening-hit heuristic)', 25, 'bespoke: M on a hard 12–16 after 3+ cards'),
+  promo('mulligan-2', 'Mulligan II — two rehits per hand (stiffening-hit heuristic)', 25, 'bespoke: M on a hard 12–16 after 3+ cards'),
+  promo('insurance-scam-1', 'Insurance Scam I — insurance 3:1 while it rides', 5),
+  promo('insurance-scam-2', 'Insurance Scam II — insurance 4:1 while it rides', 5),
+  promo('insurance-scam-3', 'Insurance Scam III — insurance 5:1 while it rides', 5),
+  promo('perfect-prediction', 'Perfect Prediction — the hole forced to a 10-value', 25, 'bespoke: insurance always taken (the sure 2:1); conservative lower bound'),
+  promo('martingales-ghost', "Martingale's Ghost — the post-loss win doubles", 25, 'the trigger rides the previous round of this same sim'),
+  promo('push-power', 'Push Power — pushes pay as wins', 5),
+  promo('deep-pen', 'Deep Pen — the ramp emission (the pen itself lives on the felt)', 25, 'the measured delta is ~0 by design — see the record'),
+  promo('peek', 'Peek — the hole is known (informed-play heuristic)', 25, 'bespoke: conservative lower bound — the known-hole chart is heavier than this heuristic'),
+  promo('psychic', 'Psychic — the top card is known (bust-veto heuristic)', 25, 'bespoke: conservative lower bound'),
+];
+
 /** Build one side-bet scenario: the bet, its level's ruleset, and the published EV target. */
 function sidebet(
   id: string,
@@ -483,7 +535,7 @@ const sidebetScenarios: Scenario[] = [
     -0.067, 0.008, DERIVED_BUSTER_SP, SP21_BASIC, 'the Buster spine (2/4/12/50/250) measured at -6.72% on the Spanish shoe'),
 ];
 
-export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios, ...wongScenarios, ...sidebetScenarios];
+export const ALL_SCENARIOS: Scenario[] = [...anchors, ...fresh, ...sweepScenarios, ...penScenarios, ...countScenarios, ...wongScenarios, ...sidebetScenarios, ...promoScenarios];
 
 /** All scenarios in a group, in declaration order. */
 export function scenariosByGroup(group: Scenario['group']): Scenario[] {

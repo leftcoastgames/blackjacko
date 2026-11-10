@@ -355,6 +355,10 @@ everything; the driver owns the game, the scene owns the table.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
+  - `updateMulliganButton(view: { canMulligan?: boolean; line?: number })` — The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07).
+  - `mulliganButton()` — The floating button, born once: bar-styled, keyed, tooltip-teaching (ruled 2026-11-07).
+  - `hideMulliganButton()` — The floating button hides — the prompt closed or the mode moved on.
+  - `attachMulliganKey()` — The M key: dead unless the floating button is live — the tooltip teaches the binding (ruled 2026-11-07).
   - `onPromosStaked(chips_: { denom: number; id: PromoId }[])` — A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks.
   - `applyDeepPen(wins: number)` — Deep Pen's consumed ramp: the felt owns the number, the next makeShoe applies it (E6b).
   - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
@@ -1377,6 +1381,14 @@ engine, and every animation through the skippable runner.
   - `raiseHands(dest: "player" | "dealer")` — The acting hand rides top: the dealer's band lifts over the player's while the dealer deals, the player's lifts on their cards (ruled 2026-11-07).
   - `dealCard(…)` — Deal one card into its choreographed spot — the acting side's band rides top (ruled 2026-11-07).
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07).
+  - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring — knowledge, not the reveal.
+  - `settlePeekedHole()` — The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b).
+  - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card shows at the shoe's side while staked — quantified on sight.
+  - `clearPsychic()` — The preview hides — the round closed or the chip unstaked.
+  - `mulliganAnchor(line: number)` — Mulligan's anchor: the active hand's last card, offset right — the floating button seats here.
+  - `mulliganDiscard(line: number)` — Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6).
+  - `promoPulse(line: number, message: string)` — The promo settlement pulse: a floating line over the stack — the ledger's effects read at a glance (E6).
+  - `burnCards(n: number)` — The burn's visible flight: n card backs leave the shoe for the tray — the composition change made flesh (E6).
   - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.
   - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
   - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor — the base card always fits onto the felt (ruled 2026-11-07).

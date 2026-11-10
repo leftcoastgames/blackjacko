@@ -7,7 +7,7 @@ const page = await (await b.newContext({ viewport: { width: 1280, height: 800 } 
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.addInitScript(() => {
-  localStorage.setItem("numero.promos", JSON.stringify([{ id: "hot-hand-2", denom: 25 }]));
+  localStorage.setItem("numero.promos", JSON.stringify([{ id: "hot-hand-2", denom: 25 }, { id: "mulligan-1", denom: 5 }, { id: "peek", denom: 50 }]));
   localStorage.setItem("numero.progress", JSON.stringify({ level: "sandbox", unlocked: ["sandbox", "tutorial"], shoes: 0 }));
 });
 await page.goto(`${BASE}/?seed=46`);

@@ -656,6 +656,15 @@ export class TableRenderer implements RenderPort {
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
+    if (this.holePeeked) {
+      // Peeked knowledge settles: the face already shows, the ring fades, the lift unwinds (E6b)
+      this.settlePeekedHole();
+      this.revealed = true;
+      if (this.up) {
+        await place(this.runner, this.up, { x: this.up.x, y: this.up.y }, this.dealerPoint(1), ANIM.place);
+      }
+      return;
+    }
     this.revealed = true;
     this.raiseHands("dealer");
     if (this.up) {
@@ -668,6 +677,110 @@ export class TableRenderer implements RenderPort {
       hole.setTexture(frame.key);
       hole.setDisplaySize(w, h);
     }, ANIM.flip);
+  }
+
+  /** The peek ring: a thin gold circle behind the hole while Peek holds it (E6b). */
+  private peekRing?: Phaser.GameObjects.Graphics;
+  /** the hole's identity while Peek holds it — the reveal absorbs (E6b) */
+  private holePeeked = false;
+  /** Psychic's preview card: the shoe's next card, live while staked (E6b) */
+  private psychicCard?: Phaser.GameObjects.Image;
+
+  /** Peek (E6): the hole shows its face under a gold ring — knowledge, not the reveal. */
+  peekHole(card: number): void {
+    const hole = this.hole;
+    if (!hole || this.holePeeked) return;
+    this.holePeeked = true;
+    const frame = this.deck.faceFor(card);
+    const w = hole.displayWidth;
+    const h = hole.displayHeight;
+    hole.setTexture(frame.key);
+    hole.setDisplaySize(w, h);
+    hole.setY(hole.y - 6); // the lift: knowledge reads as a raised card, not the dealer's flip
+    const aura = graphics(this.scene, { id: `peek ring ${Date.now()}`, sr: "The dealer's hole card is visible.", debug: false });
+    aura.lineStyle(2, 0xffd700, 0.9);
+    aura.strokeCircle(hole.x, hole.y - 6, hole.displayWidth * 0.62);
+    aura.setDepth(hole.depth - 0.1);
+    this.peekRing = aura;
+    this.raiseHands("dealer");
+  }
+
+  /** The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b). */
+  settlePeekedHole(): void {
+    const hole = this.hole;
+    if (!hole || !this.holePeeked) return;
+    this.peekRing?.destroy();
+    this.peekRing = undefined;
+    hole.setY(hole.y + 6); // the lift unwinds — the card sits back in the dealer's row
+    this.holePeeked = false;
+  }
+
+  /** Psychic (E6): the shoe's next card shows at the shoe's side while staked — quantified on sight. */
+  psychicPreview(card: number): void {
+    this.clearPsychic();
+    const from = this.shoePoint();
+    const box = { x: 0, y: 0, w: this.layout.metrics.cardW * 0.7, h: this.layout.metrics.cardH * 0.7 };
+    const face = cardSprite(this.scene, this.deck, card, box, { id: `psychic preview ${Date.now()}`, debug: false });
+    face.setPosition(from.x + box.w / 2 + 4, from.y - box.h / 2 - 4);
+    face.setAngle(8);
+    face.setDepth(30);
+    this.psychicCard = face;
+  }
+
+  /** The preview hides — the round closed or the chip unstaked. */
+  clearPsychic(): void {
+    this.psychicCard?.destroy();
+    this.psychicCard = undefined;
+  }
+
+  /** Mulligan's anchor: the active hand's last card, offset right — the floating button seats here. */
+  mulliganAnchor(line: number): { x: number; y: number } {
+    const list = this.lines.get(line) ?? [];
+    const pts = this.linePoints(line, Math.max(1, list.length));
+    const last = pts[Math.max(0, list.length - 1)] as { x: number; y: number };
+    const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
+    const r = fitIn(box, this.deck.aspect);
+    return { x: last.x + r.w / 2 + 12, y: last.y };
+  }
+
+  /** Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6). */
+  async mulliganDiscard(line: number): Promise<void> {
+    const list = this.lines.get(line) ?? [];
+    const img = list[list.length - 1] as Phaser.GameObjects.Image | undefined;
+    if (!img) return;
+    list.pop();
+    if (list.length > 0) {
+      const pts = this.linePoints(line, list.length);
+      list.forEach((sprite, i) => sprite.setPosition((pts[i] as { x: number; y: number }).x, (pts[i] as { x: number; y: number }).y));
+    }
+    await place(this.runner, img, { x: img.x, y: img.y }, this.discardHome(), ANIM.place);
+    img.destroy();
+  }
+
+  /** The promo settlement pulse: a floating line over the stack — the ledger's effects read at a glance (E6). */
+  promoPulse(line: number, message: string): void {
+    const anchor = this.playerPoint(line, 0);
+    const id = `promo pulse ${line} ${Date.now()}`;
+    const label = text(this.scene, anchor.x, anchor.y - this.layout.metrics.cardH, message, {
+      id,
+      color: "#ffd700",
+      size: Math.max(14, Math.round(this.layout.metrics.textSize * 1.1)),
+    });
+    label.setOrigin(0.5, 0.5);
+    label.setDepth(60);
+    this.scene.tweens.add({
+      targets: label,
+      y: anchor.y - this.layout.metrics.cardH - this.layout.metrics.textSize * 1.6,
+      alpha: 0,
+      duration: 1600,
+      ease: "Quad.easeOut",
+      onComplete: () => destroy(this.scene, label, id),
+    });
+  }
+
+  /** The burn's visible flight: n card backs leave the shoe for the tray — the composition change made flesh (E6). */
+  async burnCards(n: number): Promise<void> {
+    for (let i = 0; i < n; i++) await this.burnCard();
   }
 
   /** A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place. */
@@ -773,6 +886,10 @@ export class TableRenderer implements RenderPort {
     for (const img of all) this.arriveDiscard(img);
     this.lines.clear();
     this.hole = undefined;
+    this.holePeeked = false;
+    this.peekRing?.destroy();
+    this.peekRing = undefined;
+    this.clearPsychic();
     this.up = undefined;
     this.dealerHits = [];
     this.revealed = false;

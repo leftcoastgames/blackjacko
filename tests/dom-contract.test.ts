@@ -28,7 +28,8 @@ const ALL_MODES: ControlMode[] = ["idle", "play", "insurance", "busy", "cut", "b
  *  its own always-live sixth button (dom-behavior proves the click); the bet
  *  command rides the digit keys and the builder's doors.
  */
-const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book" | "sidebet-stake">, [ControlMode, Parameters<typeof resolveButtons>[1]]> = {
+// the mulligan's button is the felt's floating promo button (ruled 2026-11-07) — not a bar slot
+const BUTTON_PATH: Record<Exclude<CommandKind, "bet" | "book" | "sidebet-stake" | "mulligan">, [ControlMode, Parameters<typeof resolveButtons>[1]]> = {
   deal: ["idle", {}],
   hit: ["play", { double: true, split: true, surrender: true }],
   stand: ["play", { double: true, split: true, surrender: true }],
@@ -118,6 +119,7 @@ describe("the bar's law table — modes and refusals", () => {
 describe("the command contract — no command without a phrase (spec E8)", () => {
   /** The phrase every command's user-visible moment speaks. */
   const PHRASES: Record<CommandKind, () => string> = {
+    mulligan: () => phraseFor({ kind: "mulligan", line: 0, discarded: 2 } as RoundEvent),
     deal: () => phraseFor({ kind: "round-start" } as RoundEvent),
     hit: () => phraseFor({ kind: "decision", line: 0, action: "H" } as RoundEvent),
     stand: () => phraseFor({ kind: "decision", line: 0, action: "S" } as RoundEvent),

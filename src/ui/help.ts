@@ -40,6 +40,7 @@ const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["S", "Stand · No (insurance)", "the Stand button"],
   ["P", "Split", "the Split button"],
   ["R", "Surrender · Rescue", "the Surrender button"],
+  ["M", "Mulligan — when its chip is staked", "the floating Mulligan button by the hand"],
   ["B", "Open or close the strategy card", "the Book button"],
   ["1–6", "Bet the saved slot · build it when empty", "tap a slot bay, or the bet builder"],
   ["Ctrl+1–6", "Stake saved slot N on the left side spot", "the bet builder — STAKE TARGET picks the spot, then Stake"],

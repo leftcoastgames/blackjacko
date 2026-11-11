@@ -4585,6 +4585,18 @@ texture riding the mouth's depth; the hole's transform read (its seat, visible, 
 the spawn landed a $1 Hot Hand I on the shelf. Zero page errors. check exit 0 (620 tests);
 the matrix re-run on the final tree.
 
+**Erratum to 137/138 — the shelf was never a save (2026-11-08, the operator's correction).**
+Landing 3's persisted shelf (`numero.promos`) and Landing 4's boot-order dance were built on a
+law that was never ruled: **promos are session state — every buy-in is fresh, and the only saved
+state is the bet slots' amounts and the options menu.** The persistence machinery is removed
+(the store, the boot-order load, every save call), a stale `numero.promos` key is removed once
+at boot, and the bust retry's re-seed wipes the shelf with the rest (every buy-in fresh — the
+retry is a buy-in). **The saved slots' persisted truth is the amounts, never the composition** —
+the store holds one number per slot; the boot restages each by the cage's minimal composition;
+the old multiset format migrates (an array sums). The in-session memory keeps the multisets —
+the composition-true slot flights are untouched. Consequence ruled on the record: a dropped
+promo does not survive a refresh. The promo journey re-seeds its Ghost through the debug spawn.
+
 **Rider to 141 — the shelf's five nits (2026-11-07).** The operator's eyeball pass:
 1+3. The shelf's seat depended on the slot stacks' heights (`lift` computed at seat time), so at
 boot promos sat at the bay floors and the filling slots grew into them — "promos on the saved

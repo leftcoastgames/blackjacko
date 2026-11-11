@@ -15,7 +15,7 @@ import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
-import { promoDef, PROMOS, DROP_RATES, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
+import { promoDef, DROP_RATES, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -23,8 +23,8 @@ import { ChipDragger, type DragHandle } from "./drag.ts";
 
 /** The saved slots' storage key — the six multisets persist between sessions. */
 const SLOT_STORE_KEY = "numero.chips.slots";
+/** The dead persistence key: a stale `numero.promos` from the earlier save is removed once at boot (ruled 2026-11-07 — promos are session state). */
 const PROMO_STORE_KEY = "numero.promos";
-const PROMO_IDS: ReadonlySet<string> = new Set(PROMOS.map((d) => d.id));
 
 /** The click-vs-drag threshold in px — a finger jittering under Android's 8dp
  *  touch slop is a tap, not a drag (T3); 10 covers the slop and the shake. */
@@ -193,9 +193,13 @@ export class ChipBoard implements ChipMenuApi {
     for (const denom of comps) this.spawnTrayChip(denom, this.topCenter(), DROP_RATES.buyIn);
   }
 
-  /** The boot ceremony: the promo shelf loads first (its chips survive the clean break), then the saved-slot fill, then the buy-in rain — whose drops land on the shelf without a re-mint (S4 + E21). */
+  /** The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07). */
   boot(bankroll: number): void {
-    this.loadPromos();
+    try {
+      localStorage.removeItem(PROMO_STORE_KEY);
+    } catch {
+      // absent — nothing to clean
+    }
     this.loadSlots();
     this.seed(bankroll);
   }
@@ -233,7 +237,6 @@ export class ChipBoard implements ChipMenuApi {
     stack.takeAll();
     this.retire(stack);
     this.absorbChipIntoTray(this.factory(denom));
-    this.savePromos();
     this.deps.announce(def ? `The ${def.name} goes to the cage — ${formatMoney(denom)} plain.` : "The chip goes to the cage.");
     return true;
   }
@@ -271,35 +274,7 @@ export class ChipBoard implements ChipMenuApi {
       this.syncStack(stack);
     }
     this.placeShelf();
-    this.savePromos();
     this.notifyRack(); // the rack's money changed — the play bar's legality follows
-  }
-
-  /** Persist the shelf's held promos; safe where storage is absent. */
-  private savePromos(): void {
-    try {
-      localStorage.setItem(PROMO_STORE_KEY, JSON.stringify(this.heldPromoStacks().map((s) => {
-        const chip = s.chips[s.chips.length - 1];
-        return { id: this.chipPromo(chip)?.id ?? "", denom: chip.denom };
-      })));
-    } catch {
-      // storage absent — the shelf lives for the session only
-    }
-  }
-
-  /** The shelf's boot: every stored promo mints onto the bays (S4's collection). */
-  private loadPromos(): void {
-    let stored: { id: string; denom: number }[] = [];
-    try {
-      stored = JSON.parse(localStorage.getItem(PROMO_STORE_KEY) ?? "[]") as { id: string; denom: number }[];
-    } catch {
-      stored = [];
-    }
-    for (const entry of stored) {
-      if (!entry?.id || !PROMO_IDS.has(entry.id as PromoId)) continue;
-      const chip = this.factory(entry.denom, { id: entry.id as PromoId });
-      this.addToShelf([chip]);
-    }
   }
 
   /** Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5). */
@@ -1596,7 +1571,6 @@ export class ChipBoard implements ChipMenuApi {
         this.retire(stack);
       }
     }
-    this.savePromos();
     return chips;
   }
 
@@ -2207,10 +2181,10 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("chip-stack-ladder");
   }
 
-  /** Persist the six saved slots' remembered multisets; safe where storage is absent. */
+  /** Persist the six saved slots' remembered **amounts** — the saved state is the value, never the composition (ruled 2026-11-07); safe where storage is absent. */
   private saveSlots(): void {
     try {
-      localStorage.setItem(SLOT_STORE_KEY, JSON.stringify(this.slotMemory));
+      localStorage.setItem(SLOT_STORE_KEY, JSON.stringify(this.slotMemory.map((m) => sumChips(m))));
     } catch {
       // storage absent — the slots live for the session only
     }
@@ -2335,7 +2309,6 @@ export class ChipBoard implements ChipMenuApi {
       chip.oy = (bet.chips.length) * 3;
       bet.chips.push(chip);
       bet.sync();
-      this.savePromos();
       staked.push({ id: ride.def.id, denom: chip.denom });
     }
     if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
@@ -2453,7 +2426,7 @@ export class ChipBoard implements ChipMenuApi {
     }
   }
 
-  /** Restore saved slots from storage: the memory loads, each slot restages by cage exchange. */
+  /** Restore saved slots from storage: the **amounts** are the persisted truth (ruled 2026-11-07 — the composition never saves); each slot restages by the cage's minimal composition. The old multiset format migrates (an array sums). */
   loadSlots(): void {
     let states: unknown;
     try {
@@ -2466,10 +2439,14 @@ export class ChipBoard implements ChipMenuApi {
     if (!Array.isArray(states)) return;
     for (const [i, state] of states.entries()) {
       const n = i + 1;
-      if (!Array.isArray(state)) continue;
-      const multiset = state as number[];
-      this.slotMemory[n - 1] = multiset; // the memory is the persisted truth — drains never erase it
-      if (sumChips(multiset) > 0 && !this.exchangeIntoSlot(n, multiset)) {
+      // the migration: the old format saved multisets — the amount is their sum; the new format saves numbers
+      const amount = typeof state === "number" && Number.isFinite(state) ? state : Array.isArray(state) ? sumChips(state as number[]) : 0;
+      if (amount <= 0) {
+        this.slotMemory[n - 1] = [];
+        continue;
+      }
+      this.slotMemory[n - 1] = breakdown(amount); // the in-session memory: the minimal composition, the restage chore's truth
+      if (!this.exchangeIntoSlot(n, breakdown(amount))) {
         this.deps.announce(`Saved slot ${n} will restage when the rack can cover it.`);
       }
     }

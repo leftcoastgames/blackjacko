@@ -696,15 +696,13 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
   - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21).
-  - `boot(bankroll: number)` — The boot ceremony: the promo shelf loads first (its chips survive the clean break), then the saved-slot fill, then the buy-in rain — whose drops land on the shelf without a re-mint (S4 + E21).
+  - `boot(bankroll: number)` — The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The shelf's held promos for the builder's line: identity, tier, face, and the chip's law (E6).
   - `cashOutPromo(index: number)` — The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4).
   - `placeShelf()` — Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07).
   - `homeDrag(drag: ChipStack)` — A promo drag comes home: the chips return to the shelf, the drag retires (ruled 2026-11-07).
   - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
-  - `savePromos()` — Persist the shelf's held promos; safe where storage is absent.
-  - `loadPromos()` — The shelf's boot: every stored promo mints onto the bays (S4's collection).
   - `stakedPromos()` — Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5).
   - `shelfPositions()` — TEMP (probe-side): the shelf chips' anchors and names — the drag probe aims by them; ditched at the arc's close.
   - `invDump()` — TEMP (probe-side): the inventory's census by place — the conservation's microscope; ditched at the arc's close.
@@ -812,7 +810,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `slotAnchor(n: number)` — The slot stack's base anchor: near the bay's floor, so the pile rises inside the well.
   - `betFromSlot(n: number)` — Press a saved slot: the standing bet flies home, the slot takes the circle, the slot restages.
   - `sideBetFromSlot(i: 0 | 1, n: number)` — Press a saved slot onto a side spot: the standing stake flies home, the slot's chips take the ear, the slot restages — betFromSlot aimed at the ear (ruled 2026-11-07).
-  - `saveSlots()` — Persist the six saved slots' remembered multisets; safe where storage is absent.
+  - `saveSlots()` — Persist the six saved slots' remembered **amounts** — the saved state is the value, never the composition (ruled 2026-11-07); safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
   - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
@@ -822,7 +820,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
   - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
   - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
-  - `loadSlots()` — Restore saved slots from storage: the memory loads, each slot restages by cage exchange.
+  - `loadSlots()` — Restore saved slots from storage: the **amounts** are the persisted truth (ruled 2026-11-07 — the composition never saves); each slot restages by the cage's minimal composition. The old multiset format migrates (an array sums).
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles, minus any stack carrying a promo chip — promos are never auto-drafted, composed, broken, or pooled (ruled 2026-11-07).
   - `stackHasPromo(stack: ChipStack)` — True when a stack carries any promo chip — the never-stacked, never-drafted law's one predicate.
   - `heldPromoStacks()` — Every held promo stack: the shelf plus promos parked in the tray — the cap's count, the persistence, and the builder's line all read this.

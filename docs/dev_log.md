@@ -4712,6 +4712,50 @@ the pacer reorders the transcript against the event order) cost several iteratio
 button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
 exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
 
+### Addendum 149 — 2026-11-10 — the mulligan natural, the churn's last root, the slot's settled rack, the unstaked Scam, and the commit
+
+The operator's fifth pass: one feel fix, one source fix, one sequencing fix, one law change —
+and the present tree committed and pushed (8a2cbf1 first, this landing second).
+
+**The mulligan natural (item 1).** A mulligan-made two-card 21 IS a blackjack — the 'M' case
+settles it at its own rate (net = wager × bjPayout, outcome blackjack, naturals tallied) instead
+of announcing draw-to-21. Three-card mulligan 21s keep the draw-to-21 moment; Sp21's
+player21AlwaysWins keeps its lane. Pin: ten + mulliganed ace settles blackjack at +1.5.
+
+**The churn's last root (item 2).** colorUpStack's early return compared the minimal target
+against denoms INCLUDING the promo faces — the comparison could never match with a promo
+aboard, so every touch recomposed the whole stack. The comparison now reads the plain-only
+denoms: a minimal plain portion early-returns, promos or not. The deal-gate churn and the
+promo-add residue die at the source.
+
+**The slot's settled rack (item 3).** prepareDeal fired the deal-gate color-ups as concurrent
+voids — the slot refills composed from a rack mid-flight (the greens transiently tied up in
+animation), pulling 1 green + 5 reds for a $50 slot. The deal-gate barrier: the color-ups hold
+the exchange lock and release it with one notifyRack — the refills compose from the SETTLED
+rack. Partial color-ups at the deal gate are gone.
+
+**Insurance Scam unstaked (item 4).** Held scams ride the insurance odds — location-independent
+while held: `stakedPromos().field` includes held scams (their ONLY field effect), the highest
+held scam's chip face flies onto the hedge's crown at the take and returns to its own seat
+after the settle (purely cosmetic — the chip stays logically held), and the tooltips now read
+"Held on the rack: your insurance bets automatically incorporate this chip — insurance odds +N
+while it rides." The frame-'em latch excludes riding scams from staking. Staking a Scam on the
+bet still works; the odds stack additively per S5.
+
+**Re-ruled within the landing — the fit law.** The rider became a REAL chip: the largest held
+scam whose face fits the hedge moves into the hedge stack (its face counts toward the hedge's
+value; the plain pull covers only the remainder; an exact fit means the scam is the entire
+insurance bet), and the field narrows to the scam PHYSICALLY IN the hedge — an unfitted scam
+grants nothing. The loss consequence stands un-vetoed: the riding scam's face was the bet, so
+a lost hedge takes it (at risk like any staked promo), while a won hedge returns it with the
+winnings sweep's shelf peel. The cosmetic rider layer died. **The odds read LIVE at the settle**:
+the env gains `freshPromos` (the driver passes the felt's stakedPromos getter), and the
+insurance-settle's odds build from the fresh field — the rider joined the hedge after the round's
+start-of-round snapshot was taken; the pin prices a mid-round rider at 4:1.
+
+Gates: `npm run check` exit 0 (640 unit tests), the promo journey e2e green. Nothing committed
+pending the go — and the go came for the PRIOR state (8a2cbf1) at the landing's start.
+
 ### Addendum 148 — 2026-11-10 — the feel pass: the bankroll's honest delta, the churn's death, the drop economy, the one-beat sides, the made-hand series, the playlist, the drill's funeral
 
 The operator's fourth felt pass, eight rulings plus two playlist cuts, all landed gate-green.

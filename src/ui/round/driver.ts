@@ -185,6 +185,12 @@ export class RoundDriver {
         field: PromoChip[];
         lostLastHand: boolean;
       } | undefined;
+      /** the live re-read — the scam rider joins the field mid-round at the insurance take (ruled 2026-11-10) */
+      freshPromos?: () => {
+        lines: PromoChip[][];
+        field: PromoChip[];
+        lostLastHand: boolean;
+      } | undefined;
       /** the destruction warning's ask — the yes/no machinery on the insurance bindings (ruled 2026-11-07) */
       askConfirm?: (question: string) => Promise<boolean>;
     },
@@ -268,6 +274,7 @@ export class RoundDriver {
       unitDollars: 1,
       sideBets: this.staked.length > 0 ? this.staked : undefined,
       promos: this.deps.promos?.(),
+      freshPromos: this.deps.promos,
       onExhaustion: async (live: readonly number[]) => {
         const cards = this.shoe.cards.length - live.length;
         this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });

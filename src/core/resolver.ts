@@ -150,6 +150,16 @@ export interface RoundEnv {
     field: readonly PromoChip[];
     lostLastHand: boolean;
   };
+  /** the live re-read for mid-round promo changes — the scam rider joins the field at the insurance take, after the start-of-round snapshot (ruled 2026-11-10) */
+  freshPromos?:
+    | (() =>
+        | {
+            lines: readonly (readonly PromoChip[])[];
+            field: readonly PromoChip[];
+            lostLastHand: boolean;
+          }
+        | undefined)
+    | undefined;
 }
 
 /** A fresh play-phase line carrying one stake. */
@@ -164,7 +174,7 @@ function wagerOf(line: Line): number {
 
 /** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. */
 export async function playRound(env: RoundEnv): Promise<RoundResult> {
-  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion, promos } = env;
+  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion, promos, freshPromos } = env;
   const emit = (e: RoundEvent): void => {
     events?.(e);
   };
@@ -369,9 +379,10 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     if (dealerHasNatural) {
       // the money settles before the cards move — the flip is finish()'s reveal, after every bet (ruled 2026-11-10)
       emit({ kind: 'dealer-blackjack', card: hole });
-      if (insuranceBet > 0) {
-        // Insurance Scam (E6): the field's staked Scams raise the odds — additive (S5)
-        const odds = 2 + modsFor(0).insuranceOddsBonus;
+    if (insuranceBet > 0) {
+        // Insurance Scam (E6): the scams on the felt raise the odds — additive (S5); the odds read LIVE, mid-round — the rider joined the hedge after the round's snapshot (ruled 2026-11-10)
+        const livePromos = freshPromos?.() ?? promos;
+        const odds = 2 + (livePromos ? settleModsFor(livePromos.lines[0] ?? [], livePromos.field, livePromos.lostLastHand).insuranceOddsBonus : 0);
         const pay = insuranceBet * odds;
         net += pay;
         emit({ kind: 'insurance-settled', won: true, payout: pay, odds });
@@ -591,7 +602,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
         line.cards.push(c);
         shoe.count.expose(c);
         emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
-        if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10)
+        if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10) — a non-busting hit keeps decisions, no offer
         const t2 = handTotal(line.cards);
         if (t2.total > 21) {
           const ledger = takeAirbagLoss(line, idx);
@@ -628,9 +639,20 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           if (tally) tally.busts++;
           emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
         } else if (tm.total === 21) {
-          emit({ kind: 'player-twenty-one', line: idx });
-          if (rules.player21AlwaysWins) settleSp21Win(line, idx);
-          else line.phase = 'standing';
+          if (line.cards.length === 2 && isNatural(line.cards)) {
+            // a mulligan-made two-card 21 IS a blackjack — the natural pays its own rate (ruled 2026-11-10)
+            naturals++;
+            if (tally) tally.naturals++;
+            line.net = wagerOf(line) * rules.bjPayout;
+            net += line.net;
+            line.phase = 'done';
+            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'blackjack' });
+          } else if (rules.player21AlwaysWins) {
+            settleSp21Win(line, idx);
+          } else {
+            emit({ kind: 'player-twenty-one', line: idx });
+            line.phase = 'standing';
+          }
         }
         break;
       }
@@ -646,7 +668,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           line.doubled = true;
           atRisk += inc;
           if (tally) tally.doubles++;
-          if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10)
+          if (handTotal(line.cards).total !== 21) await offerMulligan(idx, line); // every double-card landing is a resolution moment — the hand stands on the card, so busts and standing totals alike offer; a doubled 21 keeps its no-offer (ruled 2026-11-10)
           const t2 = handTotal(line.cards);
           if (t2.total > 21) {
             const ledger = takeAirbagLoss(line, idx);

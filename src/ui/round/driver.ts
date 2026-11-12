@@ -64,8 +64,10 @@ export interface RenderPort {
   dealerBusted(total: number): void;
   /** The player draws to 21 (not a natural) — the felt may mark the moment. */
   playerTwentyOne(line: number): void;
-  /** The dealer's peek turns a natural — on the insured line the felt reveals here, before the money (ruled 2026-11-10). */
-  dealerBlackjack(card?: number, insured?: boolean): Promise<void> | void;
+  /** A hit or double lands a hard 17-20 — the made-hand series' note (ruled 2026-11-10, optional). */
+  madeHand?(line: number, total: number): void;
+  /** The dealer's peek turns a natural — the felt reveals here, before the money moves (ruled 2026-11-10). */
+  dealerBlackjack(card?: number): Promise<void> | void;
   /** The dealer peeks at the hole card (ten or ace up) — the read is paced, the hand waits for it. */
   peek(): Promise<void> | void;
   /** The peek found no natural — the relief beat. */
@@ -272,6 +274,7 @@ export class RoundDriver {
         this.deps.controls.setMode("cut"); // the reconstruction is a real ceremony — the Standard Cut lives through it (ruled 2026-11-06)
         const at = await this.deps.port.reconstructFlow(cards);
         this.deps.controls.setMode("busy"); // the round continues — the next prompt repaints from here
+        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex); // the recounted HUD lands NOW — the reconstruction's fresh truth (ruled 2026-11-10)
         return at;
       },
       events: (e) => {
@@ -358,6 +361,7 @@ export class RoundDriver {
     if (this.tableDirty) {
       this.deps.onTableApplied?.(); // the staged table commits here — one state, one swap, never mid-round (ruled 2026-10-29)
       this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
+      this.resetMachineRamp(); // a table change is a new sitting for the machine — the stacked Deep Pen dies with it (ruled 2026-11-10)
       this.ruleset = this.deps.rulesetOf();
       this.tableDirty = false;
     }
@@ -383,6 +387,21 @@ export class RoundDriver {
       while (this.queue.length > 0) {
         const item = this.queue.shift();
         if (!item) break;
+        // a run of side-bet settles resolves on one beat: two losing ears never make the player wait twice (ruled 2026-11-10)
+        if (item.e.kind === "sidebet-settled") {
+          const run: SettledItem[] = [item as SettledItem];
+          for (;;) {
+            const next = this.queue[0];
+            if (!next || next.e.kind !== "sidebet-settled") break;
+            run.push(this.queue.shift() as SettledItem);
+          }
+          if (run.length === 1) {
+            await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+            continue;
+          }
+          await Promise.all(run.map((r) => this.apply(r.e, r.dealt, r.rc, r.tc, r.cutAt)));
+          continue;
+        }
         if (item.e.kind !== "line-settled") {
           await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
           continue;
@@ -462,6 +481,9 @@ export class RoundDriver {
       case "player-twenty-one":
         this.deps.port.playerTwentyOne(e.line);
         break;
+      case "made-hand":
+        this.deps.port.madeHand?.(e.line, e.total);
+        break;
       case "dealer-blackjack":
         await this.deps.port.dealerBlackjack(e.card);
         break;
@@ -501,6 +523,7 @@ export class RoundDriver {
             this.shoe?.recycleDiscards(); // the operator's cadence — or the machine ran dry under a long Deep Pen window (ruled 2026-11-07)
             await this.deps.port.csmRefill?.();
             this.deps.announce("The machine swallows the discards — the count starts fresh.", { important: true });
+            this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex); // the fresh count lands NOW, not at the next hand (ruled 2026-11-10)
           }
         }
         break;

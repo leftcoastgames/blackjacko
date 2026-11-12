@@ -771,6 +771,48 @@ describe("the universal hole reveal (ruled 2026-10-30)", () => {
   });
 });
 
+describe('the made-hand series (ruled 2026-11-10)', () => {
+  const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+  const runM = async (deal: number[], action: Action): Promise<void> => {
+    let plays = 0;
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, deal);
+    await playRound({
+      ruleset: BJ(),
+      shoe,
+      strategy: strat(() => (plays++ === 0 ? action : 'S')),
+      betUnits: 1,
+      unitDollars: 25,
+      events: (e) => events.push(e),
+    });
+  };
+  const made = (total: number) =>
+    events.find((e): e is Extract<typeof e, { kind: 'made-hand' }> => e.kind === 'made-hand' && e.total === total);
+
+  it('a hit into hard 18 sings the series', async () => {
+    events.length = 0;
+    // p1 seven, up five, p2 eight — fifteen on the felt; the hole takes the king, the hit draws the three: hard 18
+    await runM([c(6, SPADES), c(4, HEARTS), c(7, DIAMONDS), c(12, CLUBS), c(2, SPADES)], 'H');
+    const note = made(18);
+    expect(note?.line).toBe(0);
+  });
+
+  it('a double into hard 18 sings the series too', async () => {
+    events.length = 0;
+    // fifteen on the felt; the double's card is the three: hard 18
+    await runM([c(6, SPADES), c(4, HEARTS), c(7, DIAMONDS), c(12, CLUBS), c(2, SPADES)], 'D');
+    const note = made(18);
+    expect(note?.line).toBe(0);
+  });
+
+  it('a soft total never sings', async () => {
+    events.length = 0;
+    // A + seven = soft 18 — the hit draws the deuce: soft 20, never a hard made hand
+    await runM([c(0, SPADES), c(4, HEARTS), c(6, DIAMONDS), c(1, CLUBS), c(1, SPADES)], 'H');
+    expect(made(18)).toBeUndefined();
+  });
+});
+
 describe('the insurance umbrella (ruled 2026-11-10)', () => {
   const NATURAL_VS_BJ = [c(K, SPADES), c(A, SPADES), c(A, DIAMONDS), c(K, CLUBS)]; // player K+A vs dealer A+K
   const TWENTY_VS_BJ = [c(Q, DIAMONDS), c(A, SPADES), c(NINE, CLUBS), c(K, HEARTS)]; // player 20 vs dealer natural

@@ -30,8 +30,8 @@ describe("the promo roster (E6)", () => {
   });
 
   it("stamps the heat pair per the drop ruling — Camouflage common, Tourist uncommon", () => {
-    expect(promoDef("camouflage").tier).toBe("common");
-    expect(promoDef("tourist").tier).toBe("uncommon");
+    expect(promoDef("camouflage").tier).toBe("uncommon");
+    expect(promoDef("tourist").tier).toBe("common");
   });
 
   it("carries a describe line on every entry", () => {
@@ -151,9 +151,8 @@ describe("Perfect Prediction's swap class", () => {
 
 describe("the drop economy", () => {
   it("carries the ruled rates (E21)", () => {
-    expect(DROP_RATES.main).toBeCloseTo(0.05);
-    expect(DROP_RATES.side).toBeCloseTo(0.1);
-    expect(DROP_RATES.buyIn).toBeCloseTo(0.05);
+    expect(DROP_RATES.main).toBeCloseTo(0.125);
+    expect(DROP_RATES.side).toBeCloseTo(0.25);
     expect(MAX_HELD_PROMOS).toBe(6);
   });
 

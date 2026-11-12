@@ -91,7 +91,6 @@ const QUIET_CARD_ROOM: SoundscapeLevel = {
       'music_backbay_lounge',
       'music_nostalgic_night',
       'music_lounging_by_moonlight',
-      'music_dreamy_jazz',
     ],
     volume: 0.46,
     crossfadeSec: 4,
@@ -207,7 +206,6 @@ const MAIN_FLOOR: SoundscapeLevel = {
     // brighter, driving
     playlist: [
       'music_jazz_brunch',
-      'music_smoother_move',
       'music_ultralounge',
       'music_groovy_jazz',
       'music_modern_jazz_samba',

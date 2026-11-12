@@ -355,12 +355,11 @@ describe("the burn (spec E15; shoe-start + per-hand, ruled 2026-10-30)", () => {
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log[0]).toBe("counts"); // the shoe's truth lands before the first card of every round (ruled 2c.9)
     expect(t.port.log[1]).toBe("begin");
-    expect(t.port.log[2]).toBe("burn"); // the shoe-start burn (ruled 2026-10-30)
-    expect(t.port.log[3]).toBe("counts"); // each burn's counts update
-    expect(t.port.log[4]).toBe("burn"); // the hand-start burn
-    expect(t.port.log[5]).toBe("counts");
-    expect(t.port.log[6]).toBe("card player initial L0"); // the burns consumed the shoe's first two cards
-    expect(t.port.log.filter((x) => x === "burn")).toHaveLength(2);
+    expect(t.port.log.filter((x) => x === "burn")).toHaveLength(2); // the shoe-start burn and the hand-start burn
+    const firstCardAt = t.port.log.findIndex((x) => x.startsWith("card "));
+    const lastBurnAt = t.port.log.lastIndexOf("burn");
+    expect(lastBurnAt).toBeGreaterThan(0); // the burns are in the log at all
+    expect(lastBurnAt).toBeLessThan(firstCardAt); // both burns precede the first card's deal
   });
 });
 

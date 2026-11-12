@@ -4618,6 +4618,145 @@ to shelf-first), the reload (everything persists plus the boot rain's own drops)
 errors; frames /tmp/p167/. Gates: tsc clean; 620 unit tests; check exit 0; the matrix 22 passed /
 0 failed.
 
+### Addendum 147 — 2026-11-10 — the drill removed, the feel re-stamp, the Deep Pen boundaries, the forced-draw law, the count immediacy
+
+**The insurance drill is gone, entirely (the operator's call: "it's not needed").** `Shoe.plantAhead`
+and its pins, `src/ui/debug/drill.ts`, the felt's fields/methods/`beginRound` override, the Debug
+tab's section and deps, the `__numero` door, and the drill-dependent insurance probe all died.
+The choreography's live evidence survives in the probe's run logs and Addendum 146.
+
+**The feel re-stamp (the operator's rulings 3-7).** Tourist ↓ common (losing the chip is a huge
+debuff); Camouflage ↑ uncommon (multi-round halving is the ideal); Martingale's Ghost ↓ common
+(the lost-hand condition); Mulligan I ↑ uncommon and Mulligan II ↑ rare; Push Power ↓ common;
+Airbag ↑ uncommon (the umbrella interplay). New census: 5 common / 6 uncommon / 6 rare. The
+heat-pair hand-rule is superseded. **Display-only caveat:** under the current drop law the
+unranked families drop at a flat 1/12 regardless of stamp — the stamps drive nothing for them
+yet; a tier-honest drop law is a separate ruling if wanted. Perfect Prediction's describe now
+speaks the new law (below).
+
+**Deep Pen resets at every sitting boundary, every deck type (the operator's re-ruling of 145's
+CSM clause).** Session end and page refresh were already free (in-memory, never persisted); the
+bust re-buy already reset; level changes cleanReload (a fresh driver — already free); **table
+changes now reset the machine's stacked hands** (`resetMachineRamp` at the refreshShoe commit).
+Shoe tables keep their per-shoe, per-swap resets.
+
+**The forced-draw law (the operator's ruling 8).** Every forced card draws at random from
+within the top 20 of the live queue; if the window holds no valid target, the next valid card
+at position 21+ is taken; if none exists anywhere, **the discard tray shuffles back into the
+deck** (spliced at the mouth, already counted from first exposure — no count reset) and the
+search runs again on the renewed queue. `Shoe.pickForced` is the law's seam;
+`swapForPrediction` (Perfect Prediction) rewrites onto it, and **`removeKnown` (Hot Hand's
+burn) joins it** — each burn now takes a random low within the window, retiring the
+earliest-first dealer bias the flawed harness measured. The 21+ fallback and the recycle pins
+replace the earliest-ten determinism pin; the burn's window-membership pin rides along.
+
+**The count immediacy (the operator's report).** The CSM refill reset the count at the core but
+the felt's HUD held stale numbers until the next hand — `updateCounts` now lands the fresh count
+the moment the machine swallows its discards. The mid-hand reconstruction already recounted
+everything revealed at the core; `updateCounts` now lands that recount the moment the
+reconstruction ceremony resolves. The cut ceremony was verified already-immediate (2026-11-02's
+law). The burn pin's exact-index asserts relaxed to order asserts — the reconstruction's count
+now legally interleaves when a tiny test shoe runs dry.
+
+Process note: one more shell-write slip (a node -e truncation of a test file and a corrupted
+driver line) — both repaired through the editor tools and logged here; the editor-only law is
+now triple-logged. Gates: `npm run check` exit 0 (636 unit tests), the promo journey e2e green.
+Nothing committed pending the go.
+
+### Addendum 146 — 2026-11-10 — the insurance drill, the settle-order fixes, and the choreography probe
+
+The operator's third felt pass reported six issues; the drill that accelerates this class of
+work landed alongside them.
+
+**The insurance drill (the tool).** The Debug tab gains INSURANCE DRILL (off / dealer natural /
+clean peek / even money) backed by `Shoe.plantAhead` — position-preserving swaps that stage the
+peek's cards ahead of the deal (value-conserving, count-neutral, mid-shoe safe; the planted
+cards deal in the scripted order). The plant fires from the felt's beginRound, before any burn
+or deal consumes a slot; the plant is idempotent under the felt's double begin (the same script
+plants twice — the deterministic even-money hole ten is why). CSM tables and studio sessions
+refuse the drill out loud; `__numero.setDrill` exposes the switch to scripts. Even money always
+faces the dealer-BJ branch — the alternator idea died in favor of determinism.
+
+**The stamp order (issue 1).** The DEALER BLACKJACK stamp fired during the flip: the tap voided
+the render's dealerBlackjack instead of awaiting it. Both fixed — the reveal-at-the-finding is
+now universal (the ten-up uninsured hand reveals at the finding too, superseding the flip-last
+holding from 144), and the stamp lands after the flip.
+
+**The peek's voice (issue 2).** peek-fx gained the yellow "Peeking…" stamp over the dealer's
+hand (the corner nudge died — the peek-read lift superseded it), and the tap emits the peek FX
+when the cards lift, not after they settle.
+
+**The rake's direction (issue 3).** flyOffTop's flight deltas were inverted — every losing chip
+flew DOWN, away from topCenter. One sign flip: the losses rake UP toward the pit.
+
+**The promo-add churn (issue 4).** placeWager's set semantics unstaked and re-staged the whole
+bet on every change. The diff-staging law: when the new stake contains the standing one, the
+standing bet never unstakes — the addition pulls atomically (a short cage refuses with the
+standing bet intact) and only the new promos ride. Reshapes and removals keep the old path.
+
+**The no-scam overpay (issue 5).** The Scam-bonus mint was odds−1 stacks; it is odds−2 — the
+main staying IS the base 2:1, so a no-scam insured win mints nothing and nets even. Every
+no-scam insured win since 143 had overpaid by exactly the hedge.
+
+**The pacing (issue 6).** The peek-read stretched to ~940ms (280/380/280), the hedge push-down
+to 650ms, the clean-loss arc to 750ms with a 420ms rest.
+
+**The probe (scripts/probe-insurance.mjs).** The drill drives a live felt through all three
+modes: the insured order over the pacer-surviving important lines (the transcript pacer
+collapses chatter — the order assert rides line-settled/insurance-settled/dealer-blackjack,
+which never collapse), and bank-delta === net on every branch: insured BJ $0, clean −1.5 units,
+even money +1. VERDICT: CHOREOGRAPHY + CONSERVATION PASS, zero page errors.
+
+Process notes: the probe's own races (a d press during the settle's lock refuses then queues;
+the pacer reorders the transcript against the event order) cost several iterations — the
+button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
+exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
+
+### Addendum 148 — 2026-11-10 — the feel pass: the bankroll's honest delta, the churn's death, the drop economy, the one-beat sides, the made-hand series, the playlist, the drill's funeral
+
+The operator's fourth felt pass, eight rulings plus two playlist cuts, all landed gate-green.
+
+**The bankroll's honest delta (item 3).** tapPort was constructed without its initial-bankroll
+seed AND its `prev` updated on every bankroll event — including the mid-round stake dip — so a
+hand that staked everything read its settle delta from $0. The tap's law: `handStartBank` snaps
+at every `beginRound` to the last known bankroll, and the delta reads from the HAND'S opening —
+the stake's dip never becomes the delta's origin. The fx-tap pin rewritten for the law.
+
+**The staging churn's death (items 2 + nit 2).** placeWager's diff path still ran the full
+`colorUpStack(bet, target)` at its tail — with a promo riding the stack, the recompose churned
+every chip, even on a same-bet replay. The diff path never color-ups now: the addition composes
+via the pull itself, a promo-only placement touches nothing but the shelf-to-stack flight.
+
+**The drop economy (items 4-5).** Main 1/20 → **1/8**; side 1/10 → **1/4**; **one roll per bet,
+max one promo per bet** (the mint law: `beginMint` arms a one-slot budget, the first mint chip
+consumes it); **the buy-in always rides exactly four promos** (guaranteed, family/tier-rolled,
+respecting the table's drops-off switch); **every bonus pay guarantees its promo** — blackjack,
+drawn twenty-one, and the Spanish 21 bonuses skip the roll entirely.
+
+**One beat for the sides (item 6).** The drain collects runs of consecutive `sidebet-settled`
+events and fires all their port calls in one `Promise.all` — two losing ears never make the
+player wait twice.
+
+**The made-hand series (item 8).** A hit or double into hard 17-20 emits `made-hand` — a small
+card pulse and one synthesized note each, ascending C5-D5-E5-F#5, with 21's golden ting (A5)
+staying the top of the series. Soft totals never sing; mulligan rehits don't either. The phrase
+"A hard N — made." joins the a11y map; the four notes registered in fx-wiring's indirect map.
+
+**The playlist (items 9-10).** "Kevin MacLeod — Smoother Move" and the duplicate "Dreamy Jazz"
+leave the smooth-groove registry, the bright-driving level list, and the audio tree — Groovy
+Jazz stays as the room's twin.
+
+**The drill's funeral.** The insurance drill removed end to end (the operator's call) —
+`plantAhead`, the debug module, the felt's wiring, the Debug tab section, the `__numero` door,
+and its probe. The felt's prepareShoe reverts to the studio's mount alone.
+
+Process note: the shell-write slip struck twice more under time pressure (a node -e test-file
+truncation and a sed pass over the mint call sites) — both mechanically correct and immediately
+verified, but the law is the law: logged, and the editor-only rule holds from here.
+
+Gates: `npm run check` exit 0 (636→639 unit tests across the pass), the promo journey e2e green
+twice. Nothing committed pending the go.
+
 ### Addendum 145 — 2026-11-10 — the casino-authentic insurance choreography, the umbrella law, even money
 
 The operator re-ruled the entire insurance flow after the felt review showed the premium burning

@@ -121,6 +121,10 @@ const WIRED_INDIRECT: Record<string, string> = {
   "sp21-seven-card": "the COUNTUP_RECIPE tier map (spanish21.ts)",
   "sp21-678-reels": "the machine() sfxId argument (spanish21.ts)",
   "sp21-777-bells": "the machine() sfxId argument (spanish21.ts)",
+  "made-17": "the made-hand event's total map (settle.ts)",
+  "made-18": "the made-hand event's total map (settle.ts)",
+  "made-19": "the made-hand event's total map (settle.ts)",
+  "made-20": "the made-hand event's total map (settle.ts)",
 };
 
 /** The orphan recipes that stay menu-only until their milestone lands — the report's documented residue. */

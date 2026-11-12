@@ -7,6 +7,7 @@ import type Phaser from "phaser";
 import { CHIPS } from "../../config.ts";
 import { insuranceLineY, type TableLayout } from "../../layout/table.ts";
 import type { LineOutcome, PromoLedger } from "../../core/resolver.ts";
+import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, graphics, image as kitImage, rect, text, circle } from "../kit.ts";
 import { findFreeSpot, rackCapacity, type RackArea, type Reservation } from "./placement.ts";
@@ -187,10 +188,21 @@ export class ChipBoard implements ChipMenuApi {
     if (this.exchangeDepth === 0) this.tryRefillSlots(); // the quiet chore: a recovered rack restages the drained bays — never mid-exchange (ruled 2026-11-05)
   }
 
-  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21). */
+  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10). */
   seed(amount: number): void {
     const comps = breakdown(amount, closestDenom(amount / 40) + 0.5);
-    for (const denom of comps) this.spawnTrayChip(denom, this.topCenter(), DROP_RATES.buyIn);
+    let promos = Math.min(4, comps.length);
+    for (const denom of comps) {
+      const promo = promos > 0 ? this.rollDropDef() : null;
+      if (promo) promos--;
+      this.spawnTrayChip(denom, this.topCenter(), promo);
+    }
+  }
+
+  /** One forced promo def — the guaranteed mint's roll (the family and tier roll normally); null when drops are disabled at this table. */
+  private rollDropDef(): PromoDef | null {
+    const gate = this.deps.resolveDrop?.(1, this.heldPromos().length);
+    return gate?.chip ?? null;
   }
 
   /** The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07). */
@@ -412,17 +424,27 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- stack plumbing ---
 
-  /** Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line. */
-  private factoryWithDrop(denom: number, rate: number): Chip {
-    const gate = this.deps.resolveDrop?.(rate, this.heldPromos().length); // the cap counts promo chips — shelf and parked (ruled 2026-11-10)
-    if (!gate) return this.factory(denom);
-    if (gate.chip) {
-      this.dropMintCount++;
-      const chip = this.factory(denom, { id: gate.chip.id });
-      this.deps.announce(`The dealer slides you a ${gate.chip.name} — a ${formatMoney(denom)} chip with a gift inside.`);
-      return chip;
+  /** The mint law (ruled 2026-11-10): one roll per bet, max one promo per bet. */
+  private mintPromo: PromoDef | null = null;
+
+  /** Arm the current mint's budget: one roll (or the guaranteed hit) — the first mint chip consumes it, the overflow declines with the house's line. */
+  private beginMint(rate: number, forcePromo = false): void {
+    const gate = this.deps.resolveDrop?.(forcePromo ? 1 : rate, this.heldPromos().length);
+    if (gate?.chip && !gate.declined) {
+      this.mintPromo = gate.chip;
+      return;
     }
-    if (gate.declined) this.deps.announce(OVERFLOW_LINE);
+    if (gate?.declined) this.deps.announce(OVERFLOW_LINE);
+    this.mintPromo = null;
+  }
+
+  /** The armed mint's chip factory: the budgeted promo def lands on the first chip, the rest plain. */
+  private factoryWithDrop(denom: number): Chip {
+    if (this.mintPromo) {
+      const def = this.mintPromo;
+      this.mintPromo = null;
+      return this.dropChip(denom, def);
+    }
     return this.factory(denom);
   }
 
@@ -758,12 +780,20 @@ export class ChipBoard implements ChipMenuApi {
     return stack;
   }
 
-  /** Spawn one fresh chip of a denomination, flying in from a point, auto-stacked. */
-  private spawnTrayChip(denom: number, from: { x: number; y: number }, dropRate = 0): void {
-    const chip = dropRate > 0 ? this.factoryWithDrop(denom, dropRate) : this.factory(denom);
+  /** Spawn one fresh chip of a denomination, flying in from a point, auto-stacked; a promo def mints the gift chip. */
+  private spawnTrayChip(denom: number, from: { x: number; y: number }, promo?: PromoDef | null): void {
+    const chip = promo ? this.dropChip(denom, promo) : this.factory(denom);
     chip.img.setPosition(from.x, from.y);
     this.absorbChipIntoTray(chip);
     this.deps.sfx.play("chip-place");
+  }
+
+  /** The gift chip's factory: the promo face on a plain-denom body, announced at the slide. */
+  private dropChip(denom: number, def: PromoDef): Chip {
+    this.dropMintCount++;
+    const chip = this.factory(denom, { id: def.id });
+    this.deps.announce(`The dealer slides you a ${def.name} — a ${formatMoney(denom)} chip with a gift inside.`);
+    return chip;
   }
 
   /** Fold one live chip into the tray: like denominations stack, others slot fresh. */
@@ -836,11 +866,6 @@ export class ChipBoard implements ChipMenuApi {
   /** Every hedge stack standing at the insurance anchor. */
   private insuranceStacks(): ChipStack[] {
     return this.stacks.filter((s) => s.zone === "insurance");
-  }
-
-  /** Whether a hedge stands — the felt's insured-reveal tell (ruled 2026-11-10). */
-  hasHedge(): boolean {
-    return this.insuranceStacks().length > 0;
   }
 
   /** The round's umbrella state: an insurance win nets the main out — it never flies (ruled 2026-11-10). */
@@ -1752,7 +1777,7 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The payout mirror: ⌊ratio⌋ clones of each wager stack — identical composition — plus the composed fraction; the double pays two stacks, a Ghost-doubled win pays its block twice (ruled 2026-11-10). */
-  private payoutMirror(line: number, mains: ChipStack[], net: number): Promise<void> {
+  private payoutMirror(line: number, mains: ChipStack[], net: number, forcePromo = false): Promise<void> {
     const g = this.geom();
     const pitch = g.r * 2;
     const a = this.betAnchor(line);
@@ -1760,6 +1785,7 @@ export class ChipBoard implements ChipMenuApi {
     const cols = Math.ceil(mains.length / rows);
     const totalStake = sumChips(mains.flatMap((s) => s.chips.map((c) => c.denom)));
     const ratio = net / Math.max(1e-9, totalStake);
+    this.beginMint(DROP_RATES.main, forcePromo); // one promo per bet — a bonus-pay mint skips the roll (ruled 2026-11-10)
     this.deps.sfx.play("payout-cascade");
     const jobs: Promise<void>[] = [];
     mains.forEach((s, i) => {
@@ -1780,7 +1806,7 @@ export class ChipBoard implements ChipMenuApi {
         const stack = this.newStack("winnings", x, y);
         stack.line = line;
         for (const [ci, denom] of target.entries()) {
-          const chip = this.factoryWithDrop(denom, DROP_RATES.main); // the payout mint rolls the main drop rate (E21)
+          const chip = this.factoryWithDrop(denom); // the payout mint rolls the main drop rate (E21)
           stack.addChips([chip]);
           chip.ox = top.x - x;
           chip.oy = top.y - ci * g.band - (y + slotRel(ci, g));
@@ -1799,7 +1825,8 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** One line settles: payout lands, losses fly, pushes breathe. */
-  async onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger): Promise<void> {
+  async onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger, bonus?: Sp21Bonus): Promise<void> {
+    const bonusPay = outcome === "blackjack" || outcome === "twenty-one" || bonus !== undefined; // the guarantee: every bonus pay lands a promo (ruled 2026-11-10)
     if (line === 0) this.lastMainLost = outcome === "lose" || outcome === "bust"; // Ghost's trigger — the main line's memory (E6a)
     const mains = this.betStacks().filter((s) => s.line === line);
     if (mains.length === 0) return;
@@ -1819,7 +1846,7 @@ export class ChipBoard implements ChipMenuApi {
       if (this.evenMoneyPaid && line === 0) return; // even money: the flat pay landed at stake time — the main rides home with the sweep (ruled 2026-11-10)
       // the payout mirrors the wager block: same stacks, same makeup, block for block (ruled 2026-10-30)
       // the half-pairing waits for the next hand — nothing moves after settlement (ruled 2026-10-30)
-      return this.payoutMirror(line, mains, net);
+      return this.payoutMirror(line, mains, net, bonusPay);
     }
     if (net < 0) {
       if (this.insuredWon && line === 0) return; // the umbrella holds: the main stays — the round-end sweep walks it home (ruled 2026-11-10)
@@ -1864,8 +1891,9 @@ export class ChipBoard implements ChipMenuApi {
       const seat = { x: a.x + Math.max(1, mains.length) * g.r * 2, y: a.y }; // beside the main block, sides touching
       const stack = this.newStack("winnings", seat.x, seat.y);
       const top = this.topCenter();
+      this.beginMint(DROP_RATES.main); // even money is the umbrella's only mint — the drops roll (ruled 2026-11-10)
       for (const [i, denom] of denoms.entries()) {
-        const chip = this.factoryWithDrop(denom, DROP_RATES.main); // even money is the umbrella's only mint — the drops roll (ruled 2026-11-10)
+        const chip = this.factoryWithDrop(denom); // even money is the umbrella's only mint — the drops roll (ruled 2026-11-10)
         stack.addChips([chip]);
         chip.ox = top.x - seat.x;
         chip.oy = top.y - i * g.band - (seat.y + slotRel(i, g));
@@ -1911,11 +1939,11 @@ export class ChipBoard implements ChipMenuApi {
       await Promise.all(
         hedges.flatMap((s) =>
           s.chips.map((c) => new Promise<void>((resolve) => {
-            this.deps.scene.tweens.add({ targets: c.img, x: house.x, y: house.y, duration: CHIPS.flyMs, ease: "Cubic.easeInOut", onComplete: () => resolve() });
+            this.deps.scene.tweens.add({ targets: c.img, x: house.x, y: house.y, duration: 750, ease: "Cubic.easeInOut", onComplete: () => resolve() });
           })),
         ),
       );
-      await new Promise<void>((resolve) => this.deps.scene.time.delayedCall(300, resolve)); // the rest beat — the loss reads
+      await new Promise<void>((resolve) => this.deps.scene.time.delayedCall(420, resolve)); // the rest beat — the loss reads
       await Promise.all(hedges.map((s) => this.flyOffTop(s)));
       for (const s of hedges) this.retire(s);
       return;
@@ -1924,19 +1952,18 @@ export class ChipBoard implements ChipMenuApi {
     const g = this.geom();
     const pitch = g.r * 2; // sides touching — the block law (ruled 2026-10-30)
     const a = this.betAnchor(0);
-    const mains = this.betStacks().filter((s) => s.line === 0);
-    const blockW = Math.max(1, mains.length) * pitch; // the main block's width — the seats count from its right edge
-    const bonus = Math.max(0, Math.round(payout / hedgeValue) - 1); // the odds' extra stacks; the base 2:1 is the main staying
+    const bonus = Math.max(0, Math.round(payout / hedgeValue) - 2); // the odds' extra stacks over the base 2:1 — a no-scam win mints nothing (ruled 2026-11-10)
     const denoms = (hedges[0]?.chips ?? []).map((c) => c.denom);
     const top = this.topCenter();
+    this.beginMint(DROP_RATES.main); // the scam's pay rolls the main rate — one promo per stack (ruled 2026-11-10)
     this.deps.sfx.play("payout-cascade");
-    let step = 0;
     const jobs: Promise<void>[] = [];
+    let step = 0;
     for (let j = 0; j < bonus; j++) {
-      const anchor = { x: a.x + blockW + j * pitch, y: a.y };
-      const stack = this.newStack("insurance", anchor.x, anchor.y);
+      const anchor = { x: a.x - (2 + j) * pitch, y: a.y }; // the bonus stacks cascade in beyond the hedge's winnings seat
+      const stack = this.newStack("winnings", anchor.x, anchor.y);
       for (const [i, denom] of denoms.entries()) {
-        const chip = this.factoryWithDrop(denom, DROP_RATES.main); // the scam's pay rolls the main rate (E21)
+        const chip = this.factoryWithDrop(denom); // the scam's pay rolls the main rate (E21)
         stack.addChips([chip]);
         chip.ox = top.x - anchor.x;
         chip.oy = top.y - i * g.band - (anchor.y + slotRel(i, g));
@@ -1949,19 +1976,20 @@ export class ChipBoard implements ChipMenuApi {
       stack.sync();
     }
     await Promise.all(jobs);
-    // the hedge walks down to the seat right of the bonus — every chip tweens by the seat's delta
-    const seats = hedges.map((s, i) => ({ x: a.x + blockW + bonus * pitch + i * pitch, y: a.y }));
+    // the hedge walks down INTO the winnings seat — the slot a payout mirror would claim — one beat, then it is a won bet
+    const seats = hedges.map((s, i) => ({ x: a.x - pitch - i * pitch, y: a.y }));
     await Promise.all(
       hedges.flatMap((s, i) => {
         const dx = seats[i]!.x - s.baseX;
         const dy = seats[i]!.y - s.baseY;
         return s.chips.map((c) => new Promise<void>((resolve) => {
-          this.deps.scene.tweens.add({ targets: c.img, x: c.img.x + dx, y: c.img.y + dy, duration: 420, ease: "Cubic.easeInOut", onComplete: () => resolve() });
+          this.deps.scene.tweens.add({ targets: c.img, x: c.img.x + dx, y: c.img.y + dy, duration: 650, ease: "Cubic.easeInOut", onComplete: () => resolve() });
         }));
       }),
     );
     hedges.forEach((s, i) => {
       s.setBase(seats[i]!.x, seats[i]!.y);
+      s.zone = "winnings"; // the staged win: the hedge holds through the bet door like any payout (ruled 2026-11-10)
       this.syncStack(s);
       s.sync();
     });
@@ -2033,8 +2061,9 @@ export class ChipBoard implements ChipMenuApi {
     stack.line = i;
     const top = this.topCenter();
     const values = breakdown(profit);
+    this.beginMint(DROP_RATES.side); // one promo per side bet — the siren's price (ruled 2026-11-10)
     for (const [k, denom] of values.entries()) {
-      const chip = this.factoryWithDrop(denom, DROP_RATES.side); // the side-bet payout rolls the side rate — the siren's price (E21)
+      const chip = this.factoryWithDrop(denom); // the side-bet payout rolls the side rate — the siren's price (E21)
       stack.addChips([chip]);
       chip.ox = top.x - anchor.x;
       chip.oy = top.y - k * g.band - (anchor.y + slotRel(k, g));
@@ -2106,8 +2135,8 @@ export class ChipBoard implements ChipMenuApi {
     this.deps.sfx.play("loss-rake");
     const chips = [...stack.chips].reverse();
     const jobs = chips.map((chip, i) => {
-      const dx = chip.img.x - top.x;
-      const dy = chip.img.y - top.y;
+      const dx = top.x - chip.img.x; // toward the pit — the deltas aim at the exit, not away from it (ruled 2026-11-10)
+      const dy = top.y - chip.img.y;
       const len = Math.max(1, Math.hypot(dx, dy));
       const homeY = chip.img.y;
       return new Promise<void>((resolve) => {
@@ -2449,20 +2478,55 @@ export class ChipBoard implements ChipMenuApi {
   async placeWager(target: readonly number[], promoTokens?: readonly number[]): Promise<boolean> {
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
+    // the diff-staging law (ruled 2026-11-10): when the new stake contains the standing one —
+    // same plain denoms plus more, same staked promos — the standing bet never unstakes; only the additions fly
+    const standing = this.betStacks();
+    const standingPlain = standing.flatMap((s) => s.chips.filter((c) => !this.chipPromo(c)).map((c) => c.denom));
+    const standingPromos = standing.flatMap((s) => s.chips.filter((c) => this.chipPromo(c)).map((c) => c.invId));
+    const containsAll = (hay: readonly number[], needle: readonly number[]): boolean => {
+      const pool = [...hay];
+      for (const n of needle) {
+        const i = pool.indexOf(n);
+        if (i < 0) return false;
+        pool.splice(i, 1);
+      }
+      return true;
+    };
+    const tokens = [...(promoTokens ?? [])];
+    const contains =
+      standing.length > 0 && containsAll(target, standingPlain) && containsAll(tokens, standingPromos);
+    const newTokens = contains ? tokens.filter((id) => !standingPromos.includes(id)) : tokens;
     // the ride-along promos: the builder's picked chips stake with the plain — their faces join the standing bet
     const riding: { stack: ChipStack; chip: Chip; def: PromoDef }[] = [];
-    for (const token of promoTokens ?? []) {
+    for (const token of newTokens) {
       const stack = this.heldPromoStacks().find((s) => s.chips.some((c) => c.invId === token));
       const chip = stack?.chips.find((c) => c.invId === token);
       const def = chip ? this.chipPromo(chip) : undefined;
       if (stack && chip && def) riding.push({ stack, chip, def });
     }
     if (value <= 0 && riding.length === 0) return false;
-    // set semantics: all standing bet money returns to the rack first (betFromSlot's law)
-    for (const stack of this.betStacks()) {
-      const chips = stack.takeAll();
-      this.retire(stack);
-      this.absorbChipsIntoTray(chips);
+    if (contains) {
+      // the standing stake persists: the plain addition pulls atomically before anything moves
+      const bet0 = this.betStack(0);
+      if (bet0) {
+        const addition = Math.round((value - bet0.value) * 2) / 2;
+        if (addition > 0) {
+          const pulled = this.withdraw(addition) ?? this.pullValueLoose(addition) ?? [];
+          if (sumChips(pulled.map((c) => c.denom)) + 1e-9 < addition) {
+            this.absorbChipsIntoTray(pulled);
+            this.deps.announce("The cage can't cover that addition — the standing bet stands.");
+            return false;
+          }
+          await this.absorbInto(bet0, pulled);
+        }
+      }
+    } else {
+      // set semantics: all standing bet money returns to the rack first (betFromSlot's law)
+      for (const stack of standing) {
+        const chips = stack.takeAll();
+        this.retire(stack);
+        this.absorbChipsIntoTray(chips);
+      }
     }
     const anchor = this.betAnchor(0);
     const bet = this.betStack(0) ?? this.newStack("bet", anchor.x, anchor.y);
@@ -2513,7 +2577,7 @@ export class ChipBoard implements ChipMenuApi {
     }
     if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
     await this.seatBet(bet);
-    void this.colorUpStack(bet, target); // the placed value mints the staged shape (ruled 2026-11-07)
+    if (!contains) void this.colorUpStack(bet, target); // the placed value mints the staged shape — the diff path's composition is already right, and a riding promo makes the recompose pure churn (ruled 2026-11-10)
     const ridePhrase = staked.length > 0 ? ` Your ${riding.map((r) => r.def.name).join(", ")} rides the bet.` : "";
     this.deps.announce(wagerPlacedPhrase(bet.value) + ridePhrase);
     this.deps.sfx.play("chip-stack-ladder");

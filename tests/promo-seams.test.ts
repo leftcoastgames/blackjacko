@@ -1,6 +1,6 @@
 /** The engine seams' unit tests: the settlement modifiers, the sight law, Mulligan, and the opt-in property (E6/E6b, S5). */
 import { describe, expect, it } from "vitest";
-import { makeCard } from "../src/core/card.ts";
+import { makeCard, cardRankIdx } from "../src/core/card.ts";
 import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
 import { Shoe } from "../src/core/shoe.ts";
 import { playRound, type RoundEvent, type RoundResult } from "../src/core/resolver.ts";
@@ -193,11 +193,11 @@ describe("the sight law and Perfect Prediction", () => {
     expect(revealed?.card).toBe(swap?.to); // the dealer shows the replacement — the composition's truth
   });
 
-  it("Perfect Prediction pulls the EARLIEST live ten — the next valid card, queue order (ruled 2026-11-10)", async () => {
+  it("Perfect Prediction draws at random within the top 20 — the window's only ten is the pick (ruled 2026-11-10)", async () => {
     const ruleset = base();
     const shoe = makeShoe(ruleset, 7);
-    const ten = c(9, S); // the TEN of spades — planted as the shoe's first live ten-value past the deal
-    frontLoad(shoe, [c(5, S), c(4, H), c(5, 2), c(5, H), ten]); // positions 0-4: the deal's four, then the earliest live ten
+    const ten = c(9, S); // the TEN of spades — the only ten-value in the plant
+    frontLoad(shoe, [c(5, S), c(4, H), c(5, H), c(3, 2), ten, c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2)]); // the deal's four, then the lone window ten, then a tens-free window to position 24
     const events: RoundEvent[] = [];
     await playRound({
       ruleset,
@@ -209,10 +209,43 @@ describe("the sight law and Perfect Prediction", () => {
       events: (e) => events.push(e),
     });
     const swap = events.find((e) => e.kind === "prediction-swap") as { from: number; to: number } | undefined;
-    expect(swap?.from).toBe(c(5, H)); // the planted hole
-    expect(swap?.to).toBe(ten); // the earliest live ten — the next valid card, not a random pick
+    expect(swap?.from).toBe(c(3, 2)); // the planted hole — the fourth dealt card
+    expect(swap?.to).toBe(ten); // the window's only ten — the forced draw takes it
     const revealed = events.find((e) => e.kind === "hole-revealed") as { card: number } | undefined;
     expect(revealed?.card).toBe(ten);
+  });
+
+  it("the forced-draw fallback reaches past the top 20 when the window holds no ten", () => {
+    const shoe = makeShoe(base(), 7);
+    const ten = c(9, S);
+    // positions 0-20: a tens-free window; the next valid ten waits at position 21
+    frontLoad(shoe, [c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), c(3, 1), c(4, 2), c(5, 3), c(2, 0), ten]);
+    expect(shoe.swapForPrediction(c(5, H))).toBe(ten); // the 21+ fallback finds it
+  });
+
+  it("removeKnown pulls each burn at random within the next 20 (ruled 2026-11-10)", () => {
+    const shoe = makeShoe(base(), 7);
+    // positions 0-19: five known lows seeded through the window; the rest lows-free
+    frontLoad(shoe, [c(2, 0), c(3, 1), c(9, 0), c(10, 1), c(11, 2), c(12, 3), c(4, 0), c(2, 1), c(9, 1), c(9, 2), c(10, 2), c(3, 2), c(9, 3), c(4, 1), c(5, 0), c(9, 0), c(10, 3), c(2, 2), c(3, 3), c(4, 3)]);
+    const removed = shoe.removeKnown(3, "low", 20);
+    expect(removed.length).toBe(3);
+    for (const card of removed) {
+      const r = cardRankIdx(card);
+      expect(r >= 1 && r <= 5).toBe(true); // every burn is a low from the window
+    }
+    expect(new Set(removed).size).toBe(3); // three distinct cards — no double-pull
+  });
+
+  it("the forced-draw recycles the tray when no ten remains in play (ruled 2026-11-10)", () => {
+    const shoe = makeShoe(base(), 7);
+    shoe.cards = Array.from({ length: 24 }, (_, i) => c(2 + (i % 5), i % 4)); // a tens-free live queue
+    shoe.cutIndex = shoe.cards.length; // the whole queue is live — no cut intrudes
+    const trayTenA = c(9, 0);
+    const trayTenB = c(10, 1);
+    shoe.discards.push(trayTenA, trayTenB);
+    const swap = shoe.swapForPrediction(c(5, H));
+    expect([trayTenA, trayTenB]).toContain(swap); // the recycled tray pays the forced draw
+    expect(shoe.discards.length).toBe(0); // the tray emptied into the deck
   });
 
   it("Psychic quantifies each new top card, and its later draw never double-counts", async () => {

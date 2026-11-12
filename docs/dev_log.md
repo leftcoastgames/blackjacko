@@ -4618,6 +4618,214 @@ to shelf-first), the reload (everything persists plus the boot rain's own drops)
 errors; frames /tmp/p167/. Gates: tsc clean; 620 unit tests; check exit 0; the matrix 22 passed /
 0 failed.
 
+### Addendum 145 — 2026-11-10 — the casino-authentic insurance choreography, the umbrella law, even money
+
+The operator re-ruled the entire insurance flow after the felt review showed the premium burning
+on a win (the lost-then-paid read) and the felt's clones underpaying the sim's +2h by the stake.
+
+**The choreography (the operator's seven steps).** Hedge staked on the line (slots fund it if
+the rack is dry, value preserved — the double/split drafter). The dealer peeks with a new
+peek-read animation: both dealer cards rise to the reader glass, hold, settle. Clean: the hedge
+arcs dealerward and falls (paced, as of 144). Blackjack: the reveal moves to the finding — the
+A slides aside, the hole flips (revealHole's 2026-11-07 choreography, now once-per-round), the
+DEALER BLACKJACK stamp fires (the dealer-bj-fx effect, already built) — THEN the money: the
+hedge walks down to sit beside the main bet ("INSURED" rides the settle stamp, the tap's
+insuranceWon law), the Scam's bonus stacks (odds−2) mint to the LEFT of the hedge's landing,
+each a clone of the hedge block with live drop rolls. **The net-out law: an insured main never
+flies** — the main staying IS the 2:1, the round-end sweep walks everything home.
+
+**Even money** (a natural speaks it since 2c.6): the Yes press pays flat immediately — one clone
+of the main block beside it, the umbrella's ONLY mint (drops roll; promos fly home off the
+crown) — then the peek-read, and the hand is over regardless of the peek. The natural's settle
+nets to main-home; the result stamp reads EVEN MONEY on both peek branches. Even money never
+offers the Mulligan chase — the flat pay already ended the hand.
+
+**The umbrella law (the operator's overarching rule).** Insurance preserves promo chips but
+negates their effects under it — save the riders that power the hedge (Insurance Scam). So:
+**insurance overrides Airbag** (the shield only guards when the hedge was declined — the
+inverse pair: a $1 bag makes declining near-free protection, a $100 bag on a $100 bet makes the
+hedge the chip-preserving move); **even money overrides Push Power** (the insured natural pushes
+flat — with PP live the offer becomes a genuine 1:1-vs-3:2 judgment). The umbrella closes only
+when the hedge wins; a clean peek loses the hedge and every promo plays its normal hand. Ghost
+still arms on an insured loss (engine truth, next-hand effect); Deep Pen gains nothing.
+
+**The conservation table** (h = main/2, odds = 2 + Scam): insured BJ = main + hedge home +
+(odds−2)h minted → (odds−2)h = the sim's net ✓; clean peek = −h ✓; even money = 2h minted,
+main home both branches → +2h = the sim's net ✓. The felt and the sim reconcile to the cent for
+the first time on this path — the old build was short every won hedge by exactly the stake.
+
+**Threaded:** dealer-blackjack now carries the hole byte; insurance-taken carries evenMoney;
+the driver awaits the peek and the finding; the render's reveal is once-per-round; wire consults
+the board's hedge for the early reveal. Five resolver pins (the umbrella's both overrides, the
+inverse pair's declined leg, the evenMoney flag's both faces, PP's uncovered conversion).
+
+**Process note:** one edit landed via shell heredoc against the file law — caught, logged, and
+the block was verified and finished through the editor tools; not to be repeated.
+
+Gates: `npm run check` exit 0 (633 unit tests), the promo journey e2e green, the burn probe
+CONSERVED + STAKED + BURNED with zero page errors. Nothing committed pending the operator's go.
+
+### Addendum 144 — 2026-11-10 — the settle choreography, the mid-hand rack, the deterministic forced card, the clone payouts, the sort's overflow, Psychic's live sight
+
+The operator's second felt pass reported seven findings; all landed gate-green.
+
+**The insurance settle order (items 1-2).** The dealer natural's flip is now finish()'s reveal —
+every bet settles FIRST (insurance-settled, the Mulligan chase, line-settled, side bets), then
+the hole turns. The early exposeHole died; the count law gains correctness (the hole counts at
+its reveal, after the settles). The hedge's fall is paced and dealerward — an arc to the house's
+rect, a rest beat, then the top exit — for the win's premium and the loss alike. The
+round-driver pin updated to the new law: the settles precede the reveal.
+
+**The mid-hand color-up (item 3).** tapAt's blanket roundLocked gate now carves out the rack's
+color-up: a double-tap on a tray/free stack colors up while the cards play — drags, slots,
+stakes, and the builder stay frozen.
+
+**Perfect Prediction pulls the next valid card (item 4).** The swap's pick was an rng roll over
+the live tens; it is now the EARLIEST live ten-value in queue order — no rng consumed, every
+other card keeps its exact position, the displaced original re-enters at the ten's slot
+(composition conserved). The forced-card family is uniform: the earliest valid card, queue order.
+
+**Clone-law payouts (item 5).** payoutMirror mints ⌊ratio⌋ clones of each wager stack — identical
+composition — plus one composed stack for a fractional remainder (the 3:2 natural's half keeps
+its composed law). A Ghost-doubled win pays two stacks identical to the bet, not one fat pile.
+
+**The sort's overflow law (item 6).** The rack's cell count is a solver truth
+(`rackCapacity` in placement.ts); when the denomination groups exceed it, the smallest
+near-denomination stacks co-mingle — nearest ladder step first, smallest total first — until
+the count fits. The hardcoded center fallback stays only as a never-should-hit guard.
+
+**Psychic never shows a stale or private card (item 7).** Root cause: sightTop fired only in
+drawOne — hits, doubles, mulligan rehits, and dealer draws dealt directly and never re-sighted.
+Every deal site now routes through drawOne, so the sight fires per card and the transform
+re-dresses live. **The sight law gains the hole guard:** p2's draw sights nothing — the shoe's
+next card at that moment IS the dealer's hole, and a staked Psychic flashing it before insurance
+was a leak; the hole is private until its reveal.
+
+Gates: `npm run check` exit 0 per landing (typecheck; 628 unit tests — the PP determinism pin
+and the reordered insurance pin aboard); the burn probe CONSERVED + STAKED + BURNED, zero page
+errors. Nothing committed pending the operator's go.
+
+### Addendum 143 — 2026-11-10 — the ten-item pass: the Mulligan card, the machine's Z, the universal Psychic, the insurance choreography, the drop's crown
+
+The operator's felt pass on the promo surface reported ten findings; all ten landed, one
+concern per gate, `npm run check` green each time.
+
+**The Mulligan card (five nits, one landing).** The floating card seats LEFT of the active
+hand — or its right when the left seat exits the felt (`mulliganSeat(line, btnW)`). It is born
+as the bar builds its cards — `<kbd>M</kbd><span>Mulligan</span>` — the shortcut reads on the
+face. Its size derives from the live bar button's rect, so it matches every other card button
+at every scale. It dies with the hand (the endRound hook), not just at mode changes.
+
+**The resolution interrupt (the architecture ruling).** Every hand about to resolve is
+interruptible while a staked Mulligan has uses: the busted hit, the mulligan's own busted
+rehit, the double's card, the dealer natural (the chase-the-natural salvage — a mulligan-made
+natural pushes), and the split aces' no-draw stand. The offer view carries `mulliganOffer` —
+M plays the chip, Deal continues; everything else is refused out loud. **Supersedes
+Addendum 136's doubled-M clamp** (a doubled hand's offer may now redraw its double card). The
+bar gains the `offer` mode — [Deal (D)] [Mulligan (M)] — and `Shoe`-level laws are pinned.
+Four resolver pins: the bust saved, the bust passed, the double redrawn, the natural chased.
+
+**The machine's Z fixed.** The conveyor's depth law was inverted against its own comment —
+the formula `-5 - (n - i) * 0.01` sat the left card at the BOTTOM. All three sites (build,
+feed, renormalize) now run `-5 - i * 0.01`: the leftmost card rides on top, the trail sinks
+right.
+
+**Psychic is universal (supersedes the Addendum-137 dedicated sprite).** The shoe's next card
+IS the draw-top: `StackHandle.topSprite()` — computed from the erosion order (`dealtOrder`),
+so deck, shoe row, and machine share one truth — and the render retextures that sprite via
+`drawTop()`. The transform re-asserts at every structural change (each sight, setDealt,
+rebuild, conveyor shift) — the re-engineered answer to the erosion race. The cut card never
+wears a face; `clearPsychic` restores the back. The census reads the draw-top's texture.
+
+**The insurance choreography.** The clean peek now speaks its cause before the hedge falls
+(the resolver's emit order swapped: peek-clean, then insurance-settled). The win pays the
+wager-mirror law: N stacks identical to the hedge block, N the odds — 2:1 pays two clones, a
+Scam's 3:1 three — block-laid beside the hedge, not one composed pile.
+
+**The drop's crown and flight.** A payout chip that rolls a promo rides its stack's TOP seat
+(the crown law — `crownPromos` at the main, insurance, and side mints), aura up; when the
+payout lands, the promo FLIES to its open shelf seat (`flyPromoHome` over the `shelfSeat`
+grid) and the shelf counts it — the teleport is gone. The sweep's instant peel remains the
+fallback.
+
+**Probe law:** blind cut keys land on the live bar and open Options — the ceremony answers
+only when it's due; the screenshot caught the panel standing over the felt.
+
+Gates per landing: `npm run check` exit 0 (typecheck; 623→627 unit tests — the four
+interrupt pins and three shoe pins aboard; the audit; a11y lint; credits 0 FAIL); the promo
+journey e2e green. Nothing committed pending the operator's go.
+
+### Addendum 142 — 2026-11-10 — the promo bug hunt: the landed fixes, the harness retracted, the initial rarity spec restored
+
+The operator-directed hunt over the promo arc found the Airbag settle inverted, the Hot Hand
+burn spammable, the builder's held-law seams stranded parked promos, the frame-'em counter
+miscounting, the duplicate-id picks conflating, the fundStake sacrifice dead, the Deep Pen
+ramp broken in both modes, and the battery's measurements untrustworthy. Eight landings, each
+`npm run check` green, nothing committed pending the operator's go.
+
+**The harness retraction (operator ruling, evidence first).** The Addendum-140 measured table
+and its rarity stamp are RETRACTED. Confirmed flaws: the sim replicated the stake-time burn the
+felt could spam between deals; the burn removes the *earliest* lows of the next 20 (a
+position-correlated composition effect, not the pure count lift the chip's premise assumes);
+the promo scenarios run `freshShoe: true` (every hand off the top); and 3000 hands × 2 seeds
+cannot resolve the HH ordering (the HH1-over-HH3 gap was under 1 SE). A 200k×2 rerun put the
+Hot Hands in a near-tie (+0.0685/+0.0658/+0.0694) with three of them SPREAD-FAIL against their
+own 3-sigma bands — the deltas barely scale with lows burned. The checker stands down until a
+rebuilt battery exists; the promos ride their initial rarity spec (the e99544d roster — rank
+order is rarity order again, which also heals the drop-roll mapping the stamp had broken).
+
+**The rulings (operator, 2026-11-10).** The Hot Hand burn fires at the Deal press, once per
+hand — stake-time triggering dies. Deep Pen applies to the CURRENT shoe: each stacked won hand
+slides the current shoe's cut card live (+1%, cap 100%); a CSM's counter never resets within a
+sitting (one hand between returns per stacked win, forever); the ramp dies at sitting
+boundaries (the bust re-buy, table advance, F5) and is never persisted. Mixed park stacks are
+legal when the player makes them — promo chips stack by denomination like any chip; the
+never-stacked law survives only at the tray sort and winnings arrival.
+
+**The landings.**
+1. **The burn at Deal press** — `startRound` burns the staked Hot Hand lows between the stake
+   gate and the first card; the felt's stake hook now teaches only; the felt's `shoeRef`
+   handle and the driver's dead `onPromoStaked` dep died with the move. Probe evidence:
+   CONSERVED + STAKED + BURNED (spawn → drag → deal → 5 lows → settle, delta === net).
+2. **The Airbag settle inversion** — the flight stack carries the bags (the house takes only
+   the Airbag chips); the rest walks home through the tray absorb. Was: the rest destroyed,
+   the bags leaked, bankroll lost the wrong side.
+3. **The fundStake sacrifice** — the confirmed covering promo dies into plain change at its
+   face (record + sprite destroyed, change minted to the rack). Was: a silent no-op break plus
+   a shelf-wide absorb that duplicated every shelf stack.
+4. **The held law aligns** — `cashOutPromo` and the ride lookup read `heldPromoStacks()`;
+   parked promos cash out and ride.
+5. **The frame-'em latch** — `stakedThisRound` latches at beginRound; `holding` reads the held
+   law. Losing hands no longer count as "not staking".
+6. **The mixed-park law** — promo drags merge into plain tray stacks; `homeDrag` splits
+   promos/plain; `moneyStacks()` admits mixed stacks while every drafter, pool, funds read,
+   break, and the builder pool skip promo chips; `heldPromos()` enumerates per chip with an
+   inventory token (the builder's picks are token-keyed — duplicate ids ride independently);
+   the sort splits mixed stacks; the color-up's ghost-chip law already kept faces. Killed a
+   latent strander: the sort would have shelved a mixed stack's plain chips whole.
+7. **Deep Pen, per-shoe and live** — `Shoe.deepen(pct)` slides the current shoe's cut (capped,
+   no-op on CSM); `shuffle()` structurally resets `cutIndex` to the house pen (a shuffle is a
+   fresh shoe — ceremony, reconstruction, freak exhaustion); the driver routes won hands: CSM
+   accumulates `csmPenHands` (the dead counter now lives) with sitting resets via
+   `resetMachineRamp()` at the retry; shoe tables deepen live through the driver. Deleted:
+   `penRamp`, the write-only `numero.penRamp` storage, the makeShoe effRs overrides. Shoe pins:
+   the deepen slide/cap, the shuffle reset, the CSM no-op.
+8. **The roster** — initial spec restored (HH1 C / HH2 U / HH3 R, scam-2 U / scam-3 R, PP U,
+   ghost U / push U, deep-pen R, peek R, psychic R; camouflage C, tourist U unchanged); the
+   retraction note rides the roster's header. The only pinned tiers (camouflage, tourist) are
+   identical in both eras — no test pins moved.
+
+**Probe law earned the hard way:** the transcript accumulates forever — anchors poll FRESH
+content only (Addendum 125 again); keys wait for their on-screen button to light; and blind
+cut keys land on the live bar and open Options (the ArrowUp-Enter wedge — the screenshot
+caught the panel standing over the felt). The probe spawns its chip through the debug door;
+the session-state shelf no longer carries a seeded composition.
+
+Gates per landing: `npm run check` exit 0 (typecheck, 620→623 unit tests — the three shoe
+pins aboard — the audit, a11y lint, credits 0 FAIL); the promo journey e2e green; the burn
+probe CONSERVED + STAKED + BURNED with zero page errors. The full e2e matrix and the battery
+rerun await the operator's word.
+
 ### Addendum 140 — 2026-11-07 — Landing 6, the battery and the rarity stamp
 
 The promo battery lands: `src/sim/promo-strategies.ts` (the four bespoke wrappers) + the runner's

@@ -10,7 +10,7 @@ import { registerObject, feltKeysMuted, singleKeysEnabled, announce, appRoot } f
 import { insuranceRefusalPhrase } from "../announcements.ts";
 
 /** The bar's context: idle (Deal only), play, insurance, busy (a round in flight), cut (the end-of-shoe flow), or bust (the bank is under the minimum — the retry door). */
-export type ControlMode = "idle" | "play" | "insurance" | "busy" | "cut" | "bust" | "defeat" | "confirm";
+export type ControlMode = "idle" | "play" | "offer" | "insurance" | "busy" | "cut" | "bust" | "defeat" | "confirm";
 
 /** Legality flags the round driver passes alongside the play mode. */
 export interface ControlLegality {
@@ -52,6 +52,7 @@ export const CONTROL_SPECS: Spec[] = [
     bindings: {
       idle: { label: "Deal", key: "D", kind: "deal" },
       play: { label: "Double", key: "D", kind: "double" },
+      offer: { label: "Deal", key: "D", kind: "deal" }, // the resolution interrupt's continue (ruled 2026-11-10)
       cut: { label: "Standard Cut", key: "D", kind: "deal" },
       rescue: { label: "Redouble", key: "D", kind: "redouble" },
       bust: { label: "New Buy-In", key: "D", kind: "retry" },
@@ -72,6 +73,7 @@ export const CONTROL_SPECS: Spec[] = [
     base: { label: "Stand", key: "S" },
     bindings: {
       play: { label: "Stand", key: "S", kind: "stand" },
+      offer: { label: "Mulligan", key: "M", kind: "mulligan" }, // the resolution interrupt's effect (ruled 2026-11-10)
       insurance: { label: "No", key: "N", kind: "insurance", take: false },
       defeat: { label: "No", key: "N", kind: "defeat", take: false },
       confirm: { label: "No", key: "N", kind: "confirm", take: false },

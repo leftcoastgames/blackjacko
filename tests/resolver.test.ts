@@ -115,6 +115,69 @@ describe('naturals & payouts', () => {
   });
 });
 
+describe('the resolution interrupt (ruled 2026-11-10)', () => {
+  const chip = { id: 'mulligan-1' as const, denom: 25 };
+  const promos = { lines: [[chip]], field: [chip], lostLastHand: false };
+  const runM = async (deal: number[], strategy: Strategy, betUnits = 1) => {
+    const ruleset = BJ();
+    const shoe = makeShoe(ruleset, 42);
+    frontLoad(shoe, deal);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset, shoe, strategy, betUnits, unitDollars: 25, promos, events: (e) => events.push(e) });
+    const busts = events.filter((e) => e.kind === 'line-settled' && e.outcome === 'bust').length;
+    const offers = events.filter((e) => e.kind === 'mulligan-offer').length;
+    const doubleCards = events.filter((e) => e.kind === 'card' && e.role === 'double').length;
+    const rehits = events.filter((e) => e.kind === 'card' && e.role === 'rehit').length;
+    return { result, shoe, busts, offers, doubleCards, rehits };
+  };
+
+  it('a busted hit offers the chip — M saves the hand, no bust settles', async () => {
+    const s = strat((v) => {
+      if (v.mulliganOffer) return 'M';
+      return v.cardCount === 2 ? 'H' : 'S';
+    });
+    // ten-five against a six: the hit lands a ten (25), the chip discards it, the four saves 19
+    const { result, busts, offers } = await runM([c(TEN, SPADES), c(SIX, HEARTS), c(FIVE, DIAMONDS), c(NINE, CLUBS), c(TEN, CLUBS), c(FOUR, SPADES)], s);
+    expect(offers).toBe(1); // the interrupt fired — once, at the bust
+    expect(busts).toBe(0); // the M saved the hand
+    expect(result.net).not.toBe(-1); // a settled bust loses 1 — the hand lived instead
+  });
+
+  it('a busted hit offered — Deal passes and the bust settles', async () => {
+    const s = strat((v) => {
+      if (v.mulliganOffer) return 'S';
+      return v.cardCount === 2 ? 'H' : 'S';
+    });
+    const { result, busts, offers } = await runM([c(TEN, SPADES), c(SIX, HEARTS), c(FIVE, DIAMONDS), c(NINE, CLUBS), c(TEN, CLUBS), c(FOUR, SPADES)], s);
+    expect(offers).toBe(1);
+    expect(busts).toBe(1);
+    expect(result.net).toBe(-1);
+  });
+
+  it('a busted double offers the chip — M redraws the double card', async () => {
+    const s = strat((v) => {
+      if (v.mulliganOffer) return 'M';
+      return v.cardCount === 2 ? 'D' : 'S';
+    });
+    // ten-six against a six: the double lands a ten (26), the chip discards it, the five lands 21
+    const { busts, offers, doubleCards, rehits } = await runM([c(TEN, SPADES), c(SIX, HEARTS), c(SIX, DIAMONDS), c(NINE, CLUBS), c(TEN, CLUBS), c(FIVE, SPADES)], s);
+    expect(offers).toBe(1);
+    expect(busts).toBe(0);
+    expect(doubleCards).toBe(1); // the double drew once
+    expect(rehits).toBe(1); // the chip's replacement drew once
+  });
+
+  it('a dealer natural offers the chase — M into a player natural pushes', async () => {
+    const s = strat((v) => {
+      if (v.mulliganOffer) return 'M';
+      return 'S';
+    });
+    // ace-six against an ace: the peek finds the ten, the chip swaps the six for a king — the natural pushes
+    const { result } = await runM([c(A, SPADES), c(A, HEARTS), c(SIX, DIAMONDS), c(TEN, CLUBS), c(K, HEARTS)], s);
+    expect(result.net).toBe(0);
+  });
+});
+
 describe('the shoe reconstruction (Vegas mid-hand exhaustion)', () => {
   /** A scripted four-card shoe: when it runs dry mid-hand, the law rebuilds from the full deck minus the live cards. */
   class TinyShoe {
@@ -705,5 +768,67 @@ describe("the universal hole reveal (ruled 2026-10-30)", () => {
     await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'H'), betUnits: 1, unitDollars: 25, events: (e) => kinds.push(e.kind) });
     expect(kinds.filter((k) => k === 'hole-revealed')).toHaveLength(1);
     expect(kinds.indexOf('hole-revealed')).toBeLessThan(kinds.indexOf('round-end'));
+  });
+});
+
+describe('the insurance umbrella (ruled 2026-11-10)', () => {
+  const NATURAL_VS_BJ = [c(K, SPADES), c(A, SPADES), c(A, DIAMONDS), c(K, CLUBS)]; // player K+A vs dealer A+K
+  const TWENTY_VS_BJ = [c(Q, DIAMONDS), c(A, SPADES), c(NINE, CLUBS), c(K, HEARTS)]; // player 20 vs dealer natural
+  const settled = (events: import('../src/core/resolver.ts').RoundEvent[]) =>
+    events.find((e): e is Extract<typeof e, { kind: 'line-settled' }> => e.kind === 'line-settled');
+
+  it('insurance overrides Airbag — the shield never fires under the umbrella, the full bet loses into the net-out', async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, TWENTY_VS_BJ);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'S', true), betUnits: 1, unitDollars: 25, promos: { lines: [[{ id: 'airbag', denom: 5 }]], field: [], lostLastHand: false }, events: (e) => events.push(e) });
+    const s = settled(events);
+    expect(s?.outcome).toBe('lose');
+    expect(s?.net).toBe(-1); // the FULL bet — the $5 bag was umbrella-negated, not spent
+    expect(s?.promo).toBeUndefined(); // nothing taken — no ledger rides the settle
+    expect(result.net).toBe(0); // the hedge's +1 covers the main's -1 — the net-out's truth
+  });
+
+  it('declined insurance lets Airbag guard — the inverse pair holds', async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, TWENTY_VS_BJ);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'S', false), betUnits: 1, unitDollars: 25, promos: { lines: [[{ id: 'airbag', denom: 5 }]], field: [], lostLastHand: false }, events: (e) => events.push(e) });
+    const s = settled(events);
+    expect(s?.net).toBe(-0.2); // the house takes only the $5 bag
+    expect(s?.promo?.airbagTaken).toEqual([5]);
+    expect(result.net).toBe(-0.2);
+  });
+
+  it('even money overrides Push Power — the insured natural pushes flat', async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, NATURAL_VS_BJ);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'S', true), betUnits: 1, unitDollars: 25, promos: { lines: [[]], field: [{ id: 'push-power', denom: 25 }], lostLastHand: false }, events: (e) => events.push(e) });
+    const s = settled(events);
+    expect(s?.outcome).toBe('push');
+    expect(s?.net).toBe(0);
+    expect(result.net).toBe(1); // the hedge's 2:1 — even money's flat truth
+    const taken = events.find((e): e is Extract<typeof e, { kind: 'insurance-taken' }> => e.kind === 'insurance-taken');
+    expect(taken?.evenMoney).toBe(true); // the player's natural speaks even money
+  });
+
+  it('Push Power without insurance still converts the push', async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, NATURAL_VS_BJ);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const result = await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'S', false), betUnits: 1, unitDollars: 25, promos: { lines: [[]], field: [{ id: 'push-power', denom: 25 }], lostLastHand: false }, events: (e) => events.push(e) });
+    const s = settled(events);
+    expect(s?.outcome).toBe('blackjack');
+    expect(result.net).toBe(1.5);
+  });
+
+  it('insurance-taken speaks evenMoney false on a non-natural hand', async () => {
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, TWENTY_VS_BJ);
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    await playRound({ ruleset: BJ(), shoe, strategy: strat(() => 'S', true), betUnits: 1, unitDollars: 25, events: (e) => events.push(e) });
+    const taken = events.find((e): e is Extract<typeof e, { kind: 'insurance-taken' }> => e.kind === 'insurance-taken');
+    expect(taken?.evenMoney).toBe(false);
   });
 });

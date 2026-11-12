@@ -45,15 +45,15 @@ function spoken(): string {
   return document.getElementById("sr-announcer")?.textContent ?? "";
 }
 
-/** A fake board for the wager panel: a spendable pool, six slots, a log of every commit — plus the shelf's held promos. */
+/** A fake board for the wager panel: a spendable pool, six slots, a log of every commit — plus the held promos (token-keyed, ruled 2026-11-10). */
 function fakeBoard(
   pool: number[],
-  promos: { id: string; name: string; tier: string; denom: number; describe: string }[] = [],
-): WagerBoardApi & { placed: number[][]; placedPromos: string[][]; slots: Map<number, number[]>; log: string[]; cashed: number[] } {
+  promos: { token: number; id: string; name: string; tier: string; denom: number; describe: string }[] = [],
+): WagerBoardApi & { placed: number[][]; placedPromos: number[][]; slots: Map<number, number[]>; log: string[]; cashed: number[] } {
   const state = {
     pool: [...pool],
     placed: [] as number[][],
-    placedPromos: [] as string[][],
+    placedPromos: [] as number[][],
     slots: new Map<number, number[]>(),
     log: [] as string[],
     cashed: [] as number[],
@@ -64,9 +64,9 @@ function fakeBoard(
     slotValue: (n) => (state.slots.get(n) ?? []).reduce((a, b) => a + b, 0),
     stakeSide: () => true,
     sidePicks: () => [undefined, undefined],
-    placeWager: (target, promoIds) => {
+    placeWager: (target, promoTokens) => {
       state.placed.push([...target]);
-      state.placedPromos.push([...(promoIds ?? [])]);
+      state.placedPromos.push([...(promoTokens ?? [])]);
       state.pool = state.pool.filter((v) => ![...target].includes(v)); // simplification: exact multiset pull
       return Promise.resolve(true);
     },
@@ -75,8 +75,8 @@ function fakeBoard(
       return Promise.resolve(true);
     },
     heldPromos: () => promos,
-    cashOutPromo: (index) => {
-      state.cashed.push(index);
+    cashOutPromo: (token) => {
+      state.cashed.push(token);
       return true;
     },
     betSlot: () => undefined,
@@ -284,7 +284,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
 
   it("the promo line's buttons carry the chip's name, tier, and law", async () => {
     const board = fakeBoard([5, 5, 5], [
-      { id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
+      { token: 1, id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
     ]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
@@ -299,7 +299,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
 
   it("the promo line rides the picked chip through Place, and the side target disables it", async () => {
     const board = fakeBoard([5, 5, 5], [
-      { id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
+      { token: 1, id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
     ]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
@@ -322,27 +322,27 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     expect(place.getAttribute("aria-label")).toMatch(/and your Martingale's Ghost/);
     place.click();
     await vi.advanceTimersByTimeAsync(0);
-    expect(board.placedPromos.at(-1)).toEqual(["martingales-ghost"]);
+    expect(board.placedPromos.at(-1)).toEqual([1]); // the chip's inventory token (ruled 2026-11-10)
     expect(board.placed.at(-1)).toEqual([5]);
     expect(anyModalOpen()).toBe(false);
     wager.destroy();
   });
 
   it("the promo line's cash-out fires the sell-a-joker move", async () => {
-    const board = fakeBoard([5], [{ id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." }]);
+    const board = fakeBoard([5], [{ token: 7, id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." }]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
     const cash = [...document.querySelectorAll("#numero-wager button")].find((b) =>
       b.getAttribute("aria-label")?.includes("Cash out Peek"),
     ) as HTMLButtonElement;
     cash.click();
-    expect(board.cashed).toEqual([0]);
+    expect(board.cashed).toEqual([7]);
     wager.destroy();
   });
 
   it("a side target disables the promo stake with its law on the button", () => {
     const board = fakeBoard([5, 5], [
-      { id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." },
+      { token: 7, id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." },
     ]);
     // the sidePicks non-empty fake: override the side picks so the target row shows
     const withSide: WagerBoardApi = { ...board, sidePicks: () => ["peek", undefined] };

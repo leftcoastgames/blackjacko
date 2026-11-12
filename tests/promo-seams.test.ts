@@ -6,6 +6,7 @@ import { Shoe } from "../src/core/shoe.ts";
 import { playRound, type RoundEvent, type RoundResult } from "../src/core/resolver.ts";
 import type { Action, Strategy } from "../src/core/strategy/view.ts";
 import { mulberry32 } from "../src/core/rng.ts";
+import { frontLoad, makeShoe } from "./helpers.ts";
 import { promoDef } from "../src/core/promos.ts";
 
 /** A shoe whose first deals come from a script; the rest from the seeded shuffle. */
@@ -190,6 +191,28 @@ describe("the sight law and Perfect Prediction", () => {
     expect(rank >= 9).toBe(true); // a ten-value left the live queue into the hole
     const revealed = events.find((e) => e.kind === "hole-revealed") as { card: number } | undefined;
     expect(revealed?.card).toBe(swap?.to); // the dealer shows the replacement — the composition's truth
+  });
+
+  it("Perfect Prediction pulls the EARLIEST live ten — the next valid card, queue order (ruled 2026-11-10)", async () => {
+    const ruleset = base();
+    const shoe = makeShoe(ruleset, 7);
+    const ten = c(9, S); // the TEN of spades — planted as the shoe's first live ten-value past the deal
+    frontLoad(shoe, [c(5, S), c(4, H), c(5, 2), c(5, H), ten]); // positions 0-4: the deal's four, then the earliest live ten
+    const events: RoundEvent[] = [];
+    await playRound({
+      ruleset,
+      shoe,
+      strategy: stander,
+      betUnits: 1,
+      unitDollars: 1,
+      promos: { lines: [], field: [chip("perfect-prediction", 25)], lostLastHand: false },
+      events: (e) => events.push(e),
+    });
+    const swap = events.find((e) => e.kind === "prediction-swap") as { from: number; to: number } | undefined;
+    expect(swap?.from).toBe(c(5, H)); // the planted hole
+    expect(swap?.to).toBe(ten); // the earliest live ten — the next valid card, not a random pick
+    const revealed = events.find((e) => e.kind === "hole-revealed") as { card: number } | undefined;
+    expect(revealed?.card).toBe(ten);
   });
 
   it("Psychic quantifies each new top card, and its later draw never double-counts", async () => {

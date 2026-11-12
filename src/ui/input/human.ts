@@ -36,6 +36,7 @@ export interface PlayAdjudicator {
 
 /** The open prompt's legality for one action — the bar's law and the refusal's law, one home (ruled 2026-10-29). */
 export function playLegality(view: PlayerView, action: Action, funds?: FundsGate): boolean {
+  if (view.mulliganOffer) return action === "M" || action === "S"; // the interrupt's last word: the chip or Deal (ruled 2026-11-10)
   if (view.doubled) {
     return (
       action === "S" ||
@@ -53,6 +54,7 @@ export function playLegality(view: PlayerView, action: Action, funds?: FundsGate
 
 /** Why a refused press was refused — the caption's one line (ruled 2026-10-29). */
 export function refusalPhrase(view: PlayerView, action: Action, funds?: FundsGate): string {
+  if (view.mulliganOffer) return "The offer is Mulligan or Deal — nothing else plays.";
   if (view.doubled && action === "H") return "A doubled hand can only stand or rescue.";
   if (action === "D" && view.canDouble && !(funds?.double() ?? true)) return "Not enough chips to double.";
   if (action === "P" && view.canSplit && !(funds?.split() ?? true)) return "Not enough chips to split.";
@@ -99,7 +101,7 @@ export class HumanStrategy implements Strategy {
     const splitBlocked = view.canSplit && !(this.funds?.split() ?? true);
     if (doubleBlocked) caption("Not enough chips to double — the rack and saved slots are short.");
     if (splitBlocked) caption("Not enough chips to split — the rack and saved slots are short.");
-    this.controls.setMode("play", {
+    this.controls.setMode(view.mulliganOffer === true ? "offer" : "play", {
       double: view.canDouble && !doubleBlocked,
       split: view.canSplit && !splitBlocked,
       surrender: view.canSurrender,
@@ -155,7 +157,8 @@ export class HumanStrategy implements Strategy {
       return;
     }
     if (this.resolvePlay) {
-      const action = PLAY_ACTIONS[c.kind];
+      const kind = this.playView?.mulliganOffer === true && c.kind === "deal" ? "stand" : c.kind; // the offer's Deal is the continue (ruled 2026-11-10)
+      const action = PLAY_ACTIONS[kind];
       if (action) {
         const view = this.playView;
         if (view && !playLegality(view, action, this.funds)) {

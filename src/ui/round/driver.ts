@@ -7,7 +7,7 @@ import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import { playRound, type PromoLedger } from "../../core/resolver.ts";
 import type { SideBetId, SideBetWager } from "../../core/sidebets.ts";
-import type { PromoChip } from "../../core/promos.ts";
+import { hotHandLows, type PromoChip } from "../../core/promos.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
@@ -31,6 +31,8 @@ export interface DriverShoe {
   recycleDiscards(): void;
   /** Known removal (Hot Hand's burn, E6): lows out of the next window, seen and counted */
   removeKnown?(n: number, klass: "low" | "high", windowSize?: number): number[];
+  /** Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper */
+  deepen?(pct: number): void;
   readonly total: number;
   readonly cutIndex: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
@@ -62,18 +64,18 @@ export interface RenderPort {
   dealerBusted(total: number): void;
   /** The player draws to 21 (not a natural) — the felt may mark the moment. */
   playerTwentyOne(line: number): void;
-  /** The dealer's peek turns a natural — the felt's consequence moment. */
-  dealerBlackjack(): void;
-  /** The dealer peeks at the hole card (ten or ace up). */
-  peek(): void;
+  /** The dealer's peek turns a natural — on the insured line the felt reveals here, before the money (ruled 2026-11-10). */
+  dealerBlackjack(card?: number, insured?: boolean): Promise<void> | void;
+  /** The dealer peeks at the hole card (ten or ace up) — the read is paced, the hand waits for it. */
+  peek(): Promise<void> | void;
   /** The peek found no natural — the relief beat. */
   peekClean(): void;
   /** Insurance is offered — the alert before the question. */
   insuranceOffered(): void;
   /** The player's decision lands — the action's voice. */
   decision(action: Action): void;
-  /** The hedge is taken — the money stands at the circle's side. */
-  insuranceTaken(amount: number): void;
+  /** The hedge is taken — the money stands at the circle's side; even money pays flat instead (ruled 2026-11-10). */
+  insuranceTaken(amount: number, evenMoney?: boolean): Promise<void> | void;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
   /** CSM only: the machine slides into the shoe cell — no cut ceremony, nothing to cut (ruled 2026-11-07) */
@@ -181,10 +183,6 @@ export class RoundDriver {
         field: PromoChip[];
         lostLastHand: boolean;
       } | undefined;
-      /** a promo lands on the circle — Hot Hand's burn and the felt's effects fire here (S4's (L)) */
-      onPromoStaked?: (chips: PromoChip[]) => void;
-      /** Deep Pen's consumed ramp — the felt owns the number, the next makeShoe applies it (E6b) */
-      onDeepPen?: (wins: number) => void;
       /** the destruction warning's ask — the yes/no machinery on the insurance bindings (ruled 2026-11-07) */
       askConfirm?: (question: string) => Promise<boolean>;
     },
@@ -211,6 +209,11 @@ export class RoundDriver {
   /** Re-place every live sprite from a fresh solve. */
   relayout(): void {
     this.deps.port.relayout();
+  }
+
+  /** A sitting boundary (the bust re-buy): the machine's stacked ramp dies with the sitting — never persisted, never carried (ruled 2026-11-10). */
+  resetMachineRamp(): void {
+    this.csmPenHands = 0;
   }
 
   /** The strategy's prompt gate: light the bar only once the pump has landed. */
@@ -240,6 +243,15 @@ export class RoundDriver {
         this.deps.controls.setMode("idle");
       }
       return;
+    }
+    // the Hot Hand burn fires at the Deal press, not the stake — one burn per hand, never spammable (ruled 2026-11-10)
+    const lows = hotHandLows(this.deps.promos?.()?.field ?? []);
+    if (lows > 0) {
+      const burned = this.shoe.removeKnown?.(lows, "low", 20) ?? [];
+      if (burned.length > 0) {
+        this.deps.announce(`Hot Hand burns ${burned.length} low card${burned.length === 1 ? "" : "s"} from the next 20 — the count knows.`);
+        for (const _card of burned) await this.deps.port.burnCard(); // the composition change made flesh — the tray takes them
+      }
     }
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
     this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
@@ -278,7 +290,16 @@ export class RoundDriver {
       },
     });
     await this.pumpIdle();
-    if (res.deepPenWins) this.deps.onDeepPen?.(res.deepPenWins); // Deep Pen's consumed ramp — the felt owns the number (E6b)
+    if (res.deepPenWins) {
+      // Deep Pen's consumed ramp (ruled 2026-11-10): the shoe's cut slides live; the machine stacks hands between returns for the whole sitting
+      if (this.ruleset.csm) {
+        this.csmPenHands += res.deepPenWins;
+        this.deps.announce(`Deep Pen stacks the machine — ${this.csmPenHands} extra hand${this.csmPenHands === 1 ? "" : "s"} between returns.`);
+      } else {
+        this.shoe.deepen?.(res.deepPenWins / 100);
+        this.deps.announce(`Deep Pen deepens the shoe — the cut card slides ${res.deepPenWins}% deeper.`);
+      }
+    }
     this.deps.port.setBankroll(this.deps.bankrollProvider());
     // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
     // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
@@ -442,10 +463,10 @@ export class RoundDriver {
         this.deps.port.playerTwentyOne(e.line);
         break;
       case "dealer-blackjack":
-        this.deps.port.dealerBlackjack();
+        await this.deps.port.dealerBlackjack(e.card);
         break;
       case "peek":
-        this.deps.port.peek();
+        await this.deps.port.peek();
         break;
       case "peek-clean":
         this.deps.port.peekClean();
@@ -457,7 +478,7 @@ export class RoundDriver {
         this.deps.port.decision(e.action);
         break;
       case "insurance-taken":
-        this.deps.port.insuranceTaken(e.amount);
+        await this.deps.port.insuranceTaken(e.amount, e.evenMoney);
         break;
       case "sight":
         this.deps.port.sight?.(e.what, e.card); // the private knowledge surface — the count already quantified on sight (E6b)
@@ -465,6 +486,8 @@ export class RoundDriver {
       case "mulligan":
         await this.deps.port.mulligan?.(e.line, e.discarded); // awaited — the discard's flight precedes the rehit's card
         break;
+      case "mulligan-offer":
+        break; // the phrase speaks; the offer's bar and the floating card come from the strategy's prompt
       case "prediction-swap":
         this.deps.port.predictionSwap?.(e.from, e.to); // Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b)
         break;

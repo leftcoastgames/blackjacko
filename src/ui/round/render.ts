@@ -276,6 +276,7 @@ export class TableRenderer implements RenderPort {
     // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
     for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * zStep(this.stack.sprites.length));
     this.applyCutGate(this.dealt); // the gate rides the live dealt count — a rebuild matches the live stack (spec E15)
+    this.applyPsychic(); // the rebuild's fresh sprites — the face re-asserts on the new mouth (ruled 2026-11-10)
   }
 
   /** The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29). */
@@ -336,9 +337,10 @@ export class TableRenderer implements RenderPort {
         { x: cell.x + m.cardW / 2 + i * slot, y: cell.y + cell.h / 2, w: m.cardW, h: m.cardH },
         { id: `csm conveyor ${i + 1} of ${n}`, debug: false },
       );
-      b.setDepth(-5 - (n - i) * 0.01); // the band below every live hand, above the felt print — the left card rides highest
+      b.setDepth(-5 - i * 0.01); // the band below every live hand, above the felt print — the left card rides highest (ruled 2026-11-10)
       this.conveyor.push(b);
     }
+    this.applyPsychic(); // the conveyor rebuilt — the face re-asserts on the take end (ruled 2026-11-10)
   }
 
   /** The CSM session's opening: the conveyor slides in from the right edge — no cut card, nothing to cut (ruled 2026-11-07). */
@@ -378,14 +380,15 @@ export class TableRenderer implements RenderPort {
       { x: edge, y: last.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
       { id: "csm conveyor feed", debug: false },
     );
-    fresh.setDepth(-5 - 0.01); // the stream's newest rides deepest, behind the trail
+    fresh.setDepth(-5 - this.conveyor.length * 0.01); // the feed's slot at the trail's end — the left rides highest (ruled 2026-11-10)
     this.conveyor.push(fresh);
     await Promise.all([
       ...moves.map(({ s, from }) => place(this.runner, s, { x: from, y: s.y }, { x: from - slot, y: s.y }, ANIM.cutSeq.ret)),
       place(this.runner, fresh, { x: edge, y: last.y }, { x: last.x, y: last.y }, ANIM.cutSeq.ret),
     ]);
-    this.conveyor.forEach((s, i) => s.setDepth(-5 - (this.conveyor.length - i) * 0.01)); // the band renormalizes after the slide
+    this.conveyor.forEach((s, i) => s.setDepth(-5 - i * 0.01)); // the band renormalizes after the slide — the left card rides highest (ruled 2026-11-10)
     if (this.runner.skipCount > s0) fresh.setX(last.x);
+    this.applyPsychic(); // the shift moved the take end — the face re-asserts on the new mouth (ruled 2026-11-10)
   }
 
   /** The refill: the discard pile flies directly right at its own height — across the pit, over the conveyor, off the screen — the machine takes its cards back (ruled 2026-11-07). */
@@ -651,8 +654,9 @@ export class TableRenderer implements RenderPort {
     await Promise.all([...reseat, place(this.runner, face, from, to, ANIM.place)]);
   }
 
-  /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07). */
+  /** The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07); once per round, the insured path's early call owns it (ruled 2026-11-10). */
   async revealHole(card: number): Promise<void> {
+    if (this.revealed) return;
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
@@ -685,7 +689,11 @@ export class TableRenderer implements RenderPort {
   private holePeeked = false;
   /** Psychic's preview card: the shoe's next card, live while staked (E6b) */
   /** the preview's face sprite: parked at the deck's mouth or the conveyor's left slot, destroyed on clear */
-  private psychicFace?: Phaser.GameObjects.Image;
+  /** Psychic's sighted card — the transform's state; the draw-top wears the face until the sight moves (ruled 2026-11-10). */
+  private psychicCard?: number;
+  /** the sprite currently wearing the face, and the back frame it traded for it */
+  private psychicHost?: Phaser.GameObjects.Image;
+  private psychicBack?: string;
 
   /** TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close. */
   stackSpritesCensus(): { i: number; visible: boolean; tex: string; depth: number }[] {
@@ -699,11 +707,10 @@ export class TableRenderer implements RenderPort {
       : { alive: false };
   }
 
-  /** TEMP (probe-side): the psychic preview's face state; ditched at the arc's close. */
+  /** TEMP (probe-side): the draw-top's live texture — the transform's evidence; ditched at the arc's close. */
   psychicCensus(): { alive: boolean; tex: string; depth: number } | null {
-    return this.psychicFace
-      ? { alive: this.psychicFace.active, tex: this.psychicFace.texture.key, depth: this.psychicFace.depth }
-      : null;
+    const host = this.drawTop();
+    return host ? { alive: host.active, tex: host.texture.key, depth: host.depth } : null;
   }
 
   /** Peek (E6): the hole shows its face under a gold ring, slid clear by the deck's own stack offset — knowledge, not the reveal. */
@@ -737,52 +744,54 @@ export class TableRenderer implements RenderPort {
     this.holePeeked = false;
   }
 
-  /** Psychic (E6): the shoe's next card shows AS the top sprite — a face parked at the deck's mouth or the conveyor's left slot, re-textured on every sight (ruled 2026-11-07). */
+  /** The sprite the next card draws from — the conveyor's take end on a machine, the stack's mouth otherwise (ruled 2026-11-10). */
+  private drawTop(): Phaser.GameObjects.Image | null {
+    if (this.csm) return (this.conveyor[0] as Phaser.GameObjects.Image | undefined) ?? null;
+    return this.stack?.topSprite() ?? null;
+  }
+
+  /** Psychic (E6): the shoe's next card IS the draw-top — whatever sprite is being drawn from wears the face (ruled 2026-11-10). */
   psychicPreview(card: number): void {
-    const anchor = this.psychicAnchor();
-    if (!this.psychicFace) {
-      this.psychicFace = cardSprite(this.scene, this.deck, card, anchor.box, { id: `psychic face ${Date.now()}`, debug: false });
-      this.psychicFace.setDepth(anchor.depth);
-    } else {
-      const frame = this.deck.faceFor(card);
-      const w = this.psychicFace.displayWidth;
-      const h = this.psychicFace.displayHeight;
-      this.psychicFace.setTexture(frame.key);
-      this.psychicFace.setDisplaySize(w, h);
-      this.psychicFace.setPosition(anchor.x, anchor.y);
-    }
+    this.psychicCard = card;
+    this.applyPsychic();
   }
 
-  /** The preview's anchor: the conveyor's left slot on a machine, the deck's dealt end otherwise — depth rides just above the host sprite. */
-  private psychicAnchor(): { x: number; y: number; box: { x: number; y: number; w: number; h: number }; depth: number } {
-    const m = this.layout.metrics;
-    const box = { x: 0, y: 0, w: m.cardW, h: m.cardH };
-    if (this.csm) {
-      const cell = this.layout.shoe;
-      return { x: cell.x + m.cardW / 2, y: cell.y + cell.h / 2, box, depth: -5.075 }; // above the conveyor's left card, under the trail
-    }
-    const top = this.stack?.sprites.find((s) => s.visible);
-    if (!top) {
-      const from = this.shoePoint();
-      return { x: from.x, y: from.y, box, depth: 2 };
-    }
-    return { x: top.x, y: top.y, box, depth: top.depth + 0.05 };
+  /** The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10). */
+  private applyPsychic(): void {
+    if (this.psychicCard === undefined) return;
+    if (this.psychicHost && !this.psychicHost.active) this.psychicHost = undefined; // a shifted or rebuilt host died holding the face
+    const host = this.drawTop();
+    if (!host || host === this.psychicHost) return;
+    if (host === this.stack?.cut()) return; // the cut card never wears a face — the reshuffle is coming
+    if (this.psychicHost && this.psychicBack) this.psychicHost.setTexture(this.psychicBack); // the old host takes its back again
+    this.psychicBack = host.texture.key;
+    this.psychicHost = host;
+    const frame = this.deck.faceFor(this.psychicCard);
+    const w = host.displayWidth;
+    const h = host.displayHeight;
+    host.setTexture(frame.key);
+    host.setDisplaySize(w, h);
   }
 
-  /** The preview hides — the round closed or the chip unstaked. */
+  /** The preview clears — the back frame returns to the host (ruled 2026-11-10). */
   clearPsychic(): void {
-    this.psychicFace?.destroy();
-    this.psychicFace = undefined;
+    this.psychicCard = undefined;
+    if (this.psychicHost && this.psychicHost.active && this.psychicBack) this.psychicHost.setTexture(this.psychicBack);
+    this.psychicHost = undefined;
+    this.psychicBack = undefined;
   }
 
-  /** Mulligan's anchor: the active hand's last card, offset right — the floating button seats here. */
-  mulliganAnchor(line: number): { x: number; y: number } {
+  /** Mulligan's seat: left of the active hand's last card — or its right when the left exits the felt (ruled 2026-11-10). */
+  mulliganSeat(line: number, btnW: number): { x: number; y: number } | undefined {
     const list = this.lines.get(line) ?? [];
     const pts = this.linePoints(line, Math.max(1, list.length));
-    const last = pts[Math.max(0, list.length - 1)] as { x: number; y: number };
+    const last = pts[Math.max(0, list.length - 1)] as { x: number; y: number } | undefined;
+    if (!last) return undefined;
     const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     const r = fitIn(box, this.deck.aspect);
-    return { x: last.x + r.w / 2 + 12, y: last.y };
+    const left = last.x - r.w / 2 - 12 - btnW / 2;
+    if (left - btnW / 2 >= this.layout.safe.x) return { x: left, y: last.y };
+    return { x: last.x + r.w / 2 + 12 + btnW / 2, y: last.y };
   }
 
   /** Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6). */
@@ -959,6 +968,7 @@ export class TableRenderer implements RenderPort {
     this.countText?.setText(`RC\n${rc >= 0 ? "+" : ""}${rc}\nTC\n${tc >= 0 ? "+" : ""}${tc}`);
     this.stack?.setDealt(dealt);
     this.applyCutGate(dealt); // the red card reads as the top card only at its own deal beat (spec E15)
+    this.applyPsychic(); // the erosion moved the mouth — the face re-asserts on the new draw-top (ruled 2026-11-10)
     // the cut card exits when the dealer draws it — the exact surfacing, the sim's own threshold (spec E15)
     if (!this.cutOut && this.stack && dealt >= this.cutAt) {
       this.cutOut = true;
@@ -985,10 +995,19 @@ export class TableRenderer implements RenderPort {
   playerTwentyOne(_line: number): void {}
 
   /** Dealer blackjack: the base felt stays quiet — the FX tap owns the consequence. */
-  dealerBlackjack(): void {}
+  /** The dealer turns a natural: on the insured line the reveal lives here — the A slides aside and the hole flips before the money moves (ruled 2026-11-10); the uninsured hand keeps its settles-then-flip order. */
+  async dealerBlackjack(card?: number, insured?: boolean): Promise<void> {
+    if (insured && card !== undefined) await this.revealHole(card);
+  }
 
-  /** The dealer peeks: the base felt stays quiet — the FX tap owns the hiss. */
-  peek(): void {}
+  /** The peek-read: both dealer cards rise to the reader glass, hold, and settle back — the peek's own choreography (ruled 2026-11-10). */
+  async peek(): Promise<void> {
+    const cards = [this.up, this.hole].filter((c): c is Phaser.GameObjects.Image => !!c);
+    if (cards.length === 0) return;
+    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y - 10 }, 190)));
+    await delay(this.runner, 240); // the read beat — the dealer looks
+    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y + 10 }, 190)));
+  }
 
   /** The peek is clean: the base felt stays quiet — the FX tap owns the exhale. */
   peekClean(): void {}

@@ -118,11 +118,12 @@ export type RoundEvent =
   | { kind: 'peek' }
   | { kind: 'peek-clean' }
   | { kind: 'insurance-offered' }
-  | { kind: 'insurance-taken'; amount: number }
+  | { kind: 'insurance-taken'; amount: number; evenMoney: boolean }
   | { kind: 'player-twenty-one'; line: number }
-  | { kind: 'dealer-blackjack' }
+  | { kind: 'dealer-blackjack'; card: number }
   | { kind: 'sight'; what: 'hole' | 'top'; card: number }
   | { kind: 'mulligan'; line: number; discarded: number }
+  | { kind: 'mulligan-offer'; line: number }
   | { kind: 'prediction-swap'; from: number; to: number }
   | { kind: 'round-end'; result: RoundResult };
 
@@ -210,11 +211,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     const at = onExhaustion ? await onExhaustion(seen) : Math.floor(shoe.cards.length / 2);
     shoe.reconstruct(roundCards, seen, at);
   };
-  const drawOne = async (): Promise<number> => {
+  const drawOne = async (sight = true): Promise<number> => {
     await ensureCards();
     const c = shoe.deal();
     roundCards.push(c);
-    sightTop(); // Psychic: every new top card is seen and quantified while staked (E6b)
+    if (sight) sightTop(); // Psychic: every new top card is seen and quantified while staked (E6b)
     return c;
   };
 
@@ -233,7 +234,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   // --- deal: player, up, player, hole ---
   const p1 = await drawOne();
   const up = await drawOne();
-  const p2 = await drawOne();
+  let p2 = await drawOne(false); // the shoe's next card is the hole — private, never sighted (ruled 2026-11-10)
   let hole = await drawOne();
   if (fieldCarries('perfect-prediction')) {
     // Perfect Prediction (E6): the hole becomes a random live ten-value — the original returns unseen
@@ -267,6 +268,29 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   // --- side bets (erratum E21): resolved at their moments, net folded into the round ---
   const sideWagers: SideBetWager[] = env.sideBets ? [...env.sideBets] : [];
   const dealerSideActive = sideWagers.some((w) => SIDE_BETS[w.bet].group === 'dealer');
+  /** One mulligan (E6): the line's last card discards — seen and counted — and a replacement draws; the new total returns. */
+  const doMulligan = async (idx: number, line: Line): Promise<number> => {
+    const discarded = line.cards.pop() as number;
+    shoe.discard(discarded); // already counted at exposure — the tray takes it, the knowledge stays
+    mulligansUsed[idx] = (mulligansUsed[idx] ?? 0) + 1;
+    emit({ kind: 'mulligan', line: idx, discarded });
+    const c = await drawOne();
+    line.cards.push(c);
+    shoe.count.expose(c);
+    emit({ kind: 'card', to: 'player', line: idx, role: 'rehit', card: c });
+    return handTotal(line.cards).total;
+  };
+  /** The resolution interrupt (ruled 2026-11-10): the hand's last word — M plays the chip, anything else resolves. True when the hand lives. */
+  const offerMulligan = async (idx: number, line: Line): Promise<boolean> => {
+    while (mulliganUsesLeft(idx) > 0) {
+      emit({ kind: 'mulligan-offer', line: idx });
+      const view = buildView(line, lines, up, upVal, rules, shoe, true, true);
+      if ((await strategy.play(view)) !== 'M') return false; // Deal was pressed — the hand resolves
+      const tm = await doMulligan(idx, line);
+      if (tm <= 21) return true; // the hand lives — the game continues
+    }
+    return false; // the uses ran dry with the hand still dead
+  };
   const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean): void => {
     for (const [i, w] of sideWagers.entries()) {
       if (SIDE_BETS[w.bet].group !== group) continue;
@@ -317,7 +341,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     if (await strategy.insurance(insView)) {
       insuranceBet = betUnits / 2;
       atRisk += insuranceBet;
-      emit({ kind: 'insurance-taken', amount: insuranceBet });
+      emit({ kind: 'insurance-taken', amount: insuranceBet, evenMoney: isNatural([p1, p2]) });
       if (tally) tally.insuranceTaken++;
     }
   }
@@ -342,14 +366,31 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   if (isTenValue(up) || upIsAce) {
     emit({ kind: 'peek' });
     if (dealerHasNatural) {
-      exposeHole();
-      emit({ kind: 'dealer-blackjack' });
+      // the money settles before the cards move — the flip is finish()'s reveal, after every bet (ruled 2026-11-10)
+      emit({ kind: 'dealer-blackjack', card: hole });
       if (insuranceBet > 0) {
         // Insurance Scam (E6): the field's staked Scams raise the odds — additive (S5)
         const odds = 2 + modsFor(0).insuranceOddsBonus;
         const pay = insuranceBet * odds;
         net += pay;
         emit({ kind: 'insurance-settled', won: true, payout: pay, odds });
+      }
+      if (!preSettled && !isNatural([p1, p2]) && mulliganUsesLeft(0) > 0) {
+        // the resolution interrupt (ruled 2026-11-10): chase the natural — a saved hand pushes instead of losing
+        // even money never offers the chase: the flat pay already ended the hand (ruled 2026-11-10)
+        emit({ kind: 'mulligan-offer', line: 0 });
+        const probe = newLine(betUnits);
+        probe.cards.push(p1, p2);
+        const view = buildView(probe, [probe], up, upVal, rules, shoe, true, true);
+        if ((await strategy.play(view)) === 'M') {
+          shoe.discard(p2); // already counted at exposure — the tray takes it, the knowledge stays
+          mulligansUsed[0] = (mulligansUsed[0] ?? 0) + 1;
+          emit({ kind: 'mulligan', line: 0, discarded: p2 });
+          const c = await drawOne();
+          p2 = c;
+          shoe.count.expose(c);
+          emit({ kind: 'card', to: 'player', line: 0, role: 'rehit', card: c });
+        }
       }
       if (tally) tally.dealerNaturals++;
       if (tally && insuranceBet > 0) tally.insuranceWon++;
@@ -360,8 +401,9 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           if (rules.playerBjBeatsDealerBj) {
             net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
             emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
-          } else if (gm.pushWins) {
+          } else if (gm.pushWins && insuranceBet === 0) {
             // Push Power (E6a): the pushed natural converts — the natural pays its own rate
+            // the insurance umbrella (ruled 2026-11-10): even money overrides Push Power — the insured natural pushes flat
             const won = betUnits * rules.bjPayout;
             net += won;
             emit({ kind: 'line-settled', line: 0, net: won, outcome: 'blackjack', promo: { ghostMult: 1, pushConverted: true, airbagTaken: [] } });
@@ -370,7 +412,8 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
             emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
           }
         } else {
-          const taken = airbagDenoms(0);
+          // the insurance umbrella (ruled 2026-11-10): insurance overrides Airbag — the shield only guards when the hedge was declined
+          const taken = insuranceBet > 0 ? [] : airbagDenoms(0);
           const loss = gm.airbags > 0 && taken.length > 0 ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -betUnits;
           net += loss;
           emit({ kind: 'line-settled', line: 0, net: loss, outcome: 'lose', promo: taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined });
@@ -381,12 +424,12 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster bets lose
       return finish(1);
     }
-    // no dealer natural: taken insurance is lost; the hole card stays unknown
+    // no dealer natural: taken insurance is lost; the hole card stays unknown — the peek's cause speaks before the hedge falls (ruled 2026-11-10)
+    emit({ kind: 'peek-clean' });
     if (insuranceBet > 0) {
       net -= insuranceBet;
       emit({ kind: 'insurance-settled', won: false, payout: 0 });
     }
-    emit({ kind: 'peek-clean' });
   }
   settleSideBets('initial', false, false);
 
@@ -495,9 +538,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
     // split lines take their second card when played
     if (line.cards.length === 1) {
-      await ensureCards();
-      const c = shoe.deal();
-      roundCards.push(c);
+      const c = await drawOne();
       line.cards.push(c);
       shoe.count.expose(c);
       emit({ kind: 'card', to: 'player', line: idx, role: 'initial', card: c });
@@ -531,6 +572,9 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           continue;
         }
       }
+      await offerMulligan(idx, line); // the resolution interrupt — chase the natural even on the no-draw aces (ruled 2026-11-10)
+      if (handTotal(line.cards).total === 21) emit({ kind: 'player-twenty-one', line: idx }); // a mulligan-made 21 announces its moment
+      if (rules.player21AlwaysWins && handTotal(line.cards).total === 21) settleSp21Win(line, idx);
       line.phase = 'standing';
       idx++;
       continue;
@@ -542,12 +586,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
     switch (action) {
       case 'H': {
-        await ensureCards();
-        const c = shoe.deal();
-        roundCards.push(c);
+        const c = await drawOne();
         line.cards.push(c);
         shoe.count.expose(c);
         emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
+        if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10)
         const t2 = handTotal(line.cards);
         if (t2.total > 21) {
           const ledger = takeAirbagLoss(line, idx);
@@ -572,16 +615,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           line.phase = 'standing'; // a refused mulligan stands (the clamp's law)
           break;
         }
-        const discarded = line.cards.pop() as number;
-        shoe.discard(discarded); // already counted at exposure — the tray takes it, the knowledge stays
-        mulligansUsed[idx] = (mulligansUsed[idx] ?? 0) + 1;
-        emit({ kind: 'mulligan', line: idx, discarded });
-        await ensureCards();
-        const c = shoe.deal();
-        roundCards.push(c);
-        line.cards.push(c);
-        shoe.count.expose(c);
-        emit({ kind: 'card', to: 'player', line: idx, role: 'rehit', card: c });
+        if ((await doMulligan(idx, line)) > 21) await offerMulligan(idx, line); // the rehit can die too — the interrupt holds (ruled 2026-11-10)
         const tm = handTotal(line.cards);
         if (tm.total > 21) {
           const ledger = takeAirbagLoss(line, idx);
@@ -600,9 +634,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       case 'D': {
         // the double, and any redoubles: one card per double, the post-double decision after each (ruled 2026-10-30)
         for (;;) {
-          await ensureCards();
-          const c = shoe.deal();
-          roundCards.push(c);
+          const c = await drawOne();
           line.cards.push(c);
           shoe.count.expose(c);
           emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
@@ -611,6 +643,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           line.doubled = true;
           atRisk += inc;
           if (tally) tally.doubles++;
+          if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10)
           const t2 = handTotal(line.cards);
           if (t2.total > 21) {
             const ledger = takeAirbagLoss(line, idx);
@@ -768,7 +801,7 @@ function canRedouble(line: Line, rules: Ruleset): boolean {
 }
 
 /** Assemble the PlayerView for a line, computing every legality flag and the live count values. */
-function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false): PlayerView {
+function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false, mulliganOffer = false): PlayerView {
   const ht = handTotal(line.cards);
   const cardCount = line.cards.length;
   const canDbl =
@@ -795,7 +828,8 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     canSplit: canSplit(line, lines, rules),
     canSurrender: rules.surrender && !line.fromSplit && cardCount === 2 && !line.doubled,
     canRescue: rules.rescue && line.doubled,
-    canMulligan,
+    canMulligan: canMulligan || mulliganOffer,
+    mulliganOffer,
     tc: shoe.count.trueCount(),
     rawTc: shoe.count.rawTrueCount(),
     runningCount: shoe.count.runningCount(),

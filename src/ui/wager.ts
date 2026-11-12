@@ -27,7 +27,7 @@ export interface WagerBoardApi {
   /** one saved slot's standing value (0 when empty) */
   slotValue(n: number): number;
   /** commit a staged multiset to the betting circle — picked promo chips ride along (identity and face) */
-  placeWager(target: readonly number[], promoIds?: readonly string[]): Promise<boolean>;
+  placeWager(target: readonly number[], promoTokens?: readonly number[]): Promise<boolean>;
   /** commit a staged multiset to saved slot n */
   stageIntoSlot(n: number, target: readonly number[]): Promise<boolean>;
   /** press a saved slot: its composition goes to the circle — the digit keys' button path */
@@ -44,10 +44,10 @@ export interface WagerBoardApi {
   sortRack(): void;
   /** the table's live stakes */
   stakes(): { min: number; max: number };
-  /** the shelf's held promo chips — the builder's PROMO CHIPS line (E6) */
-  heldPromos(): { id: string; name: string; tier: string; denom: number; describe: string }[];
-  /** cash a held promo out at face — the sell-a-joker move's button path (S4) */
-  cashOutPromo(index: number): boolean;
+  /** the table's held promo chips — the builder's PROMO CHIPS line (E6); the token is the chip's inventory id (ruled 2026-11-10) */
+  heldPromos(): { token: number; id: string; name: string; tier: string; denom: number; describe: string }[];
+  /** cash a held promo out at face — the sell-a-joker move's button path (S4); the token picks the chip */
+  cashOutPromo(token: number): boolean;
 }
 
 /** The panel's handle: the felt opens it from the board's no-drag doors. */
@@ -200,8 +200,8 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
 
   let model: WagerModelState = initialWagerState([]);
   let mode: WagerPrompt = { kind: "bet" };
-  /** the picked promo ride-alongs (by id) — included in the next Place, cleared on open (E6) */
-  let promoPicks: Set<string> = new Set();
+  /** the picked promo ride-alongs (by the chip's inventory token) — included in the next Place, cleared on open (E6) */
+  let promoPicks: Set<number> = new Set();
 
   /** Reconcile the model with a board that changed underneath it (a break, a failed commit): the budget re-reads live, and staged chips beyond it drop highest-first. */
   function refreshPool(): void {
@@ -272,9 +272,9 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     guard.textContent = verdict.ok ? "" : (verdict.reason ?? "");
 
     actions.textContent = "";
-    const promoIds = [...promoPicks];
-    const promoNames = promoIds
-      .map((id) => api.heldPromos().find((p) => p.id === id)?.name ?? "")
+    const promoTokens = [...promoPicks];
+    const promoNames = promoTokens
+      .map((token) => api.heldPromos().find((p) => p.token === token)?.name ?? "")
       .filter((n) => n.length > 0);
     const ridePhrase = promoNames.length > 0 ? ` and your ${promoNames.join(", ")}` : "";
     const place = document.createElement("button");
@@ -294,12 +294,12 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         }
       });
     } else {
-      place.textContent = promoIds.length > 0 ? "Place bet + promo" : "Place bet";
+      place.textContent = promoTokens.length > 0 ? "Place bet + promo" : "Place bet";
       place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))}${ridePhrase} goes to the circle`);
       // nothing to place (no staged chips and no promos), or a staged bet the table can't take
-      place.disabled = model.staged.length === 0 ? promoIds.length === 0 : !verdict.ok;
+      place.disabled = model.staged.length === 0 ? promoTokens.length === 0 : !verdict.ok;
       place.addEventListener("click", () => {
-        void api.placeWager(model.staged, promoIds).then((ok) => {
+        void api.placeWager(model.staged, promoTokens).then((ok) => {
           if (ok) {
             close();
           } else {
@@ -376,7 +376,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         item.setAttribute("aria-label", `${p.name}, a ${p.tier} promo chip worth ${formatMoney(p.denom)}. ${p.describe}`);
         const stake = document.createElement("button");
         stake.type = "button";
-        const picked = promoPicks.has(p.id);
+        const picked = promoPicks.has(p.token);
         stake.textContent = picked ? `Ride: ${p.name}` : `Ride ${p.name}`;
         stake.setAttribute("aria-pressed", picked ? "true" : "false");
         stake.setAttribute(
@@ -385,8 +385,8 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         );
         stake.disabled = !mainTarget;
         stake.addEventListener("click", () => {
-          if (picked) promoPicks.delete(p.id);
-          else promoPicks.add(p.id);
+          if (picked) promoPicks.delete(p.token);
+          else promoPicks.add(p.token);
           render();
         });
         item.appendChild(stake);
@@ -395,8 +395,8 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         cash.textContent = `Cash out ${formatMoney(p.denom)}`;
         cash.setAttribute("aria-label", `Cash out ${p.name} at face — ${formatMoney(p.denom)} plain to the rack, the chip is gone`);
         cash.addEventListener("click", () => {
-          if (api.cashOutPromo(index)) {
-            promoPicks.delete(p.id);
+          if (api.cashOutPromo(p.token)) {
+            promoPicks.delete(p.token);
             announce(`The ${p.name} goes to the cage.`);
             refreshPool();
           }

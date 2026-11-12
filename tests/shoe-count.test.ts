@@ -284,4 +284,33 @@ describe("the player's cut (spec E15)", () => {
     b.cut(13);
     for (let i = 0; i < 52; i++) expect(a.deal()).toBe(b.deal());
   });
+
+  it('deepen slides the cut card live — the current shoe deals deeper (ruled 2026-11-10)', () => {
+    const shoe = new Shoe(blackjackRuleset({ pen: 0.5, decks: 1 }), mulberry32(1));
+    const base = shoe.cutIndex;
+    expect(base).toBe(26);
+    shoe.deepen(0.1); // +10% pen
+    expect(shoe.cutIndex).toBe(26 + Math.floor(52 * 0.1));
+    shoe.deepen(10); // the cap: the cut lands at the shoe's end, never past it
+    expect(shoe.cutIndex).toBe(52);
+    shoe.deal();
+    expect(shoe.needsShuffle()).toBe(false); // the deepened threshold governs — the hand runs deeper
+  });
+
+  it('a shuffle is a fresh shoe: the deepened pen resets to the house cut (ruled 2026-11-10)', () => {
+    const shoe = new Shoe(blackjackRuleset({ pen: 0.5, decks: 1 }), mulberry32(1));
+    shoe.deepen(0.5);
+    expect(shoe.cutIndex).toBeGreaterThan(26);
+    shoe.shuffle();
+    expect(shoe.cutIndex).toBe(26); // the house pen again
+    expect(shoe.needsShuffle()).toBe(false);
+  });
+
+  it('the machine never cuts: deepen is a no-op under a CSM (ruled 2026-11-10)', () => {
+    const shoe = new Shoe(blackjackRuleset({ decks: 1, csm: { decks: 1, refillEvery: 10 } }), mulberry32(1));
+    expect(shoe.cutIndex).toBe(shoe.total);
+    shoe.deepen(0.5);
+    expect(shoe.cutIndex).toBe(shoe.total);
+    expect(shoe.needsShuffle()).toBe(false);
+  });
 });

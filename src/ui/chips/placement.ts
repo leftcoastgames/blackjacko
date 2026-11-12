@@ -29,6 +29,22 @@ export interface PlacementOpts {
   near?: { x: number; y: number };
 }
 
+/** The rack's cell count — how many stacks the solver could ever place here (the sort's overflow law, ruled 2026-11-10). */
+export function rackCapacity(area: RackArea, r: number, opts: PlacementOpts = {}): number {
+  const gap = r * (opts.gapFrac ?? 0.3);
+  const cell = r * 2 + gap;
+  const left = area.x + r;
+  const right = area.x + area.w - r;
+  const top = area.y + r * 1.2; // stacks ride slightly high — the cylinder's band reads as floor
+  const floor =
+    opts.keepOutBelow !== undefined ? opts.keepOutBelow - r * 1.1 : area.y + area.h - r * 1.4;
+  let n = 0;
+  for (let y = top; y <= floor + 1e-6; y += cell) {
+    for (let x = left; x <= right + 1e-6; x += cell) n++;
+  }
+  return Math.max(1, n);
+}
+
 /** The tightest free ground for one footprint of radius r, or null when the rack stands full. */
 export function findFreeSpot(
   area: RackArea,

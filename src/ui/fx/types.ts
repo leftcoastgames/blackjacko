@@ -22,7 +22,7 @@ export type FxEvent =
   | { type: "action"; action: Action }
   | { type: "hole-revealed"; card: number }
   | { type: "line-created"; hands: number; line: number; from: number; pair?: [number, number] }
-  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean; insuranceWon?: boolean; bonus?: Sp21Bonus }
+  | { type: "settle"; line: number; outcome: LineOutcome; dealerBust: boolean; insuranceWon?: boolean; evenMoney?: boolean; bonus?: Sp21Bonus }
   | { type: "insurance"; won: boolean; amount: number }
   | { type: "dealer-busted"; total: number }
   | { type: "player-21"; line: number }

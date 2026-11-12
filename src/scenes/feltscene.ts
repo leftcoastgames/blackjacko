@@ -45,7 +45,6 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
-import type { Ruleset } from "../core/rules.ts";
 import { promoDef, resolveDrop, type PromoId } from "../core/promos.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
@@ -285,7 +284,7 @@ export class FeltScene extends Phaser.Scene {
       let driver: RoundDriver | undefined;
       const gated: ControlsHandle = {
         setMode: (mode: ControlMode, legal?: ControlLegality) => {
-          if (mode !== "play") this.hideMulliganButton(); // the floating promo button lives only in its hand's prompt
+          if (mode !== "play" && mode !== "offer") this.hideMulliganButton(); // the floating promo button lives in its hand's prompt and the interrupt's offer
           driver?.promptGate(mode, legal);
         },
         handles: (key: string) => this.controls?.handles(key) ?? false,
@@ -365,7 +364,7 @@ export class FeltScene extends Phaser.Scene {
         announce,
         stakes: () => this.table,
         onWagerPrompt: (mode) => this.wager?.open(mode),
-        onPromoStaked: (chips_) => { void this.onPromosStaked(chips_); }, // the board's own hook — the burn fires at the stake (S4's (L))
+        onPromoStaked: (chips_) => this.onPromosStaked(chips_), // the board's own hook — the teaching lines fire at the stake; the burn waits for the Deal press
         askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
         resolveDrop: (rate, held) => {
           this.promoRng ??= deriveStream(seed, PROMO_SALT); // the drops' own stream — deterministic under ?seed (the replay law)
@@ -468,7 +467,6 @@ export class FeltScene extends Phaser.Scene {
         COREYS.bankroll,
       );
       const moneyPort = chipPort(fxPort, chips);
-      this.moneyPort = moneyPort;
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
       const bookPort: RenderPort = {
         ...moneyPort,
@@ -535,6 +533,7 @@ export class FeltScene extends Phaser.Scene {
           else if (promo?.airbagTaken.length) this.render?.promoPulse?.(line, "The Airbag takes the loss");
         },
         endRound: async () => {
+          this.hideMulliganButton(); // the offer dies with the hand (ruled 2026-11-10)
           await moneyPort.endRound();
           this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
           this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
@@ -620,26 +619,14 @@ export class FeltScene extends Phaser.Scene {
       makeShoe: () => {
         const rs = rulesetOf(this.table);
         const stream = deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193);
-        // Deep Pen's ramp (E6b): the won hands deepen the shoe — or lengthen the CSM's return window
-        const effRs: Ruleset = this.penRamp > 0
-          ? {
-              ...rs,
-              pen: Math.min(1, rs.pen + this.penRamp / 100),
-              csm: rs.csm ? { ...rs.csm, refillEvery: rs.csm.refillEvery + this.penRamp } : undefined,
-            }
-          : rs;
         // the studio's take rides a ScriptedShoe — the script is consulted at deal time, immune to the ceremony
-        const shoe = this.studio ? new ScriptedShoe(effRs, stream, this.studio) : new Shoe(effRs, stream);
-        this.shoeRef = shoe; // the felt's burn handle — the stake-time trigger lands here even before the ceremony
+        const shoe = this.studio ? new ScriptedShoe(rs, stream, this.studio) : new Shoe(rs, stream);
         if (this.table.startTc !== 0) {
           shoe.forceTc(this.table.startTc); // the forced count: removals counted as seen, before the ceremony (the stack paints at the close)
         }
         return shoe;
       },
-      onShoePrepared: (shoe: DriverShoe) => {
-        this.shoeRef = shoe;
-        this.prepareShoe(shoe);
-      },
+      onShoePrepared: (shoe: DriverShoe) => this.prepareShoe(shoe),
       onTableApplied: () => this.commitTable(),
       bankrollProvider: () => chips.bankroll(),
       betUnits: COREYS.betUnits,
@@ -647,8 +634,6 @@ export class FeltScene extends Phaser.Scene {
       sideBets: () => this.sideWagers(),
       isBusted: () => chips.isBust(),
       promos: () => this.chips?.stakedPromos(),
-      onPromoStaked: (chips_) => { void this.onPromosStaked(chips_); },
-      onDeepPen: (wins) => this.applyDeepPen(wins),
       askConfirm: (q) => this.askConfirm(q),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
@@ -822,6 +807,7 @@ export class FeltScene extends Phaser.Scene {
 
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
   private retrySession(): void {
+    this.driver?.resetMachineRamp(); // a new sitting: the machine's stacked Deep Pen dies with the old one (ruled 2026-11-10)
     if (!this.chips) return;
     const buyIn = LEVELS[this.progress.level].buyIn; // the level's own buy-in (E16) — the sandbox's is Corey's $200
     this.chips.retrySession(buyIn, LEVELS[this.progress.level].min);
@@ -837,7 +823,6 @@ export class FeltScene extends Phaser.Scene {
 
   /** The pit's call (E16's gate): the level's win threshold is met at the shoe's end — offer the next table (the cash-out ritual is future polish). */
   /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
-  private moneyPort!: RenderPort;
   /** the floating Mulligan button — the promo affordance by the active hand (ruled 2026-11-07) */
   private mulliganBtn?: HTMLButtonElement;
   /** the key's liveness: true only while the acting line carries a staked Mulligan with a use left */
@@ -855,13 +840,18 @@ export class FeltScene extends Phaser.Scene {
       hidePromoTip();
       return;
     }
-    const anchor = this.render?.mulliganAnchor?.(this.mulliganLine);
-    if (!anchor) return;
     const cv = this.game.canvas.getBoundingClientRect();
     const fx = cv.width / this.scale.gameSize.width;
+    // the card sizes itself from the bar's live buttons — the same size as every other card button, at every scale (ruled 2026-11-10)
+    const peer = [...document.querySelectorAll<HTMLButtonElement>(".numero-btn")].find((b) => b.id !== "numero-btn-mulligan");
+    const rect = peer?.getBoundingClientRect();
+    const cssW = rect?.width ?? 64;
+    const cssH = rect?.height ?? 90;
+    const seat = this.render?.mulliganSeat?.(this.mulliganLine, cssW / fx);
+    if (!seat) return;
     btn.style.display = "flex";
-    btn.style.left = `${cv.left + (anchor.x + 24) * fx}px`;
-    btn.style.top = `${cv.top + anchor.y * fx - 14}px`;
+    btn.style.left = `${cv.left + seat.x * fx - cssW / 2}px`;
+    btn.style.top = `${cv.top + seat.y * fx - cssH / 2}px`;
   }
 
   /** The floating button, born once: bar-styled, keyed, tooltip-teaching (ruled 2026-11-07). */
@@ -871,7 +861,11 @@ export class FeltScene extends Phaser.Scene {
     btn.id = "numero-btn-mulligan";
     btn.type = "button";
     btn.className = "numero-btn";
-    btn.textContent = "Mulligan";
+    const kbd = document.createElement("kbd");
+    kbd.textContent = "M";
+    const span = document.createElement("span");
+    span.textContent = "Mulligan";
+    btn.append(kbd, span); // the bar's own card structure — the shortcut reads on the face (ruled 2026-11-10)
     btn.setAttribute("aria-label", "Mulligan — discard the last card and draw a replacement (key M)");
     const st = btn.style;
     st.position = "fixed";
@@ -919,42 +913,17 @@ export class FeltScene extends Phaser.Scene {
   private csmCards = 0;
   private csmAskedAt = 0;
 
-  /** Deep Pen's ramp (E6b): +1 pen-point per won carrying hand — shoe %, or CSM return-window hands; persists across shoes. */
-  private penRamp = 0;
-  /** the driver's live shoe — Hot Hand's burn lands here the moment its chip stakes (S4's (L)) */
-  private shoeRef?: DriverShoe;
   /** the pending destruction-warning answer (the yes/no machinery, ruled 2026-11-07) */
   private confirmResolve?: (ok: boolean) => void;
   /** the drop economy's own stream — deterministic under ?seed, one draw per mint gate (E21) */
   private promoRng: (() => number) | undefined;
 
-  /** A promo stakes (S4's (L)): Hot Hand burns its lows from the next 20 — seen and counted — the rest teach at their hooks. */
-  private async onPromosStaked(chips_: { denom: number; id: PromoId }[]): Promise<void> {
+  /** A promo stakes: the teaching lines fire here at stake time — Hot Hand's burn lives at the Deal press (ruled 2026-11-10). */
+  private onPromosStaked(chips_: { denom: number; id: PromoId }[]): void {
     for (const chip of chips_) {
       const def = promoDef(chip.id);
-      if (def.base === "hot-hand") {
-        const lows = def.params.lows ?? 0;
-        const burned = this.shoeRef?.removeKnown?.(lows, "low", 20) ?? [];
-        announce(`Hot Hand burns ${burned.length} low card${burned.length === 1 ? "" : "s"} from the next 20 — the count knows.`);
-        for (const _card of burned) await this.moneyPort.burnCard(); // the composition change made flesh — the tray takes them
-      } else {
-        announce(`${def.name} rides the bet — ${def.describe}`);
-      }
+      announce(`${def.name} rides the bet — ${def.describe}`);
     }
-    const rc = this.shoeRef?.count.runningCount() ?? 0;
-    const tc = this.shoeRef?.count.trueCount() ?? 0;
-    this.moneyPort.updateCounts(rc, tc, this.shoeRef?.dealtCount() ?? 0, 0);
-  }
-
-  /** Deep Pen's consumed ramp: the felt owns the number, the next makeShoe applies it (E6b). */
-  private applyDeepPen(wins: number): void {
-    this.penRamp += wins;
-    try {
-      localStorage.setItem("numero.penRamp", String(this.penRamp));
-    } catch {
-      // storage absent — the ramp lives for the session
-    }
-    announce(`Deep Pen deepens the shoe — plus ${this.penRamp} point${this.penRamp === 1 ? "" : "s"} and counting.`);
   }
 
   /** The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07). */

@@ -99,6 +99,8 @@ export function phraseFor(e: RoundEvent): string {
       return "The dealer peeks at the hole card.";
     case "peek-clean":
       return "The peek is clean — no blackjack.";
+    case "mulligan-offer":
+      return "A Mulligan stirs — play it, or press Deal to continue.";
     case "insurance-offered":
       return "Insurance is offered.";
     case "insurance-taken":
@@ -200,5 +202,6 @@ export function promptPhrase(v: PlayerView): string {
         ? `soft ${v.total}`
         : `${v.total}`;
   const count = v.tc === null ? "" : `, true count ${signedCount(v.tc)}`;
+  if (v.mulliganOffer) return `Your hand: ${hand}, dealer shows ${UP_WORDS[v.up] ?? v.up}${count}. Play the Mulligan, or press Deal to continue.`;
   return `Your hand: ${hand}, dealer shows ${UP_WORDS[v.up] ?? v.up}${count}.`;
 }

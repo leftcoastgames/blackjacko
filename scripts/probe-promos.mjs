@@ -13,6 +13,13 @@ await page.addInitScript(() => {
 await page.goto(`${BASE}/?seed=46`);
 await page.waitForTimeout(9000);
 
+// the shelf is session state — the chip arrives through the debug door (the journey's law, ruled 2026-11-07)
+await page.getByRole("button", { name: /Options/ }).click();
+await page.getByRole("button", { name: /Debug/ }).click();
+await page.getByLabel("Pick the promo chip to spawn").selectOption("hot-hand-2");
+await page.getByRole("button", { name: /Spawn a \$1 copy/ }).click();
+await page.waitForTimeout(1500); // the spawn lands — the menu closes itself (the jump's own law)
+
 const canvas = await page.evaluate(() => {
   const cv = document.querySelector("canvas");
   const r = cv.getBoundingClientRect();
@@ -20,14 +27,20 @@ const canvas = await page.evaluate(() => {
 });
 const shelf = await page.evaluate(() => window.__numero.shelf());
 console.log("shelf:", JSON.stringify(shelf));
+const chip = shelf.find((s) => s.name.startsWith("Hot Hand"));
+if (!chip) {
+  console.log("VERDICT: FAIL — no Hot Hand on the shelf");
+  await b.close();
+  process.exit(1);
+}
 const spot = await page.evaluate(() => {
   const l = window.__numero.layout();
   return { x: l.betSpots[0].x + l.betSpots[0].w / 2, y: l.betSpots[0].y + l.betSpots[0].h / 2 };
 });
 const bank0 = await page.evaluate(() => window.__numero.bankroll());
 
-// the drag: shelf → circle
-await page.mouse.move(canvas.x + shelf[0].x, canvas.y + shelf[0].y);
+// the drag: the spawned chip → circle
+await page.mouse.move(canvas.x + chip.x, canvas.y + chip.y);
 await page.mouse.down();
 await page.mouse.move(canvas.x + spot.x, canvas.y + spot.y, { steps: 12 });
 await page.mouse.up();
@@ -41,19 +54,50 @@ console.log("after stake:", JSON.stringify(afterStake), "bank delta (expect 0):"
 
 await page.screenshot({ path: "/tmp/promo-probe/staked.png" });
 
-// deal: the ceremony cuts first (the journey's law — ArrowUp then Enter), then the hand plays
-await page.keyboard.press("d");
-await page.waitForTimeout(3500);
-await page.keyboard.press("ArrowUp");
-await page.keyboard.press("Enter");
-await page.waitForTimeout(4000);
+// deal: the ceremony cuts first when it's due (ArrowUp then Enter), then the hand plays — the burn fires at the Deal press (ruled 2026-11-10)
+// the transcript accumulates forever — every anchor polls FRESH content only (Addendum 125's lesson)
 const spoken = () => page.evaluate(() => String(window.__numeroSpoken ?? ""));
+let mark = (await spoken()).length;
+await page.keyboard.press("d");
+// the ceremony answers only when it's due — blind cut keys land on the live bar and open Options (the wedge, ruled out 2026-11-10)
+await page.waitForFunction((m) => /sets the cut|Hot Hand burns/.test(String(window.__numeroSpoken ?? "").slice(m)), mark, { timeout: 20000 });
+const cutDue = (await spoken()).slice(mark).includes("sets the cut");
+if (cutDue) {
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+}
+await page.waitForFunction((m) => String(window.__numeroSpoken ?? "").slice(m).includes("Hot Hand burns"), mark, { timeout: 20000 });
 const burnLine = (await spoken()).match(/Hot Hand burns (\d+) low card/);
 const burnCount = burnLine ? Number(burnLine[1]) : 0;
-const burnHeard = burnCount > 0;
-console.log("burn heard:", burnHeard, "burned:", burnCount);
-await page.keyboard.press("s"); // the soft 20 stands
-await page.waitForTimeout(6000);
+console.log("burn heard: true burned:", burnCount);
+mark = (await spoken()).length;
+// the play loop: the burn can flip the dealer's up card to an ace — the round may open on the insurance question (the helper's own law)
+try {
+  for (let guard = 0; guard < 10; guard++) {
+    await page.waitForFunction(
+      (m) => /Your hand:|Would you like|Round over/.test(String(window.__numeroSpoken ?? "").slice(m)),
+      mark,
+      { timeout: 30000 },
+    );
+    const t = await spoken();
+    const fresh = t.slice(mark);
+    if (fresh.includes("Round over")) break;
+    mark = t.length; // consume the prompt — the next wait sees only what follows
+    const answer = /Would you like/.test(fresh) ? "n" : "s"; // insurance declines; the hand stands
+    // the race-proof gate: the key waits for its on-screen button to light (the helper's own law)
+    await page.waitForFunction(() => {
+      const b = document.querySelector("#numero-btn-stand-pass");
+      return !!b && !b.hasAttribute("disabled");
+    }, undefined, { timeout: 15000 });
+    await page.keyboard.press(answer);
+    await page.waitForTimeout(400);
+  }
+} catch {
+  const t = await spoken();
+  console.log("WEDGED — transcript tail:", JSON.stringify(t.slice(-500)));
+  await page.screenshot({ path: "/tmp/promo-probe/wedged.png" });
+  throw new Error("the round wedged after the burn");
+}
 const settledText = await spoken();
 const bank1 = await page.evaluate(() => window.__numero.bankroll());
 const handLine = (settledText.match(/Hand 1:[^.]*\./g) ?? [""])[0];
@@ -73,6 +117,6 @@ console.log("after next deal:", JSON.stringify(afterNext));
 
 const delta = bank1 - bank0;
 const conserved = delta === net;
-console.log(conserved && afterStake.bank === bank0 && burnHeard && burnCount === 5 ? "VERDICT: CONSERVED + STAKED + BURNED" : "VERDICT: FAIL");
+console.log(conserved && afterStake.bank === bank0 && burnCount === 5 ? "VERDICT: CONSERVED + STAKED + BURNED" : "VERDICT: FAIL");
 console.log("page errors:", errors.length);
 await b.close();

@@ -104,7 +104,7 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
     }
     const tc = shoe.count.trueCount();
     const bet = player.betUnits(tc);
-    // the felt's stake-time burn (S4's immediate trigger): the sim replicates it so the chip measures
+    // the felt's Deal-press burn (ruled 2026-11-10): the sim replicates it right before the round so the chip measures
     if (scenario.promo && scenario.promo.id.startsWith('hot-hand')) {
       const lows = hotHandLows([{ id: scenario.promo.id, denom: scenario.promo.denom }]);
       const burned = shoe.removeKnown(lows, 'low', 20);

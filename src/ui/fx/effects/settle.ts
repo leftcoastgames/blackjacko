@@ -65,6 +65,9 @@ export const SETTLE_EFFECTS: FxDef[] = [
       } else if (insured && o === "push") {
         word = "EVEN MONEY";
         color = "#ffd700";
+      } else if (e?.type === "settle" && e.evenMoney) {
+        word = "EVEN MONEY"; // the umbrella's flat truth: a natural settled at 1:1 reads even money, never 3:2 (ruled 2026-11-10)
+        color = "#ffd700";
       } else {
         ({ word, color } = outcomeWord(o));
       }

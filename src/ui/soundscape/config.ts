@@ -18,10 +18,8 @@ export const MUSIC_CANDIDATES = {
   smoothGroove: [
     'music_smooth_lovin', // Kevin MacLeod - smooth jazz anchor
     'music_jazz_brunch', // Kevin MacLeod - light upbeat combo
-    'music_smoother_move', // Kevin MacLeod - smooth soul-jazz
     'music_smooth_like_jazz', // Ahjay Stelino - warm keys
     'music_groovy_jazz', // Francisco Alvear - groovy mid-tempo
-    'music_dreamy_jazz', // Francisco Alvear - dreamy mellow
   ],
   bossa: [
     'music_bossa_antigua', // Kevin MacLeod - classic bossa

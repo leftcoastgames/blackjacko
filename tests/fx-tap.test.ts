@@ -75,15 +75,18 @@ describe("the tap's bankroll delta law", () => {
     expect(bank).toEqual({ type: "bankroll", units: 199, prev: 200 });
   });
 
-  it("later hands swing from the last known bankroll", async () => {
+  it("later hands swing from the HAND'S opening bankroll (ruled 2026-11-10)", async () => {
     const t = wire(200);
+    await t.tap.beginRound(); // hand 1 opens at 200
     await t.tap.setBankroll(201);
+    await t.tap.beginRound(); // hand 2 opens at 201 — the stake's dip never becomes the delta's origin
     await t.tap.setBankroll(203);
-    await t.tap.setBankroll(202);
+    await t.tap.beginRound(); // hand 3 opens at 203
+    await t.tap.setBankroll(100);
     const deltas = t.events
       .filter((e): e is Extract<FxEvent, { type: "bankroll" }> => e.type === "bankroll")
       .map((e) => e.units - e.prev);
-    expect(deltas).toEqual([1, 2, -1]);
+    expect(deltas).toEqual([1, 2, -103]); // each hand's delta reads from its own opening
   });
 });
 

@@ -11,7 +11,8 @@ export type FxEmit = (e: FxEvent) => void;
 
 /** Wrap one renderer: forward all, emit FX events as each animation lands. */
 export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): RenderPort {
-  let prevBankroll = initialBankroll; // the delta's memory starts at the table's truth — the first hand reads honest
+  let lastUnits = initialBankroll;
+  let handStartBank = initialBankroll;
   let dealerBustFired = false;
   let insuranceWon = false;
   let evenMoneyTaken = false;
@@ -22,6 +23,7 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       insuranceWon = false;
       evenMoneyTaken = false;
       initial.clear();
+      handStartBank = lastUnits; // the hand's opening bank — the stake's dip never becomes the delta's origin (ruled 2026-11-10)
       inner.beginRound();
       emit({ type: "round-start" });
     },
@@ -65,9 +67,13 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       inner.playerTwentyOne(line);
       emit({ type: "player-21", line });
     },
-    dealerBlackjack: (card, insured) => {
-      void inner.dealerBlackjack(card, insured);
-      emit({ type: "dealer-bj" });
+    madeHand: (line, total) => {
+      inner.madeHand?.(line, total);
+      emit({ type: "made-hand", line, total }); // the made-hand series' note (ruled 2026-11-10)
+    },
+    dealerBlackjack: async (card) => {
+      await inner.dealerBlackjack(card);
+      emit({ type: "dealer-bj" }); // the stamp lands after the flip — the cards move first, then the horror (ruled 2026-11-10)
     },
     insuranceTaken: (amount, evenMoney) => {
       if (evenMoney) evenMoneyTaken = true;
@@ -78,9 +84,9 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       await inner.sideBetSettled?.(spot, bet, tier, won, net);
       emit({ type: "sidebet", spot, bet, tier, won });
     },
-    peek: async () => {
-      await inner.peek();
-      emit({ type: "peek" });
+    peek: () => {
+      emit({ type: "peek" }); // the hiss and the stamp speak when the cards lift, not after they settle (ruled 2026-11-10)
+      return inner.peek();
     },
     peekClean: () => {
       inner.peekClean();
@@ -108,8 +114,8 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
     },
     setBankroll: (units) => {
       inner.setBankroll(units);
-      emit({ type: "bankroll", units, prev: prevBankroll });
-      prevBankroll = units;
+      emit({ type: "bankroll", units, prev: handStartBank }); // the delta reads from the HAND'S opening bank — never from a mid-round stake dip (ruled 2026-11-10)
+      lastUnits = units;
     },
     cutFlow: async (cards) => {
       emit({ type: "shuffle-start" }); // the ceremony begins — the soundscape hangs here, not after it

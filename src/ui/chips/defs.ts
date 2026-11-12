@@ -32,8 +32,8 @@ export const DENOMS: readonly DenomDef[] = [
   { value: 10000, name: "gold", body: "#e9b83c", spot: "#4d3608", ink: "#4d3608", rim: "#a8801f" },
 ] as const;
 
-/** The ladder high-first — the breakdown solver's working order, the piece at its end. */
-const LADDER: readonly number[] = [...DENOMS.map((d) => d.value), 0.5].sort((a, b) => b - a);
+/** The ladder high-first — the breakdown solver's working order, the piece at its end; exported for the sort's near-denomination law (ruled 2026-11-10). */
+export const LADDER: readonly number[] = [...DENOMS.map((d) => d.value), 0.5].sort((a, b) => b - a);
 
 /** True when a value is the half-dollar piece — the money below the white. */
 export function isPiece(value: number): boolean {

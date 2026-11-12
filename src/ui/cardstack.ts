@@ -240,6 +240,8 @@ export interface StackHandle {
   sprites: Phaser.GameObjects.Image[];
   /** apply the erosion law: hide sprites dealt from the dealt end */
   setDealt(dealt: number): void;
+  /** the sprite the next card draws from — the mouth's first still-visible sprite, the cut never (the psychic transform's host; ruled 2026-11-10) */
+  topSprite(): Phaser.GameObjects.Image | null;
   /** the cut card's sprite, once it is on the table */
   cut(): Phaser.GameObjects.Image | null;
   /** the cut card's sprite index in the array — exposure is hidden >= cutIdx */
@@ -263,6 +265,10 @@ export function deckStack(
     setDealt(dealt: number): void {
       const hidden = hiddenSprites(dealt, CARD_STACK.group);
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder("down", plan.total, i) >= hidden);
+    },
+    topSprite(): Phaser.GameObjects.Image | null {
+      const cutIdx = this.cutIdx();
+      return sprites.find((s, i) => s.visible && i !== cutIdx) ?? null;
     },
     cut(): Phaser.GameObjects.Image | null {
       const idx = cutSpriteIdx("down", plan.total, plan.cut);
@@ -316,6 +322,10 @@ export function shoeStack(
     setDealt(dealt: number): void {
       const hidden = hiddenSprites(dealt, CARD_STACK.group);
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder(axis, plan.total, i) >= hidden);
+    },
+    topSprite(): Phaser.GameObjects.Image | null {
+      const cutIdx = this.cutIdx();
+      return sprites.find((s, i) => s.visible && i !== cutIdx) ?? null;
     },
     cut(): Phaser.GameObjects.Image | null {
       return sprites[cutSpriteIdx(axis, plan.total, plan.cut)] ?? null;

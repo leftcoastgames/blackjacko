@@ -257,17 +257,19 @@ async function until(pred: () => boolean): Promise<void> {
 const S = (rank: number): number => rank * 4; // a spade of the rank index
 
 describe("insurance settlement (the felt sees the side bet)", () => {
-  it("a correct insurance bet lands as a won settle between the reveal and the line's loss", async () => {
+  it("a correct insurance bet lands before the reveal — the money settles, then the cards move", async () => {
     // deal order p1, up, p2, hole — player 5+6 stands; dealer A+10 is a natural: the insurance bet pays 2:1 on the half-unit
     const t = build(["S"], [S(4), S(0), S(5), S(9)], true);
     t.bus.emit({ kind: "deal" });
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.insurances).toEqual([{ won: true, payout: 1 }]);
     expect(t.port.log).toContain("insurance won 1");
-    expect(t.port.log.indexOf("insurance won 1")).toBeGreaterThan(t.port.log.indexOf("reveal 36"));
+    // the new law (ruled 2026-11-10): every bet settles BEFORE the flip — the reveal is last
+    expect(t.port.log.indexOf("insurance won 1")).toBeLessThan(t.port.log.indexOf("reveal 36"));
     expect(t.port.log.indexOf("insurance won 1")).toBeLessThan(
       t.port.log.findIndex((l) => l.startsWith("settle L0 lose")),
     );
+    expect(t.port.log.findIndex((l) => l.startsWith("settle L0 lose"))).toBeLessThan(t.port.log.indexOf("reveal 36"));
   });
 
   it("a lost insurance bet is spoken quietly before the round plays out", async () => {

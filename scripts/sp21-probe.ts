@@ -83,6 +83,7 @@ class Probe {
       canSurrender: cards.length === 2,
       canRescue: false,
       canMulligan: false,
+      mulliganOffer: false,
       tc: null,
       rawTc: null,
       runningCount: null,

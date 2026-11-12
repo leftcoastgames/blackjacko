@@ -29,14 +29,20 @@ function recordingInner(): { port: RenderPort; calls: string[] } {
       calls.push("insurance");
     },
     reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
-    insuranceTaken: () => calls.push("insurance taken"),
+    insuranceTaken: () => {
+      calls.push("insurance taken");
+    },
     dealerBusted: () => calls.push("bust"),
-    peek: () => calls.push("peek"),
+    peek: () => {
+      calls.push("peek");
+    },
     peekClean: () => calls.push("peek clean"),
     insuranceOffered: () => calls.push("insurance offered"),
     decision: (action) => calls.push(`decision ${action}`),
     playerTwentyOne: () => calls.push("21"),
-    dealerBlackjack: () => calls.push("dealer bj"),
+    dealerBlackjack: () => {
+      calls.push("dealer bj");
+    },
     endRound: async () => {
       calls.push("end");
     },

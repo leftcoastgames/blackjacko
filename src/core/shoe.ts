@@ -50,6 +50,7 @@ export class Shoe {
     this.pos = 0;
     this.deadCards = 0;
     this.discards.length = 0;
+    this.cutIndex = this.ruleset.csm ? this.total : Math.floor(this.cards.length * this.ruleset.pen); // a shuffle is a fresh shoe — the pen resets to the house's (ruled 2026-11-10)
     this.count.reset();
     if (this.forcedRemovals.length > 0) this.count.expose(...this.forcedRemovals);
   }
@@ -176,6 +177,12 @@ export class Shoe {
     return this.pos >= this.cutIndex;
   }
 
+  /** Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper by pct of the shoe, capped at the end — the next shuffle resets to the house pen. */
+  deepen(pct: number): void {
+    if (this.ruleset.csm) return; // the machine never cuts — its ramp lives in the return window
+    this.cutIndex = Math.min(this.total, this.cutIndex + Math.floor(this.total * pct));
+  }
+
   /** Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07). */
   discard(card: number): void {
     if (this.ruleset.csm) {
@@ -222,14 +229,16 @@ export class Shoe {
     return removed;
   }
 
-  /** Perfect Prediction (E6): the hole swaps for a random live ten-value card — the original returns to the queue unseen; composition conserved, nothing counted (the reveal counts the replacement). */
+  /** Perfect Prediction (E6, ruled 2026-11-10): the hole becomes the EARLIEST live ten-value — the next valid card pulls from the queue in order, the original re-enters at its slot (composition conserved, every other card keeps its exact order), nothing counted (the reveal counts the replacement). */
   swapForPrediction(hole: number): number {
-    const live: number[] = [];
+    let pick = -1;
     for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
-      if (isTenValue(this.cards[i] as number)) live.push(i);
+      if (isTenValue(this.cards[i] as number)) {
+        pick = i;
+        break;
+      }
     }
-    if (live.length === 0) return hole; // no ten-value left in play — the law degrades to a no-op
-    const pick = live[Math.floor(this.rng() * live.length)];
+    if (pick < 0) return hole; // no ten-value left in play — the law degrades to a no-op
     const replacement = this.cards[pick] as number;
     this.cards[pick] = hole; // the original re-enters the live queue — it will deal and count as any card
     return replacement;

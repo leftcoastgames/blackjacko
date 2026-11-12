@@ -14,11 +14,13 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
   let prevBankroll = initialBankroll; // the delta's memory starts at the table's truth — the first hand reads honest
   let dealerBustFired = false;
   let insuranceWon = false;
+  let evenMoneyTaken = false;
   const initial: Map<number, number[]> = new Map(); // each line's first two card bytes — the split ceremony's memory
   return {
     beginRound: () => {
       dealerBustFired = false;
       insuranceWon = false;
+      evenMoneyTaken = false;
       initial.clear();
       inner.beginRound();
       emit({ type: "round-start" });
@@ -46,7 +48,7 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       await inner.settleLine(line, outcome, net);
       const dealerBust = dealerBustFired;
       if (dealerBust) dealerBustFired = false; // fire once — the first win settle carries the bust
-      emit({ type: "settle", line, outcome, dealerBust, insuranceWon, bonus });
+      emit({ type: "settle", line, outcome, dealerBust, insuranceWon, evenMoney: evenMoneyTaken, bonus });
     },
     insuranceSettled: (won, payout) => {
       if (won) insuranceWon = true;
@@ -63,20 +65,21 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       inner.playerTwentyOne(line);
       emit({ type: "player-21", line });
     },
-    dealerBlackjack: () => {
-      inner.dealerBlackjack();
+    dealerBlackjack: (card, insured) => {
+      void inner.dealerBlackjack(card, insured);
       emit({ type: "dealer-bj" });
     },
-    insuranceTaken: (amount) => {
-      inner.insuranceTaken(amount);
+    insuranceTaken: (amount, evenMoney) => {
+      if (evenMoney) evenMoneyTaken = true;
+      void inner.insuranceTaken(amount, evenMoney);
       emit({ type: "insurance-taken", amount });
     },
     sideBetSettled: async (spot, bet, tier, won, net) => {
       await inner.sideBetSettled?.(spot, bet, tier, won, net);
       emit({ type: "sidebet", spot, bet, tier, won });
     },
-    peek: () => {
-      inner.peek();
+    peek: async () => {
+      await inner.peek();
       emit({ type: "peek" });
     },
     peekClean: () => {

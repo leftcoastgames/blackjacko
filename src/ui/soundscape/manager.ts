@@ -119,6 +119,9 @@ export class BlackjackSoundscape {
 
     this.music = new MusicChannel(this.adapter, config.music, {
       onTrackChange: (k) => this.onTrackChange?.(k),
+      ensureKey: async (key) => {
+        await this.ensureAudio?.([key]); // the staggered load law (ruled 2026-11-10): each track ensures itself at its own play
+      },
     });
     this.bed = new AmbienceBed(this.adapter, config.bed);
     this.spawner = new AmbientEventSpawner(this.adapter, config.events, {
@@ -136,10 +139,12 @@ export class BlackjackSoundscape {
   }
 
   // ------------------------------------------------------------------ start/stop
-  /** Start the soundscape, lazy-loading the level's keys first; waits out the autoplay unlock. */
+  /** Start the soundscape, lazy-loading the ambience set plus the first track; the playlist's rest ensures itself track-by-track (ruled 2026-11-10). */
   start(opts?: StartOptions): void {
     if (this.destroyed) return;
-    const keys = this.keysFor ? this.keysFor(this.currentLevel) : [];
+    const keys = this.keysFor ? this.keysFor(this.currentLevel).filter((k) => !k.startsWith('music_')) : [];
+    const head = this.music.headTrack(); // the queue's first spin-up ensures its own key
+    if (head) keys.push(head);
     this.loadThen(keys, () => this.beginStart(opts));
   }
 
@@ -323,7 +328,7 @@ export class BlackjackSoundscape {
     }
     if (level === this.currentLevel) return;
     const next = this.levels[level];
-    const keys = this.keysFor ? this.keysFor(level) : [];
+    const keys = this.keysFor ? this.keysFor(level).filter((k) => !k.startsWith('music_')) : []; // the new level's tracks ensure themselves at their own play (ruled 2026-11-10)
     this.loadThen(keys, () => this.applyLevel(next, opts));
   }
 

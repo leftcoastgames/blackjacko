@@ -4712,6 +4712,35 @@ the pacer reorders the transcript against the event order) cost several iteratio
 button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
 exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
 
+### Addendum 150 — 2026-11-10 — the deploy diet: the staggers (music track-by-track, decks per-ceremony) and what the investigation found
+
+The operator asked whether the deploy ships all the music. It never did — `npm run deploy`
+trims `dist/audio` to Corey's Table's set (50 files, 38.4MB, both formats) and the 221MB
+public tree never ships. The real load-time weight was **when** things loaded, not what
+shipped: the soundscape's wake fetched every level-0 key (~20+MB) before the room sounded,
+and Corey's Table's random deck law made every candidate's art resident at the first shoe
+ceremony (~18MB of deck art in the boot batch).
+
+**The staggered music law (ruled 2026-11-10).** The wake loads the ambience set plus the
+queue's head only; the `MusicChannel` gains an `ensureKey` hook and each next track ensures
+itself resident at its own spin-up — the between-tracks gaps and crossfades are the cover.
+A failed ensure skips the track (the rotation moves on; the room runs, silent rather than
+bricked — the 2026-11-07 law's extension). `setLevel` likewise loads only the target's
+ambience. Pins rewritten for the law (the wake's shape: all ambience keys + exactly one
+music key; the failed-ensure skip).
+
+**The staggered deck law (ruled 2026-11-10).** The random mode's batch residency
+("every candidate resident — no per-shoe hitch") is retired: the drawn deck — fixed or
+random — loads at its own ceremony, the boot waits on one deck instead of the roster, and
+each later shoe's deck loads inside its own cut ceremony. The residency window (active +
+predecessor stay, the rest free) now governs both modes. The failed-deck stand-down law
+was already universal. `ensureCandidates` is gone.
+
+**The deploy:** `8a2cbf1` → `497d104` pushed (both remotes), then the staggers landed and
+deployed — `https://bj21.dunaway.io/` 200, 59MB total, 2.1MB transferred. The boot's
+network wait drops from ~35MB (full ambience + the deck roster) to roughly one deck plus
+the ambience set.
+
 ### Addendum 149 — 2026-11-10 — the mulligan natural, the churn's last root, the slot's settled rack, the unstaked Scam, and the commit
 
 The operator's fifth pass: one feel fix, one source fix, one sequencing fix, one law change —

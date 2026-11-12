@@ -21,6 +21,8 @@ interface ChannelSlot {
 
 export interface MusicChannelHooks {
   onTrackChange?: (key: string) => void;
+  /** The staggered load law (ruled 2026-11-10): each next track ensures itself resident before the spin-up — a failed load skips the track. */
+  ensureKey?: (key: string) => Promise<void>;
 }
 
 const ENV_TICK_MS = 50;
@@ -138,24 +140,30 @@ export class MusicChannel {
     return k ?? null;
   }
 
+  /** Peek the queue's first spin-up key without consuming — the staggered wake ensures exactly this one (ruled 2026-11-10). */
+  headTrack(): string | null {
+    if (this.cfg.playlist.length === 0) return null;
+    if (this.queue.length === 0) this.refillQueue();
+    return this.queue[0] ?? null;
+  }
+
   // ------------------------------------------------------------------ control
-  /** Begin the rotation - the first track fades in. */
-  /** Begin the rotation — the first track starts now; the band takes five only between tracks. */
-  start(): void {
+  /** Begin the rotation — the first track ensures itself resident, then fades in. */
+  async start(): Promise<void> {
     if (this.state === 'playing' || this.cfg.playlist.length === 0) return;
     this.state = 'playing';
-    const key = this.nextKey();
-    if (key) this.spinUp(key);
+    const key = await this.nextKey();
+    if (key) await this.spinUp(key);
   }
 
   /** Skip to the next track with a quick fade (immediate, no gap). */
-  skip(): void {
+  async skip(): Promise<void> {
     if (this.state !== 'playing') return;
     this.transitionTimer?.cancel();
     const old = this.liveSlot;
     this.fadeSlot(old, 0, 0.8, () => this.releaseSlot(old));
-    const key = this.nextKey();
-    if (key) this.spinUp(key);
+    const key = await this.nextKey();
+    if (key) await this.spinUp(key);
   }
 
   /** Fade out and stop the rotation. */
@@ -256,26 +264,33 @@ export class MusicChannel {
   }
 
   // ------------------------------------------------------------------ flow
-  /** Take the between-tracks gap, then crossfade the idle slot up and the old one out. */
-  private beginNextTrack(): void {
+  /** Take the between-tracks gap, ensure the next track resident, then crossfade the idle slot up and the old one out. */
+  private async beginNextTrack(): Promise<void> {
     if (this.state !== 'playing') return;
-    const key = this.nextKey();
+    const key = await this.nextKey();
     if (!key) return;
 
     const gap = rand(this.cfg.gapSec[0], this.cfg.gapSec[1]);
     if (gap > 0.05) {
       this.transitionTimer = new ManagedTimeout(
-        () => this.spinUp(key),
+        () => void this.spinUp(key),
         gap * 1000,
       );
     } else {
-      this.spinUp(key);
+      await this.spinUp(key);
     }
   }
 
-  /** Create the incoming track sound, paused at zero volume. */
-  private spinUp(key: string): void {
+  /** Create the incoming track sound, paused at zero volume — its key ensures itself resident first (ruled 2026-11-10); a failed ensure skips the track, the rotation moves on. */
+  private async spinUp(key: string): Promise<void> {
     if (this.state !== 'playing') return;
+    try {
+      await this.hooks.ensureKey?.(key);
+    } catch {
+      this.scheduleFollowup();
+      return;
+    }
+    if (this.state !== 'playing') return; // the ensure can outlast a stop — never resurrect
     const slot = this.idleSlot;
     this.releaseSlot(slot); // safety
 

@@ -138,7 +138,7 @@ export class ChipBoard implements ChipMenuApi {
         const have = this.slotStack(n)?.value ?? 0; // the bay's physical worth, not a lagging ledger
         if (have + 1e-9 >= want) continue;
         // the pull composes the delta; the color-up restores the player's saved shape, not the minimal one
-        if (this.exchangeIntoSlot(n, breakdown(want - have), memory)) {
+        if (this.exchangeIntoSlot(n, breakdown(want - have))) {
           this.deps.announce(`Slot ${n} restages from the rack.`);
           break; // one restage per rack change — the next change continues the chore
         }
@@ -168,7 +168,7 @@ export class ChipBoard implements ChipMenuApi {
       if (want <= 0) continue;
       const have = this.slotStack(n)?.value ?? 0;
       if (have + 1e-9 >= want) continue;
-      if (this.exchangeIntoSlot(n, breakdown(want - have), memory)) {
+      if (this.exchangeIntoSlot(n, breakdown(want - have))) {
         this.deps.announce(`Slot ${n} restages from the rack.`);
       }
     }
@@ -343,6 +343,13 @@ export class ChipBoard implements ChipMenuApi {
         if (!def) continue;
         lines[line]!.push({ denom: chip.denom, id: def.id });
         field.push({ denom: chip.denom, id: def.id });
+      }
+    }
+    // the scam rider's law (ruled 2026-11-10): only a scam PHYSICALLY IN the hedge rides the odds — unfitted scams grant nothing
+    for (const stack of this.insuranceStacks()) {
+      for (const chip of stack.chips) {
+        const def = this.chipPromo(chip);
+        if (def?.base === "insurance-scam") field.push({ denom: chip.denom, id: def.id });
       }
     }
     return { lines, field, lostLastHand: this.lastMainLost };
@@ -1274,6 +1281,12 @@ export class ChipBoard implements ChipMenuApi {
     }
     void this.colorUpBets();
     void this.colorUpSlots();
+    // the deal-gate barrier (ruled 2026-11-10): the color-ups hold the exchange lock — the slot refills compose from the SETTLED rack, never a mid-flight one
+    this.exchangeDepth += 1;
+    Promise.all([this.colorUpBets(), this.colorUpSlots()]).then(() => {
+      this.exchangeDepth -= 1;
+      this.notifyRack();
+    });
     this.deps.sfx.play("act-bet-lock");
     return wager;
   }
@@ -1439,9 +1452,9 @@ export class ChipBoard implements ChipMenuApi {
   private colorUpStack(stack: ChipStack, saved?: readonly number[]): Promise<void> {
     const promoValue = stack.chips.filter((c) => this.chipPromo(c)).reduce((sum, c) => sum + c.denom, 0);
     const target = safeShape(saved, stack.value - promoValue); // the promos keep their faces — the plain colors around them (E6b: the ability rides the chip)
-    const current = stack.chips.map((c) => c.denom);
-    const promoCount = stack.chips.filter((c) => this.chipPromo(c)).length;
-    if (sameMultiset(target, current) && promoCount === 0) {
+    const plainDenoms = stack.chips.filter((c) => !this.chipPromo(c)).map((c) => c.denom);
+    if (sameMultiset(target, plainDenoms)) {
+      // the plain portion is already minimal — nothing recomposes, promos or not (the churn's source fix, ruled 2026-11-10)
       if (stack.zone === "slot" && stack.slot !== undefined) this.rememberSlot(stack.slot); // the memory settles to the shape it reached
       return Promise.resolve();
     }
@@ -1504,7 +1517,7 @@ export class ChipBoard implements ChipMenuApi {
     for (let line = 0; line < 4; line++) this.consolidateHalves(line); // the half-pairing runs at the next hand's start (ruled 2026-10-30)
     // the board clears at the next hand's START — the paid money and the split bets hold through the bet door (ruled 2026-10-30)
     this.sweepFelt(false);
-    this.stakedThisRound = this.stakedPromos().field.length > 0; // the frame-'em latch: what rode when the cards started (ruled 2026-11-10)
+    this.stakedThisRound = this.stakedPromos().field.some((p) => promoDef(p.id).base !== "insurance-scam"); // the frame-'em latch — a held scam rides the odds but never counts as staking (ruled 2026-11-10)
     this.insuredWon = false;
     this.evenMoneyPaid = false;
   }
@@ -1879,6 +1892,23 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it. Even money instead pays flat: one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10). */
+  /** The largest held scam whose face fits the hedge — ties break toward the higher bonus (ruled 2026-11-10). */
+  private fittingScamChip(amount: number): Chip | undefined {
+    let best: Chip | undefined;
+    let face = 0;
+    let bonus = -1;
+    for (const stack of this.heldPromoStacks()) {
+      for (const chip of stack.chips) {
+        const def = this.chipPromo(chip);
+        if (def?.base !== "insurance-scam" || chip.denom > amount) continue;
+        const b = def.params.oddsBonus ?? 0;
+        if (chip.denom > face || (chip.denom === face && b > bonus)) { face = chip.denom; bonus = b; best = chip; }
+      }
+    }
+    return best;
+  }
+
+  /** The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam rider seats its crown, the funds gate covered (ruled 2026-11-10). */
   async onInsuranceTaken(amount: number, evenMoney?: boolean): Promise<void> {
     this.releaseDrag();
     if (evenMoney) {
@@ -1911,8 +1941,24 @@ export class ChipBoard implements ChipMenuApi {
     const drafted = this.inv.totalAt(RACK) + 1e-9 < amount;
     const anchor = this.insuranceAnchor();
     const stack = this.newStack("insurance", anchor.x, anchor.y);
-    const pulled = (await this.fundStake(amount)) ?? [];
+    // the fit law (ruled 2026-11-10): the largest held scam whose face fits the hedge moves in as a REAL chip — its face counts toward the hedge; the plain pull covers only the remainder
+    const scam = this.fittingScamChip(amount);
+    const remainder = scam ? Math.round((amount - scam.denom) * 2) / 2 : amount;
     if (drafted) this.deps.announce("The saved slot funds the hedge.");
+    if (scam) {
+      const home = this.heldPromoStacks().find((s) => s.chips.includes(scam));
+      if (home) {
+        const at = home.chips.indexOf(scam);
+        home.chips.splice(at, 1);
+        home.sync();
+        if (home.empty && home.zone !== "tray") this.retire(home); // the emptied seat dies — the pullDenom law
+      }
+      const pos = { x: scam.img.x, y: scam.img.y };
+      stack.addChips([scam]);
+      scam.ox = pos.x - stack.baseX;
+      scam.oy = pos.y - stack.baseY;
+    }
+    const pulled = remainder > 0 ? (await this.fundStake(remainder)) ?? [] : [];
     for (const chip of pulled) {
       const pos = { x: chip.img.x, y: chip.img.y };
       stack.addChips([chip]);
@@ -2671,7 +2717,7 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave. */
-  private exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[]): boolean {
+  private exchangeIntoSlot(n: number, multiset: number[]): boolean {
     const value = sumChips(multiset);
     if (value <= 0) return false;
     this.exchangeDepth += 1; // the lock: every pull's notifyRack sees an in-flight exchange and defers the chore (restored 2026-11-05)
@@ -2682,8 +2728,8 @@ export class ChipBoard implements ChipMenuApi {
       const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
       home.slot = n;
       if (home.count === 0) home.setBase(a.x, a.y);
-      // the saved shape, not the minimal one: the cage exchange colors the bay back to what the player saved
-      void this.absorbInto(home, pulled).then(() => this.colorUpStack(home, shape ?? multiset));
+      // the minimal morph, never the remembered shape: the amounts save, compositions never — a transient suboptimal fill must not latch into the memory (ruled 2026-11-10)
+      void this.absorbInto(home, pulled).then(() => this.colorUpStack(home));
       return true;
     } finally {
       this.exchangeDepth -= 1;

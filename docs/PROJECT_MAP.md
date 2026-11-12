@@ -794,7 +794,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
   - `payoutMirror(line: number, mains: ChipStack[], net: number, forcePromo = false)` — The payout mirror: ⌊ratio⌋ clones of each wager stack — identical composition — plus the composed fraction; the double pays two stacks, a Ghost-doubled win pays its block twice (ruled 2026-11-10).
   - `onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger, bonus?: Sp21Bonus)` — One line settles: payout lands, losses fly, pushes breathe.
-  - `onInsuranceTaken(amount: number, evenMoney?: boolean)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it. Even money instead pays flat: one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10).
+  - `fittingScamChip(amount: number)` — The largest held scam whose face fits the hedge — ties break toward the higher bonus (ruled 2026-11-10).
+  - `onInsuranceTaken(amount: number, evenMoney?: boolean)` — The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam rider seats its crown, the funds gate covered (ruled 2026-11-10).
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: a win slides it beside the main bet — the main staying IS the 2:1 — with the Scam's bonus stacks minting left of its landing; a loss arcs to the house and falls (ruled 2026-11-10).
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
   - `sideBetStacks()` — Every stack standing on the side-bet spots (stakes and parked payouts).
@@ -826,7 +827,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
   - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
-  - `exchangeIntoSlot(n: number, multiset: number[], shape?: readonly number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
+  - `exchangeIntoSlot(n: number, multiset: number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
   - `loadSlots()` — Restore saved slots from storage: the **amounts** are the persisted truth (ruled 2026-11-07 — the composition never saves); each slot restages by the cage's minimal composition. The old multiset format migrates (an array sums).
   - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — mixed stacks included; the drafters skip the promo chips (ruled 2026-11-10).
   - `plainValue(stack: ChipStack)` — The stack's spendable value — the promo faces stay out of the funds math (ruled 2026-11-10).

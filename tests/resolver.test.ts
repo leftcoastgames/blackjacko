@@ -813,6 +813,86 @@ describe('the made-hand series (ruled 2026-11-10)', () => {
   });
 });
 
+describe('the mulligan natural (ruled 2026-11-10)', () => {
+  it('a mulligan-made two-card 21 settles as a blackjack at its own rate', async () => {
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, [c(K, SPADES), c(4, HEARTS), c(5, DIAMONDS), c(2, CLUBS), c(0, SPADES)]);
+    await playRound({
+      ruleset: BJ(),
+      shoe,
+      strategy: strat(() => 'M'),
+      betUnits: 1,
+      unitDollars: 25,
+      promos: { lines: [[{ id: 'mulligan-1' as const, denom: 25 }]], field: [], lostLastHand: false },
+      events: (e) => events.push(e),
+    });
+    const settle = events.find((e): e is Extract<typeof e, { kind: 'line-settled' }> => e.kind === 'line-settled');
+    expect(settle?.outcome).toBe('blackjack'); // the mulligan-made natural IS a blackjack
+    expect(settle?.net).toBe(1.5); // its own rate — never the draw-to-21 flat
+    const twentyOne = events.find((e): e is Extract<typeof e, { kind: 'player-twenty-one' }> => e.kind === 'player-twenty-one');
+    expect(twentyOne).toBeUndefined(); // the draw-to-21 moment never fires for a two-card natural
+  });
+});
+
+describe("the double's mulligan interrupt (ruled 2026-11-10)", () => {
+  const deal = [c(6, SPADES), c(4, HEARTS), c(6, DIAMONDS), c(12, CLUBS), c(2, SPADES)]; // seven-seven vs five — the double's card is the deuce: hard 17
+  const runDouble = async (answer: Action): Promise<{ offers: number; mulligans: number }> => {
+    let plays = 0;
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, deal);
+    await playRound({
+      ruleset: BJ(),
+      shoe,
+      strategy: strat(() => (plays++ === 0 ? 'D' : answer)),
+      betUnits: 1,
+      unitDollars: 25,
+      promos: { lines: [[{ id: 'mulligan-1' as const, denom: 25 }]], field: [], lostLastHand: false },
+      events: (e) => events.push(e),
+    });
+    return {
+      offers: events.filter((e) => e.kind === 'mulligan-offer').length,
+      mulligans: events.filter((e) => e.kind === 'mulligan').length,
+    };
+  };
+
+  it('a double-card landing offers the mulligan — not just busts', async () => {
+    const { offers } = await runDouble('S'); // decline — the hand stands on the card
+    expect(offers).toBe(1);
+  });
+
+  it('the decline stands the doubled hand with no redraw', async () => {
+    const { mulligans } = await runDouble('S');
+    expect(mulligans).toBe(0);
+  });
+
+  it('the acceptance discards the double card and redraws', async () => {
+    const { mulligans } = await runDouble('M');
+    expect(mulligans).toBe(1);
+  });
+});
+
+describe('the scam rider\u2019s live odds (ruled 2026-11-10)', () => {
+  it('the scam rider joins mid-round — the odds read the live field, not the round\u2019s snapshot (ruled 2026-11-10)', async () => {
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const shoe = makeShoe(BJ(), 7);
+    frontLoad(shoe, [c(9, 0), c(0, 1), c(9, 2), c(9, 3)]); // player nine, dealer ACE up — the offer fires; the dealer turns a natural, the hedge pays at the live odds
+    await playRound({
+      ruleset: BJ(),
+      shoe,
+      strategy: { insurance: async () => true, play: async () => 'S' } as Strategy,
+      betUnits: 2,
+      unitDollars: 25,
+      promos: { lines: [[]], field: [], lostLastHand: false },
+      freshPromos: () => ({ lines: [[]], field: [{ denom: 25, id: 'insurance-scam-2' as const }], lostLastHand: false }),
+      events: (e) => events.push(e),
+    });
+    const ins = events.find((e): e is Extract<typeof e, { kind: 'insurance-settled' }> => e.kind === 'insurance-settled');
+    expect(ins?.odds).toBe(4); // 2 + the riding Scam II's bonus — the live field, not the dead snapshot
+  });
+});
+
 describe('the insurance umbrella (ruled 2026-11-10)', () => {
   const NATURAL_VS_BJ = [c(K, SPADES), c(A, SPADES), c(A, DIAMONDS), c(K, CLUBS)]; // player K+A vs dealer A+K
   const TWENTY_VS_BJ = [c(Q, DIAMONDS), c(A, SPADES), c(NINE, CLUBS), c(K, HEARTS)]; // player 20 vs dealer natural

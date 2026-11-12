@@ -120,6 +120,7 @@ export type RoundEvent =
   | { kind: 'insurance-offered' }
   | { kind: 'insurance-taken'; amount: number; evenMoney: boolean }
   | { kind: 'player-twenty-one'; line: number }
+  | { kind: 'made-hand'; line: number; total: number }
   | { kind: 'dealer-blackjack'; card: number }
   | { kind: 'sight'; what: 'hole' | 'top'; card: number }
   | { kind: 'mulligan'; line: number; discarded: number }
@@ -603,6 +604,8 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           emit({ kind: 'player-twenty-one', line: idx }); // every drawn 21 announces its moment — hit, double, redouble, both games (ruled 2026-10-30)
           if (rules.player21AlwaysWins) settleSp21Win(line, idx);
           else line.phase = 'standing';
+        } else if (!t2.soft && t2.total >= 17 && t2.total <= 20) {
+          emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: a hit into hard 17-20 sings its note (ruled 2026-11-10)
         }
         break;
       }
@@ -655,6 +658,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
             break;
           }
           if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
+          if (!t2.soft && t2.total >= 17 && t2.total <= 20) emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: hard 17-20 off a double (ruled 2026-11-10)
           if (rules.player21AlwaysWins && t2.total === 21) {
             settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
             break;

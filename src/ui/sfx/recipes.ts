@@ -317,6 +317,14 @@ export const SFX_DEFS: SfxDef[] = [
       e.chime({ freq: 880, dur: 0.5, gain: 0.13 });
       e.chime({ at: 0.07, freq: 1318, dur: 0.6, gain: 0.09 });
     } },
+  { id: "made-17", label: "Made 17 note", category: "resolution", desc: "Hard 17 off a hit or double: the series' lowest note.", defaultEnabled: true,
+    play: (e) => { e.chime({ freq: 523, dur: 0.3, gain: 0.08 }); } },
+  { id: "made-18", label: "Made 18 note", category: "resolution", desc: "Hard 18: the series' second note.", defaultEnabled: true,
+    play: (e) => { e.chime({ freq: 587, dur: 0.3, gain: 0.08 }); } },
+  { id: "made-19", label: "Made 19 note", category: "resolution", desc: "Hard 19: the series' third note.", defaultEnabled: true,
+    play: (e) => { e.chime({ freq: 659, dur: 0.3, gain: 0.08 }); } },
+  { id: "made-20", label: "Made 20 note", category: "resolution", desc: "Hard 20: the series peaks below 21's ting.", defaultEnabled: true,
+    play: (e) => { e.chime({ freq: 740, dur: 0.3, gain: 0.09 }); } },
   { id: "streak-note", label: "Streak ladder note", category: "resolution", desc: "The next rung up the pentatonic — three rungs demoed.", defaultEnabled: true,
     play: (e) => {
       for (let i = 0; i < 3; i++) e.tone({ at: i * 0.14, freq: P(i), dur: 0.12, type: "square", gain: 0.13 });

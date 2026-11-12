@@ -26,6 +26,7 @@ export type FxEvent =
   | { type: "insurance"; won: boolean; amount: number }
   | { type: "dealer-busted"; total: number }
   | { type: "player-21"; line: number }
+  | { type: "made-hand"; line: number; total: number }
   | { type: "dealer-bj" }
   | { type: "shuffle-start" }
   | { type: "burn" }

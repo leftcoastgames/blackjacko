@@ -5,7 +5,7 @@
  */
 import Phaser from "phaser";
 import type { FxContext, FxDef, FxEvent } from "../types.ts";
-import { burst, fxId, glowSpot, ripple, settleTargets, shoeSpot } from "../helpers.ts";
+import { burst, dealerTargets, fxId, glowSpot, ripple, settleTargets, shoeSpot, stampText } from "../helpers.ts";
 import { image } from "../../kit.ts";
 import { sigilTexture, sparkTexture } from "../textures.ts";
 import { isAce, isTenValue } from "../../../core/card.ts";
@@ -71,12 +71,16 @@ export const CARD_EFFECTS: FxDef[] = [
     id: "peek-fx",
     label: "The peek",
     category: "cards",
-    desc: "The dealer checks the hole: a near-subliminal hiss and a corner nudge.",
+    desc: "The dealer checks the hole: the hiss and a yellow Peeking… stamp over the hand.",
     defaultEnabled: true,
     events: ["peek"],
     play: (ctx) => {
-      const hole = ctx.dealerSprites()[0];
-      if (hole) ctx.scene.tweens.add({ targets: hole, y: hole.y - 4, duration: 120, yoyo: true, ease: "Sine.easeInOut" });
+      const sprites = dealerTargets(ctx);
+      if (sprites.length > 0) {
+        const x = sprites.reduce((sum, s) => sum + s.x, 0) / sprites.length;
+        const top = Math.min(...sprites.map((s) => s.y));
+        stampText(ctx, x, top - 26, "Peeking…", "#ffd700", 900);
+      }
       ctx.sfx.play("peek-hiss");
     },
   },

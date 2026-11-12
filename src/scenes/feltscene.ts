@@ -1185,6 +1185,7 @@ export class FeltScene extends Phaser.Scene {
   }
 
   /** The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle). */
+  /** The shoe's prepare hook: the studio's forced TC lands here. */
   private prepareShoe(shoe: DriverShoe): void {
     const studioTc = this.studio?.takePendingTc();
     if (studioTc === undefined || studioTc === 0) return;

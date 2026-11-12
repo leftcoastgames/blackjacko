@@ -995,18 +995,18 @@ export class TableRenderer implements RenderPort {
   playerTwentyOne(_line: number): void {}
 
   /** Dealer blackjack: the base felt stays quiet — the FX tap owns the consequence. */
-  /** The dealer turns a natural: on the insured line the reveal lives here — the A slides aside and the hole flips before the money moves (ruled 2026-11-10); the uninsured hand keeps its settles-then-flip order. */
-  async dealerBlackjack(card?: number, insured?: boolean): Promise<void> {
-    if (insured && card !== undefined) await this.revealHole(card);
+  /** The dealer turns a natural: the reveal lives here for every hand — the A slides aside and the hole flips before the money moves (ruled 2026-11-10). */
+  async dealerBlackjack(card?: number): Promise<void> {
+    if (card !== undefined) await this.revealHole(card);
   }
 
   /** The peek-read: both dealer cards rise to the reader glass, hold, and settle back — the peek's own choreography (ruled 2026-11-10). */
   async peek(): Promise<void> {
     const cards = [this.up, this.hole].filter((c): c is Phaser.GameObjects.Image => !!c);
     if (cards.length === 0) return;
-    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y - 10 }, 190)));
-    await delay(this.runner, 240); // the read beat — the dealer looks
-    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y + 10 }, 190)));
+    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y - 10 }, 140)));
+    await delay(this.runner, 190); // the read beat — the dealer looks
+    await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y + 10 }, 140)));
   }
 
   /** The peek is clean: the base felt stays quiet — the FX tap owns the exhale. */

@@ -180,8 +180,8 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07).
   - `deepen(pct: number)` — Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper by pct of the shoe, capped at the end — the next shuffle resets to the house pen.
   - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
-  - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards from the next `windowSize`, face-down out of play (stage-3 promos).
-  - `swapForPrediction(hole: number)` — Perfect Prediction (E6, ruled 2026-11-10): the hole becomes the EARLIEST live ten-value — the next valid card pulls from the queue in order, the original re-enters at its slot (composition conserved, every other card keeps its exact order), nothing counted (the reveal counts the replacement).
+  - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it.
+  - `swapForPrediction(hole: number)` — Perfect Prediction (E6, ruled 2026-11-10): the forced-draw law — a random ten from the top 20, else the next ten at 21+, else the tray recycles and the search runs again; the hole swaps for it, composition conserved.
   - `nextCard()` — The queue's next card without dealing it (Psychic's sight); undefined past the live region.
   - `recycleDiscards()` — CSM recycle (S12, the refill law of 2026-11-07): the machine reshuffles EVERYTHING — the dealt prefix, the undealt, known removals, and the staged discards all rejoin unknown; the count resets to zero.
 
@@ -372,7 +372,7 @@ everything; the driver owns the game, the scene owns the table.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
   - `applyTable(cfg: TableConfig)` — The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round.
-  - `prepareShoe(shoe: DriverShoe)` — The shoe is cut: the studio's take count lands here and wins over the table's make-time startTc (main's own forcing already survives the ceremony's re-seeing shuffle).
+  - `prepareShoe(shoe: DriverShoe)` — The shoe's prepare hook: the studio's forced TC lands here.
   - `commitTable()` — The swap commits at the ceremony: the felt adopts the staged table and refreshes every piece of furniture in one beat.
   - `refreshReadouts()` — Clear and repaint the felt's standing readouts from the live table.
   - `paintReadout(w: number, h: number)` — Update the size/axis readout (flips with the aspect, per goal 1).
@@ -695,7 +695,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
-  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); every chip rolls the buy-in drop rate (E21).
+  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10).
+  - `rollDropDef()` — One forced promo def — the guaranteed mint's roll (the family and tier roll normally); null when drops are disabled at this table.
   - `boot(bankroll: number)` — The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The held promos for the builder's line: the chip's token, identity, tier, face, and law — shelf and parked, one entry per chip (E6, ruled 2026-11-10).
@@ -717,7 +718,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
-  - `factoryWithDrop(denom: number, rate: number)` — Mint one chip through the drop gate (E21): the plain chip pays unless the roll lands a promo at the same face — the cap declines with the house's line.
+  - `beginMint(rate: number, forcePromo = false)` — Arm the current mint's budget: one roll (or the guaranteed hit) — the first mint chip consumes it, the overflow declines with the house's line.
+  - `factoryWithDrop(denom: number)` — The armed mint's chip factory: the budgeted promo def lands on the first chip, the rest plain.
   - `factory(denom: number, promo?: { id: PromoId })` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura.
   - `chipPromo(chip: Chip)` — The promo identity of a chip — the inventory record is the truth.
   - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a slowly rotating circle of spikes behind a promo chip — copper/silver/gold by rarity, unmistakably alive (ruled 2026-11-07).
@@ -739,7 +741,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
   - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground.
-  - `spawnTrayChip(denom: number, from: { x: number; y: number }, dropRate = 0)` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked.
+  - `spawnTrayChip(denom: number, from: { x: number; y: number }, promo?: PromoDef | null)` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked; a promo def mints the gift chip.
+  - `dropChip(denom: number, def: PromoDef)` — The gift chip's factory: the promo face on a plain-denom body, announced at the slide.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
   - `restackTray()` — The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03).
@@ -747,7 +750,6 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
   - `insuranceStacks()` — Every hedge stack standing at the insurance anchor.
-  - `hasHedge()` — Whether a hedge stands — the felt's insured-reveal tell (ruled 2026-11-10).
   - `topCenter()` — The screen's top-center doorway — payouts arrive, losses leave.
   - `tryGrab(px: number, py: number)` — Resolve a grab at a world point into a held stack, or null — pure: the tap's context actions live in tapAt (ruled 2026-11-03).
   - `tapAt(px: number, py: number)` — The tap law: a quick tap acts — a bay or its stack bets the saved slot, a rack stack riffles, a lone piece flips, a bare circle opens the builder; a double-tap colors a rack stack up (ruled 2026-11-03).
@@ -790,8 +792,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05).
   - `layoutWagerBlock(line: number)` — The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30).
   - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
-  - `payoutMirror(line: number, mains: ChipStack[], net: number)` — The payout mirror: ⌊ratio⌋ clones of each wager stack — identical composition — plus the composed fraction; the double pays two stacks, a Ghost-doubled win pays its block twice (ruled 2026-11-10).
-  - `onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger)` — One line settles: payout lands, losses fly, pushes breathe.
+  - `payoutMirror(line: number, mains: ChipStack[], net: number, forcePromo = false)` — The payout mirror: ⌊ratio⌋ clones of each wager stack — identical composition — plus the composed fraction; the double pays two stacks, a Ghost-doubled win pays its block twice (ruled 2026-11-10).
+  - `onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger, bonus?: Sp21Bonus)` — One line settles: payout lands, losses fly, pushes breathe.
   - `onInsuranceTaken(amount: number, evenMoney?: boolean)` — The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it. Even money instead pays flat: one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10).
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: a win slides it beside the main bet — the main staying IS the 2:1 — with the Scam's bonus stacks minting left of its landing; a loss arcs to the house and falls (ruled 2026-11-10).
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
@@ -1441,7 +1443,7 @@ engine, and every animation through the skippable runner.
   - `mergeDiscards()` — The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15).
   - `updateCounts(rc: number, tc: number, dealt: number, cutAt: number)` — Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts.
   - `insuranceSettled(_won: boolean, _payout: number)` — The insurance resolved: the line fades out (ruled 2026-10-30).
-  - `dealerBlackjack(card?: number, insured?: boolean)` — The dealer turns a natural: on the insured line the reveal lives here — the A slides aside and the hole flips before the money moves (ruled 2026-11-10); the uninsured hand keeps its settles-then-flip order.
+  - `dealerBlackjack(card?: number)` — The dealer turns a natural: the reveal lives here for every hand — the A slides aside and the hole flips before the money moves (ruled 2026-11-10).
   - `peek()` — The peek-read: both dealer cards rise to the reader glass, hold, and settle back — the peek's own choreography (ruled 2026-11-10).
   - `insuranceOffered()` — The insurance question is up: the line snaps on fast, then INSURANCE arrives with a sparkle (ruled 2026-10-30).
   - `sparkleInsurance()` — The word's arrival: a quick scale-up and a run of gold sparks along its width (ruled 2026-10-30).

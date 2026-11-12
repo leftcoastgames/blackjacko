@@ -203,45 +203,68 @@ export class Shoe {
     this.discards.push(card);
   }
 
-  /** Known removal (S12): pull `n` low/high cards from the next `windowSize`, face-down out of play (stage-3 promos). */
+  /** Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it. */
   removeKnown(n: number, klass: 'low' | 'high', windowSize = 20): number[] {
     const removed: number[] = [];
-    let i = this.pos;
-    while (i < this.pos + windowSize && i < this.cards.length - this.deadCards && removed.length < n) {
-      const c = this.cards[i] as number;
+    const isKind = (c: number): boolean => {
       const r = cardRankIdx(c);
-      // Hi-Lo / Monkey share rank classes: lows 2-6, highs = 10-value + ace
-      const isLow = r >= 1 && r <= 5;
-      const isHigh = isTenValue(c) || r === 0;
-      if ((klass === 'low' && isLow) || (klass === 'high' && isHigh)) {
-        removed.push(c);
-        // shift the live queue left over the removed card
-        for (let j = i; j < this.cards.length - this.deadCards - 1; j++) {
-          this.cards[j] = this.cards[j + 1] as number;
-        }
-        this.deadCards++;
-      } else {
-        i++;
+      return klass === 'low' ? r >= 1 && r <= 5 : isTenValue(c) || r === 0;
+    };
+    for (let k = 0; k < n; k++) {
+      const picks: number[] = [];
+      const end = Math.min(this.pos + windowSize, this.cards.length - this.deadCards);
+      for (let i = this.pos; i < end; i++) {
+        if (isKind(this.cards[i] as number)) picks.push(i);
       }
+      if (picks.length === 0) break; // the window ran dry — the law takes what exists
+      const at = picks[Math.floor(this.rng() * picks.length)] as number;
+      removed.push(this.cards[at] as number);
+      // shift the live queue left over the removed card — the window refills from behind
+      const hi = this.cards.length - this.deadCards;
+      for (let j = at; j < hi - 1; j++) {
+        this.cards[j] = this.cards[j + 1] as number;
+      }
+      this.deadCards++;
     }
     for (const c of removed) this.count.knownRemoval(c);
     if (this.ruleset.csm) this.discards.push(...removed); // the burn lands in the tray at a CSM — out of the machine, counted, back at the refill (ruled 2026-11-07)
     return removed;
   }
 
-  /** Perfect Prediction (E6, ruled 2026-11-10): the hole becomes the EARLIEST live ten-value — the next valid card pulls from the queue in order, the original re-enters at its slot (composition conserved, every other card keeps its exact order), nothing counted (the reveal counts the replacement). */
+  /** Perfect Prediction (E6, ruled 2026-11-10): the forced-draw law — a random ten from the top 20, else the next ten at 21+, else the tray recycles and the search runs again; the hole swaps for it, composition conserved. */
   swapForPrediction(hole: number): number {
-    let pick = -1;
-    for (let i = this.pos; i < this.cards.length - this.deadCards; i++) {
-      if (isTenValue(this.cards[i] as number)) {
-        pick = i;
-        break;
+    let idx = this.pickForced(isTenValue, 20);
+    if (idx === undefined && this.discards.length > 0) {
+      // the tray shuffles into the deck — the recycled cards re-enter at the mouth, already counted from their first exposure
+      const recycled = [...this.discards];
+      this.discards.length = 0;
+      for (let i = recycled.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        const tmp = recycled[i] as number;
+        recycled[i] = recycled[j] as number;
+        recycled[j] = tmp;
       }
+      this.cards.splice(this.pos, 0, ...recycled);
+      idx = this.pickForced(isTenValue, 20);
     }
-    if (pick < 0) return hole; // no ten-value left in play — the law degrades to a no-op
-    const replacement = this.cards[pick] as number;
-    this.cards[pick] = hole; // the original re-enters the live queue — it will deal and count as any card
+    if (idx === undefined) return hole; // no ten-value anywhere — the law degrades to a no-op
+    const replacement = this.cards[idx] as number;
+    this.cards[idx] = hole;
     return replacement;
+  }
+
+  /** The forced-draw law's picker (ruled 2026-11-10): one match at random within the next `window` deals; past the window, the next match; undefined when none exist. */
+  private pickForced(match: (c: number) => boolean, window: number): number | undefined {
+    const picks: number[] = [];
+    const end = Math.min(this.pos + window, this.cards.length - this.deadCards);
+    for (let i = this.pos; i < end; i++) {
+      if (match(this.cards[i] as number)) picks.push(i);
+    }
+    if (picks.length > 0) return picks[Math.floor(this.rng() * picks.length)];
+    for (let i = end; i < this.cards.length - this.deadCards; i++) {
+      if (match(this.cards[i] as number)) return i;
+    }
+    return undefined;
   }
 
   /** The queue's next card without dealing it (Psychic's sight); undefined past the live region. */

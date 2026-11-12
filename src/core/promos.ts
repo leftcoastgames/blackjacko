@@ -56,30 +56,30 @@ export interface SettleMods {
 
 const HILO = tagTable("hilo");
 
-/** The ruled roster (E6) at its initial rarity spec — the battery's stamp is retracted with its flawed harness; a rebuilt battery re-stamps one day (ruled 2026-11-10). */
+/** The ruled roster (E6) at the operator's feel-balanced rarity spec (ruled 2026-11-10) — the battery's stamp stays retracted with its flawed harness; a rebuilt battery may re-stamp one day. */
 export const PROMOS: PromoDef[] = [
-  // the initial spec: rank order is rarity order (common → rank 1, rare → the family's cap), the heat pair
-  // hand-ruled (Camouflage common, Tourist uncommon — unmeasurable). The Addendum-140 battery stamp is
+  // the tiers are the operator's feel calls (ruled 2026-11-10): Ghost and Push Power sit common behind their
+  // conditions, the heat pair swapped (Camouflage's multi-round halving outvalues Tourist's loss-reset), Mulligan
+  // climbed a tier each, Airbag climbed for its insurance-umbrella interplay. The Addendum-140 battery stamp is
   // RETRACTED: its harness measured a spammable stake-time burn, earliest-lows removal, a fresh shoe every
-  // hand, and 3000×2 underpowered samples — the HH1-over-HH3 ordering it produced was noise. The roster
-  // below restores the e99544d tiers pending a rebuilt battery.
+  // hand, and 3000×2 underpowered samples — the HH1-over-HH3 ordering it produced was noise.
   { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "common", params: { lows: 3 }, describe: "Staked: burns 3 low cards out of the next 20 — the count knows." },
   { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "uncommon", params: { lows: 5 }, describe: "Staked: burns 5 low cards out of the next 20 — the count knows." },
   { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "rare", params: { lows: 8 }, describe: "Staked: burns 8 low cards out of the next 20 — the count knows." },
-  { id: "airbag", base: "airbag", name: "Airbag", tier: "common", params: {}, describe: "Staked on a line: on a loss the house takes only this chip — the rest of the line walks." },
-  { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "common", params: { uses: 1 }, describe: "Staked on a line: discard and rehit once per hand — the discard is seen and counted." },
-  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "uncommon", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
+  { id: "airbag", base: "airbag", name: "Airbag", tier: "uncommon", params: {}, describe: "Staked on a line: on a loss the house takes only this chip — the rest of the line walks." },
+  { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "uncommon", params: { uses: 1 }, describe: "Staked on a line: discard and rehit once per hand — the discard is seen and counted." },
+  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "rare", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
   { id: "insurance-scam-1", base: "insurance-scam", name: "Insurance Scam I", tier: "common", params: { oddsBonus: 1 }, describe: "Staked anywhere: insurance odds +1 while it rides." },
   { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "uncommon", params: { oddsBonus: 2 }, describe: "Staked anywhere: insurance odds +2 while it rides." },
   { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "rare", params: { oddsBonus: 3 }, describe: "Staked anywhere: insurance odds +3 while it rides." },
-  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random 10-value card. (A gift with a curse inside.)" },
-  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "uncommon", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
-  { id: "push-power", base: "push-power", name: "Push Power", tier: "uncommon", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
+  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random ten value from within the top 20 cards of the deck/shoe/csm." },
+  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "common", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
+  { id: "push-power", base: "push-power", name: "Push Power", tier: "common", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
   { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the shoe (+1% each) — or add a hand between CSM returns." },
   { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
-  { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "common", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
+  { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "uncommon", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
   { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },
-  { id: "tourist", base: "tourist", name: "Tourist", tier: "uncommon", params: {}, describe: "Staked: losing this chip resets the heat. (The pit isn't watching yet.)" },
+  { id: "tourist", base: "tourist", name: "Tourist", tier: "common", params: {}, describe: "Staked: losing this chip resets the heat. (The pit isn't watching yet.)" },
 ];
 
 const BY_ID = new Map<string, PromoDef>(PROMOS.map((d) => [d.id, d]));
@@ -105,8 +105,8 @@ export function promoDef(id: PromoId): PromoDef {
 /** The drop tiers' weights (S4) — the battery may re-stamp tiers, never these. */
 export const TIER_WEIGHTS: Record<PromoTier, number> = { common: 70, uncommon: 25, rare: 5 };
 
-/** The ruled drop rates per rolled chip (E21): main payouts, side payouts, each buy-in chip. */
-export const DROP_RATES = { main: 1 / 20, side: 1 / 10, buyIn: 1 / 20 } as const;
+/** The ruled drop rates per bet (E21, re-rated 2026-11-10): main 1/8, side 1/4 — max one promo per bet; the buy-in drops none (its four ride guaranteed). */
+export const DROP_RATES = { main: 1 / 8, side: 1 / 4 } as const;
 
 /** The held-promo cap: drops auto-decline while six ride the rack (S4's overflow law). */
 export const MAX_HELD_PROMOS = 6;

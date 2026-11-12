@@ -24,7 +24,7 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     },
     settleLine: async (line, outcome, net, bonus, promo) => {
       await inner.settleLine(line, outcome, net);
-      await board.onSettle(line, outcome, net, promo); // the promo ledger steers the flights — the Airbag shields, the loss takes (ruled 2026-11-07)
+      await board.onSettle(line, outcome, net, promo, bonus); // the promo ledger steers the flights — the Airbag shields, the loss takes (ruled 2026-11-07)
     },
     peek: () => inner.peek(),
     peekClean: () => inner.peekClean(),
@@ -45,7 +45,8 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     reconstructFlow: async (cards) => inner.reconstructFlow(cards),
     dealerBusted: (total) => inner.dealerBusted(total),
     playerTwentyOne: (line) => inner.playerTwentyOne(line),
-    dealerBlackjack: (card, insured) => inner.dealerBlackjack(card, board.hasHedge()), // the board knows the hedge — the insured line reveals before the money (ruled 2026-11-10)
+    madeHand: (line, total) => inner.madeHand?.(line, total),
+    dealerBlackjack: (card) => inner.dealerBlackjack(card),
     endRound: async () => {
       // the money is settled — the felt reopens before the discard sweep, never mid-at-risk
       board.onRoundEnd();

@@ -342,6 +342,29 @@ export const SETTLE_EFFECTS: FxDef[] = [
     },
   },
   {
+    id: "made-hand-note",
+    label: "Made hand note",
+    category: "settle",
+    desc: "A hit or double into hard 17-20: a small card pulse and one ascending note — 21's ting stays the top of the series.",
+    defaultEnabled: true,
+    events: ["made-hand"],
+    play: (ctx, e) => {
+      if (e?.type !== "made-hand") return;
+      const cards = settleTargets(ctx, { type: "settle", line: e.line, outcome: "win", dealerBust: false });
+      for (const [i, c] of cards.entries()) {
+        ctx.scene.tweens.add({
+          targets: c,
+          scaleX: c.scaleX * 1.03,
+          duration: 140,
+          delay: i * 50,
+          yoyo: true,
+          ease: "Sine.easeInOut",
+        });
+      }
+      ctx.sfx.play(`made-${Math.min(20, Math.max(17, e.total))}`);
+    },
+  },
+  {
     id: "player-21-shield",
     label: "Player 21 golden stars",
     category: "settle",

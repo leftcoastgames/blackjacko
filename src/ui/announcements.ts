@@ -70,6 +70,8 @@ const BONUS_WORDS: Record<string, string> = {
 /** Phrase a RoundEvent for speech and captions; never empty for a known kind. */
 export function phraseFor(e: RoundEvent): string {
   switch (e.kind) {
+    case "made-hand":
+      return `A hard ${e.total} — made.`;
     case "round-start":
       return "New hand.";
     case "burn":

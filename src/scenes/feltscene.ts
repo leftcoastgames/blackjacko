@@ -736,43 +736,28 @@ export class FeltScene extends Phaser.Scene {
     this.reflow(this.scale.gameSize.width, this.scale.gameSize.height);
   }
 
-  /** The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — the art is made resident, then the renderer adopts it. */
+  /** The fresh shoe resolves its deck: the drawn deck — fixed or random — loads at its own ceremony (the staggered law, ruled 2026-11-10); a failed deck stands down and the resident deck deals. */
   private async resolveShoeDeck(): Promise<void> {
     let entry: RosterEntry;
     if (this.table.deckMode === "random") {
       const cands = randomCandidates(this.table.easyToRead);
       const stream = deriveStream(this.seed ?? sessionSeed(), DECK_SALT + this.deckDraws++ * 0x1000193);
       entry = cands[Math.floor(stream() * cands.length)] ?? cands[0]!;
-      await this.ensureCandidates(cands); // the random law: every candidate resident — no per-shoe loads, no per-shoe hitch
     } else {
       entry = resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry;
-      if (!(await this.ensureDeck(entry))) return; // the failed deck stands down — the resident deck deals this shoe
     }
+    if (!(await this.ensureDeck(entry))) return; // the failed deck stands down — the resident deck deals this shoe
     const prevId = (this.deck as Deck | undefined)?.id;
     this.deck = deckOf(entry);
     this.render?.setDeck(this.deck);
     this.chips?.refreshChipArt(); // the universal chip switch: every standing chip re-skins to the adopted deck's mode
-    if (this.table.deckMode === "random") return; // random holds everything — the window only governs fixed mode
-    // the residency window: the active deck and the one it replaced stay — everything else frees
+    // the residency window: the active deck and the one it replaced stay — everything else frees (both modes, ruled 2026-11-10)
     const keep = new Set([entry.id, ...(prevId ? [prevId] : [])]);
     for (const id of [...this.loadedDecks]) {
       if (keep.has(id)) continue;
       const stale = rosterEntry(id);
       if (stale) for (const f of deckAssets(stale)) this.textures.remove(f.key);
       this.loadedDecks.delete(id);
-    }
-  }
-
-  /** Queue every random candidate's art in one loader pass — the mode-switch path's single ceremony-hidden batch. */
-  private async ensureCandidates(cands: RosterEntry[]): Promise<void> {
-    const queued = cands.filter((e) => !this.loadedDecks.has(e.id));
-    for (const e of queued) this.queueDeck(e);
-    if (!queued.length) return;
-    if (!this.load.isLoading()) this.load.start();
-    await new Promise<void>((resolve) => this.load.once(Phaser.Loader.Events.COMPLETE, resolve));
-    for (const e of queued) {
-      if (!deckOf(e).pixel) continue;
-      for (const f of deckAssets(e)) this.textures.get(f.key)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
   }
 

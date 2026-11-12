@@ -69,18 +69,20 @@ describe("the demo clamp", () => {
 });
 
 describe("the lazy-load chain", () => {
-  it("start loads the boot level's keys, setLevel loads the target's before the transition", async () => {
+  it("start loads the boot level's ambience plus the first track, setLevel loads the target's ambience — the playlist staggers track-by-track (ruled 2026-11-10)", async () => {
     const loads: string[][] = [];
     const manager = makeManager(loads);
     expect(manager.levelCount).toBe(4);
     manager.start();
     await settle();
-    expect(loads[0]).toEqual(levelAssetKeys(0));
+    const wake = loads[0] as string[];
+    expect(wake.filter((k) => k.startsWith("music_"))).toHaveLength(1); // the queue's head only — the rest of the playlist loads at each track's own play
+    expect(wake.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(0).filter((k) => !k.startsWith("music_")));
     const infos: string[] = [];
     manager.onLevelChange = (info) => infos.push(info.name);
     manager.setLevel(3);
     await settle();
-    expect(loads[1]).toEqual(levelAssetKeys(3));
+    expect(loads).toContainEqual(levelAssetKeys(3).filter((k) => !k.startsWith("music_"))); // the new level's ambience loads; its tracks defer to their own plays
     expect(manager.levelIndex).toBe(3);
     expect(infos).toHaveLength(1);
     manager.destroy();
@@ -111,7 +113,9 @@ describe("the boot level law", () => {
     expect(manager.levelIndex).toBe(2); // the config IS the level — they can never disagree (ruled 2026-11-07)
     manager.start();
     await settle();
-    expect(loads[0]).toEqual(levelAssetKeys(2)); // room 2's keys, never room 0's
+    const wake = loads[0] as string[];
+    expect(wake.filter((k) => k.startsWith("music_"))).toHaveLength(1); // room 2's ambience + the queue's head — never the full level set
+    expect(wake.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(2).filter((k) => !k.startsWith("music_")));
     manager.destroy();
   });
 
@@ -129,7 +133,7 @@ describe("the boot level law", () => {
     manager.start();
     await settle();
     expect(manager.levelIndex).toBe(1); // the room stands anyway — the engine tolerates missing keys
-    expect(tracks).toHaveLength(1); // the start body ran despite the load failure
+    expect(tracks).toHaveLength(0); // the failed ensure skips the track (ruled 2026-11-10) — the room runs, silent rather than bricked
     manager.destroy();
   });
 });

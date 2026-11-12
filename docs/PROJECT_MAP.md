@@ -351,8 +351,7 @@ everything; the driver owns the game, the scene owns the table.
   - `ensureAudio(keys: string[])` — Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion.
   - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
-  - `resolveShoeDeck()` — The fresh shoe resolves its deck: fixed rides the choke point, random draws a seed-derived child stream — the art is made resident, then the renderer adopts it.
-  - `ensureCandidates(cands: RosterEntry[])` — Queue every random candidate's art in one loader pass — the mode-switch path's single ceremony-hidden batch.
+  - `resolveShoeDeck()` — The fresh shoe resolves its deck: the drawn deck — fixed or random — loads at its own ceremony (the staggered law, ruled 2026-11-10); a failed deck stands down and the resident deck deals.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
@@ -1635,7 +1634,7 @@ and event spawner behind one duck bus, with the escalation ladder, mix
 profiles, tab suspend, the autoplay unlock, and main's lazy-load seams.
 
 - **class BlackjackSoundscape** — The soundscape engine — start it after boot; it waits for the unlock itself.
-  - `start(opts?: StartOptions)` — Start the soundscape, lazy-loading the level's keys first; waits out the autoplay unlock.
+  - `start(opts?: StartOptions)` — Start the soundscape, lazy-loading the ambience set plus the first track; the playlist's rest ensures itself track-by-track (ruled 2026-11-10).
   - `beginStart(opts?: StartOptions)` — The unlock-gated start body, run only after the level's audio is resident.
   - `stop(fadeSec = 1.5)` — Fade everything out and stop.
   - `destroy()` — Stop everything and release the timers — the manager is dead after this.
@@ -1695,7 +1694,8 @@ between tracks, and wall-clock position tracking that survives pauses.
   - `positionSecOf(slot: ChannelSlot)` — Wall-clock playback position of one slot.
   - `refillQueue()` — Reshuffle the playlist, avoiding an immediate repeat of the last track.
   - `nextKey()` — Pop the next track, refilling the queue when it runs dry.
-  - `start()` — Begin the rotation — the first track starts now; the band takes five only between tracks.
+  - `headTrack()` — Peek the queue's first spin-up key without consuming — the staggered wake ensures exactly this one (ruled 2026-11-10).
+  - `start()` — Begin the rotation — the first track ensures itself resident, then fades in.
   - `skip()` — Skip to the next track with a quick fade (immediate, no gap).
   - `stop(fadeSec = 2)` — Fade out and stop the rotation.
   - `destroy()` — Release both slots and every timer.
@@ -1707,8 +1707,8 @@ between tracks, and wall-clock position tracking that survives pauses.
   - `setTrackGains(gains: Record<string, number>)` — Live per-track gain overrides (replaces the previous map).
   - `suspend()` — Tab hidden: freeze the wall clocks and timers.
   - `resume()` — Tab visible again: unfreeze.
-  - `beginNextTrack()` — Take the between-tracks gap, then crossfade the idle slot up and the old one out.
-  - `spinUp(key: string)` — Create the incoming track sound, paused at zero volume.
+  - `beginNextTrack()` — Take the between-tracks gap, ensure the next track resident, then crossfade the idle slot up and the old one out.
+  - `spinUp(key: string)` — Create the incoming track sound, paused at zero volume — its key ensures itself resident first (ruled 2026-11-10); a failed ensure skips the track, the rotation moves on.
   - `scheduleFollowup()` — Schedule the fade-out just before the track ends, then the gap, then the next track.
   - `fadeSlot(…)` — Ease a slot envelope toward a target, releasing at zero.
   - `releaseSlot(slot: ChannelSlot)` — Stop, destroy, and empty one slot.

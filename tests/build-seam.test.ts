@@ -91,5 +91,6 @@ describe("the feature registry", () => {
   it("vitest runs the full game — every feature rides by default", () => {
     expect(featureEnabled("ladder")).toBe(true);
     expect(featureEnabled("studio")).toBe(true);
+    expect(featureEnabled("debugTab")).toBe(true);
   });
 });

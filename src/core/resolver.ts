@@ -291,14 +291,16 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     emit({ kind: 'card', to: 'player', line: idx, role: 'rehit', card: c });
     return handTotal(line.cards).total;
   };
-  /** The resolution interrupt (ruled 2026-11-10): the hand's last word — M plays the chip, anything else resolves. True when the hand lives. */
-  const offerMulligan = async (idx: number, line: Line): Promise<boolean> => {
+  /** The resolution interrupt (ruled 2026-11-10): the hand's last word — M plays the chip, anything else resolves. True when the hand lives. At a terminal site (ruled 2026-11-12) every landing re-offers while uses remain — a living rehit loops instead of stranding the rest of the chip. */
+  const offerMulligan = async (idx: number, line: Line, terminal = false): Promise<boolean> => {
     while (mulliganUsesLeft(idx) > 0) {
       emit({ kind: 'mulligan-offer', line: idx });
       const view = buildView(line, lines, up, upVal, rules, shoe, true, true);
       if ((await strategy.play(view)) !== 'M') return false; // Deal was pressed — the hand resolves
       const tm = await doMulligan(idx, line);
-      if (tm <= 21) return true; // the hand lives — the game continues
+      if (tm > 21) continue; // the rehit can die too — the interrupt holds
+      if (!terminal) return true; // the hand lives — the game continues (the site still holds decisions)
+      if (tm === 21) return false; // a mulligan-made 21 resolves — nothing to improve (the doubled-21 precedent)
     }
     return false; // the uses ran dry with the hand still dead
   };
@@ -390,16 +392,19 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       if (!preSettled && !isNatural([p1, p2]) && mulliganUsesLeft(0) > 0) {
         // the resolution interrupt (ruled 2026-11-10): chase the natural — a saved hand pushes instead of losing
         // even money never offers the chase: the flat pay already ended the hand (ruled 2026-11-10)
-        emit({ kind: 'mulligan-offer', line: 0 });
+        // the chase loops while uses remain and the hand isn't yet a natural (ruled 2026-11-12) — a Mulligan II holder keeps chasing
         const probe = newLine(betUnits);
         probe.cards.push(p1, p2);
-        const view = buildView(probe, [probe], up, upVal, rules, shoe, true, true);
-        if ((await strategy.play(view)) === 'M') {
+        while (!isNatural([p1, p2]) && mulliganUsesLeft(0) > 0) {
+          emit({ kind: 'mulligan-offer', line: 0 });
+          const view = buildView(probe, [probe], up, upVal, rules, shoe, true, true);
+          if ((await strategy.play(view)) !== 'M') break; // Deal was pressed — the loss resolves
           shoe.discard(p2); // already counted at exposure — the tray takes it, the knowledge stays
           mulligansUsed[0] = (mulligansUsed[0] ?? 0) + 1;
           emit({ kind: 'mulligan', line: 0, discarded: p2 });
           const c = await drawOne();
           p2 = c;
+          probe.cards[probe.cards.length - 1] = c;
           shoe.count.expose(c);
           emit({ kind: 'card', to: 'player', line: 0, role: 'rehit', card: c });
         }
@@ -584,7 +589,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           continue;
         }
       }
-      await offerMulligan(idx, line); // the resolution interrupt — chase the natural even on the no-draw aces (ruled 2026-11-10)
+      await offerMulligan(idx, line, true); // the resolution interrupt — chase the natural even on the no-draw aces (ruled 2026-11-10); terminal: the landing is the hand's last word (ruled 2026-11-12)
       if (handTotal(line.cards).total === 21) emit({ kind: 'player-twenty-one', line: idx }); // a mulligan-made 21 announces its moment
       if (rules.player21AlwaysWins && handTotal(line.cards).total === 21) settleSp21Win(line, idx);
       line.phase = 'standing';
@@ -668,7 +673,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
           line.doubled = true;
           atRisk += inc;
           if (tally) tally.doubles++;
-          if (handTotal(line.cards).total !== 21) await offerMulligan(idx, line); // every double-card landing is a resolution moment — the hand stands on the card, so busts and standing totals alike offer; a doubled 21 keeps its no-offer (ruled 2026-11-10)
+          if (handTotal(line.cards).total !== 21) await offerMulligan(idx, line, true); // every double-card landing is a resolution moment — the hand stands on the card, so busts and standing totals alike offer, and a living rehit re-offers while uses remain; a doubled 21 keeps its no-offer (ruled 2026-11-10, terminal 2026-11-12)
           const t2 = handTotal(line.cards);
           if (t2.total > 21) {
             const ledger = takeAirbagLoss(line, idx);

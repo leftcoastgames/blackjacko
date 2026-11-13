@@ -4712,6 +4712,29 @@ the pacer reorders the transcript against the event order) cost several iteratio
 button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
 exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
 
+### Addendum 151 — 2026-11-12 — the Debug tab leaves the online demo (the `debugTab` feature id)
+
+Ruling: the online demo must not carry the debug door. Anatomy finding first: the "debug menu"
+is really the **Options menu** — its mount creates the utility cluster (the Bet/Repeat/Shortcuts
+doors) and its panel hosts the player-facing Table, Accessibility, and Audio tabs — so a
+whole-mount gate was the wrong cut. The cut line ruled: **the Debug tab only** (the LEVELS door
+and the promo spawner live inside it); Table (with the count visualizer and the table editor —
+unlocked on the website, where `ladder` is excluded), Accessibility, and Audio stay player-facing.
+
+The mechanism rode the feature registry: `FeatureId` grows `"debugTab"`, the website profile's
+exclude list becomes `["ladder", "testLevel", "debugTab"]`, and `buildPanel` gates the tab's
+button, pane, and both content sections behind `featureEnabled("debugTab")` (null-safe tab
+wiring; `applyLock`'s hidden-Table redirect lands on Accessibility when the tab is absent).
+Dev, tests, and the local build keep everything. The `__numero` console namespace stays as the
+invisible probe surface (per ruling, undisturbed).
+
+Pins: the registry's full-game pin rides `debugTab`; a jsdom mount asserts the four-tab strip
+and the cluster's survival; `scripts/probe-dist-debug.mjs` (new) boots a served build and reads
+the live face. Evidence: dist and **https://bj21.dunaway.io/** both serve exactly
+`["Table", "Accessibility", "Audio"]`, pane count 0, spawner string absent, the panel opens,
+and the cluster keeps all four doors. Deployed: 200, 59MB site / 2.1MB transferred.
+Gates: `npm run check` exit 0 (646 unit tests).
+
 ### Addendum 150 — 2026-11-10 — the deploy diet: the staggers (music track-by-track, decks per-ceremony) and what the investigation found
 
 The operator asked whether the deploy ships all the music. It never did — `npm run deploy`

@@ -4712,6 +4712,26 @@ the pacer reorders the transcript against the event order) cost several iteratio
 button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
 exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
 
+### Addendum 153 — 2026-11-12 — the terminal-interrupt law: no more stranded mulligans
+
+Operator report: a Mulligan II holder mulliganed a double-card landing (the rehit **lived**) and the
+second use never offered — the hand stood on the rehit. Root cause: `offerMulligan` returned
+`true` on any living rehit, which is correct at a **non-terminal** site (the hit path returns to
+the decision loop, where M is pressable again) but strands every remaining use at a **terminal**
+site — the double (:673), split aces' no-draw stand (:589), and the dealer-natural chase (which
+was also an inline one-shot, offering exactly once before the settle).
+
+**The terminal-interrupt law (ruled 2026-11-12):** `offerMulligan` gains a `terminal` flag. At a
+terminal site every landing re-offers while uses remain — a living rehit loops, a bust already
+looped, a mulligan-made 21 resolves (nothing to improve; the doubled-21 precedent). The hit and
+player-M paths stay non-terminal: the player still holds decisions there. The chase becomes the
+same loop: offer → accept → rehit → re-offer while uses remain and the hand isn't yet a natural
+(a natural rehit achieves the push and ends the chase). Four pins: Mulligan II × double
+(accept-then-decline → two offers; accept-both → two mulligans into the announced 21),
+Mulligan II × split aces (two offers on the soft fourteen), and Mulligan II × the chase (two
+offers into the pushing natural, net 0). The existing Mulligan I double pins pass unchanged.
+
+### Addendum 152 — 2026-11-12 — the bet workflow: the builder becomes a wizard
 ### Addendum 152 — 2026-11-12 — the bet workflow: the builder becomes a wizard
 
 Ruling: the flat eight-section bet builder is replaced by a **step machine** — one question per

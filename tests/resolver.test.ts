@@ -954,3 +954,55 @@ describe('the insurance umbrella (ruled 2026-11-10)', () => {
     expect(taken?.evenMoney).toBe(false);
   });
 });
+describe('the stranded second mulligan (ruled 2026-11-12)', () => {
+  const DOUBLE_DEAL = [c(8, SPADES), c(4, HEARTS), c(7, DIAMONDS), c(12, CLUBS), c(1, SPADES), c(2, SPADES), c(3, SPADES), c(4, DIAMONDS)]; // nine-eight vs five: the double card deuces to 19, the rehits climb 20, 21
+  const runScripted = async (deal: number[], script: Action[]): Promise<{ events: import('../src/core/resolver.ts').RoundEvent[]; net: number }> => {
+    let plays = 0;
+    const events: import('../src/core/resolver.ts').RoundEvent[] = [];
+    const shoe = makeShoe(BJ(), 42);
+    frontLoad(shoe, deal);
+    const result = await playRound({
+      ruleset: BJ(),
+      shoe,
+      strategy: strat(() => (plays < script.length ? (script[plays++] as Action) : 'S')),
+      betUnits: 1,
+      unitDollars: 25,
+      promos: { lines: [[{ id: 'mulligan-2' as const, denom: 25 }]], field: [], lostLastHand: false },
+      events: (e) => events.push(e),
+    });
+    return { events, net: result.net };
+  };
+  const count = (events: import('../src/core/resolver.ts').RoundEvent[], kind: string) => events.filter((e) => e.kind === kind).length;
+
+  it('a living rehit at the double re-offers — Mulligan II gets both uses (accept, then decline)', async () => {
+    const { events } = await runScripted(DOUBLE_DEAL, ['D', 'M', 'S']);
+    expect(count(events, 'mulligan-offer')).toBe(2); // the 20 landing re-offered instead of stranding the second use
+    expect(count(events, 'mulligan')).toBe(1); // the decline spent no chip
+  });
+
+  it('both uses burn at the double — the second mulligan lands the 21 and resolves', async () => {
+    const { events } = await runScripted(DOUBLE_DEAL, ['D', 'M', 'M']);
+    expect(count(events, 'mulligan-offer')).toBe(2); // the mulligan-made 21 never offers a third time
+    expect(count(events, 'mulligan')).toBe(2);
+    const twentyOne = events.find((e): e is Extract<typeof e, { kind: 'player-twenty-one' }> => e.kind === 'player-twenty-one');
+    expect(twentyOne).toBeDefined(); // the three-card 21 announces its moment
+  });
+
+  it('split aces re-offer too — the no-draw interrupt is terminal (ruled 2026-11-12)', async () => {
+    const deal = [c(0, SPADES), c(4, HEARTS), c(0, DIAMONDS), c(12, CLUBS), c(5, SPADES), c(6, SPADES), c(2, SPADES)]; // aces vs five: the split draws six and seven, the rehit treys to soft fourteen
+    const { events } = await runScripted(deal, ['P', 'M', 'S']);
+    const offers = events.filter((e) => e.kind === 'mulligan-offer' && e.line === 0).length;
+    expect(offers).toBe(2); // line one's soft fourteen re-offered — no strand
+    expect(count(events, 'mulligan')).toBe(1);
+  });
+
+  it('the dealer-natural chase loops — Mulligan II chases into the pushing natural', async () => {
+    const deal = [c(12, SPADES), c(12, DIAMONDS), c(11, HEARTS), c(0, CLUBS), c(4, DIAMONDS), c(0, HEARTS)]; // king-queen vs king: the chase mulligans twice into the ace natural
+    const { events, net } = await runScripted(deal, ['M', 'M']);
+    expect(count(events, 'mulligan-offer')).toBe(2); // the fifteen landing re-offered the chase
+    expect(count(events, 'mulligan')).toBe(2);
+    const settle = events.find((e): e is Extract<typeof e, { kind: 'line-settled' }> => e.kind === 'line-settled');
+    expect(settle?.outcome).toBe('push'); // the chase achieved the natural — the saved hand pushes
+    expect(net).toBe(0);
+  });
+});

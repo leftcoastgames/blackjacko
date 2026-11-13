@@ -29,7 +29,7 @@ describe("the promo roster (E6)", () => {
     expect(PROMOS.length).toBe(17);
   });
 
-  it("stamps the heat pair per the drop ruling — Camouflage common, Tourist uncommon", () => {
+  it("stamps the heat pair per the 2026-11-11 feel ruling — Camouflage uncommon, Tourist common", () => {
     expect(promoDef("camouflage").tier).toBe("uncommon");
     expect(promoDef("tourist").tier).toBe("common");
   });

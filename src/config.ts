@@ -172,6 +172,8 @@ export const CHIPS = {
   depth: 150,
   /** the dragged stack rides here — above every resting chip, below FX stamps */
   dragDepth: 192,
+  /** the flipping half-piece rides here — above resting chips (150), drags (192), and the FX band's stamps (240) and washes (260) — until it lands (ruled 2026-11-12) */
+  flipDepth: 300,
   /** payout/loss flights (ms) — the top-center commute */
   flyMs: 560,
   /** per-chip stagger inside a flight or stack build (ms) */

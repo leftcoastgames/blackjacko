@@ -297,13 +297,23 @@ describe("the player's cut (spec E15)", () => {
     expect(shoe.needsShuffle()).toBe(false); // the deepened threshold governs — the hand runs deeper
   });
 
-  it('a shuffle is a fresh shoe: the deepened pen resets to the house cut (ruled 2026-11-10)', () => {
+  it('the ramp rides the shuffle — session-based Deep Pen survives into the next shoe (ruled 2026-11-12)', () => {
     const shoe = new Shoe(blackjackRuleset({ pen: 0.5, decks: 1 }), mulberry32(1));
     shoe.deepen(0.5);
     expect(shoe.cutIndex).toBeGreaterThan(26);
     shoe.shuffle();
+    expect(shoe.cutIndex).toBe(Math.min(52, 26 + Math.floor(52 * 0.5))); // the session's ramp is in the fresh cut
+    shoe.resetSessionPen(); // a session boundary: the ramp dies with the sitting
     expect(shoe.cutIndex).toBe(26); // the house pen again
     expect(shoe.needsShuffle()).toBe(false);
+  });
+
+  it('the session ramp caps so the cut never passes the shoe end, across any number of wins', () => {
+    const shoe = new Shoe(blackjackRuleset({ pen: 0.5, decks: 1 }), mulberry32(1));
+    for (let i = 0; i < 20; i++) shoe.deepen(0.1); // far past the limit — the cap holds
+    expect(shoe.cutIndex).toBe(52);
+    shoe.shuffle();
+    expect(shoe.cutIndex).toBe(52); // base + the capped session ramp still lands at the end, never past
   });
 
   it('the machine never cuts: deepen is a no-op under a CSM (ruled 2026-11-10)', () => {

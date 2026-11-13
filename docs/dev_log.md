@@ -5298,3 +5298,70 @@ the stage-1 game untouched, pinned by a scripted byte-identity test and the unto
 9 PASS + 1 NEAR — the anchors unmoved (the opt-in proof at scale); the full matrix 21 passed /
 0 failed / 42 declared skips; check green. The felt's effects, the chassis UI, the drop economy,
 and the battery are Landings 3–6.
+
+### Addendum 154 — the pre-big-sim bulletproofing (the harness gaps close; the rabbit hole pinned)
+
+**The review** found the engine layer well-pinned but the sim/felt seams diverging in four
+places, with the deep-sim and CSM faces unmeasurable by declaration. All closed this session.
+
+1. **The initial side-bet window (the operator's playtest catch — an engine ordering bug).**
+   The group settled immediately post-deal, so an Over 13 could never be saved by the first
+   mulligan. The law: the group settles when the player's **first non-mulligan action commits** —
+   a first-pause mulligan re-makes the second card, and the wager settles on **the re-made pair**
+   (the settle context reads the line's live cards, not the deal-time snapshot). The natural,
+   pre-settled, and auto-stand paths close the window without an action; the dealer-natural
+   chase already settled after its window (unchanged, pinned). Four pins.
+2. **Ghost's arming is outcome-based everywhere (ruled).** The sim armed on `net < 0`; the felt
+   arms on line-settled `lose | bust` — an insured dealer-BJ loss (net 0, or positive with a
+   Scam) armed on the felt only. The runner now captures line 0's settle outcome; `prevLost`
+   is the felt's law in both worlds. (The insured-net-0 pin's home is the felt law itself; the
+   runner mirrors by construction.)
+3. **Deep Pen is session-based for every deck type (the re-ruling, superseding the per-shoe
+   clause of Addendum 147 and 145's shoe law).** "Session" = boot, refresh, level change,
+   table change, the bust re-buy. `Shoe.sessionPen` rides every shuffle; `resetSessionPen()`
+   is the boundary seam (wired into `resetMachineRamp`, which the re-buy and the table commit
+   already call); the live slide stays. The cap: the cut never passes the shoe's end. Pins
+   rewritten (the old per-shoe-reset pin died with the ruling). The announce and the roster
+   describe speak the session law.
+4. **Deep Pen + CSM in the runner.** Shoe tables deepen on won Deep Pen hands; the machine
+   stacks `csmHands` into its refill window (`refillEvery + csmHands`) with the dry-machine
+   force-recycle — and both ramps reset at **`SESSION_HANDS = 100`**, the sim's definition of
+   a sitting. New scenarios: `promo-csm-baseline`, `promo-csm-deep-pen`, `promo-deep-pen-cut`
+   (shoe-grown penetration at 0.75). The checker's spread gate is each row's verdict (the
+   deltas vs the flat baseline absorb the ruleset shift — noted on the scenarios).
+5. **The Scam rider, modeled.** `Scenario.promo.rider`: the chip stays held; when the strategy
+   takes insurance **and the chip fits** (`denom ≤ hedge dollars`), the runner injects it
+   through the `freshPromos` seam — the odds go live mid-round exactly like the felt.
+   `SimPlayer` gains `insurance: 'always'` (the rider's reason to insure). Scenarios:
+   `promo-scam-rider` (fits) and `promo-scam-rider-oversized` (never fits — the zero-value
+   control, the fusion-machinery pin).
+6. **The rate pins caught lying.** The statistical pin still walked the old 1/20 + 1/10 rates
+   as arguments; it now pins `DROP_RATES.main/side` (1/8, 1/4) at their own bands, and the
+   heat-pair test's description states the 2026-11-11 stamp truth. The board's mint delegation
+   (`beginMint` → the pure core gate) stays as built — the core laws (rates, the cap, uniform
+   families, determinism, the toggle) were already pinned; the buy-in's four and the settle
+   mints remain felt-verified by playtest (logged, not pinned — Phaser-bound).
+7. **The rabbit hole is a doc.** `docs/coreys-ruminations.md` — the math-battery concept
+   (baselines only; rarity stays feel), the per-chip strategy ruminations (the MDB
+   front-loading charts, next-carding, PP-as-hole-carding, the Airbag/Push-Power borderline
+   analysis, Scam's take-or-save), the degenerate cases, the fusion pin, and the heat
+   boundary note.
+
+**Gates**: resolver/shoe/sim/csm/promos/seams/sidebets/driver-sidebets suites green mid-pass
+(187 tests at the interim check); full gate at the close.
+
+### Addendum 155 — the three-nit pass, and the e2e archaeology it forced (2026-11-13)
+
+**The nits (three fossils, one law):**
+1. **The disappearing promo auras** — `refreshChipArt` (the deck-adoption re-skin) destroyed each chip's image and never re-applied the tier aura, whose `update` listener dies with the image (`img.once("destroy")`). The aura now re-applies to the fresh image: **the aura rides the chip's identity, not one image's lifetime.** Color-up verified innocent (it preserves chip objects wholesale).
+2. **The flipping .50 rode under everything** — `flipPiece`'s `setDepth(60)` was ruled 2026-11-07 in the negative-depth chip era; the resting band has since moved to `CHIPS.depth = 150` (drag 192, FX to 260). New `CHIPS.flipDepth = 300`, restoring `restDepth` at land; `tests/depth-bands.test.ts` pins the flip depth above every known sprite band — the pin that would have caught the drift the day the chip band moved.
+3. **The side-bet momentum law** (superseding the same-day lazy window): the initial side-bet group settles in a **pre-decision beat** — after the deal, a staked mulligan gets its pause (every landing re-offers while uses remain; a decline or exhausted uses close the window), then the group settles on the live pair, *then* the decision loop begins. No settle can ever sit between an action press and its card. No mulligan → deal → sides beat → decision bar (the casino rhythm). Naturals, pre-settled hands, and auto-stands close the window without an action; the dealer-natural chase keeps settle-after-the-window. Four pins, including the order law.
+
+**The e2e archaeology — an owned misreport:** the bet-workflow pass's close-out claimed "the full keyboard e2e suite green (6 passed)". This pass's run proved the truth: **6 passed, 4 failed** — the golden journeys have been red since `5e43fd4`, and the "green" was a misread partial. The workflow's own commit was innocent — a live probe (`scripts/probe-workflow.mjs`) walked T→A→P→Done and the breadcrumbs proved `placeWager` returned true, `flow=null`, `close()` ran, the recap spoke. The failures were **stale helpers**: `betWithKeyboard` and six spec bodies still drove the dead builder (the ladder, "Staged $5", "Place bet", the STAKE TARGET row). Probe lessons kept: `innerText` of a `display:none` panel falls back to `textContent` (reads as open — check `data-open`), and an async handler invoked `void`-style hides its throws from `pageerror` (capture `unhandledrejection` in-page).
+
+**The rewrite:** `betWithKeyboard` walks the workflow (D → "The bet workflow. Select your bet." → Bet the main bet → "Select your amount." → fill → Continue → the promo step or closing → Done → "Your current main bet is $5." → hidden). Eight spec sites across journey/exchange/promos/sidebets re-anchor to the workflow's phrases and buttons; the touch golden journey drops the dead rack-tool taps (make change and sort are the cage's automatic laws now); the tables-with-sides step-T branch guards every amount-step entry. Two already-workflow-shaped exchange tests gained the same T guard — they were written assuming the one-answer skip and had never passed on sided tables.
+
+**The archaeology's second act — two real board bugs the probe then uncovered:** once the helpers spoke the workflow's language, the seeded auto-exchange still failed — "Bet placed — $300 on a $200 ask." The `__numero.betCensus` (a TEMP probe door) caught the anatomy: **two line-0 stacks — the doubled parley [$100, $100] — and `placeWager`'s color-up loop measuring `bet.value` (the FIRST stack, $100) against the $200 ask, topping the first stack alone.** Every same-bet re-stake against a doubled parley over-staked by the dup's value. Fixed: the loop's baseline is `lineWager` (the line's whole wager — the 2026-11-05 dup law), reductions fall to set semantics, and the placed line announces its whole stake. **And the double's clone ceremony was fired-and-forgotten** (`void …then(colorUpStack)`) — its late chain interleaved the next stake's window; `mintClones` now returns its jobs and `onDouble` awaits them. The probes live-verify: the $200 ask against the $200 parley moves nothing and recaps truthfully.
+
+**Gates:** full `npm run check` green (660 unit tests, audit 101 modules, a11y lint, credits 0 FAIL); the full e2e suite re-run at the close — **22 passed, 0 failed** after the stale-phrase fixes (the ride line's law append, the workflow ear-stake's recap wording, the repeat's re-spoken recap).
+

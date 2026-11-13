@@ -11,7 +11,7 @@ import { cardValue } from './card.ts';
 
 export type PlayMode = 'basic' | 'i18' | 'i18+fab4' | 'sp21' | 'sp21-i18';
 export type BetMode = 'flat' | 'ramp' | 'kelly' | 'wong';
-export type InsuranceMode = 'never' | 'index';
+export type InsuranceMode = 'never' | 'index' | 'always';
 
 export interface RampStep {
   /** TC threshold (floored) at/above which the bet size applies */
@@ -111,6 +111,7 @@ export class SimPlayer implements Strategy {
   /** Insurance decision: the deck-counted Hi-Lo index on the raw (unfloored) true count (ruled 2026-10-29). */
   insurance(v: InsuranceView): boolean {
     if (v.ruleset.spanish) return false; // E4: Sp21 insurance indices deferred
+    if (this.cfg.insurance === 'always') return true; // the rider scenarios: the held scam is the reason to insure
     return this.cfg.insurance === 'index' && insuranceByI18(v.tc, v.ruleset.decks);
   }
 

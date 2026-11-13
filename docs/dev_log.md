@@ -4712,6 +4712,52 @@ the pacer reorders the transcript against the event order) cost several iteratio
 button-gated answer loop and the New-hand retry are the durable shapes. Gates: `npm run check`
 exit 0 (637 unit tests), the promo journey e2e green. Nothing committed pending the go.
 
+### Addendum 152 — 2026-11-12 — the bet workflow: the builder becomes a wizard
+
+Ruling: the flat eight-section bet builder is replaced by a **step machine** — one question per
+step (COGA / the APG dialog pattern), entered only from D-on-nothing (a standing stake deals
+immediately, unchanged), digits 1–6 untouched, every drag path untouched. The steps: **T** select
+the bet (skipped when no side bets are picked — a one-answer question is noise), **A** select the
+amount (saved slots as quick picks, empty ones opening the slot builder; a manual half-grid entry
+with the table limits spoken inline, 3.3.2), **P** use any promo chips (only for a main bet with
+chips held; Done is the default action), and the **closing beat** — Done / Add another bet — riding
+the promo step when it ran, else the amount step. The commit is **transactional**: a virtual
+staging holds amounts and promo picks; no chip moves until Done, and cancel anywhere reverts the
+whole flow because nothing ever touched the felt. Done commits through the board's own seams
+(`placeWager`'s set semantics with promo tokens for main, `stakeSide`'s cage-fill for sides),
+then the confirmation speaks the post-commit truth: *"Your current main bet is $X. It contains
+the promo chips Y and Z. Your side bet stakes are $A and $B."* — each clause conditional, read
+from the board's own `standingStake()`. **Done does not deal; Deal deals** — the investigation
+found the deal never auto-fired anyway (the helper's "queues the deal" comment was stale history).
+
+Partner window: the **bet slot builder** — one window, amount + slot, triggered by an empty slot
+quick-pick or the felt's empty-bay prompt; after each save it advances to the next slot
+(*"Saved to slot 1 — $5. Slot 2: enter an amount, or close."*), so a whole betting ramp is
+inscribed in one visit. The BUILD SLOT staging mode dies.
+
+**Step 0** (round-start recap): after the count line at every round end, a standing stake speaks —
+*"Your current stake is $X."* / *"It includes the promo chips Y and Z."* / the sides — the parley
+truth made audible (4.1.3).
+
+The deaths, per ruling: the chip ladder and the staged row (amount-first replaces chip-by-chip;
+the drag path remains the composition tool), the rack tools row (make change and sort are
+automatic — the cage composes any half-grid amount; the /40 law and `breakdown()` compose by
+their own law), **`cashOutPromo` totally** — the builder button AND the shelf double-tap door —
+with S4's sell-a-joker retracted: an unwanted promo can only ride a bet or sit held, and the
+frame-'em reminder is the only nudge. The 2026-10-28 framing law and the modal law carry over
+unchanged; slot inspection stays SR-scrollable (the bays' registration law survives).
+
+Softeners ruled in: the save-for-reuse prompt demoted to a non-blocking row after a manual entry;
+Done as the promo step's default; the target step's skip law; the closing beat on every terminus.
+
+Pins: nine dom-behavior pins rewritten to the flow (the transactional commit, the minimum hint,
+the chained slot builder, the promo step's labels/ride, the side's promo-step absence, the sweep's
+foot), the sr pin walks the new anatomy, the phrase pins cover both recap builders, and the
+feature-matrix rows (build-bet, saved-slots, promos, rack-tools) carry the new titles with the
+rack-tools row honestly rewritten to the automatic law. E2E: the full keyboard suite green
+(6 passed, 19.5m — first-attempt flakes on the new flows pass their retries), the promo journey
+included. Gates: `npm run check` exit 0 (648 unit tests).
+
 ### Addendum 151 — 2026-11-12 — the Debug tab leaves the online demo (the `debugTab` feature id)
 
 Ruling: the online demo must not carry the debug door. Anatomy finding first: the "debug menu"

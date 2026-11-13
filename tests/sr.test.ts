@@ -29,13 +29,10 @@ const fakeBoard: WagerBoardApi = {
   stakeSide: () => true,
   sidePicks: () => [undefined, undefined],
   stageIntoSlot: () => Promise.resolve(true),
-  betSlot: () => undefined,
   reclaimFelt: () => undefined,
-  breakLargestRackChip: () => true,
-  sortRack: () => undefined,
   heldPromos: () => [],
-  cashOutPromo: () => false,
   stakes: () => ({ min: 1, max: 25 }),
+  standingStake: () => ({ main: 0, mainPromos: [], sides: [0, 0] }),
 };
 
 let controls: ReturnType<typeof mountControls>;
@@ -79,12 +76,14 @@ describe("the virtual screen reader — the bar and the panels", () => {
     expect(spoken).toMatch(/bankroll \$200/i);
   });
 
-  it("the wager builder's buttons speak their names — add, remove, place, cancel", async () => {
+  it("the wager workflow's buttons speak their names — slots, custom amount, continue, sweep", async () => {
     wager.open({ kind: "bet" });
     for (let i = 0; i < 110; i++) await virtual.next();
     const log = await virtual.spokenPhraseLog();
     const spoken = log.join(" | ");
-    expect(spoken).toMatch(/add a \$5 chip — the cage makes the change/i);
-    expect(spoken).toMatch(/place bet/i);
+    expect(spoken).toMatch(/select your amount for the main bet/i);
+    expect(spoken).toMatch(/slot 1 is empty — open the bet slot builder/i);
+    expect(spoken).toMatch(/custom amount for the main bet, in dollars/i);
+    expect(spoken).toMatch(/sweep the felt/i);
   });
 });

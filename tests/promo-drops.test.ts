@@ -1,6 +1,6 @@
 /** The drop economy's gate tests: the rates, the cap, the toggle, and the determinism (E21, S4). */
 import { describe, expect, it } from "vitest";
-import { PROMOS, PROMO_BASES, resolveDrop } from "../src/core/promos.ts";
+import { DROP_RATES, PROMOS, PROMO_BASES, resolveDrop } from "../src/core/promos.ts";
 import { mulberry32 } from "../src/core/rng.ts";
 
 describe("the drop gate (E21)", () => {
@@ -47,18 +47,18 @@ describe("the drop gate (E21)", () => {
     expect(declinedHits).toBeGreaterThan(150); // rate 1: nearly every roll declines at the cap
   });
 
-  it("the main rate walks ~1 in 20; the side rate ~1 in 10", () => {
+  it("the main rate walks ~1 in 8; the side rate ~1 in 4 (re-rated 2026-11-10)", () => {
     const rng = mulberry32(31);
     let mainHits = 0;
     let sideHits = 0;
     for (let i = 0; i < 10000; i++) {
-      if (resolveDrop(rng, 1 / 20, true, 0).chip) mainHits++;
-      if (resolveDrop(rng, 1 / 10, true, 0).chip) sideHits++;
+      if (resolveDrop(rng, DROP_RATES.main, true, 0).chip) mainHits++;
+      if (resolveDrop(rng, DROP_RATES.side, true, 0).chip) sideHits++;
     }
-    expect(mainHits / 10000).toBeGreaterThan(0.035);
-    expect(mainHits / 10000).toBeLessThan(0.065);
-    expect(sideHits / 10000).toBeGreaterThan(0.08);
-    expect(sideHits / 10000).toBeLessThan(0.12);
+    expect(mainHits / 10000).toBeGreaterThan(0.11);
+    expect(mainHits / 10000).toBeLessThan(0.15);
+    expect(sideHits / 10000).toBeGreaterThan(0.22);
+    expect(sideHits / 10000).toBeLessThan(0.28);
   });
 
   it("the family roll stays uniform over the ruled twelve (each base appears)", () => {

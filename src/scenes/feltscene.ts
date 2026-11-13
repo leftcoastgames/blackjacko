@@ -677,6 +677,8 @@ export class FeltScene extends Phaser.Scene {
           psychic: this.render?.psychicCensus() ?? null,
         }), // TEMP (probe-side): the deck's sprite census — ditched at the arc's close
         heldPromos: () => this.chips?.heldPromos() ?? [], // TEMP (probe-side): the held promos' census — ditched at the arc's close
+        betCensus: () =>
+          (this.chips as unknown as { betStacks(): { value: number; zone: string; line: number; chips: { denom: number }[] }[] }).betStacks?.() ?? [], // TEMP (probe-side): the bet-zone stacks' anatomy — ditched at the arc's close
         invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close

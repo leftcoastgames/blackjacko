@@ -21,6 +21,8 @@ export class Shoe {
   cutIndex: number;
   /** cards removed from play by known-removal (Hot Hand / Cold Deck, later stages) */
   protected deadCards = 0;
+  /** the session's stacked Deep Pen (ruled 2026-11-12): pct riding every shuffle until a session boundary */
+  private sessionPen = 0;
   /** the cards forceTc removed from play — known removals that survive every shuffle and rebuild */
   private forcedRemovals: number[] = [];
   readonly discards: number[] = [];
@@ -50,7 +52,8 @@ export class Shoe {
     this.pos = 0;
     this.deadCards = 0;
     this.discards.length = 0;
-    this.cutIndex = this.ruleset.csm ? this.total : Math.floor(this.cards.length * this.ruleset.pen); // a shuffle is a fresh shoe — the pen resets to the house's (ruled 2026-11-10)
+    // a shuffle keeps the session's Deep Pen (ruled 2026-11-12): the ramp rides across shoes until a session boundary
+    this.cutIndex = this.ruleset.csm ? this.total : Math.min(this.total, Math.floor(this.cards.length * this.ruleset.pen) + Math.floor(this.cards.length * this.sessionPen));
     this.count.reset();
     if (this.forcedRemovals.length > 0) this.count.expose(...this.forcedRemovals);
   }
@@ -177,10 +180,17 @@ export class Shoe {
     return this.pos >= this.cutIndex;
   }
 
-  /** Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper by pct of the shoe, capped at the end — the next shuffle resets to the house pen. */
+  /** Deep Pen's ramp — session-based (ruled 2026-11-12): the cut slides now and the ramp rides every shuffle of this sitting; only a session boundary resets it. */
   deepen(pct: number): void {
     if (this.ruleset.csm) return; // the machine never cuts — its ramp lives in the return window
+    this.sessionPen = Math.min(1 - this.ruleset.pen, this.sessionPen + pct); // the cut never passes the shoe's end
     this.cutIndex = Math.min(this.total, this.cutIndex + Math.floor(this.total * pct));
+  }
+
+  /** A session boundary (boot, table change, level change, the bust re-buy — ruled 2026-11-12): the ramp dies with the sitting. */
+  resetSessionPen(): void {
+    this.sessionPen = 0;
+    if (!this.ruleset.csm) this.cutIndex = Math.floor(this.cards.length * this.ruleset.pen);
   }
 
   /** Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07). */

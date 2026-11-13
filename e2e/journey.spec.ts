@@ -60,12 +60,17 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     // circle (K4: the bankroll tap's hidden gesture could never serve a keyboard).
     const since = await mark(page);
     await page.getByRole("button", { name: /^Bet — open the bet builder/ }).click();
-    await heard(page, "Bet builder open.", { since });
-    await key(page, "Enter"); // stage the focused $25 (the ladder's first enabled rung at the default table)
-    await heard(page, "Staged $25", { since });
-    await tabTo(page, /save the staged \$25 to slot 2/, 16); // the STAKE TARGET row adds tabs before the slots — the walk's budget grows with it
+    await heard(page, "The bet workflow. Select your bet.", { since });
+    await tabTo(page, /Bet the main bet/);
     await key(page, "Enter");
-    await heard(page, "Slot 2 saved at $25.", { since });
+    await heard(page, "Select your amount.", { since });
+    await tabTo(page, /Slot 2 is empty/); // the slot quick picks — an empty one opens the slot builder
+    await key(page, "Enter");
+    await heard(page, "The bet slot builder — enter an amount for slot 2.", { since });
+    await page.getByLabel(/Amount to save, in dollars, for slot 2/).fill("25");
+    await page.getByRole("button", { name: "Save to slot 2", exact: true }).click(); // exact: the slot pickers' aria ("Save to slot 2 (empty)") substring-matches the same words
+    await heard(page, "Saved $25 to slot 2.", { since });
+    await page.getByRole("button", { name: "Close the bet slot builder" }).click();
     await expect(page.locator("#numero-wager")).toBeHidden();
     await key(page, "2");
     await heard(page, "Slot 2 — $25 to the circle.", { since });
@@ -161,7 +166,9 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await bootToCut(page, SEED_PLAIN);
     await cutWithKeyboard(page);
     await key(page, "d");
-    await heard(page, "The bet workflow. Select your amount"); // no sides on this table — the target step skips itself
+    await heard(page, "The bet workflow. Select your bet."); // the seed's table carries sides — the target step speaks
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
     await page.getByRole("textbox").fill("10");
     await page.getByRole("button", { name: /^Continue/ }).click();
     await page.getByRole("button", { name: /^Done/ }).click();
@@ -179,13 +186,16 @@ test.describe("the golden journey — touch", () => {
     await page.touchscreen.tap(width / 2, height / 2);
     await heard(page, "Cut set.");
     await heard(page, "The shoe is fresh");
-    // the no-drag bet: tap the Deal button, build with buttons, tap Place
+    // the no-drag bet: tap the Deal button, then the workflow's buttons — one question per step
     await page.getByRole("button", { name: /^Deal \(key D\)$/ }).tap();
-    await heard(page, "Bet builder open.");
-    await page.getByRole("button", { name: /Add a \$25 chip/ }).tap();
-    await heard(page, "Staged $25");
-    await page.getByRole("button", { name: /^Place bet/ }).tap();
-    await heard(page, "Bet placed");
+    await heard(page, "The bet workflow. Select your bet.");
+    await page.getByRole("button", { name: "Bet the main bet" }).tap();
+    await heard(page, "Select your amount.");
+    await page.getByLabel(/Custom amount for the main bet/).fill("25");
+    await page.getByRole("button", { name: "Continue" }).tap();
+    await heard(page, /Use any promo chips\?|Add another bet, or press Done\./);
+    await page.getByRole("button", { name: /Done — stake every configured bet/ }).tap();
+    await heard(page, "Your current main bet is $25.");
     await expect(page.locator("#numero-wager")).toBeHidden();
     await page.getByRole("button", { name: /^Deal \(key D\)$/ }).tap();
     await heard(page, "New hand.");
@@ -208,27 +218,28 @@ test.describe("the golden journey — touch", () => {
     }
     await heard(page, /Hand 1: (win|loss|push)/);
     await heard(page, "Round over");
-    // the saved slots by touch: build one through the corner Bet door (the circle may
-    // still hold the settled bet — the Deal button would deal), bet it from the named button
+    // the saved slots by touch: build one through the corner Bet door's slot builder (the circle may
+    // still hold the settled bet — the Deal button would deal), bet it through the workflow's quick pick
     await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
-    await heard(page, "Bet builder open.");
-    await page.getByRole("button", { name: /Add a \$5 chip/ }).tap();
-    await page.getByRole("button", { name: /save the staged \$5 to slot 2/ }).tap();
-    await heard(page, "Slot 2 saved at $5.");
+    await heard(page, "The bet workflow. Select your bet.");
+    await page.getByRole("button", { name: "Bet the main bet" }).tap();
+    await heard(page, "Select your amount.");
+    await page.getByRole("button", { name: /Slot 2 is empty/ }).tap();
+    await heard(page, "The bet slot builder — enter an amount for slot 2.");
+    await page.getByLabel(/Amount to save, in dollars, for slot 2/).fill("5");
+    await page.getByRole("button", { name: "Save to slot 2", exact: true }).tap();
+    await heard(page, "Saved $5 to slot 2.");
+    await page.getByRole("button", { name: "Close the bet slot builder" }).tap();
+    await expect(page.locator("#numero-wager")).toBeHidden();
     await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
-    await page.getByRole("button", { name: /Bet slot 2 · \$5/ }).tap();
-    await heard(page, "Slot 2 — $5 to the circle.");
-    // the touch tail: every remaining corner-and-dialog act, by tap alone.
-    // Rack tools (K4/T4's button homes) — betting the slot closed the builder, so knock again —
-    await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
-    await page.getByRole("button", { name: /^Make change/ }).tap();
-    await heard(page, "One $5 chip breaks into change."); // the /40 law (ruled 2026-11-07): the buy-in rains reds — the largest breakable chip is the red
-    await page.getByRole("button", { name: /^Sort rack/ }).tap();
-    await heard(page, "The rack sorts.");
-    await page.getByRole("button", { name: /Close the bet builder/ }).tap();
-    // Repeat — the utility cluster's named button —
+    await page.getByRole("button", { name: "Bet the main bet" }).tap();
+    await page.getByRole("button", { name: /Bet \$5 from saved slot 2/ }).tap();
+    await page.getByRole("button", { name: /Done — stake every configured bet/ }).tap();
+    await heard(page, "Your current main bet is $5.");
+    // the touch tail: every remaining corner-and-dialog act, by tap alone —
+    // the builder's rack tools are gone by ruling (make change and sort are the cage's automatic laws) —
     await page.getByRole("button", { name: /Repeat — re-speak/ }).tap();
-    await heard(page, "The rack sorts.");
+    await heard(page, /Your current main bet is \$5\./); // the repeat re-speaks the recent ring — the recap is the last word
     // the Book — a named dialog with a named close —
     await page.getByRole("button", { name: /^Book / }).tap();
     await heard(page, "Strategy card open");
@@ -336,7 +347,7 @@ test.describe("the golden journey — screen-reader structure", () => {
     await cutWithKeyboard(page);
     // open the builder so its buttons are in the tree too
     await key(page, "d");
-    await heard(page, "Bet builder open.");
+    await heard(page, "The bet workflow. Select your bet.");
     // one snapshot of every visible button: its accessible name and its visible label
     const controls = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("#numero-app button")]
@@ -368,9 +379,9 @@ test.describe("the golden journey — screen-reader structure", () => {
     await cutWithKeyboard(page);
     await scan(); // idle with the felt
     await key(page, "d");
-    await heard(page, "Bet builder open.");
-    await scan(); // the open builder
-    await page.getByRole("button", { name: /Close the bet builder/ }).click();
+    await heard(page, "The bet workflow. Select your bet.");
+    await scan(); // the open workflow
+    await page.getByRole("button", { name: /Close — cancel the bet/ }).click();
     await page.getByRole("button", { name: /^Options — toggle/ }).click();
     await scan(); // the options menu — every toggle and field, the state the keyboard journey edits
     await page.getByRole("button", { name: /Close the options menu/ }).click();

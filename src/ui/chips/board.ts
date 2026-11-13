@@ -525,6 +525,8 @@ export class ChipBoard implements ChipMenuApi {
         fresh.setName(img.name);
         img.destroy();
         chip.img = fresh;
+        const promo = this.chipPromo(chip); // the aura rides the chip's identity, not one image's lifetime — the re-skin's rebuild killed the old glow's listener, so the tier aura re-applies to the fresh art (ruled 2026-11-12)
+        if (promo) this.applyTierAura(fresh, promo.id);
       }
       stack.reseat();
     }
@@ -1176,7 +1178,7 @@ export class ChipBoard implements ChipMenuApi {
     const img = chip.img;
     const restScaleY = img.scaleY;
     const restDepth = img.depth;
-    img.setDepth(60); // the flipping coin rides above everything — hands, chips, the conveyor — until it lands (ruled 2026-11-07)
+    img.setDepth(CHIPS.flipDepth); // the flipping coin rides the top band — the old 60 was a fossil from the negative-depth chip era (ruled 2026-11-12)
     this.flippingStacks.add(stack);
     this.deps.sfx.play("half-flip");
     // altitude: quad-out rise, the yoyo's reverse is the accelerating fall — a gravity parabola
@@ -1677,7 +1679,7 @@ export class ChipBoard implements ChipMenuApi {
     this.lineDoubles.set(line, doubles);
     const added = main.value * 2 ** (doubles - 1);
     const drafted = this.inv.totalAt(RACK) + 1e-9 < added;
-    this.mintClones(main, added, line);
+    await Promise.all(this.mintClones(main, added, line)); // the clone ceremony completes before the hand proceeds — a late chain landed a stray chip on the next stake (ruled 2026-11-13)
     this.layoutWagerBlock(line);
     this.restageDraftedBays(); // a bay that funded the double restages at once (ruled 2026-11-03)
     if (drafted) this.deps.announce("The saved slot funds the double.");
@@ -1714,9 +1716,10 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05). */
-  private mintClones(donor: ChipStack, added: number, line: number): void {
+  private mintClones(donor: ChipStack, added: number, line: number): Promise<void>[] {
     const unit = donor.chips.map((c) => c.denom);
     const units = Math.max(1, Math.round(added / sumChips(unit)));
+    const jobs: Promise<void>[] = [];
     for (let u = 0; u < units; u++) {
       const stack = this.newStack("bet", 0, 0);
       stack.line = line;
@@ -1730,9 +1733,11 @@ export class ChipBoard implements ChipMenuApi {
       }
       this.syncStack(stack);
       stack.sync();
-      const jobs = stack.chips.map((chip, i) => this.absorbChip(stack, chip, i * CHIPS.stagger));
-      void Promise.all(jobs).then(() => this.colorUpStack(stack, unit)); // the pulled value burns and mints the donor's shape — never a loose pile (ruled 2026-11-05)
+      // the clone's color ceremony joins the double's choreography — a fired-and-forgotten chain
+      // interleaved the NEXT commit's stake window and landed a stray chip on the line (the $300 repro)
+      jobs.push(Promise.all(stack.chips.map((chip, i) => this.absorbChip(stack, chip, i * CHIPS.stagger))).then(() => this.colorUpStack(stack, unit)));
     }
+    return jobs;
   }
 
   /** The wager block's grid: the original bet anchored at the circle — never moving — and the doubles filling leftward in rows (ruled 2026-10-30). */
@@ -2524,8 +2529,10 @@ export class ChipBoard implements ChipMenuApi {
       return true;
     };
     const tokens = [...(promoTokens ?? [])];
+    const lineWager = Math.round(sumChips(standing.filter((s) => s.line === 0).flatMap((s) => s.chips.map((c) => c.denom))) * 2) / 2;
+    // the diff law is additive-only — a reduction re-shapes, so it takes the set path (everything home, restake fresh)
     const contains =
-      standing.length > 0 && containsAll(target, standingPlain) && containsAll(tokens, standingPromos);
+      standing.length > 0 && value >= lineWager - 1e-9 && containsAll(target, standingPlain) && containsAll(tokens, standingPromos);
     const newTokens = contains ? tokens.filter((id) => !standingPromos.includes(id)) : tokens;
     // the ride-along promos: the builder's picked chips stake with the plain — their faces join the standing bet
     const riding: { stack: ChipStack; chip: Chip; def: PromoDef }[] = [];
@@ -2537,19 +2544,19 @@ export class ChipBoard implements ChipMenuApi {
     }
     if (value <= 0 && riding.length === 0) return false;
     if (contains) {
-      // the standing stake persists: the plain addition pulls atomically before anything moves
-      const bet0 = this.betStack(0);
-      if (bet0) {
-        const addition = Math.round((value - bet0.value) * 2) / 2;
-        if (addition > 0) {
-          const pulled = this.withdraw(addition) ?? this.pullValueLoose(addition) ?? [];
-          if (sumChips(pulled.map((c) => c.denom)) + 1e-9 < addition) {
-            this.absorbChipsIntoTray(pulled);
-            this.deps.announce("The cage can't cover that addition — the standing bet stands.");
-            return false;
-          }
-          await this.absorbInto(bet0, pulled);
+      // the standing stake persists: the plain addition pulls atomically before anything moves.
+      // the baseline is the LINE'S WHOLE WAGER — the double's dup stacks count (ruled 2026-11-05) —
+      // a same-bet replay against a dup-stack parley measures 0 and moves nothing (the churn law)
+      const addition = Math.round((value - lineWager) * 2) / 2;
+      if (addition > 0) {
+        const pulled = this.withdraw(addition) ?? this.pullValueLoose(addition) ?? [];
+        if (sumChips(pulled.map((c) => c.denom)) + 1e-9 < addition) {
+          this.absorbChipsIntoTray(pulled);
+          this.deps.announce("The cage can't cover that addition — the standing bet stands.");
+          return false;
         }
+        const bet0 = this.betStack(0);
+        if (bet0) await this.absorbInto(bet0, pulled);
       }
     } else {
       // set semantics: all standing bet money returns to the rack first (betFromSlot's law)
@@ -2565,8 +2572,10 @@ export class ChipBoard implements ChipMenuApi {
     if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
     // the multi-step color-up (ruled 2026-11-07) — the saved-slot fill's law on the circle:
     // the bay caps at maxStack chips, so the cage fills a tranche, compacts through the
-    // mint, and fills again until the value lands — never a spill, never a short stake
-    let have = bet.value;
+    // mint, and fills again until the value lands — never a spill, never a short stake.
+    // the baseline is the LINE'S WHOLE WAGER — the dup stacks count (ruled 2026-11-05) —
+    // measuring the first stack alone re-topped a dup-stack parley and over-staked $300 on a $200 ask
+    let have = lineWager;
     let guard = 0;
     while (have + 1e-9 < value && guard++ < 40) {
       const tranche = this.withdraw(value - have) ?? this.pullValueLoose(value - have) ?? [];
@@ -2610,7 +2619,8 @@ export class ChipBoard implements ChipMenuApi {
     await this.seatBet(bet);
     if (!contains) void this.colorUpStack(bet, target); // the placed value mints the staged shape — the diff path's composition is already right, and a riding promo makes the recompose pure churn (ruled 2026-11-10)
     const ridePhrase = staked.length > 0 ? ` Your ${riding.map((r) => r.def.name).join(", ")} rides the bet.` : "";
-    this.deps.announce(wagerPlacedPhrase(bet.value) + ridePhrase);
+    const lineStake = Math.round(sumChips(this.betStacks().filter((s) => s.line === 0).flatMap((s) => s.chips.map((c) => c.denom))) * 2) / 2;
+    this.deps.announce(wagerPlacedPhrase(lineStake) + ridePhrase); // the line's whole wager — the dup stacks count (ruled 2026-11-05)
     this.deps.sfx.play("chip-stack-ladder");
     hapticTick(18);
     return true;

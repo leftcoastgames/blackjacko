@@ -17,13 +17,14 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
 
-  // hand 1: $100 bet (four $25 rungs), deal, double
+  // hand 1: a $100 bet, deal, double
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  const add25 = page.getByRole("button", { name: /Add a \$25 chip/ });
-  for (let i = 0; i < 4; i++) { await add25.click(); await page.waitForTimeout(150); }
-  await page.getByRole("button", { name: /Place bet — the staged \$100/ }).click();
-  await heard(page, "Bet placed");
+  await page.getByRole("button", { name: "Bet the main bet" }).click();
+  await page.getByLabel(/Custom amount for the main bet/).fill("100");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await heard(page, "Your current main bet is $100.");
   await expect(page.locator("#numero-wager")).toBeHidden(); // the modal's mute lapses before the next key lands
   await page.keyboard.press("d");
   await heard(page, "Your hand:");
@@ -33,14 +34,15 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
   await page.waitForTimeout(2800); // the payout mirror lands and the round closes
   expect(await bankroll(page)).toBe(400); // $200 staked, won: the whole bank back plus the win
 
-  // the winnings reached the rack at round end: the builder's pool reads them
+  // the winnings reached the rack at round end: the workflow's commit reads them —
+  // a $200 ask against exactly $200 passes the budget gate and stakes (the exactly-funds law)
   await page.click("#numero-bet-btn");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: /Add a \$25 chip/ })).toBeEnabled();
-  const add25b = page.getByRole("button", { name: /Add a \$25 chip/ });
-  for (let i = 0; i < 8; i++) { await add25b.click(); await page.waitForTimeout(150); }
-  await page.getByRole("button", { name: /Place bet — the staged \$200/ }).click();
-  await heard(page, "Bet placed");
+  await page.getByRole("button", { name: "Bet the main bet" }).click();
+  await page.getByLabel(/Custom amount for the main bet/).fill("200");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await heard(page, "Your current main bet is $200.");
   await expect(page.locator("#numero-wager")).toBeHidden();
   await page.waitForTimeout(800); // the placement's color ceremony settles before the deal
 
@@ -63,21 +65,32 @@ test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
 
-  // save $2 to slot 1
+  // save $2 to slot 1 through the workflow's slot builder
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  const add1 = page.getByRole("button", { name: /Add a \$1 chip/ });
-  for (let i = 0; i < 2; i++) { await add1.click(); await page.waitForTimeout(150); }
-  await page.getByRole("button", { name: /save the staged \$2 to slot 1/ }).click();
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click(); // step T renders on tables with sides
+    await heard(page, "Select your amount.");
+  }
+  await page.getByRole("button", { name: /Slot 1 is empty/ }).click();
+  await page.getByLabel(/Amount to save, in dollars, for slot 1/).fill("2");
+  await page.getByRole("button", { name: "Save to slot 1", exact: true }).click();
+  await heard(page, "Saved $2 to slot 1.");
+  await page.getByRole("button", { name: "Close the bet slot builder" }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   expect(await bankroll(page)).toBe(200); // the save is a move, never a change
 
   // bet $1 on the circle, then press 1 — the slot bet with the set-semantics sweep
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  await add1.click();
-  await page.getByRole("button", { name: /Place bet — the staged \$1/ }).click();
-  await heard(page, "Bet placed");
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
+  }
+  await page.getByLabel(/Custom amount for the main bet/).fill("1");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await heard(page, "Your current main bet is $1.");
   await expect(page.locator("#numero-wager")).toBeHidden();
   expect(await bankroll(page)).toBe(200); // the at-risk bet stays in the ledger
   await page.keyboard.press("1"); // the slot bet: the standing $1 goes home, the slot's $2 takes the circle, the refill restages
@@ -113,12 +126,20 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
   // the workflow's transactional truth: the cage composes, the stake moves value, the sweep returns it — every step value-true
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click(); // step T renders on tables with sides
+    await heard(page, "Select your amount.");
+  }
   await page.getByRole("textbox").fill("10");
   await page.getByRole("button", { name: /^Continue/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();
   await heard(page, "Bet placed");
   expect(await bankroll(page)).toBe(200);
+  // the workflow auto-closed at the commit — the Sweep lives in its foot, so knock again (K4: the door works with a bet standing)
+  await page.click("#numero-bet-btn");
+  await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
   await page.getByRole("button", { name: /Sweep the felt/ }).click();
+  await heard(page, "The felt sweeps — everything returns to the rack.");
   await page.waitForTimeout(600);
   expect(await bankroll(page)).toBe(200);
   await page.keyboard.press("Escape");
@@ -139,6 +160,10 @@ test("the halves round: the cage composes a piece-bearing bet, and the win conse
   // the workflow composes the piece-bearing bet automatically — no make-change ritual (ruled 2026-11-12)
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click(); // step T renders on tables with sides
+    await heard(page, "Select your amount.");
+  }
   await page.getByRole("textbox").fill("2");
   await page.getByRole("button", { name: /^Continue/ }).click();
   await page.getByRole("button", { name: /^Done/ }).click();

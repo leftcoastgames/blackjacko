@@ -98,15 +98,18 @@ export async function tabTo(page: Page, matcher: RegExp, max = 10): Promise<void
 
 /** Build a $5 bet through the wager builder with the keyboard, then leave the panel closed. */
 export async function betWithKeyboard(page: Page): Promise<void> {
-  await key(page, "d"); // Deal with an empty circle opens the builder (WCAG 2.5.7)
-  await heard(page, "Bet builder open.");
-  // the ladder's first enabled rung (the $25) holds focus; one Tab reaches the $5 — the journeys' $5 economics stay honest
-  await key(page, "Tab");
-  await key(page, "Enter"); // stage the focused $5
-  await heard(page, "Staged $5");
-  await tabTo(page, /^Place bet/); // past the staged chip's remove button
-  await key(page, "Enter"); // place it
-  await heard(page, "Bet placed");
+  await key(page, "d"); // Deal with an empty circle opens the bet workflow (WCAG 2.5.7)
+  await heard(page, "The bet workflow. Select your bet.");
+  await tabTo(page, /Bet the main bet/); // step T — the target row's first choice
+  await key(page, "Enter");
+  await heard(page, "Select your amount.");
+  await page.getByLabel(/Custom amount for the main bet/).fill("5");
+  await tabTo(page, /^Continue$/);
+  await key(page, "Enter");
+  // the promo step when chips are held (the boots drop four), the closing beat otherwise — Done sits on both
+  await tabTo(page, /Done — stake every configured bet/);
+  await key(page, "Enter");
+  await heard(page, "Your current main bet is $5.");
   await expect(page.locator("#numero-wager")).toBeHidden();
 }
 

@@ -304,10 +304,11 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     }
     return false; // the uses ran dry with the hand still dead
   };
-  const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean): void => {
+  const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean, playerPair?: number[]): void => {
     for (const [i, w] of sideWagers.entries()) {
       if (SIDE_BETS[w.bet].group !== group) continue;
-      const o = settleSideBet(w, { player: [p1, p2], up, dealerCards, dealerNatural, dealerBusted });
+      // the window's live pair (ruled 2026-11-12): a first-pause mulligan re-made the second card — the wager settles on what it became
+      const o = settleSideBet(w, { player: playerPair ?? [p1, p2], up, dealerCards, dealerNatural, dealerBusted });
       net += o.net;
       atRisk += o.stake;
       emit({ kind: 'sidebet-settled', index: i, bet: o.bet, tier: o.tier, won: o.won, pays: o.pays, stake: o.stake, net: o.net });
@@ -448,7 +449,16 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       emit({ kind: 'insurance-settled', won: false, payout: 0 });
     }
   }
-  settleSideBets('initial', false, false);
+  // the initial side-bet settle (ruled 2026-11-12): one beat, after the mulligan pause and before
+  // the first decision — the possibly re-made pair is what the wagers settle on
+  let initialSettled = false;
+  const settleInitialOnce = (): void => {
+    if (initialSettled) return;
+    initialSettled = true;
+    // the live pair: a first-pause mulligan re-made the second card in the line — the wager settles on what it became
+    const pair = lines[0]?.cards.length === 2 ? [lines[0]!.cards[0]!, lines[0]!.cards[1]!] : undefined;
+    settleSideBets('initial', false, false, pair);
+  };
 
   // --- main line ---
   const main = newLine(betUnits);
@@ -460,6 +470,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
   if (preSettled) {
     main.phase = 'done'; // already paid before the peek (ruled 2026-10-30)
+    settleInitialOnce(); // the window never opened — the dealt pair was final all along
     // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
     if (dealerSideActive) {
       const dealerTotal = await completeDealer();
@@ -469,6 +480,15 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     return finish(1);
   }
 
+  // the pre-decision beat (ruled 2026-11-12): a staked mulligan gets its pause here — every landing
+  // re-offers while uses remain, the second card re-makes, and a re-made pair re-rates the natural —
+  // then the initial side bets settle. All of it lands BEFORE the player's first decision, so no
+  // settle ever sits between an action press and its card.
+  if (mulliganUsesLeft(0) > 0) {
+    await offerMulligan(0, main, true);
+    main.natural = isNatural(main.cards); // the re-made pair re-rates — a mulligan natural pays as one
+  }
+  settleInitialOnce();
   if (main.natural) {
     main.phase = 'done';
     main.net = main.stake * rules.bjPayout;

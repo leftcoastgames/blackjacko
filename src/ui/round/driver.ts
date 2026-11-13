@@ -33,6 +33,8 @@ export interface DriverShoe {
   removeKnown?(n: number, klass: "low" | "high", windowSize?: number): number[];
   /** Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper */
   deepen?(pct: number): void;
+  /** A session boundary (ruled 2026-11-12): the sitting's stacked pen dies with it */
+  resetSessionPen?(): void;
   readonly total: number;
   readonly cutIndex: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
@@ -221,9 +223,10 @@ export class RoundDriver {
     this.deps.port.relayout();
   }
 
-  /** A sitting boundary (the bust re-buy): the machine's stacked ramp dies with the sitting — never persisted, never carried (ruled 2026-11-10). */
+  /** A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types). */
   resetMachineRamp(): void {
     this.csmPenHands = 0;
+    this.shoe.resetSessionPen?.();
   }
 
   /** The strategy's prompt gate: light the bar only once the pump has landed. */
@@ -309,7 +312,7 @@ export class RoundDriver {
         this.deps.announce(`Deep Pen stacks the machine — ${this.csmPenHands} extra hand${this.csmPenHands === 1 ? "" : "s"} between returns.`);
       } else {
         this.shoe.deepen?.(res.deepPenWins / 100);
-        this.deps.announce(`Deep Pen deepens the shoe — the cut card slides ${res.deepPenWins}% deeper.`);
+        this.deps.announce(`Deep Pen deepens the session — the cut card slides ${res.deepPenWins}% deeper and stays.`);
       }
     }
     this.deps.port.setBankroll(this.deps.bankrollProvider());

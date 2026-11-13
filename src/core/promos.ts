@@ -75,7 +75,7 @@ export const PROMOS: PromoDef[] = [
   { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random ten value from within the top 20 cards of the deck/shoe/csm." },
   { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "common", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
   { id: "push-power", base: "push-power", name: "Push Power", tier: "common", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
-  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the shoe (+1% each) — or add a hand between CSM returns." },
+  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the session's cut (+1% each, riding every shuffle until the sitting ends) — or add a hand between CSM returns." },
   { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
   { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "uncommon", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
   { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },

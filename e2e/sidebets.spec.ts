@@ -17,19 +17,31 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   await expect(page.locator("#sr-state")).toContainText("pay table");
   await cutWithKeyboard(page);
 
-  // save $5 to slot 3 through the builder
+  // save $5 to slot 3 through the workflow's slot builder
   await key(page, "d");
   await expect(page.locator("#numero-wager")).toBeVisible();
-  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
-  await page.getByRole("button", { name: /^3 — save the staged \$5 to slot 3/ }).click();
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click(); // step T renders on tables with sides
+    await heard(page, "Select your amount.");
+  }
+  await page.getByRole("button", { name: /Slot 3 is empty/ }).click();
+  await page.getByLabel(/Amount to save, in dollars, for slot 3/).fill("5");
+  await page.getByRole("button", { name: "Save to slot 3", exact: true }).click();
+  await heard(page, "Saved $5 to slot 3.");
+  await page.getByRole("button", { name: "Close the bet slot builder" }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
 
   // the main bet: another $5
   await key(page, "d");
   await expect(page.locator("#numero-wager")).toBeVisible();
-  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
-  await page.getByRole("button", { name: /Place bet — the staged \$5/ }).click();
-  await expect(page.locator("#numero-wager")).toBeHidden();
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
+  }
+  await page.getByLabel(/Custom amount for the main bet/).fill("5");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await heard(page, "Your current main bet is $5.");
   await page.waitForTimeout(400);
 
   // the stakes: the empty slot refuses aloud and moves nothing; both ears stake; a repeat replaces
@@ -66,8 +78,13 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
     await page.waitForTimeout(600);
   }
   await expect(page.locator("#numero-wager")).toBeVisible();
-  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
-  await page.getByRole("button", { name: /Place bet — the staged \$5/ }).click();
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click(); // step T renders on tables with sides
+    await heard(page, "Select your amount.");
+  }
+  await page.getByLabel(/Custom amount for the main bet/).fill("5");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   await expect(page.locator("#sr-state")).not.toContainText("$5 staked"); // the door heard no side stakes
   await playRound(page, ["s"], { since: m2 });
@@ -86,14 +103,15 @@ test("e2e: the side bet stakes through the builder's buttons", async ({ page }) 
   await cutWithKeyboard(page);
   const before = await bankroll(page);
 
-  // the Deal button opens the builder; the STAKE TARGET row routes the staged chips to an ear — no key touched
+  // the Deal button opens the workflow; step T routes the leg to an ear — no key touched
   await page.locator("#numero-btn-deal-double").click();
   await expect(page.locator("#numero-wager")).toBeVisible();
-  await page.getByRole("button", { name: "Demolition spot", exact: true }).click();
-  await page.getByRole("button", { name: /Add a \$5 chip/ }).click();
-  await page.getByRole("button", { name: /Stake the staged \$5 on the Demolition spot/ }).click();
+  await page.getByRole("button", { name: "Bet the Demolition side bet" }).click();
+  await page.getByLabel(/Custom amount for the Demolition side bet/).fill("5");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
-  await heard(page, "$5 to the right side spot");
+  await heard(page, "Your side bet stake is $5."); // the workflow's ear stake speaks the recap, not the digit seam's spot line
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it
   await expect(page.locator("#sr-state")).toContainText("$5 staked");
 });

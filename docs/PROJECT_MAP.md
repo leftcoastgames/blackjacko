@@ -178,7 +178,8 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `remaining()` — Cards left in the live queue (total minus dead minus dealt).
   - `dealtCount()` — Cards dealt so far (penetration diagnostics).
   - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07).
-  - `deepen(pct: number)` — Deep Pen's live ramp (ruled 2026-11-10): the current shoe's cut card slides deeper by pct of the shoe, capped at the end — the next shuffle resets to the house pen.
+  - `deepen(pct: number)` — Deep Pen's ramp — session-based (ruled 2026-11-12): the cut slides now and the ramp rides every shuffle of this sitting; only a session boundary resets it.
+  - `resetSessionPen()` — A session boundary (boot, table change, level change, the bust re-buy — ruled 2026-11-12): the ramp dies with the sitting.
   - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
   - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it.
   - `swapForPrediction(hole: number)` — Perfect Prediction (E6, ruled 2026-11-10): the forced-draw law — a random ten from the top 20, else the next ten at 21+, else the tray recycles and the search runs again; the hole swaps for it, composition conserved.
@@ -434,9 +435,9 @@ Records every shoe mutation so a fixed seed proves card-for-card against the dri
 
 ## src/sim/runner.ts
 
-Headless simulation runner: N rounds of one scenario, streamed stats.
-Cut card at floor(total × pen); a new round past it reshuffles (rounds always complete).
-freshShoe rulesets reshuffle every round — off-the-top EV with no cut-card effect.
+Headless simulation runner: N rounds of one scenario, streamed stats — cut card at floor(total × pen), a
+new round past it reshuffles (rounds complete; freshShoe reshuffles every round). A sitting is SESSION_HANDS
+hands (ruled 2026-11-12): Deep Pen's ramps — the shoe cut and the machine's stacked window — die at the boundary.
 
 - `promoStrategy(scenario: Scenario, base: SimPlayer, sight: SightRef)` — The promo scenario's strategy wrapper: the play-changers read the live sight feed.
 - `runScenario(scenario: Scenario, hands: number, seed: number)` — Run one scenario for `hands` rounds at `seed`; elapsed time and Kelly rebuys ride along.
@@ -1368,7 +1369,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `balance()` — The bankroll right now (units) — always the money layer's answer, never a driver count.
   - `activeHands()` — The active hand count — the renderer re-solves the band from it.
   - `relayout()` — Re-place every live sprite from a fresh solve.
-  - `resetMachineRamp()` — A sitting boundary (the bust re-buy): the machine's stacked ramp dies with the sitting — never persisted, never carried (ruled 2026-11-10).
+  - `resetMachineRamp()` — A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types).
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.)

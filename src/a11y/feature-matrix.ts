@@ -75,8 +75,8 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
       touch: { tests: ["e2e: golden journey — touch"] },
       sr: {
         tests: [
-          "the wager builder's buttons speak their names — add, remove, place, cancel",
-          "the builder stages, guards, and commits through the board",
+          "the wager workflow's buttons speak their names — slots, custom amount, continue, sweep",
+          "the workflow commits through the board: amount in, Continue, Done",
         ],
       },
       voice: { tests: ["e2e: hands-free — every control is name-addressable (2.5.3)"] },
@@ -86,12 +86,12 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
     id: "saved-slots",
     feature: "save and bet a slot",
     claim:
-      "A built bet can be saved to a named slot and replayed later — digit key, named slot button, or tap; empty slots open the builder instead of scolding.",
+      "A built bet can be saved to a named slot and replayed later — digit key, named slot button, or tap; empty slots open the slot builder instead of scolding.",
     wcag: ["2.1.1", "2.5.8", "4.1.2"],
     cells: {
       keyboard: { tests: ["e2e: golden journey — keyboard"] },
       touch: { tests: ["e2e: golden journey — touch"] },
-      sr: { tests: ["slot mode saves the staged composition to the named slot"] },
+      sr: { tests: ["slot mode saves the typed amount to the named slot, then chains"] },
       voice: { tests: ["e2e: hands-free — every control is name-addressable (2.5.3)"] },
     },
   },
@@ -115,16 +115,16 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
   },
   {
     id: "promos",
-    feature: "promo chips — stake, cash out, read",
+    feature: "promo chips — stake, ride, read",
     claim:
-      "A held promo chip is listed in the builder with its name, tier, and law: it rides the main bet through a named toggle or the felt's drag, cashes out at face through a named button or the double-tap, every drop and settlement is announced, and promo money obeys the conservation law.",
+      "A held promo chip is listed in the workflow's promo step with its name, tier, and law: it rides the main bet through a named toggle or the felt's drag, every drop and settlement is announced, and promo money obeys the conservation law.",
     wcag: ["2.1.1", "2.5.8", "4.1.3"],
     cells: {
       keyboard: { tests: ["e2e: the promo journey — ride, settle, conserve"] },
       touch: { tests: ["e2e: the promo journey — ride, settle, conserve"] },
       sr: {
         tests: [
-          "the promo line's buttons carry the chip's name, tier, and law",
+          "the promo step's buttons carry the chip's name and tier, with the law beside",
           "phrases promo settlements and drops for speech and captions, never empty",
         ],
       },
@@ -133,14 +133,14 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
   },
   {
     id: "rack-tools",
-    feature: "make change and sort the rack",
+    feature: "the rack's shape — automatic now",
     claim:
-      "Breaking a chip and sorting the rack are named-button acts, not hidden canvas gestures.",
+      "The cage composes any legal bet automatically — make-change and sort stopped being menu acts when the workflow landed (ruled 2026-11-12); the sweep keeps its named button.",
     wcag: ["2.1.1", "2.5.8"],
     cells: {
-      keyboard: { tests: ["e2e: make change and sort rack ride the builder's buttons"] },
+      keyboard: { tests: ["e2e: the workflow stakes by name — amount, continue, done"] },
       touch: { tests: ["e2e: golden journey — touch"] },
-      sr: { tests: ["the rack tools fire through the board"] },
+      sr: { tests: ["the sweep fires through the board from the workflow's foot"] },
       voice: { tests: ["e2e: hands-free — every control is name-addressable (2.5.3)"] },
     },
   },

@@ -164,6 +164,39 @@ export function bankrollPhrase(units: number): string {
   return `Bankroll ${formatMoney(units)}.`;
 }
 
+/** The standing-stake recap — the parley truth spoken after the count line, each clause conditional (the bet workflow's step 0, ruled 2026-11-12). */
+export function stakeRecapPhrases(stake: { main: number; mainPromos: string[]; sides: number[] }): string[] {
+  if (stake.main === 0 && stake.sides.every((v) => v === 0)) return [];
+  const lines: string[] = [];
+  if (stake.main > 0) {
+    lines.push(`Your current stake is ${formatMoney(stake.main)}.`);
+    if (stake.mainPromos.length > 0) {
+      lines.push(`It includes the promo chip${stake.mainPromos.length === 1 ? "" : "s"} ${stake.mainPromos.join(" and ")}.`);
+    }
+  }
+  const sides = stake.sides.filter((v) => v > 0);
+  if (sides.length > 0) {
+    lines.push(`Your side bet stake${sides.length === 1 ? " is" : "s are"} ${sides.map((v) => formatMoney(v)).join(" and ")}.`);
+  }
+  return lines;
+}
+
+/** The bet workflow's step-7 confirmation — the whole staked truth, each clause conditional (ruled 2026-11-12). */
+export function betConfirmationPhrases(stake: { main: number; mainPromos: string[]; sides: number[] }): string[] {
+  const lines: string[] = [];
+  if (stake.main > 0) {
+    lines.push(`Your current main bet is ${formatMoney(stake.main)}.`);
+    if (stake.mainPromos.length > 0) {
+      lines.push(`It contains the promo chip${stake.mainPromos.length === 1 ? "" : "s"} ${stake.mainPromos.join(" and ")}.`);
+    }
+  }
+  const sides = stake.sides.filter((v) => v > 0);
+  if (sides.length > 0) {
+    lines.push(`Your side bet stake${sides.length === 1 ? " is" : "s are"} ${sides.map((v) => formatMoney(v)).join(" and ")}.`);
+  }
+  return lines;
+}
+
 /** The wager builder's staging line — one phrase for the readout, the speech, and the caption. */
 export function wagerStagedPhrase(staged: number, available: number): string {
   return `Staged ${formatMoney(staged)}, ${formatMoney(available)} still spendable.`;

@@ -1,53 +1,43 @@
 /**
- * The wager builder — the money layer's dialog (2.5.7): stage chips with
- * buttons instead of a drag, place the bet, build the six saved slots, carry
- * the rack tools — one focus-trapped modal serving every regime, like the Book.
+ * The bet workflow — the money layer's dialog as a wizard (2.5.7, COGA): one
+ * question per step with a transactional commit at Done and the slot builder
+ * chained beside it — no chip moves until the player says so (ruled 2026-11-12).
  */
-import { announce, openModal, closeModal, appRoot, frameDialogPanel } from "./domshell.ts";
-import { formatMoney, sumChips } from "./chips/defs.ts";
+import { announce, appRoot, openModal, closeModal, frameDialogPanel } from "./domshell.ts";
+import { breakdown, formatMoney, sumChips } from "./chips/defs.ts";
 import type { WagerPrompt } from "./chips/board.ts";
 import type { TableLayout } from "../layout/table.ts";
-import { wagerStagedPhrase } from "./announcements.ts";
-import {
-  availableTotal,
-  catalogue,
-  clearStaged,
-  initialWagerState,
-  placeGuard,
-  stagedTotal,
-  stageChip,
-  unstageChip,
-  type WagerModelState,
-} from "./wager-model.ts";
+import { betConfirmationPhrases } from "./announcements.ts";
 
-/** The board's surface the panel drives — ChipBoard satisfies it structurally; tests inject a fake. */
+/** The board's surface the workflow drives — ChipBoard satisfies it structurally; tests inject a fake. */
 export interface WagerBoardApi {
   /** the spendable pool: rack chips plus the saved slots' */
   wagerPool(): number[];
   /** one saved slot's standing value (0 when empty) */
   slotValue(n: number): number;
-  /** commit a staged multiset to the betting circle — picked promo chips ride along (identity and face) */
+  /** commit a multiset to the betting circle — picked promo chips ride along; set semantics replace the standing stake */
   placeWager(target: readonly number[], promoTokens?: readonly number[]): Promise<boolean>;
-  /** commit a staged multiset to saved slot n */
+  /** commit a multiset to saved slot n */
   stageIntoSlot(n: number, target: readonly number[]): Promise<boolean>;
-  /** press a saved slot: its composition goes to the circle — the digit keys' button path */
-  betSlot(n: number): void;
-  /** commit a staged multiset to a picked side spot — the cage fills it fresh (the keys' replace law); false on a refusal */
+  /** commit a multiset to a picked side spot — the cage fills it fresh (the replace law); false on a refusal */
   stakeSide(spot: 0 | 1, target: readonly number[]): boolean;
   /** the picked side bets per ear — undefined when the spot carries no bet */
   sidePicks(): [string | undefined, string | undefined];
-  /** return every chip on the felt home to the rack — the bankroll tap's hidden gesture, given its button */
+  /** return every chip on the felt home to the rack — the sweep */
   reclaimFelt(): void;
-  /** break the largest breakable rack chip into change */
-  breakLargestRackChip(): boolean;
-  /** sort the rack */
-  sortRack(): void;
   /** the table's live stakes */
   stakes(): { min: number; max: number };
-  /** the table's held promo chips — the builder's PROMO CHIPS line (E6); the token is the chip's inventory id (ruled 2026-11-10) */
+  /** the table's held promo chips — the workflow's promo step (E6); the token is the chip's inventory id (ruled 2026-11-10) */
   heldPromos(): { token: number; id: string; name: string; tier: string; denom: number; describe: string }[];
-  /** cash a held promo out at face — the sell-a-joker move's button path (S4); the token picks the chip */
-  cashOutPromo(token: number): boolean;
+  /** the standing stakes' recap truth — the confirmation reads the post-commit board (ruled 2026-11-12) */
+  standingStake(): { main: number; mainPromos: string[]; sides: number[] };
+}
+
+/** One configured bet of the flow — the target, its amount, and (main only) the riding promo tokens. */
+interface Leg {
+  target: "main" | 0 | 1;
+  amount: number;
+  promos: number[];
 }
 
 /** The panel's handle: the felt opens it from the board's no-drag doors. */
@@ -70,21 +60,28 @@ const WAGER_CSS = `
 #numero-wager h2 { font: 700 13px monospace; margin: 0 0 4px; color: #8fd8b0; letter-spacing: 0.05em; }
 #numero-wager .readout { color: #cfe8d8; margin: 2px 0 10px; }
 #numero-wager .guard { color: #f2d06b; margin: -6px 0 10px; min-height: 1em; }
-#numero-wager h3 { font: 700 11px monospace; margin: 10px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
-#numero-wager .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #numero-wager button { min-height: 44px; min-width: 44px; font: 600 13px monospace; color: #e8f5ee;
   background: #0b5d3b; border: 1px solid #3a5a4a; border-radius: 6px; padding: 6px 10px; cursor: pointer;
   touch-action: manipulation; }
 #numero-wager button:not(:disabled):hover { box-shadow: 0 0 0 1px #8fd8b0; }
 #numero-wager button:focus-visible { outline: 3px solid #ffd700; outline-offset: 2px; }
 #numero-wager button:disabled { opacity: 0.35; cursor: default; }
-#numero-wager .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-#numero-wager .slots { display: flex; flex-wrap: wrap; gap: 6px; }
+#numero-wager .choices { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+#numero-wager .choices button { width: 100%; text-align: left; }
+#numero-wager .slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#numero-wager .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#numero-wager input[type="text"] { font: 14px monospace; padding: 8px 10px; background: #0a1210; color: #e8f5ee;
+  border: 1px solid #3a5a4a; border-radius: 6px; width: 100%; box-sizing: border-box; }
+#numero-wager .promo { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+#numero-wager .promo .law { color: #9fc4ae; flex: 1; }
+#numero-wager .promo button[aria-pressed="true"] { background: #0d8a57; box-shadow: 0 0 0 1px #8fd8b0; }
+#numero-wager .note { color: #9fc4ae; margin: 8px 0 0; min-height: 1em; }
+#numero-wager .foot { margin-top: 14px; border-top: 1px solid #22342c; padding-top: 8px; display: flex; gap: 8px; }
 #numero-wager .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; text-transform: lowercase; background: #0b5d3b;
   color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; min-width: 0; min-height: 0; }
 `;
 
-/** Mount the wager builder: the hidden panel, its modal law, and the staging model's one home. */
+/** Mount the bet workflow: the hidden panel, its modal law, and the step machine's one home. */
 export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   const style = document.createElement("style");
   style.id = "numero-wager-style";
@@ -97,7 +94,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   let frame: TableLayout | null = null;
-  /** The Book's framing law on the builder: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
+  /** The Book's framing law on the workflow: the panel's edges are the felt's edges, exactly (ruled 2026-10-28). */
   const applyFrame = (): void => {
     if (!frame) return;
     frameDialogPanel(panel, frame); // the one framing law: the felt's box minus the utility bar's strip (ruled 2026-11-03)
@@ -107,7 +104,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   closeBtn.type = "button";
   closeBtn.className = "close";
   closeBtn.textContent = "Close"; // capitalized to match the accessible name — Label in Name (2.5.3); CSS keeps the lowercase look
-  closeBtn.setAttribute("aria-label", "Close the bet builder");
+  closeBtn.setAttribute("aria-label", "Close — cancel the bet, nothing is staked");
   panel.appendChild(closeBtn);
 
   const title = document.createElement("h2");
@@ -124,440 +121,437 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   guard.setAttribute("aria-hidden", "true");
   panel.appendChild(guard);
 
-  const denomsHead = document.createElement("h3");
-  denomsHead.textContent = "ADD CHIPS";
-  panel.appendChild(denomsHead);
-  const denomGroup = document.createElement("div");
-  denomGroup.className = "chips";
-  denomGroup.setAttribute("role", "group");
-  denomGroup.setAttribute("aria-label", "Chip denominations — add to the staged bet");
-  panel.appendChild(denomGroup);
+  // the step machine's canvas: every step repaints this one container (one question per step — COGA)
+  const body = document.createElement("div");
+  panel.appendChild(body);
 
-  const stagedHead = document.createElement("h3");
-  stagedHead.textContent = "STAGED BET — press a chip to remove it";
-  panel.appendChild(stagedHead);
-  const stagedGroup = document.createElement("div");
-  stagedGroup.className = "chips";
-  stagedGroup.setAttribute("role", "group");
-  stagedGroup.setAttribute("aria-label", "Staged chips — remove from the bet");
-  panel.appendChild(stagedGroup);
+  const note = document.createElement("p");
+  note.className = "note";
+  panel.appendChild(note);
 
-  const actionsHead = document.createElement("h3");
-  actionsHead.textContent = "ACTIONS";
-  panel.appendChild(actionsHead);
-  const actions = document.createElement("div");
-  actions.className = "actions";
-  actions.setAttribute("role", "group");
-  actions.setAttribute("aria-label", "Commit or cancel the staged bet");
-  panel.appendChild(actions);
-
-  const targetsHead = document.createElement("h3");
-  targetsHead.textContent = "STAKE TARGET";
-  panel.appendChild(targetsHead);
-  const targets = document.createElement("div");
-  targets.className = "actions";
-  targets.setAttribute("role", "group");
-  targets.setAttribute("aria-label", "Where the staged chips go — the circle or a picked side spot");
-  panel.appendChild(targets);
-
-  const promoHead = document.createElement("h3");
-  promoHead.textContent = "PROMO CHIPS";
-  panel.appendChild(promoHead);
-  const promoGroup = document.createElement("div");
-  promoGroup.className = "actions";
-  promoGroup.setAttribute("role", "group");
-  promoGroup.setAttribute("aria-label", "Held promo chips — stake one with the bet, or cash it out at face");
-  panel.appendChild(promoGroup);
-
-  const slotsHead = document.createElement("h3");
-  slotsHead.textContent = "SAVE TO SLOT";
-  panel.appendChild(slotsHead);
-  const slots = document.createElement("div");
-  slots.className = "slots";
-  slots.setAttribute("role", "group");
-  slots.setAttribute("aria-label", "Save the staged composition to a bet slot");
-  panel.appendChild(slots);
-
-  const betHead = document.createElement("h3");
-  betHead.textContent = "BET A SAVED SLOT";
-  panel.appendChild(betHead);
-  const betSlots = document.createElement("div");
-  betSlots.className = "slots";
-  betSlots.setAttribute("role", "group");
-  betSlots.setAttribute("aria-label", "Press a saved slot — its composition goes to the circle");
-  panel.appendChild(betSlots);
-
-  const toolsHead = document.createElement("h3");
-  toolsHead.textContent = "RACK TOOLS";
-  panel.appendChild(toolsHead);
-  const tools = document.createElement("div");
-  tools.className = "actions";
-  tools.setAttribute("role", "group");
-  tools.setAttribute("aria-label", "Rack tools");
-  panel.appendChild(tools);
+  const foot = document.createElement("div");
+  foot.className = "foot";
+  panel.appendChild(foot);
 
   appRoot().appendChild(panel);
 
-  let model: WagerModelState = initialWagerState([]);
-  let mode: WagerPrompt = { kind: "bet" };
-  /** the picked promo ride-alongs (by the chip's inventory token) — included in the next Place, cleared on open (E6) */
-  let promoPicks: Set<number> = new Set();
+  /** The live flow: the committed-so-far legs, the leg under construction, and the step it sits on. */
+  let flow: { legs: Leg[]; leg: Leg | null; step: "target" | "amount" | "promo" | "closing" | "slot"; saveOpen: boolean } | null = null;
+  /** The slot builder's selected slot — it advances after each save (the chained ramp law). */
+  let slotAt = 1;
+  /** The slot builder's last save line — the chain's spoken memory. */
+  let saveNote = "";
 
-  /** Reconcile the model with a board that changed underneath it (a break, a failed commit): the budget re-reads live, and staged chips beyond it drop highest-first. */
-  function refreshPool(): void {
-    const spendable = sumChips(api.wagerPool());
-    let staged = [...model.staged].sort((a, b) => b - a);
-    while (staged.length > 0 && sumChips(staged) > spendable + 1e-9) staged.shift();
-    model = { staged, spendable };
+  const say = (q: string): void => announce(q, { important: true });
+
+  /** The target's spoken name. */
+  function targetName(t: "main" | 0 | 1): string {
+    if (t === "main") return "the main bet";
+    return `the ${api.sidePicks()[t] ?? "side"} side bet`;
   }
 
-  /** Repaint everything from the model — one render pass, no drift between views.
-   *  The focused button survives: the rebuild swaps button nodes, so its place
-   *  (group + index) is captured and restored — the keyboard never loses its
-   *  footing mid-build (the bar's roving-focus law, K1, in dialog form). */
+  /** The flow's summary line — what stands configured so far. */
+  function flowSummary(): string {
+    if (!flow) return "";
+    const parts = [...flow.legs, ...(flow.leg && flow.leg.amount > 0 ? [flow.leg] : [])].map(
+      (l) => `${targetName(l.target)} ${formatMoney(l.amount)}`,
+    );
+    return parts.length > 0 ? `This bet so far: ${parts.join(", ")}.` : "No bets configured yet.";
+  }
+
+  /** Half-grid truth: the table's smallest unit is the fifty-cent piece. */
+  function onHalfGrid(v: number): boolean {
+    return Number.isFinite(v) && (v * 2) % 1 === 0;
+  }
+
+  /** The flow's total ask against the money that would actually be available (the standing stakes come home on replacement). */
+  function budgetCheck(): { ok: boolean; need: number; have: number } {
+    const legs = flow ? [...flow.legs, ...(flow.leg && flow.leg.amount > 0 ? [flow.leg] : [])] : [];
+    const need = sumChips(legs.map((l) => l.amount));
+    const standing = api.standingStake();
+    const have = sumChips(api.wagerPool()) + standing.main + standing.sides[0] + standing.sides[1];
+    return { ok: need <= have + 1e-9, need, have };
+  }
+
+  /** Repaint the current step — one question per step (COGA), focus landing on the step's first control. */
   function render(): void {
-    const active = document.activeElement as HTMLElement | null;
-    const hadFocus = !!active && panel.contains(active) && active.tagName === "BUTTON";
-    const focusSig = hadFocus ? focusSignature(active as HTMLButtonElement) : null;
     const stakes = api.stakes();
-    const slotMode = mode.kind === "slot" ? (mode as { kind: "slot"; slot: number }).slot : undefined;
-    const sideMode = mode.kind === "side" ? mode.spot : undefined;
+    body.textContent = "";
+    note.textContent = flow?.step === "slot" ? saveNote : "";
+    readout.textContent = flow?.step === "slot"
+      ? `Slots: ${[1, 2, 3, 4, 5, 6].map((n) => `${n}·${formatMoney(api.slotValue(n))}`).join("  ")} · Table ${formatMoney(stakes.min)}–${formatMoney(stakes.max)}`
+      : `${flowSummary()} · Table ${formatMoney(stakes.min)}–${formatMoney(stakes.max)}`;
+    guard.textContent = "";
+    if (!flow) return;
+    if (flow.step === "slot") renderSlotBuilder(stakes);
+    else if (flow.step === "target") renderTargetStep();
+    else if (flow.step === "amount") renderAmountStep(stakes);
+    else if (flow.step === "promo") renderPromoStep();
+    else renderClosing();
+    const first = body.querySelector<HTMLElement>("input, button:not(:disabled)");
+    (first ?? closeBtn).focus();
+  }
+
+  /** Enter a step: repaint, then speak its question — the announcement lives at the transition. */
+  function goStep(step: "target" | "amount" | "promo" | "closing", question: string): void {
+    if (!flow) return;
+    flow.step = step;
+    render();
+    say(question);
+  }
+
+  /** Push the built leg into the flow's committed set (the add-another law). */
+  function bankLeg(): void {
+    if (!flow?.leg) return;
+    flow.legs.push(flow.leg);
+    flow.leg = null;
+  }
+
+  /** Step T — select your bet. Skipped entirely when no side bets are picked: a one-answer question is noise (COGA). */
+  function renderTargetStep(): void {
+    title.textContent = "Select your bet";
+    const list = document.createElement("div");
+    list.className = "choices";
+    const mk = (label: string, target: "main" | 0 | 1): void => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", () => {
+        flow!.leg = { target, amount: 0, promos: [] };
+        goStep("amount", "Select your amount.");
+      });
+      list.appendChild(b);
+    };
+    mk("Bet the main bet", "main");
     const picks = api.sidePicks();
-    title.textContent = slotMode !== undefined
-      ? `BUILD SLOT ${slotMode}`
-      : sideMode !== undefined
-        ? `STAKE THE ${(picks[sideMode] ?? "side").toUpperCase()} SPOT`
-        : "BUILD YOUR BET";
-    readout.textContent = `Staged ${formatMoney(stagedTotal(model))} · Spendable ${formatMoney(availableTotal(model))} · Table ${formatMoney(stakes.min)}–${formatMoney(stakes.max)}`;
-
-    denomGroup.textContent = "";
-    for (const entry of catalogue(model)) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = formatMoney(entry.denom);
-      b.setAttribute("aria-label", `Add a ${formatMoney(entry.denom)} chip — the cage makes the change`);
-      // a chip is stageable only if the budget covers it AND the table could ever place it — staging an unplaceable chip is a trap
-      b.disabled = stagedTotal(model) + entry.denom > Math.min(model.spendable, stakes.max) + 1e-9;
-      b.addEventListener("click", () => {
-        model = stageChip(model, entry.denom);
-        announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));
-        render();
-      });
-      denomGroup.appendChild(b);
+    for (const s of [0, 1] as const) {
+      if (picks[s] !== undefined) mk(`Bet the ${picks[s]} side bet`, s);
     }
+    body.appendChild(list);
+  }
 
-    stagedGroup.textContent = "";
-    const counts = new Map<number, number>();
-    for (const v of model.staged) counts.set(v, (counts.get(v) ?? 0) + 1);
-    for (const [denom, count] of counts) {
-      const b = document.createElement("button");
-      b.type = "button";
-      const visible = count > 1 ? `${formatMoney(denom)} ×${count}` : formatMoney(denom);
-      b.textContent = visible;
-      b.setAttribute("aria-label", `${visible} — remove one ${formatMoney(denom)} chip from the staged bet`);
-      b.addEventListener("click", () => {
-        model = unstageChip(model, denom);
-        announce(wagerStagedPhrase(stagedTotal(model), availableTotal(model)));
-        render();
-      });
-      stagedGroup.appendChild(b);
-    }
-    if (model.staged.length === 0) {
-      const none = document.createElement("p");
-      none.textContent = "Nothing staged.";
-      stagedGroup.appendChild(none);
-    }
-
-    const verdict = placeGuard(model, stakes.min, stakes.max);
-    guard.textContent = verdict.ok ? "" : (verdict.reason ?? "");
-
-    actions.textContent = "";
-    const promoTokens = [...promoPicks];
-    const promoNames = promoTokens
-      .map((token) => api.heldPromos().find((p) => p.token === token)?.name ?? "")
-      .filter((n) => n.length > 0);
-    const ridePhrase = promoNames.length > 0 ? ` and your ${promoNames.join(", ")}` : "";
-    const place = document.createElement("button");
-    place.type = "button";
-    if (sideMode !== undefined) {
-      const name = picks[sideMode] ?? "side";
-      place.textContent = `Stake ${formatMoney(stagedTotal(model))}`;
-      place.setAttribute("aria-label", `Stake the staged ${formatMoney(stagedTotal(model))} on the ${name} spot`);
-      place.disabled = !verdict.ok || model.staged.length === 0;
-      place.addEventListener("click", () => {
-        if (api.stakeSide(sideMode, model.staged)) close();
-        else {
-          // the cage could not compose the side stake — reconcile and say so, never a silent nothing
-          refreshPool();
-          render();
-          announce("That side stake couldn't be staged exactly — restage around the change.", { important: true });
-        }
-      });
+  /** The moment an amount is chosen: the promo step runs only for a main bet with chips held (the conditional law). */
+  function afterAmount(): void {
+    const leg = flow!.leg!;
+    if (leg.target === "main" && api.heldPromos().length > 0) {
+      goStep("promo", "Use any promo chips? Select some, or press Done to continue.");
     } else {
-      place.textContent = promoTokens.length > 0 ? "Place bet + promo" : "Place bet";
-      place.setAttribute("aria-label", `Place bet — the staged ${formatMoney(stagedTotal(model))}${ridePhrase} goes to the circle`);
-      // nothing to place (no staged chips and no promos), or a staged bet the table can't take
-      place.disabled = model.staged.length === 0 ? promoTokens.length === 0 : !verdict.ok;
-      place.addEventListener("click", () => {
-        void api.placeWager(model.staged, promoTokens).then((ok) => {
-          if (ok) {
-            close();
-          } else {
-            // the board could not compose the staged multiset — reconcile and say so, never a silent nothing
-            refreshPool();
-            render();
-            announce("The rack can't compose that bet exactly — restage around the change.", { important: true });
-          }
-        });
-      });
+      goStep("closing", "Add another bet, or press Done.");
     }
-    actions.appendChild(place);
+  }
 
-    const clearBtn = document.createElement("button");
-    clearBtn.type = "button";
-    clearBtn.textContent = "Clear staged";
-    clearBtn.setAttribute("aria-label", "Clear staged — every staged chip returns to the pool");
-    clearBtn.disabled = model.staged.length === 0;
-    clearBtn.addEventListener("click", () => {
-      model = clearStaged(model);
-      announce("Staged chips returned.");
-      render();
-    });
-    actions.appendChild(clearBtn);
-
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.textContent = "Cancel";
-    cancel.setAttribute("aria-label", "Cancel — close the bet builder without placing a bet");
-    cancel.addEventListener("click", () => close());
-    actions.appendChild(cancel);
-
-    // the stake target's toggle: the circle or a picked ear — one builder serves every destination (ruled 2026-11-06)
-    const showTargets = slotMode === undefined && picks.some((p) => p !== undefined);
-    targetsHead.style.display = showTargets ? "" : "none";
-    targets.style.display = showTargets ? "" : "none";
-    targets.textContent = "";
-    if (showTargets) {
-      const mk = (label: string, active: boolean, go: () => void): void => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = label;
-        b.setAttribute("aria-pressed", active ? "true" : "false");
-        b.addEventListener("click", () => {
-          go();
-          render();
-        });
-        targets.appendChild(b);
-      };
-      mk("Main circle", mode.kind === "bet", () => {
-        mode = { kind: "bet" };
-      });
-      for (const s of [0, 1] as const) {
-        const name = picks[s];
-        if (name === undefined) continue;
-        mk(`${name} spot`, sideMode === s, () => {
-          mode = { kind: "side", spot: s };
-        });
-      }
-    }
-
-    // the PROMO CHIPS line: the shelf's held chips, stakeable with the main bet or cashable at face (E6)
-    const held = api.heldPromos();
-    const showPromos = held.length > 0 && slotMode === undefined;
-    promoHead.style.display = showPromos ? "" : "none";
-    promoGroup.style.display = showPromos ? "" : "none";
-    promoGroup.textContent = "";
-    if (showPromos) {
-      const mainTarget = mode.kind === "bet";
-      held.forEach((p, index) => {
-        const item = document.createElement("div");
-        item.className = "actions";
-        item.setAttribute("role", "group");
-        item.setAttribute("aria-label", `${p.name}, a ${p.tier} promo chip worth ${formatMoney(p.denom)}. ${p.describe}`);
-        const stake = document.createElement("button");
-        stake.type = "button";
-        const picked = promoPicks.has(p.token);
-        stake.textContent = picked ? `Ride: ${p.name}` : `Ride ${p.name}`;
-        stake.setAttribute("aria-pressed", picked ? "true" : "false");
-        stake.setAttribute(
-          "aria-label",
-          `${picked ? "Remove" : "Add"} ${p.name} — ${p.tier}, ${formatMoney(p.denom)}, ${p.describe}${mainTarget ? "" : " — promo chips stake the main bet only"}`,
-        );
-        stake.disabled = !mainTarget;
-        stake.addEventListener("click", () => {
-          if (picked) promoPicks.delete(p.token);
-          else promoPicks.add(p.token);
-          render();
-        });
-        item.appendChild(stake);
-        const cash = document.createElement("button");
-        cash.type = "button";
-        cash.textContent = `Cash out ${formatMoney(p.denom)}`;
-        cash.setAttribute("aria-label", `Cash out ${p.name} at face — ${formatMoney(p.denom)} plain to the rack, the chip is gone`);
-        cash.addEventListener("click", () => {
-          if (api.cashOutPromo(p.token)) {
-            promoPicks.delete(p.token);
-            announce(`The ${p.name} goes to the cage.`);
-            refreshPool();
-          }
-          render();
-        });
-        item.appendChild(cash);
-        const law = document.createElement("p");
-        law.textContent = p.describe;
-        item.appendChild(law);
-        promoGroup.appendChild(item);
-      });
-      if (!mainTarget) {
-        const note = document.createElement("p");
-        note.textContent = "Promo chips stake the main bet only.";
-        promoGroup.appendChild(note);
-      }
-    }
-
-    // the slot row: hidden while a named slot's save is the primary action, and in side-stake mode
-    slots.textContent = "";
-    slotsHead.style.display = slotMode === undefined && sideMode === undefined ? "" : "none";
-    slots.style.display = slotMode === undefined && sideMode === undefined ? "" : "none";
-    if (slotMode === undefined) {
-      for (let n = 1; n <= 6; n++) {
-        const standing = api.slotValue(n);
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = `${n}`;
-        b.setAttribute(
-          "aria-label",
-          `${n} — save the staged ${formatMoney(stagedTotal(model))} to slot ${n}${standing > 0 ? `, replacing ${formatMoney(standing)}` : ""}`,
-        );
-        b.disabled = model.staged.length === 0;
-        b.addEventListener("click", () => {
-          void api.stageIntoSlot(n, model.staged).then((ok) => { if (ok) close(); });
-        });
-        slots.appendChild(b);
-      }
-    } else {
-      const n = slotMode as number;
-      const standing = api.slotValue(n);
-      const save = document.createElement("button");
-      save.type = "button";
-      save.textContent = `Save to slot ${n}`;
-      save.setAttribute(
-        "aria-label",
-        `Save to slot ${n} — the staged ${formatMoney(stagedTotal(model))}${standing > 0 ? `, replacing ${formatMoney(standing)}` : ""}`,
-      );
-      save.disabled = model.staged.length === 0;
-      save.addEventListener("click", () => {
-        void api.stageIntoSlot(n, model.staged).then((ok) => { if (ok) close(); });
-      });
-      actions.appendChild(save);
-    }
-
-    // the bet-a-slot row: the digit keys' button path — voice, switch, and touch all reach it
-    betSlots.textContent = "";
+  /** Step A — select your amount: the saved slots as quick picks, or a manual half-grid entry. Table limits spoken inline (3.3.2). */
+  function renderAmountStep(stakes: { min: number; max: number }): void {
+    const leg = flow!.leg!;
+    title.textContent = `Select your amount for ${targetName(leg.target)} — table ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}`;
+    const grid = document.createElement("div");
+    grid.className = "slots";
     for (let n = 1; n <= 6; n++) {
       const standing = api.slotValue(n);
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = standing > 0 ? `${n} · ${formatMoney(standing)}` : `${n}`;
-      b.setAttribute(
-        "aria-label",
-        standing > 0 ? `Bet slot ${n} · ${formatMoney(standing)} — its composition goes to the circle` : `Slot ${n} is empty`,
-      );
-      b.disabled = standing <= 0;
-      b.addEventListener("click", () => {
-        api.betSlot(n);
-        close();
+      if (standing > 0) {
+        b.textContent = `${n} · ${formatMoney(standing)}`;
+        b.setAttribute("aria-label", `Bet ${formatMoney(standing)} from saved slot ${n}`);
+        b.addEventListener("click", () => {
+          leg.amount = standing;
+          afterAmount();
+        });
+      } else {
+        b.textContent = `${n}`;
+        b.setAttribute("aria-label", `Slot ${n} is empty — open the bet slot builder`);
+        b.addEventListener("click", () => {
+          slotAt = n;
+          saveNote = "";
+          flow!.step = "slot";
+          render();
+          say(`The bet slot builder — enter an amount for slot ${n}.`);
+        });
+      }
+      grid.appendChild(b);
+    }
+    body.appendChild(grid);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("inputmode", "decimal");
+    input.setAttribute("aria-label", `Custom amount for ${targetName(leg.target)}, in dollars`);
+    body.appendChild(input);
+
+    const hint = document.createElement("p");
+    hint.className = "note";
+    body.appendChild(hint);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const cont = document.createElement("button");
+    cont.type = "button";
+    cont.textContent = "Continue";
+    cont.disabled = true;
+    cont.addEventListener("click", () => {
+      leg.amount = Number.parseFloat(input.value);
+      afterAmount();
+    });
+    row.appendChild(cont);
+    // the demoted save row (ruled 2026-11-12): reachable after a manual entry, never blocking
+    const saveLabel = document.createElement("span");
+    saveLabel.textContent = "Save for reuse:";
+    row.appendChild(saveLabel);
+    const saveBtns: HTMLButtonElement[] = [];
+    for (let n = 1; n <= 6; n++) {
+      const sb = document.createElement("button");
+      sb.type = "button";
+      sb.textContent = `${n}`;
+      sb.setAttribute("aria-label", `Save the entered amount to slot ${n}`);
+      sb.disabled = true;
+      sb.addEventListener("click", () => {
+        const v = Number.parseFloat(input.value);
+        void api.stageIntoSlot(n, breakdown(v)).then((ok) => {
+          announce(ok ? `Saved ${formatMoney(v)} to slot ${n}.` : `Slot ${n} refused the save.`);
+        });
       });
-      betSlots.appendChild(b);
+      saveBtns.push(sb);
+      row.appendChild(sb);
     }
+    body.appendChild(row);
 
-    tools.textContent = "";
-    const sweep = document.createElement("button");
-    sweep.type = "button";
-    sweep.textContent = "Sweep the felt";
-    sweep.setAttribute("aria-label", "Sweep the felt — the bet and any payouts return to the rack");
-    sweep.addEventListener("click", () => {
-      api.reclaimFelt();
-      announce("The felt sweeps — everything returns to the rack.");
-      render();
-    });
-    tools.appendChild(sweep);
+    const sync = (): void => {
+      const raw = input.value.trim();
+      const v = Number.parseFloat(raw);
+      const good = onHalfGrid(v) && v >= stakes.min && v <= stakes.max;
+      cont.disabled = !good;
+      for (const sb of saveBtns) sb.disabled = !good;
+      hint.textContent = raw === ""
+        ? ""
+        : !onHalfGrid(v)
+          ? "Half-dollar units — the smallest chip is fifty cents."
+          : !good
+            ? `The table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
+            : "";
+    };
+    input.addEventListener("input", sync);
+  }
 
-    const makeChange = document.createElement("button");
-    makeChange.type = "button";
-    makeChange.textContent = "Make change";
-    makeChange.setAttribute("aria-label", "Make change — break the largest rack chip into smaller denominations");
-    makeChange.addEventListener("click", () => {
-      api.breakLargestRackChip();
-      refreshPool(); // the break reshaped the pool — staged chips that still stand, stand
-      render();
-    });
-    tools.appendChild(makeChange);
-
-    const sortBtn = document.createElement("button");
-    sortBtn.type = "button";
-    sortBtn.textContent = "Sort rack";
-    sortBtn.setAttribute("aria-label", "Sort rack — denomination stacks, high to low");
-    sortBtn.addEventListener("click", () => {
-      api.sortRack();
-      refreshPool(); // the sort moved chips between stacks — the pool's denominations stand, but re-read anyway
-      render();
-    });
-    tools.appendChild(sortBtn);
-
-    // the focus restore: the same group, the same index — the rebuild never strands the keyboard
-    if (focusSig) {
-      const group = [...panel.querySelectorAll<HTMLElement>("[role='group'], .actions")].find(
-        (g) => groupSignature(g) === focusSig.group,
-      );
-      const target = (group?.children[focusSig.index] as HTMLElement | undefined) ?? undefined;
-      if (target && target.tagName === "BUTTON") target.focus();
+  /** Step P — use any promo chips? Multi-select toggles; Done is the default action (ruled 2026-11-12). */
+  function renderPromoStep(): void {
+    const leg = flow!.leg!;
+    title.textContent = "Use any promo chips?";
+    const list = document.createElement("div");
+    for (const p of api.heldPromos()) {
+      const item = document.createElement("div");
+      item.className = "promo";
+      const stake = document.createElement("button");
+      stake.type = "button";
+      const picked = leg.promos.includes(p.token);
+      stake.textContent = picked ? `Riding: ${p.name}` : `Ride ${p.name}`;
+      stake.setAttribute("aria-pressed", picked ? "true" : "false");
+      stake.setAttribute("aria-label", `${picked ? "Remove" : "Add"} ${p.name} — ${p.tier}, ${formatMoney(p.denom)}`);
+      stake.addEventListener("click", () => {
+        if (picked) leg.promos = leg.promos.filter((t) => t !== p.token);
+        else leg.promos.push(p.token);
+        render();
+      });
+      item.appendChild(stake);
+      const law = document.createElement("p");
+      law.className = "law";
+      law.textContent = `${p.name} — ${p.tier}, ${formatMoney(p.denom)}. ${p.describe}`;
+      item.appendChild(law);
+      list.appendChild(item);
     }
+    body.appendChild(list);
+    renderClosing();
+  }
+
+  /** The closing beat — Add another / Done — the last pair of every per-bet sequence (ruled 2026-11-12). */
+  function renderClosing(): void {
+    const beat = document.createElement("div");
+    beat.className = "row";
+    const picks = api.sidePicks();
+    if (picks[0] !== undefined || picks[1] !== undefined) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "Add another bet";
+      add.setAttribute("aria-label", "Add another bet — return to the bet selection");
+      add.addEventListener("click", () => {
+        bankLeg();
+        goStep("target", "Select your bet.");
+      });
+      beat.appendChild(add);
+    }
+    const done = document.createElement("button");
+    done.type = "button";
+    done.textContent = "Done";
+    done.setAttribute("aria-label", "Done — stake every configured bet; nothing moves until now");
+    done.addEventListener("click", () => void commit());
+    beat.appendChild(done);
+    body.appendChild(beat);
+  }
+
+  /** The transactional commit: every leg stakes through the board's own seams, then the recap speaks the post-commit truth. */
+  async function commit(): Promise<void> {
+    if (!flow) return;
+    const legs = [...flow.legs, ...(flow.leg && flow.leg.amount > 0 ? [flow.leg] : [])];
+    const stakes = api.stakes();
+    const offLimits = legs.find((l) => l.amount < stakes.min || l.amount > stakes.max);
+    if (offLimits) {
+      const msg = `${targetName(offLimits.target)} at ${formatMoney(offLimits.amount)} — the table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`;
+      guard.textContent = msg;
+      say(msg);
+      return;
+    }
+    const budget = budgetCheck();
+    if (!budget.ok) {
+      const msg = `That's ${formatMoney(budget.need)} total — ${formatMoney(budget.have)} is available.`;
+      guard.textContent = msg;
+      say(msg);
+      return;
+    }
+    const failed: string[] = [];
+    for (const l of legs) {
+      const target = breakdown(l.amount);
+      if (l.target === "main") {
+        if (!(await api.placeWager(target, l.promos))) failed.push(targetName(l.target));
+      } else if (!api.stakeSide(l.target, target)) {
+        failed.push(targetName(l.target));
+      }
+    }
+    if (failed.length > 0) {
+      const msg = `Refused: ${failed.join(", ")} — those stakes stand unchanged.`;
+      guard.textContent = msg;
+      say(msg);
+      return;
+    }
+    const recap = betConfirmationPhrases(api.standingStake());
+    flow = null;
+    close();
+    for (const line of recap) say(line);
+  }
+
+  /** The slot builder — one window: amount + slot, chained so a whole ramp is inscribed in one visit (ruled 2026-11-12). */
+  function renderSlotBuilder(stakes: { min: number; max: number }): void {
+    title.textContent = `Bet slot builder — saving to slot ${slotAt}`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("inputmode", "decimal");
+    input.setAttribute("aria-label", `Amount to save, in dollars, for slot ${slotAt}`);
+    body.appendChild(input);
+
+    const grid = document.createElement("div");
+    grid.className = "slots";
+    for (let n = 1; n <= 6; n++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const standing = api.slotValue(n);
+      b.textContent = `${n}`;
+      b.setAttribute("aria-pressed", n === slotAt ? "true" : "false");
+      b.setAttribute("aria-label", `Save to slot ${n}${standing > 0 ? `, replacing ${formatMoney(standing)}` : " (empty)"}`);
+      b.addEventListener("click", () => {
+        slotAt = n;
+        render();
+      });
+      grid.appendChild(b);
+    }
+    body.appendChild(grid);
+
+    const hint = document.createElement("p");
+    hint.className = "note";
+    body.appendChild(hint);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.textContent = `Save to slot ${slotAt}`;
+    save.disabled = true;
+    save.addEventListener("click", () => {
+      const v = Number.parseFloat(input.value);
+      void api.stageIntoSlot(slotAt, breakdown(v)).then((ok) => {
+        if (ok) {
+          saveNote = `Saved ${formatMoney(v)} to slot ${slotAt}.`;
+          const next = (slotAt % 6) + 1;
+          announce(`${saveNote} Slot ${next}: enter an amount, or close.`, { important: true });
+          slotAt = next;
+          render();
+        } else {
+          saveNote = "That save was refused.";
+          render();
+        }
+      });
+    });
+    row.appendChild(save);
+    const done = document.createElement("button");
+    done.type = "button";
+    done.textContent = "Close";
+    done.setAttribute("aria-label", "Close the bet slot builder");
+    done.addEventListener("click", () => close());
+    row.appendChild(done);
+    body.appendChild(row);
+
+    const sync = (): void => {
+      const raw = input.value.trim();
+      const v = Number.parseFloat(raw);
+      const good = onHalfGrid(v) && v >= stakes.min && v <= stakes.max;
+      save.disabled = !good;
+      hint.textContent = raw === ""
+        ? ""
+        : !onHalfGrid(v)
+          ? "Half-dollar units — the smallest chip is fifty cents."
+          : !good
+            ? `The table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
+            : "";
+    };
+    input.addEventListener("input", sync);
   }
 
   function close(): void {
     if (panel.dataset.open !== "true") return;
+    flow = null; // the transactional law: cancel anywhere — nothing was ever staged
+    saveNote = "";
     panel.dataset.open = "false";
     closeModal(panel);
   }
 
-  /** One group's stable signature — its aria-label, else its class. */
-  function groupSignature(g: HTMLElement): string {
-    return g.getAttribute("aria-label") ?? g.className;
-  }
-
-  /** The focused button's place: which group, which index. */
-  function focusSignature(b: HTMLButtonElement): { group: string; index: number } | null {
-    const parent = b.closest<HTMLElement>("[role='group'], .actions");
-    if (!parent) return null;
-    const index = [...parent.children].indexOf(b);
-    return index < 0 ? null : { group: groupSignature(parent), index };
-  }
+  // the felt sweep — the one tool that stays, footed under every step (S3's given button)
+  const sweep = document.createElement("button");
+  sweep.type = "button";
+  sweep.textContent = "Sweep the felt";
+  sweep.setAttribute("aria-label", "Sweep the felt — the bet and any payouts return to the rack");
+  sweep.addEventListener("click", () => {
+    api.reclaimFelt();
+    announce("The felt sweeps — everything returns to the rack.");
+  });
+  foot.appendChild(sweep);
 
   closeBtn.addEventListener("click", () => close());
 
   return {
     open(m) {
       if (panel.dataset.open === "true") return;
-      mode = m;
-      model = initialWagerState(api.wagerPool());
-      promoPicks = new Set(); // the ride-alongs never survive an open — every stake is a fresh pick (E6)
+      const stakes = api.stakes();
+      if (m.kind === "slot") {
+        // the slot builder: one window, chained after each save (the ramp law)
+        flow = { legs: [], leg: null, step: "slot", saveOpen: false };
+        slotAt = m.slot;
+        saveNote = "";
+      } else {
+        const picks = api.sidePicks();
+        const hasSides = picks[0] !== undefined || picks[1] !== undefined;
+        flow = m.kind === "side"
+          ? { legs: [], leg: { target: m.spot, amount: 0, promos: [] }, step: "amount", saveOpen: false }
+          : { legs: [], leg: hasSides ? null : { target: "main", amount: 0, promos: [] }, step: hasSides ? "target" : "amount", saveOpen: false };
+      }
       panel.dataset.open = "true";
       applyFrame();
-      render();
-      // the modal law: trap, restore, and stand the felt's keys down (A3)
+      // the modal law: trap, restore, and stand the felt's keys down (A3) — registered before the step's paint so the invoker is the restore target
       openModal(panel, { onClose: () => close() });
-      const first = [...denomGroup.querySelectorAll<HTMLButtonElement>("button")].find((b) => !b.disabled);
-      (first ?? closeBtn).focus();
-      const stakes = api.stakes();
-      announce(
-        m.kind === "bet"
-          ? `Bet builder open. ${formatMoney(availableTotal(model))} spendable, table ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
-          : m.kind === "side"
-            ? `Bet builder open — staking the ${api.sidePicks()[m.spot] ?? "side"} spot. ${formatMoney(availableTotal(model))} spendable.`
-            : `Bet builder open for slot ${m.slot}. ${formatMoney(availableTotal(model))} spendable.`,
-        { important: true },
-      );
+      render();
+      say(m.kind === "slot"
+        ? `The bet slot builder — enter an amount for slot ${m.slot}, or close.`
+        : m.kind === "side"
+          ? `Staking ${targetName(m.spot)}. Select your amount — the table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`
+          : hasSidePicks(api)
+            ? "The bet workflow. Select your bet."
+            : `The bet workflow. Select your amount — the table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`);
     },
     close,
     isOpen: () => panel.dataset.open === "true",
@@ -571,4 +565,10 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       style.remove();
     },
   };
+}
+
+/** Whether any side bet is picked on this table — the target step's skip law reads it. */
+function hasSidePicks(api: WagerBoardApi): boolean {
+  const picks = api.sidePicks();
+  return picks[0] !== undefined || picks[1] !== undefined;
 }

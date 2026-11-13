@@ -12,7 +12,7 @@ import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
-import { countPhrase, phraseFor, splitSettlePhrase } from "../announcements.ts";
+import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "../announcements.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -191,6 +191,8 @@ export class RoundDriver {
         field: PromoChip[];
         lostLastHand: boolean;
       } | undefined;
+      /** the standing stakes' recap truth — the round-end step-0 line reads the felt's live money (the bet workflow, ruled 2026-11-12) */
+      standingStake?: () => { main: number; mainPromos: string[]; sides: number[] };
       /** the destruction warning's ask — the yes/no machinery on the insurance bindings (ruled 2026-11-07) */
       askConfirm?: (question: string) => Promise<boolean>;
     },
@@ -448,7 +450,12 @@ export class RoundDriver {
       this.deps.announce("The cut card is out — last hand of the shoe.", { important: true });
     }
     this.announceEvent(e);
-    if (e.kind === "round-end") this.deps.announce(countPhrase(rc, tc));
+    if (e.kind === "round-end") {
+      this.deps.announce(countPhrase(rc, tc));
+      for (const line of stakeRecapPhrases(this.deps.standingStake?.() ?? { main: 0, mainPromos: [], sides: [0, 0] })) {
+        this.deps.announce(line); // step 0: what already stands, spoken after the count (the bet workflow, ruled 2026-11-12)
+      }
+    }
     switch (e.kind) {
       case "round-start":
         break;

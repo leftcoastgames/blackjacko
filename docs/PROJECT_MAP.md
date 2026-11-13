@@ -589,6 +589,8 @@ and outcome unions make a missed kind a compile error.
 - `signedCount(n: number)` — Speak a signed number the way a dealer would: "plus two", "minus one", "even".
 - `countPhrase(rc: number, tc: number)` — The count line, spoken after each settle — the betting number for the next hand.
 - `bankrollPhrase(units: number)` — The bankroll line, spoken and registered — the money layer's standing truth (S3's refresh law).
+- `stakeRecapPhrases(stake: { main: number; mainPromos: string[]; sides: number[] })` — The standing-stake recap — the parley truth spoken after the count line, each clause conditional (the bet workflow's step 0, ruled 2026-11-12).
+- `betConfirmationPhrases(stake: { main: number; mainPromos: string[]; sides: number[] })` — The bet workflow's step-7 confirmation — the whole staked truth, each clause conditional (ruled 2026-11-12).
 - `wagerStagedPhrase(staged: number, available: number)` — The wager builder's staging line — one phrase for the readout, the speech, and the caption.
 - `wagerPlacedPhrase(value: number)` — The placed wager's line — the builder's commit beat.
 - `wagerSlotSavedPhrase(n: number, value: number)` — The slot-save's line — the builder's commit beat for a saved composition.
@@ -699,7 +701,6 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `boot(bankroll: number)` — The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The held promos for the builder's line: the chip's token, identity, tier, face, and law — shelf and parked, one entry per chip (E6, ruled 2026-11-10).
-  - `cashOutPromo(token: number)` — The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4). The token is the chip's inventory id; a mixed park surrenders one chip and stands (ruled 2026-11-10).
   - `shelfSeat(i: number)` — The shelf's i-th seat — the placeShelf grid's own math, exposed for the promo's homecoming flight (ruled 2026-11-10).
   - `placeShelf()` — Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07).
   - `crownPromos(stack: ChipStack)` — The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10).
@@ -798,6 +799,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: a win slides it beside the main bet — the main staying IS the 2:1 — with the Scam's bonus stacks minting left of its landing; a loss arcs to the house and falls (ruled 2026-11-10).
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
   - `sideBetStacks()` — Every stack standing on the side-bet spots (stakes and parked payouts).
+  - `standingStake()` — The standing stakes' recap truth — the circle's total, its promo chip names, each ear's stake (the round-start recap and the workflow's confirmation read this).
   - `onSideBetStake(i: number, amount: number)` — A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). False on a refusal — the refusals speak here.
   - `sideBetValue(i: number)` — The staked value standing on side spot i (0–1) — the door reads it at round start.
   - `onSideBetSettle(i: number, won: boolean, profit: number)` — A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home).
@@ -1801,11 +1803,12 @@ breaks larger chips at commit), and nothing stages past the budget. No DOM.
 
 ## src/ui/wager.ts
 
-The wager builder — the money layer's dialog (2.5.7): stage chips with
-buttons instead of a drag, place the bet, build the six saved slots, carry
-the rack tools — one focus-trapped modal serving every regime, like the Book.
+The bet workflow — the money layer's dialog as a wizard (2.5.7, COGA): one
+question per step with a transactional commit at Done and the slot builder
+chained beside it — no chip moves until the player says so (ruled 2026-11-12).
 
-- `mountWagerPanel(api: WagerBoardApi)` — Mount the wager builder: the hidden panel, its modal law, and the staging model's one home.
+- `mountWagerPanel(api: WagerBoardApi)` — Mount the bet workflow: the hidden panel, its modal law, and the step machine's one home.
+- `hasSidePicks(api: WagerBoardApi)` — Whether any side bet is picked on this table — the target step's skip law reads it.
 
 ## src/ui/wood.ts
 

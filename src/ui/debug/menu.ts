@@ -1,7 +1,7 @@
 /**
- * The effects debug menu — a DOM cockpit over both directors: every effect
- * and sound listed by family, each with an arm/disarm toggle and an immediate
- * isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
+ * The options menu — Table, Accessibility, and Audio tabs over the sound
+ * director and the live table, plus the Debug tab (LEVELS, promo spawner)
+ * as a local-build feature that stands down on the website profile.
  */
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
@@ -14,6 +14,7 @@ import { SIDE_BETS, type SideBetId } from "../../core/sidebets.ts";
 import { PROMOS, type PromoId } from "../../core/promos.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
+import { featureEnabled } from "../../features.ts";
 
 /** The menu's dependencies: the sound director it drives, plus the chip board, the live table, and the deck-tuning hook when the felt is mounted. */
 export interface DebugMenuDeps {
@@ -189,14 +190,19 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   audioBtn.className = "numero-fx-tab";
   audioBtn.textContent = "Audio";
   audioBtn.setAttribute("aria-label", "Audio — game sounds, music, and ambience volumes");
-  const debugBtn = document.createElement("button");
-  debugBtn.type = "button";
-  debugBtn.className = "numero-fx-tab";
-  debugBtn.textContent = "Debug";
-  debugBtn.setAttribute("aria-label", "Debug — the LEVELS door and local tools");
+  // the Debug tab: a local-build door — the website's profile stands it down (ruled 2026-11-12)
+  const debug = featureEnabled("debugTab");
+  const debugBtn = debug ? document.createElement("button") : null;
+  if (debugBtn) {
+    debugBtn.type = "button";
+    debugBtn.className = "numero-fx-tab";
+    debugBtn.textContent = "Debug";
+    debugBtn.setAttribute("aria-label", "Debug — the LEVELS door and local tools");
+  }
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
-  tabs.append(tableBtn, accBtn, audioBtn, debugBtn);
+  tabs.append(tableBtn, accBtn, audioBtn);
+  if (debugBtn) tabs.append(debugBtn);
   head.appendChild(tabs);
   panel.appendChild(head);
 
@@ -208,29 +214,31 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const aud = document.createElement("div");
   aud.id = "numero-fx-audio";
   aud.style.display = "none";
-  const dbg = document.createElement("div");
-  dbg.id = "numero-fx-dbg";
-  dbg.style.display = "none";
-  panel.append(tbl, acc, aud, dbg);
+  const dbg = debug ? document.createElement("div") : null;
+  if (dbg) {
+    dbg.id = "numero-fx-dbg";
+    dbg.style.display = "none";
+  }
+  panel.append(tbl, acc, aud, ...(dbg ? [dbg] : []));
   let activeTab: "table" | "acc" | "audio" | "debug" = "table";
   const setTab = (tab: "table" | "acc" | "audio" | "debug"): void => {
     activeTab = tab;
     tbl.style.display = tab === "table" ? "flex" : "none";
     acc.style.display = tab === "acc" ? "flex" : "none";
     aud.style.display = tab === "audio" ? "flex" : "none";
-    dbg.style.display = tab === "debug" ? "flex" : "none";
+    if (dbg) dbg.style.display = tab === "debug" ? "flex" : "none";
     tableBtn.dataset.active = tab === "table" ? "true" : "false";
     accBtn.dataset.active = tab === "acc" ? "true" : "false";
     audioBtn.dataset.active = tab === "audio" ? "true" : "false";
-    debugBtn.dataset.active = tab === "debug" ? "true" : "false";
+    if (debugBtn) debugBtn.dataset.active = tab === "debug" ? "true" : "false";
   };
   tableBtn.addEventListener("click", () => setTab("table"));
   accBtn.addEventListener("click", () => setTab("acc"));
   audioBtn.addEventListener("click", () => setTab("audio"));
-  debugBtn.addEventListener("click", () => setTab("debug"));
+  debugBtn?.addEventListener("click", () => setTab("debug"));
   setTab("table");
   // the campaign's lock note, the testLevel door's jump list, and the visualizer's toggle (ruled 2026-11-06)
-  if (deps.levels) {
+  if (dbg && deps.levels) {
     const section = document.createElement("div");
     section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;";
     const h = document.createElement("h3");
@@ -251,7 +259,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
     dbg.appendChild(section);
   }
   // the promo spawn (the testing tool, ruled 2026-11-07): a $1 copy of any promo onto the shelf
-  if (deps.chips) {
+  if (dbg && deps.chips) {
     const section = document.createElement("div");
     section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;";
     const h = document.createElement("h3");
@@ -295,7 +303,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const applyLock = (): void => {
     const locked = deps.tableLocked?.() ?? false;
     tableBtn.style.display = locked ? "none" : ""; // in a level the Table tab is gone entirely — the house sets the rules (ruled 2026-11-07)
-    if (locked && activeTab === "table") setTab("debug");
+    if (locked && activeTab === "table") setTab(debug ? "debug" : "acc"); // no Debug tab in this build — Accessibility is the safe landing
   };
   applyLock();
   let commitTable: (() => void) | undefined;

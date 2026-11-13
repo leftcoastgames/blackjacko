@@ -1031,9 +1031,9 @@ into the save when the 0.4.0 save ruling lands.
 
 ## src/ui/debug/menu.ts
 
-The effects debug menu — a DOM cockpit over both directors: every effect
-and sound listed by family, each with an arm/disarm toggle and an immediate
-isolated trigger. Backquote or the FX button opens it; panic sweeps clean.
+The options menu — Table, Accessibility, and Audio tabs over the sound
+director and the live table, plus the Debug tab (LEVELS, promo spawner)
+as a local-build feature that stands down on the website profile.
 
 - `mountDebugMenu(deps: DebugMenuDeps)` — Mount the menu: the toggle button, the utility cluster beside it, the panel, the keyboard hook. Returns the panel's layout handle — the felt re-frames it on every reflow.
 - `buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps)` — Build the panel's whole body: the accessibility pane and the FX harness behind a tab bar. Returns the table pane's staged-batch commit and the lock refresher.

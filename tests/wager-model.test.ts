@@ -15,6 +15,32 @@ import {
   stageChip,
   unstageChip,
 } from "../src/ui/wager-model.ts";
+import { stakeRecapPhrases } from "../src/ui/announcements.ts";
+
+describe("stakeRecapPhrases — the workflow's step 0 (ruled 2026-11-12)", () => {
+  it("empty table speaks nothing", () => {
+    expect(stakeRecapPhrases({ main: 0, mainPromos: [], sides: [0, 0] })).toEqual([]);
+  });
+
+  it("a standing main names itself, and its promo clauses are conditional", () => {
+    expect(stakeRecapPhrases({ main: 50, mainPromos: [], sides: [0, 0] })).toEqual(["Your current stake is $50."]);
+    expect(stakeRecapPhrases({ main: 50, mainPromos: ["Hot Hand I"], sides: [0, 0] })).toEqual([
+      "Your current stake is $50.",
+      "It includes the promo chip Hot Hand I.",
+    ]);
+    expect(stakeRecapPhrases({ main: 50, mainPromos: ["Hot Hand I", "Mulligan II"], sides: [0, 0] })[1]).toBe(
+      "It includes the promo chips Hot Hand I and Mulligan II.",
+    );
+  });
+
+  it("side stakes speak alone or alongside the main", () => {
+    expect(stakeRecapPhrases({ main: 0, mainPromos: [], sides: [5, 0] })).toEqual(["Your side bet stake is $5."]);
+    expect(stakeRecapPhrases({ main: 0, mainPromos: [], sides: [5, 2.5] })).toEqual(["Your side bet stakes are $5 and $2.50."]);
+    const both = stakeRecapPhrases({ main: 100, mainPromos: [], sides: [5, 2.5] });
+    expect(both).toHaveLength(2);
+    expect(both[1]).toBe("Your side bet stakes are $5 and $2.50.");
+  });
+});
 
 /** The boot rack: forty reds, exactly Corey's buy-in. */
 const BOOT_POOL = Array.from({ length: 40 }, () => 5);

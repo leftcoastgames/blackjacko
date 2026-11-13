@@ -240,23 +240,6 @@ export class ChipBoard implements ChipMenuApi {
     );
   }
 
-  /** The sell-a-joker move from the builder: cash a held promo out at face — plain chips take its place, the seat empties (S4). The token is the chip's inventory id; a mixed park surrenders one chip and stands (ruled 2026-11-10). */
-  cashOutPromo(token: number): boolean {
-    const stack = this.heldPromoStacks().find((s) => s.chips.some((c) => c.invId === token));
-    if (!stack) return false;
-    const idx = stack.chips.findIndex((c) => c.invId === token);
-    if (idx < 0) return false;
-    const removed = stack.chips.splice(idx, 1);
-    const chip = removed[0] as Chip;
-    const def = this.chipPromo(chip);
-    const denom = chip.denom;
-    stack.sync();
-    if (stack.empty && stack.zone !== "tray") this.retire(stack); // the emptied seat dies — the pullDenom law
-    this.absorbChipIntoTray(this.factory(denom));
-    this.deps.announce(def ? `The ${def.name} goes to the cage — ${formatMoney(denom)} plain.` : "The chip goes to the cage.");
-    return true;
-  }
-
   /** The shelf's i-th seat — the placeShelf grid's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */
   private shelfSeat(i: number): { x: number; y: number } {
     const bays = this.slotBays();
@@ -961,12 +944,6 @@ export class ChipBoard implements ChipMenuApi {
         now - this.lastClick.t < 400 &&
         Math.hypot(px - this.lastClick.x, py - this.lastClick.y) <= this.geom().r;
       this.lastClick = { x: px, y: py, t: now };
-      if (dbl && picked.zone === "shelf") {
-        // the sell-a-joker move (S4): a double-tap sacrifices the promo at face value — plain chips take its place
-        const top = picked.chips[picked.chips.length - 1];
-        if (top) this.cashOutPromo(top.invId);
-        return;
-      }
       if (dbl && picked.zone === "tray" && picked.count >= 2) {
         this.clearGlow(); // the color-up swaps the chips — the old silhouettes die with them (ruled 2026-10-30)
         void this.colorUpStack(picked).then(() => this.hover(px, py)); // the glow rebuilds over the new denominations (ruled 2026-10-30)
@@ -2054,6 +2031,14 @@ export class ChipBoard implements ChipMenuApi {
   /** Every stack standing on the side-bet spots (stakes and parked payouts). */
   private sideBetStacks(): ChipStack[] {
     return this.stacks.filter((s) => s.zone === "sidebet");
+  }
+
+  /** The standing stakes' recap truth — the circle's total, its promo chip names, each ear's stake (the round-start recap and the workflow's confirmation read this). */
+  standingStake(): { main: number; mainPromos: string[]; sides: number[] } {
+    const bets = this.betStacks();
+    const mainPromos = [...new Set(bets.flatMap((s) => s.chips.map((c) => this.chipPromo(c)?.name)).filter((n): n is string => n !== undefined))];
+    const sides = [0, 1].map((i) => this.sideBetStacks().filter((s) => s.line === i).reduce((a, s) => a + s.value, 0));
+    return { main: sumChips(bets.flatMap((s) => s.chips.map((c) => c.denom))), mainPromos, sides };
   }
 
   /** A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). False on a refusal — the refusals speak here. */

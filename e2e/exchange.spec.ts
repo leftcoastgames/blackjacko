@@ -110,23 +110,23 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
     expect(await bankroll(page)).toBe(200);
   }
 
-  // the builder's rack tools: make-change and sort — every one a value-true move
+  // the workflow's transactional truth: the cage composes, the stake moves value, the sweep returns it — every step value-true
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole("button", { name: /Make change — break the largest rack chip/ }).click();
-    await page.waitForTimeout(300);
-    expect(await bankroll(page)).toBe(200);
-  }
-  await page.getByRole("button", { name: /Sort rack — denomination stacks/ }).click();
+  await page.getByRole("textbox").fill("10");
+  await page.getByRole("button", { name: /^Continue/ }).click();
+  await page.getByRole("button", { name: /^Done/ }).click();
+  await heard(page, "Bet placed");
+  expect(await bankroll(page)).toBe(200);
+  await page.getByRole("button", { name: /Sweep the felt/ }).click();
   await page.waitForTimeout(600);
   expect(await bankroll(page)).toBe(200);
-  await page.getByRole("button", { name: /Close the bet builder/ }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("#numero-wager")).toBeHidden();
   expect(await bankroll(page)).toBe(200);
 });
 
-test("the halves round: make-change down to pieces, a piece-bearing bet, and the win conserve value", async ({ page }) => {
+test("the halves round: the cage composes a piece-bearing bet, and the win conserve value", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
@@ -136,17 +136,12 @@ test("the halves round: make-change down to pieces, a piece-bearing bet, and the
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
 
-  // the rack tools break down to halves, then the bet stages [1, 0.5, 0.5]
+  // the workflow composes the piece-bearing bet automatically — no make-change ritual (ruled 2026-11-12)
   await page.keyboard.press("d");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
-  for (let i = 0; i < 2; i++) {
-    await page.getByRole("button", { name: /Make change — break the largest rack chip/ }).click();
-    await page.waitForTimeout(300);
-  }
-  await page.getByRole("button", { name: /Add a \$1 chip/ }).click();
-  await page.getByRole("button", { name: /Add a \$0\.50 chip/ }).click();
-  await page.getByRole("button", { name: /Add a \$0\.50 chip/ }).click();
-  await page.getByRole("button", { name: /Place bet — the staged \$2/ }).click();
+  await page.getByRole("textbox").fill("2");
+  await page.getByRole("button", { name: /^Continue/ }).click();
+  await page.getByRole("button", { name: /^Done/ }).click();
   await heard(page, "Bet placed");
   await expect(page.locator("#numero-wager")).toBeHidden();
   expect(await bankroll(page)).toBe(200); // the placed halves colored to the bet's shape — value-true

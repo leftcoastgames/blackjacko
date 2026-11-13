@@ -384,13 +384,10 @@ export class FeltScene extends Phaser.Scene {
         slotValue: (n) => chips.slotValue(n),
         placeWager: (target, promoIds) => chips.placeWager(target, promoIds),
         stageIntoSlot: (n, target) => chips.stageIntoSlot(n, target),
-        betSlot: (n) => chips.betFromSlot(n),
-        breakLargestRackChip: () => chips.breakLargestRackChip(),
-        sortRack: () => chips.sortRack(),
         stakes: () => ({ min: this.table.min, max: this.table.max }),
         reclaimFelt: () => chips.reclaimFelt(),
         heldPromos: () => chips.heldPromos(),
-        cashOutPromo: (index) => chips.cashOutPromo(index),
+        standingStake: () => chips.standingStake(),
         stakeSide: (spot, target) => {
           const ok = this.chips?.onSideBetStake(spot, target.reduce((a, v) => a + v, 0)) ?? false;
           if (ok) this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
@@ -634,6 +631,7 @@ export class FeltScene extends Phaser.Scene {
       sideBets: () => this.sideWagers(),
       isBusted: () => chips.isBust(),
       promos: () => this.chips?.stakedPromos(),
+      standingStake: () => this.chips?.standingStake() ?? { main: 0, mainPromos: [], sides: [0, 0] },
       askConfirm: (q) => this.askConfirm(q),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {

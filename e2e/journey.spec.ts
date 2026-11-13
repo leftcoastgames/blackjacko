@@ -157,15 +157,15 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await heard(page, "Shortcuts card open.");
   });
 
-  test("e2e: make change and sort rack ride the builder's buttons", async ({ page }) => {
+  test("e2e: the workflow stakes by name — amount, continue, done", async ({ page }) => {
     await bootToCut(page, SEED_PLAIN);
     await cutWithKeyboard(page);
     await key(page, "d");
-    await heard(page, "Bet builder open.");
-    await page.getByRole("button", { name: /^Make change/ }).click();
-    await heard(page, "One $5 chip breaks into change."); // the /40 law (ruled 2026-11-07): the buy-in rains reds — the largest breakable chip is the red
-    await page.getByRole("button", { name: /^Sort rack/ }).click();
-    await heard(page, "The rack sorts.");
+    await heard(page, "The bet workflow. Select your amount"); // no sides on this table — the target step skips itself
+    await page.getByRole("textbox").fill("10");
+    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: /^Done/ }).click();
+    await heard(page, "Bet placed"); // the cage composed and staked — value true
   });
 });
 

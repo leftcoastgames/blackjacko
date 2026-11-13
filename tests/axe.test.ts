@@ -35,13 +35,10 @@ const fakeBoard: WagerBoardApi = {
   stakeSide: () => true,
   sidePicks: () => [undefined, undefined],
   stageIntoSlot: () => Promise.resolve(true),
-  betSlot: () => undefined,
   reclaimFelt: () => undefined,
-  breakLargestRackChip: () => true,
-  sortRack: () => undefined,
   heldPromos: () => [],
-  cashOutPromo: () => false,
   stakes: () => ({ min: 1, max: 25 }),
+  standingStake: () => ({ main: 0, mainPromos: [], sides: [0, 0] }),
 };
 
 /** Scan the current document and fail with the violations printed. */

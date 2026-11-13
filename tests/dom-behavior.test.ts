@@ -49,14 +49,13 @@ function spoken(): string {
 function fakeBoard(
   pool: number[],
   promos: { token: number; id: string; name: string; tier: string; denom: number; describe: string }[] = [],
-): WagerBoardApi & { placed: number[][]; placedPromos: number[][]; slots: Map<number, number[]>; log: string[]; cashed: number[] } {
+): WagerBoardApi & { placed: number[][]; placedPromos: number[][]; slots: Map<number, number[]>; log: string[] } {
   const state = {
     pool: [...pool],
     placed: [] as number[][],
     placedPromos: [] as number[][],
     slots: new Map<number, number[]>(),
     log: [] as string[],
-    cashed: [] as number[],
   };
   return {
     ...state,
@@ -75,18 +74,9 @@ function fakeBoard(
       return Promise.resolve(true);
     },
     heldPromos: () => promos,
-    cashOutPromo: (token) => {
-      state.cashed.push(token);
-      return true;
-    },
-    betSlot: () => undefined,
     reclaimFelt: () => state.log.push("sweep"),
-    breakLargestRackChip: () => {
-      state.log.push("break");
-      return true;
-    },
-    sortRack: () => state.log.push("sort"),
     stakes: () => ({ min: 1, max: 25 }),
+    standingStake: () => ({ main: 0, mainPromos: [], sides: [0, 0] }),
   };
 }
 
@@ -195,44 +185,27 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     wager.destroy();
   });
 
-  it("the builder stages, guards, and commits through the board", async () => {
+  it("the workflow commits through the board: amount in, Continue, Done", async () => {
     const board = fakeBoard([5, 5, 5, 5, 5, 25]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
-    expect(spoken()).toMatch(/bet builder open/i);
-    const addFive = [...document.querySelectorAll("#numero-wager .chips button")].find(
-      (b) => b.getAttribute("aria-label") === "Add a $5 chip — the cage makes the change",
-    ) as HTMLButtonElement;
-    expect(addFive).toBeDefined();
-    vi.advanceTimersByTime(700); // let the opening line land before the staging beats
-    addFive.click();
-    addFive.click();
-    addFive.click();
-    vi.advanceTimersByTime(700); // the coalesced staging line speaks
-    expect(spoken()).toMatch(/staged \$15/i);
-    // the readout and the guard
-    expect(document.querySelector("#numero-wager .readout")?.textContent).toMatch(/Staged \$15/);
-    // the staged chip button removes
-    const staged = [...document.querySelectorAll("#numero-wager .chips button")].find((b) =>
-      b.getAttribute("aria-label")?.includes("remove one"),
-    ) as HTMLButtonElement;
-    staged.click();
-    vi.advanceTimersByTime(700);
-    expect(document.querySelector("#numero-wager .readout")?.textContent).toMatch(/Staged \$10/);
-    // place it
-    const place = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Place bet",
-    ) as HTMLButtonElement;
-    expect(place.disabled).toBe(false);
-    place.click();
-    await vi.advanceTimersByTimeAsync(0); // the commit is async now — drain the cage's answer under the suite's fake timers
-    expect(board.placed).toEqual([[5, 5]]);
+    expect(spoken()).toMatch(/select your amount/i); // no sides — the target step skips itself
+    const input = document.querySelector("#numero-wager input") as HTMLInputElement;
+    input.value = "15";
+    input.dispatchEvent(new Event("input"));
+    const cont = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement;
+    expect(cont.disabled).toBe(false);
+    cont.click();
+    const done = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Done") as HTMLButtonElement;
+    done.click();
+    await vi.advanceTimersByTimeAsync(0); // the commit is async — drain the cage's answer under the suite's fake timers
+    expect(board.placed.at(-1)!.reduce((a, b) => a + b, 0)).toBe(15); // the cage composes 15 by its own law
     expect(anyModalOpen()).toBe(false);
     wager.destroy();
   });
 
-  it("under the table minimum, Place stays disabled with its reason on show", () => {
-    // a $10 minimum against one $5 chip: the guard must name the table's number
+  it("under the table minimum, Continue stays disabled with its reason on show", () => {
+    // a $10 minimum against a typed $5: the hint must name the table's number
     const steep: WagerBoardApi = {
       wagerPool: () => [5],
       slotValue: () => 0,
@@ -240,141 +213,115 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
       stakeSide: () => false,
       sidePicks: () => [undefined, undefined],
       stageIntoSlot: () => Promise.resolve(true),
-      betSlot: () => undefined,
       reclaimFelt: () => undefined,
-      breakLargestRackChip: () => false,
-      sortRack: () => undefined,
       heldPromos: () => [],
-      cashOutPromo: () => false,
       stakes: () => ({ min: 10, max: 100 }),
+      standingStake: () => ({ main: 0, mainPromos: [], sides: [0, 0] }),
     };
     const w = mountWagerPanel(steep);
     w.open({ kind: "bet" });
-    const add5 = [...document.querySelectorAll("#numero-wager .chips button")].find((b) =>
-      b.getAttribute("aria-label")?.includes("Add a $5 chip"),
-    ) as HTMLButtonElement;
-    add5.click();
-    const place = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Place bet",
-    ) as HTMLButtonElement;
-    expect(place.disabled).toBe(true);
-    expect(document.querySelector("#numero-wager .guard")?.textContent).toMatch(/table minimum/i);
+    const input = document.querySelector("#numero-wager input") as HTMLInputElement;
+    input.value = "5";
+    input.dispatchEvent(new Event("input"));
+    const cont = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement;
+    expect(cont.disabled).toBe(true);
+    const hint = [...document.querySelectorAll("#numero-wager .note")].find((n) => n.textContent !== "");
+    expect(hint?.textContent).toMatch(/table takes \$10/i);
     w.destroy();
   });
 
-  it("slot mode saves the staged composition to the named slot", async () => {
+  it("slot mode saves the typed amount to the named slot, then chains", async () => {
     const board = fakeBoard([5, 5, 5, 5, 5, 25]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "slot", slot: 3 });
     expect(document.getElementById("numero-wager-title")?.textContent).toMatch(/slot 3/i);
-    const addFive = [...document.querySelectorAll("#numero-wager .chips button")].find((b) =>
-      b.getAttribute("aria-label")?.startsWith("Add a $5 chip"),
-    ) as HTMLButtonElement;
-    addFive.click();
-    addFive.click();
-    const save = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Save to slot 3",
-    ) as HTMLButtonElement;
+    const input = document.querySelector("#numero-wager input") as HTMLInputElement;
+    input.value = "12.50";
+    input.dispatchEvent(new Event("input"));
+    const save = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Save to slot 3") as HTMLButtonElement;
     save.click();
-    await vi.advanceTimersByTimeAsync(0); // the commit is async now — drain the cage's answer under the suite's fake timers
-    expect(board.slots.get(3)).toEqual([5, 5]);
-    expect(anyModalOpen()).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(board.slots.get(3)!.reduce((a, b) => a + b, 0)).toBe(12.5); // the cage composes 12.50 by its own law
+    expect(document.getElementById("numero-wager-title")?.textContent).toMatch(/slot 4/i); // the chain advances
+    expect(anyModalOpen()).toBe(true);
     wager.destroy();
   });
 
-  it("the promo line's buttons carry the chip's name, tier, and law", async () => {
+  it("the promo step's buttons carry the chip's name and tier, with the law beside", () => {
     const board = fakeBoard([5, 5, 5], [
       { token: 1, id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
     ]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
+    const input = document.querySelector("#numero-wager input") as HTMLInputElement;
+    input.value = "10";
+    input.dispatchEvent(new Event("input"));
+    ([...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement).click();
     const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
       b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
     ) as HTMLButtonElement;
     expect(ride).toBeDefined();
     expect(ride.getAttribute("aria-label")).toMatch(/rare/); // the tier
-    expect(ride.getAttribute("aria-label")).toMatch(/after a lost hand/i); // the law
+    expect(document.querySelector("#numero-wager .promo .law")?.textContent).toMatch(/after a lost hand/i); // the law
     wager.destroy();
   });
 
-  it("the promo line rides the picked chip through Place, and the side target disables it", async () => {
+  it("the promo step rides the picked chip through Done", async () => {
     const board = fakeBoard([5, 5, 5], [
       { token: 1, id: "martingales-ghost", name: "Martingale's Ghost", tier: "rare", denom: 5, describe: "After a lost hand, the next win pays double." },
     ]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
-    // stage a plain chip first, then pick the ride-along
-    const addFive = [...document.querySelectorAll("#numero-wager .chips button")].find(
-      (b) => b.getAttribute("aria-label") === "Add a $5 chip — the cage makes the change",
-    ) as HTMLButtonElement;
-    addFive.click();
-    // the line renders with the chip's full law on the button
+    const input = document.querySelector("#numero-wager input") as HTMLInputElement;
+    input.value = "10";
+    input.dispatchEvent(new Event("input"));
+    ([...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement).click();
     const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
       b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
     ) as HTMLButtonElement;
-    expect(ride).toBeDefined();
-    expect(ride.getAttribute("aria-label")).toMatch(/after a lost hand/i);
+    const rideLabel = ride.getAttribute("aria-label");
     ride.click();
-    // the Place button names the ride-along and passes the id through
-    const place = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Place bet + promo",
+    const ridden = [...document.querySelectorAll("#numero-wager button")].find(
+      (b) => b.getAttribute("aria-label") === rideLabel?.replace("Add", "Remove"),
     ) as HTMLButtonElement;
-    expect(place.getAttribute("aria-label")).toMatch(/and your Martingale's Ghost/);
-    place.click();
+    expect(ridden.getAttribute("aria-pressed")).toBe("true");
+    const done = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Done") as HTMLButtonElement;
+    done.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(board.placedPromos.at(-1)).toEqual([1]); // the chip's inventory token (ruled 2026-11-10)
-    expect(board.placed.at(-1)).toEqual([5]);
+    expect(board.placed.at(-1)!.reduce((a, b) => a + b, 0)).toBe(10); // the cage composes by its own law
     expect(anyModalOpen()).toBe(false);
     wager.destroy();
   });
 
-  it("the promo line's cash-out fires the sell-a-joker move", async () => {
-    const board = fakeBoard([5], [{ token: 7, id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." }]);
-    const wager = mountWagerPanel(board);
-    wager.open({ kind: "bet" });
-    const cash = [...document.querySelectorAll("#numero-wager button")].find((b) =>
-      b.getAttribute("aria-label")?.includes("Cash out Peek"),
-    ) as HTMLButtonElement;
-    cash.click();
-    expect(board.cashed).toEqual([7]);
-    wager.destroy();
-  });
-
-  it("a side target disables the promo stake with its law on the button", () => {
+  it("a side stake never sees the promo step — promos ride the main only", () => {
     const board = fakeBoard([5, 5], [
       { token: 7, id: "peek", name: "Peek", tier: "uncommon", denom: 25, describe: "The hole is known." },
     ]);
-    // the sidePicks non-empty fake: override the side picks so the target row shows
     const withSide: WagerBoardApi = { ...board, sidePicks: () => ["peek", undefined] };
     const wager = mountWagerPanel(withSide);
     wager.open({ kind: "bet" });
-    // flip the target to the side spot
+    // the target step shows now (sides exist); picking the side goes straight to the amount
     const side = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "peek spot",
+      (b) => b.textContent === "Bet the peek side bet",
     ) as HTMLButtonElement;
     side.click();
-    const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
-      b.getAttribute("aria-label")?.startsWith("Add Peek"),
-    ) as HTMLButtonElement;
-    expect(ride.disabled).toBe(true);
-    expect(ride.getAttribute("aria-label")).toMatch(/main bet only/);
+    expect(document.getElementById("numero-wager-title")?.textContent).toMatch(/select your amount/i);
+    expect(
+      [...document.querySelectorAll("#numero-wager button")].some((b) => b.getAttribute("aria-label")?.includes("Add Peek")),
+    ).toBe(false);
     wager.destroy();
   });
 
-  it("the rack tools fire through the board", () => {
+  it("the sweep fires through the board from the workflow's foot", () => {
     const board = fakeBoard([5, 5, 5, 5, 5, 25]);
     const wager = mountWagerPanel(board);
     wager.open({ kind: "bet" });
-    const makeChange = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Make change",
+    const sweep = [...document.querySelectorAll("#numero-wager button")].find(
+      (b) => b.textContent === "Sweep the felt",
     ) as HTMLButtonElement;
-    makeChange.click();
-    expect(board.log).toContain("break");
-    const sort = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.textContent === "Sort rack",
-    ) as HTMLButtonElement;
-    sort.click();
-    expect(board.log).toContain("sort");
+    sweep.click();
+    expect(board.log).toContain("sweep");
     wager.destroy();
   });
 });

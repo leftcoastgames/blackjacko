@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeCard } from "../src/core/card.ts";
 import {
   DROP_RATES,
+  fitScamRiders,
   MAX_HELD_PROMOS,
   PROMOS,
   hotHandBurn,
@@ -172,5 +173,33 @@ describe("the drop economy", () => {
     expect(counts.uncommon / 10000).toBeLessThan(0.3);
     expect(counts.rare).toBeGreaterThan(300);
     expect(counts.rare).toBeLessThan(700);
+  });
+});
+
+describe("fitScamRiders — the hedge's multi-scam fit (2026-11-13)", () => {
+  it("seats both scams when both faces fit — the additive stack, felt-side", () => {
+    expect(fitScamRiders(10, [chip("insurance-scam-1", 5), chip("insurance-scam-1", 5)])).toEqual([
+      chip("insurance-scam-1", 5),
+      chip("insurance-scam-1", 5),
+    ]);
+  });
+
+  it("greedy: the largest face seats first; equal faces break toward the higher odds bonus", () => {
+    expect(fitScamRiders(7, [chip("insurance-scam-1", 5), chip("insurance-scam-2", 5)])).toEqual([chip("insurance-scam-2", 5)]);
+  });
+
+  it("a face that no longer seats stays held — the oversized rider's value stays zero", () => {
+    expect(fitScamRiders(2, [chip("insurance-scam-3", 25)])).toEqual([]);
+  });
+
+  it("both ride a halves-awkward hedge — $5 and $2.50 seat $12.50 together", () => {
+    expect(fitScamRiders(12.5, [chip("insurance-scam-1", 5), chip("insurance-scam-3", 2.5)])).toEqual([
+      chip("insurance-scam-1", 5),
+      chip("insurance-scam-3", 2.5),
+    ]);
+  });
+
+  it("ignores everything that is not an Insurance Scam", () => {
+    expect(fitScamRiders(25, [chip("martingales-ghost", 25), chip("airbag", 25)])).toEqual([]);
   });
 });

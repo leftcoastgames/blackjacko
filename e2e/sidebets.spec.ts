@@ -115,3 +115,34 @@ test("e2e: the side bet stakes through the builder's buttons", async ({ page }) 
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it
   await expect(page.locator("#sr-state")).toContainText("$5 staked");
 });
+
+test("e2e: the side-bet rules window — the pay-table click teaches, the Side Bets button reaches it", async ({ page }) => {
+  test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false, sideA: "lucky-lucky", sideB: "twenty-one-plus-three" })));
+  await bootToCut(page, SEED_PLAIN);
+  await cutWithKeyboard(page);
+  // the felt's pay-table tap: the probe aims the box's center, the click opens that bet's rules (the confusion law, ruled 2026-11-13)
+  const tables = await page.evaluate(() =>
+    (window as unknown as { __numero?: { payTables?: () => { bet: string; x: number; y: number }[] } }).__numero?.payTables?.() ?? [],
+  );
+  expect(tables.length).toBe(2);
+  const canvas = await page.locator("canvas").boundingBox();
+  const trio = tables.find((t) => t.bet === "lucky-lucky") as { bet: string; x: number; y: number };
+  await page.mouse.click((canvas?.x ?? 0) + trio.x, (canvas?.y ?? 0) + trio.y);
+  await expect(page.locator("#numero-siderules")).toBeVisible();
+  await expect(page.locator("#numero-siderules")).toContainText("TRIO TWENTY-ONE");
+  await expect(page.locator("#numero-siderules")).toContainText("the dealer's up-card make one of the designated hands");
+  await expect(page.locator("#numero-siderules")).toContainText("Aces count as 1 or 11");
+  await heard(page, "Side-bet rules open. Escape closes.");
+  // the modal law: Escape closes
+  await key(page, "Escape");
+  await expect(page.locator("#numero-siderules")).toBeHidden();
+  // the named door: the Side Bets button lists both actives with their laws (the keyboard path, 2.1.1)
+  await page.getByRole("button", { name: /Side Bets — how each side bet works/ }).click();
+  await expect(page.locator("#numero-siderules")).toBeVisible();
+  await expect(page.locator("#numero-siderules")).toContainText("TRIO TWENTY-ONE");
+  await expect(page.locator("#numero-siderules")).toContainText("3-CARD POKER");
+  await expect(page.locator("#numero-siderules")).toContainText("straight flush"); // the ruled paytable rides beside the prose
+  await key(page, "Escape");
+  await expect(page.locator("#numero-siderules")).toBeHidden();
+});

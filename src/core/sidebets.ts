@@ -32,6 +32,8 @@ export interface SideBetDef {
   group: SideBetGroup;
   /** the paytable in words — the debug menu and docs print this */
   note: string;
+  /** the rules window's prose — which cards the bet reads and the ace law, in the operator's ruled voice (2026-11-13) */
+  how: string;
 }
 
 /** The roster in level order (E16): Tutorial, 1, 2, 3, Bonus. */
@@ -42,6 +44,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'O13',
     group: 'initial',
     note: 'First two cards total 14 or more (aces count one): pays 1:1; exactly 13 loses',
+    how: "This side bet pays 1:1 if your first two cards total above 13.  Aces always count as 1 for this side bet.",
   },
   under13: {
     id: 'under13',
@@ -49,6 +52,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'U13',
     group: 'initial',
     note: 'First two cards total 12 or less (aces count one): pays 1:1; exactly 13 loses',
+    how: "This side bet pays 1:1 if your first two cards total below 13.  Aces always count as 1 for this side bet.",
   },
   'perfect-pairs': {
     id: 'perfect-pairs',
@@ -56,6 +60,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'TWIN',
     group: 'initial',
     note: 'Suited pair 25:1, any other pair 10:1 (Pair Square 25-10 table, 2 decks)',
+    how: "This side bet pays if your first two cards make a pair.  A suited pair pays 25:1; any other pair pays 10:1.",
   },
   'royal-match': {
     id: 'royal-match',
@@ -63,6 +68,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'COURT',
     group: 'initial',
     note: 'Suited K-Q 25:1, suited blackjack 5:1, any other suited pair 5:2 (version 3)',
+    how: "This side bet pays if your first two cards share a suit.  A suited King and Queen pays 25:1; a suited blackjack pays 5:1; any other suited pair pays 5:2.",
   },
   'lucky-ladies': {
     id: 'lucky-ladies',
@@ -70,6 +76,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'SWEET',
     group: 'initial',
     note: 'Q of hearts pair 125:1 (1000:1 if dealer blackjack), matched 20 19:1, suited 20 9:1, unsuited 20 4:1 (table A)',
+    how: "This side bet pays if your first two cards total 20, with aces counting high. A pair of queens of hearts pays 1000:1 when the dealer has blackjack, 125:1 otherwise.",
   },
   buster: {
     id: 'buster',
@@ -77,6 +84,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'DEMO',
     group: 'dealer',
     note: 'Dealer busts with 3-4 cards 2:1, 5 cards 4:1, 6 cards 12:1, 7 cards 50:1, 8+ 250:1 (version 1)',
+    how: "This side bet pays if the dealer busts.  The more cards in the dealer's hand, the more it pays.",
   },
   'lucky-lucky': {
     id: 'lucky-lucky',
@@ -84,6 +92,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'TRIO',
     group: 'initial',
     note: 'Player two + dealer up: suited 777 200:1, suited 678 100:1, 777 50:1, 678 30:1, suited 21 15:1, 21 3:1, 20 2:1, 19 2:1 (table 1; aces 1 or 11)',
+    how: "This side bet pays if your first two cards and the dealer's up-card make one of the designated hands.  Aces count as 1 or 11 for this side bet.",
   },
   'twenty-one-plus-three': {
     id: 'twenty-one-plus-three',
@@ -91,6 +100,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'POKER',
     group: 'initial',
     note: 'First three cards as a poker hand: flush, straight, three of a kind, straight flush, or suited pair all pay 9:1 (version 1, flat 9)',
+    how: "This side bet pays if your first two cards and the dealer's up-card make one of the designated hands.",
   },
   'match-the-dealer': {
     id: 'match-the-dealer',
@@ -98,6 +108,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'TWIN-D',
     group: 'initial',
     note: 'Player cards matching the dealer up card: two suited 24:1, suited+unsuited 15:1, one suited 12:1, two unsuited 6:1, one unsuited 3:1 (8 Spanish decks)',
+    how: "This side bet pays if one or both of your first two cards match the dealer's up-card.  Suited matches pay more than unsuited ones.",
   },
   'buster-spanish': {
     id: 'buster-spanish',
@@ -105,6 +116,7 @@ export const SIDE_BETS: Record<SideBetId, SideBetDef> = {
     short: 'S-DEMO',
     group: 'dealer',
     note: 'Dealer busts on the Spanish shoe: 3-4 cards 2:1, 5 cards 4:1, 6 cards 12:1, 7 cards 50:1, 8+ 250:1 (derived — tuned by the battery)',
+    how: "This side bet pays if the dealer busts.  The more cards in the dealer's hand, the more it pays.",
   },
 };
 

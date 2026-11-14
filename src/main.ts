@@ -10,7 +10,10 @@ import { applyZones, cardScale, chipScale, textScale, mountDomShell } from "./ui
 import { solveTable } from "./layout/table.ts";
 
 mountDomShell();
-const applyDomZones = (): void => applyZones(solveTable(window.innerWidth, window.innerHeight, { cardScale: cardScale(), chipScale: chipScale(), textScale: textScale() }));
+const applyDomZones = (): void => {
+  if (window.innerWidth <= 0 || window.innerHeight <= 0) return; // a minimized window's degenerate solve never paints
+  applyZones(solveTable(window.innerWidth, window.innerHeight, { cardScale: cardScale(), chipScale: chipScale(), textScale: textScale() }));
+};
 applyDomZones();
 window.addEventListener("resize", applyDomZones);
 

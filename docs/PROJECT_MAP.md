@@ -118,6 +118,7 @@ chip — face value at risk, the ability live only while staked.
 - `rollPromo(rng: RngFn)` — Roll a whole promo: a uniform family, then its tier (S4's order — rarity governs drops).
 - `resolveDrop(…)` — The drop economy's one gate (E21): the rate draw, the family, the tier — and the held cap's decline. The felt calls it at every payout mint; off consumes nothing.
 - `settleModsFor(line: readonly PromoChip[], field: readonly PromoChip[], lostLastHand: boolean)` — S5's settlement resolver: numerics add across the field, line-bound states stay home (E6b).
+- `fitScamRiders(amount: number, held: PromoChip[])` — The hedge's rider fit (ruled 2026-11-13): every held Insurance Scam whose face seats, greedily — largest face first, equal faces to the higher odds bonus — so multiple scams ride one hedge and their effects stack additively (S5).
 - `mulliganUsesFor(line: readonly PromoChip[])` — Σ Mulligan uses on a line (stake-order additive — S5).
 - `hotHandLows(stakes: PromoChip[])` — Σ low cards a line's staked Hot Hands burn from the next 20 (stake-order additive — S5).
 - `hotHandBurn(window: Card[], lows: number)` — Burn the `lows` lowest-tagged cards from the deal window (ties take the earliest) — the burn is seen and counted.
@@ -736,7 +737,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled.
-  - `absorbInto(target: ChipStack, chips: Chip[], clink = true)` — Move live chips into a stack, animating each from its current sprite position.
+  - `absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false)` — Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final midpoint seat.
   - `trayArea()` — The tray's solver inputs: its rect and the bay band's keep-out line.
   - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. Placeholders hold their ground; `exclude`'s own cell stays taken so a re-solve never re-places onto it.
   - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
@@ -795,8 +796,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `layoutPayoutBlock(line: number)` — The payout mirror's geometry for one line — the same block law at mint time and at every relayout (ruled 2026-10-30).
   - `payoutMirror(line: number, mains: ChipStack[], net: number, forcePromo = false)` — The payout mirror: ⌊ratio⌋ clones of each wager stack — identical composition — plus the composed fraction; the double pays two stacks, a Ghost-doubled win pays its block twice (ruled 2026-11-10).
   - `onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger, bonus?: Sp21Bonus)` — One line settles: payout lands, losses fly, pushes breathe.
-  - `fittingScamChip(amount: number)` — The largest held scam whose face fits the hedge — ties break toward the higher bonus (ruled 2026-11-10).
-  - `onInsuranceTaken(amount: number, evenMoney?: boolean)` — The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam rider seats its crown, the funds gate covered (ruled 2026-11-10).
+  - `fittingScamChips(amount: number)` — The hedge's riders: every held scam whose face seats (core's greedy fit), resolved back to their real chips (ruled 2026-11-13).
+  - `onInsuranceTaken(amount: number, evenMoney?: boolean)` — The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam riders seat their crowns, the funds gate covered; even money instead pays flat — one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10).
   - `onInsurance(won: boolean, payout: number)` — The hedge settles: a win slides it beside the main bet — the main staying IS the 2:1 — with the Scam's bonus stacks minting left of its landing; a loss arcs to the house and falls (ruled 2026-11-10).
   - `sideBetAnchor(i: number)` — The side-bet spot's center for the i-th staked bet — the solver's zone, one home.
   - `sideBetStacks()` — Every stack standing on the side-bet spots (stakes and parked payouts).
@@ -1356,7 +1357,7 @@ description and registers with the registry; undescribed objects cannot compile.
 - `graphics(…)` — Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail).
 - `canvasImage(…)` — Mount a pre-rendered canvas (a procedural texture) as a described image.
 - `particles(…)` — Create a described particle emitter — the kit's one door to the particle system (effects branch).
-- `interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image, useHandCursor = true)` — Make a kit-created object tappable — the one interactivity door.
+- `interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle, useHandCursor = true)` — Make a kit-created object tappable — the one interactivity door.
 - `destroy(…)` — Destroy a kit-created object and drop its registry entries.
 
 ## src/ui/round/driver.ts
@@ -1425,7 +1426,10 @@ engine, and every animation through the skippable runner.
   - `stackSpritesCensus()` — TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close.
   - `holeAlive()` — TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close.
   - `psychicCensus()` — TEMP (probe-side): the draw-top's live texture — the transform's evidence; ditched at the arc's close.
-  - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring, slid clear by the deck's own stack offset — knowledge, not the reveal.
+  - `payTableRects()` — TEMP (probe-side): the pay-table boxes' centers and bets — the e2e click-through aims by them; ditched at the arc's close.
+  - `peekOffset()` — The peek's seat offset: the player's second-card law (playerPoint index 1) mirrored across the table — +dx across, one dy up.
+  - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring, seated exactly where the player's second card sits, mirrored — knowledge, not the reveal.
+  - `paintPeekRing()` — The peek ring: a fresh stroke around the hole's live seat — a rebuild, never a reposition (the geometry is baked).
   - `settlePeekedHole()` — The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b).
   - `drawTop()` — The sprite the next card draws from — the conveyor's take end on a machine, the stack's mouth otherwise (ruled 2026-11-10).
   - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card IS the draw-top — whatever sprite is being drawn from wears the face (ruled 2026-11-10).
@@ -1535,6 +1539,15 @@ The recipe book — every arcade sound in the game, composed from the synth
 engine's eight primitives. One shared pentatonic ladder keeps escalation
 cohesive; each side bet speaks a motif pun only synthesis can pull off.
 
+
+## src/ui/sidebetrules.ts
+
+The side-bet rules window — the felt's teaching surface: a pay-table click
+or the Side Bets button opens the bet's prose, its ace law, and the ruled
+paytable, so no player ever guesses which cards a bet reads (2026-11-13).
+
+- `betBlock(bet: SideBetId)` — One bet's rules block: the name, the how prose, and the ruled paytable's tiers.
+- `mountSideBetRules()` — Mount the side-bet rules window: the hidden panel, its modal law, and the named Side Bets trigger.
 
 ## src/ui/soundscape/ambience-bed.ts
 

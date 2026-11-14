@@ -106,10 +106,12 @@ export class TableRenderer implements RenderPort {
   private handCount = 1;
   /** the standing bet spot's caption — the ring itself is the chip board's painted circle */
   private betSpotText?: Phaser.GameObjects.Text;
-  /** the active side-bet spots: one outlined circle, short label, and felt-print pay table per staked bet (erratum E21) */
-  private sideBetUi: { circle: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; bet: SideBetId; pay: Phaser.GameObjects.Text }[] = [];
+  /** the active side-bet spots: circle, label, pay print, title, and border box per staked bet — all tracked so a rebuild leaks nothing (erratum E21) */
+  private sideBetUi: { circle: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; bet: SideBetId; pay: Phaser.GameObjects.Text; title: Phaser.GameObjects.Text; box: Phaser.GameObjects.Rectangle }[] = [];
   /** the felt's side-bet config — which bets carry spots this table */
   private sideBetConfig: SideBetId[] = [];
+  /** the pay-table tap door — the felt's rules window opens for the tapped bet (ruled 2026-11-13) */
+  onPayTableTap?: (bet: SideBetId) => void;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -491,11 +493,13 @@ export class TableRenderer implements RenderPort {
 
   /** Draw the active side-bet spots: an outlined circle and its short label at the solver's zones. */
   private rebuildSideSpots(): void {
-    for (const s of this.sideBetUi) {
-      destroy(this.scene, s.circle, "side bet spot");
-      destroy(this.scene, s.label, "side bet label");
-      destroy(this.scene, s.pay, "side bet pay table");
-    }
+    this.sideBetUi.forEach((s, i) => {
+      destroy(this.scene, s.circle, `side bet spot ${i + 1}`); // the exact registry keys — the un-indexed ids leaked every rebuild (fixed 2026-11-13)
+      destroy(this.scene, s.label, `side bet label ${i + 1}`);
+      destroy(this.scene, s.pay, `side bet pay table ${i + 1}`);
+      destroy(this.scene, s.title, `side bet pay title ${i + 1}`); // the untracked title leaked a stale print on every rebuild (the double-draw, fixed 2026-11-13)
+      destroy(this.scene, s.box, `side bet pay box ${i + 1}`); // the untracked box leaked a stale border on every rebuild (the double-draw, fixed 2026-11-13)
+    });
     this.sideBetUi = [];
     const l = this.layout;
     const meta = { stroke: "#000000", strokeWidth: 3 } as const;
@@ -556,14 +560,17 @@ export class TableRenderer implements RenderPort {
       });
       title.setOrigin(0.5, 0);
       title.setDepth(-21);
-      rect(this.scene, { x: boxX, y: boxY, w: boxW, h: boxH }, {
+      const box = rect(this.scene, { x: boxX, y: boxY, w: boxW, h: boxH }, {
         id: `side bet pay box ${i + 1}`,
-        sr: `The ${def.name} pay table box.`,
+        sr: `The ${def.name} pay table — press for how the bet works.`,
         color: 0xd8d4c0,
         alpha: 0,
         outlined: true,
-      }).setDepth(-20);
-      this.sideBetUi.push({ circle: circleImg, label, bet, pay: body });
+      });
+      box.setDepth(-20);
+      interactive(box); // the pay-table tap door — the rules window opens for this bet (ruled 2026-11-13)
+      box.on("pointerup", () => this.onPayTableTap?.(bet));
+      this.sideBetUi.push({ circle: circleImg, label, bet, pay: body, title, box });
     });
   }
 
@@ -713,7 +720,17 @@ export class TableRenderer implements RenderPort {
     return host ? { alive: host.active, tex: host.texture.key, depth: host.depth } : null;
   }
 
-  /** Peek (E6): the hole shows its face under a gold ring, slid clear by the deck's own stack offset — knowledge, not the reveal. */
+  /** TEMP (probe-side): the pay-table boxes' centers and bets — the e2e click-through aims by them; ditched at the arc's close. */
+  payTableRects(): { bet: SideBetId; x: number; y: number }[] {
+    return this.sideBetUi.map((ui) => ({ bet: ui.bet, x: Math.round(ui.box.x + ui.box.width / 2), y: Math.round(ui.box.y + ui.box.height / 2) }));
+  }
+
+  /** The peek's seat offset: the player's second-card law (playerPoint index 1) mirrored across the table — +dx across, one dy up. */
+  private peekOffset(): { dx: number; dy: number } {
+    return { dx: this.layout.metrics.stackDX * this.deck.stackDX, dy: -this.layout.metrics.stackDY * this.deck.stackDY };
+  }
+
+  /** Peek (E6): the hole shows its face under a gold ring, seated exactly where the player's second card sits, mirrored — knowledge, not the reveal. */
   peekHole(card: number): void {
     const hole = this.hole;
     if (!hole || this.holePeeked) return;
@@ -723,24 +740,32 @@ export class TableRenderer implements RenderPort {
     const h = hole.displayHeight;
     hole.setTexture(frame.key);
     hole.setDisplaySize(w, h);
-    hole.setY(hole.y - 6); // the lift: knowledge reads as a raised card, not the dealer's flip
-    hole.setX(hole.x + this.layout.metrics.stackDX * this.deck.stackDX); // the deck's own offset slides the face fully clear of the up card, every deck (ruled 2026-11-07)
-    const aura = graphics(this.scene, { id: `peek ring ${Date.now()}`, sr: "The dealer's hole card is visible.", debug: false });
+    const off = this.peekOffset(); // the mirrored two-card seat — the face clears the up card by the house's own offsets, every deck
+    hole.setPosition(hole.x + off.dx, hole.y + off.dy);
+    this.paintPeekRing();
+    this.raiseHands("dealer");
+  }
+
+  /** The peek ring: a fresh stroke around the hole's live seat — a rebuild, never a reposition (the geometry is baked). */
+  private paintPeekRing(): void {
+    const hole = this.hole;
+    if (!hole) return;
+    if (this.peekRing) destroy(this.scene, this.peekRing, "peek ring");
+    const aura = graphics(this.scene, { id: "peek ring", sr: "The dealer's hole card is visible.", debug: false });
     aura.lineStyle(2, 0xffd700, 0.9);
-    aura.strokeCircle(hole.x, hole.y - 6, hole.displayWidth * 0.62);
+    aura.strokeCircle(hole.x, hole.y, hole.displayWidth * 0.62);
     aura.setDepth(hole.depth - 0.1);
     this.peekRing = aura;
-    this.raiseHands("dealer");
   }
 
   /** The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b). */
   settlePeekedHole(): void {
     const hole = this.hole;
     if (!hole || !this.holePeeked) return;
-    this.peekRing?.destroy();
+    if (this.peekRing) destroy(this.scene, this.peekRing, "peek ring");
     this.peekRing = undefined;
-    hole.setY(hole.y + 6); // the lift unwinds — the card sits back in the dealer's row
-    hole.setX(hole.x - this.layout.metrics.stackDX * this.deck.stackDX); // the peek's slide unwinds with it
+    const off = this.peekOffset(); // the mirrored seat unwinds — the card sits back in the dealer's row
+    hole.setPosition(hole.x - off.dx, hole.y - off.dy);
     this.holePeeked = false;
   }
 
@@ -938,7 +963,7 @@ export class TableRenderer implements RenderPort {
     this.lines.clear();
     this.hole = undefined;
     this.holePeeked = false;
-    this.peekRing?.destroy();
+    if (this.peekRing) destroy(this.scene, this.peekRing, "peek ring"); // the kit destroy drops the ring's registry line (the raw destroy leaked it, fixed 2026-11-13)
     this.peekRing = undefined;
     this.clearPsychic();
     this.up = undefined;
@@ -1838,7 +1863,14 @@ export class TableRenderer implements RenderPort {
         img.setDisplaySize(r.w, r.h);
       });
     }
-    if (this.hole) this.setDealer(this.hole, 0);
+    if (this.hole) {
+      this.setDealer(this.hole, 0);
+      if (this.holePeeked) {
+        const off = this.peekOffset(); // the peek's mirrored seat re-derives at the fresh metrics — the offset never lapses
+        this.hole.setPosition(this.hole.x + off.dx, this.hole.y + off.dy);
+        this.paintPeekRing();
+      }
+    }
     if (this.up) this.setDealer(this.up, this.revealed ? 1 : 0);
     for (const [k, img] of this.dealerHits.entries()) this.setDealer(img, 2 + k);
     if (this.cutFloor && this.stack) {

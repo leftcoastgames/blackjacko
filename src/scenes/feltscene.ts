@@ -38,6 +38,7 @@ import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
+import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
 import { TableRenderer } from "../ui/round/render.ts";
 import { ChipBoard } from "../ui/chips/board.ts";
 import { chipPort } from "../ui/chips/wire.ts";
@@ -152,6 +153,8 @@ export class FeltScene extends Phaser.Scene {
   private accuracyView?: AccuracyView;
   /** the decision referee — its play tier follows the live table (Spanish judges with its I18) */
   private judge?: SimPlayer;
+  /** the side-bet rules window — the felt pay-table click's teaching door (ruled 2026-11-13) */
+  private sideBetRules?: SideBetRulesHandle;
   /** the SP21 intro flag — once per session (ruled 2026-10-30) */
   private sp21IntroSeen = false;
   /** the studio director — the recording rig (?studio=1&take=); undefined in the shipped game */
@@ -273,6 +276,9 @@ export class FeltScene extends Phaser.Scene {
       const machineCards = this.table.csm ? this.table.csm.decks * 52 : cardCountOf(this.table);
       this.render.setCards(machineCards, this.table.decks, false); // the shoe's form is a boot fact — data only: the ceremony dispatches shoe-style, and the sprites paint at the close (ruled 2026-11-05)
       this.render.setSideBets(this.activeSideBets()); // the table's side-bet picks render their spots at boot (erratum E21)
+      this.sideBetRules = mountSideBetRules();
+      this.sideBetRules.setBets(this.activeSideBets());
+      this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
         this.tweens.timeScale = v;
@@ -682,6 +688,7 @@ export class FeltScene extends Phaser.Scene {
         invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close
+        payTables: () => this.render?.payTableRects() ?? [], // TEMP (probe-side): the pay-table boxes' centers — the e2e click-through aims by them; ditched at the arc's close
         soundscape, // the soundscape manager — live state for probes and the studio era
         studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
       };
@@ -1028,6 +1035,7 @@ export class FeltScene extends Phaser.Scene {
 
   /** Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport. */
   private reflow(w: number, h: number, hands?: number): void {
+    if (w <= 0 || h <= 0) return; // a minimized window's degenerate size never paints — the restore reflows at full size
     const n = hands ?? this.render?.activeHands ?? 1;
     const sizeChanged = this.lastSize?.w !== w || this.lastSize?.h !== h;
     this.lastSize = { w, h };
@@ -1061,6 +1069,7 @@ export class FeltScene extends Phaser.Scene {
     // the dialogs ride the felt's frame too — the safe rect, exactly (ruled 2026-11-03)
     this.wager?.layout(this.layout);
     this.help?.layout(this.layout);
+    this.sideBetRules?.layout(this.layout);
     this.menuLayout?.(this.layout);
   }
 
@@ -1197,6 +1206,7 @@ export class FeltScene extends Phaser.Scene {
     this.judge?.setPlay(this.table.game === "sp21" ? "sp21-i18" : "i18+fab4");
     this.refreshReadouts();
     this.render?.setSideBets(this.activeSideBets()); // the table's side-bet picks ride the swap (erratum E21)
+    this.sideBetRules?.setBets(this.activeSideBets()); // the Side Bets door follows the swap's roster
     announce(`The table is now ${describeTable(this.table)} — fresh shoe, fresh cut.`, { important: true });
   }
 

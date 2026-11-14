@@ -99,10 +99,15 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
     id: "sidebets",
     feature: "side bets — pick, stake, read",
     claim:
-      "A side bet is picked from named controls, staked from a saved slot by modifier keys or staged onto its spot from the builder's buttons or a chip drag, its spot and pay table speak, and every settlement — win or loss — is announced.",
+      "A side bet is picked from named controls, staked from a saved slot by modifier keys or staged onto its spot from the builder's buttons or a chip drag, its spot and pay table speak, every settlement — win or loss — is announced, and a pay-table click or the Side Bets button opens the bet's rules — which cards it reads and its ace law.",
     wcag: ["2.1.1", "2.5.8", "4.1.3"],
     cells: {
-      keyboard: { tests: ["e2e: the side-bet journey — stake, settle, conserve"] },
+      keyboard: {
+        tests: [
+          "e2e: the side-bet journey — stake, settle, conserve",
+          "e2e: the side-bet rules window — the pay-table click teaches, the Side Bets button reaches it",
+        ],
+      },
       touch: { tests: ["e2e: the side bet stakes through the builder's buttons"] },
       sr: {
         tests: [

@@ -10,7 +10,7 @@ import { mulberry32 } from "../src/core/rng.ts";
 import { Shoe } from "../src/core/shoe.ts";
 import { playRound, type RoundEvent } from "../src/core/resolver.ts";
 import type { Action, Strategy } from "../src/core/strategy/view.ts";
-import { resolveSideBet, settleSideBet, SideBetTally, paytableFor, SIDE_BET_IDS, type SideBetId } from "../src/core/sidebets.ts";
+import { resolveSideBet, settleSideBet, SideBetTally, paytableFor, SIDE_BETS, SIDE_BET_IDS, type SideBetId } from "../src/core/sidebets.ts";
 import { phraseFor } from "../src/ui/announcements.ts";
 
 const c = (rankIdx: number, suit: number): number => makeCard(rankIdx, suit);
@@ -337,5 +337,31 @@ describe("the felt pay tables (2026-11-06)", () => {
       for (const row of t) expect(row.pays).toBeGreaterThan(0);
       expect(t[0]!.pays).toBe(Math.max(...t.map((r) => r.pays)));
     }
+  });
+});
+
+describe("the rules-window prose (2026-11-13)", () => {
+  it("every bet carries its how in the operator's ruled voice", () => {
+    for (const id of SIDE_BET_IDS) {
+      expect(SIDE_BETS[id].how.length).toBeGreaterThan(0);
+      expect(SIDE_BETS[id].how.startsWith("This side bet")).toBe(true);
+    }
+  });
+
+  it("the confusion law: every trio bet names the dealer's up-card", () => {
+    expect(SIDE_BETS["lucky-lucky"].how).toContain("dealer's up-card");
+    expect(SIDE_BETS["twenty-one-plus-three"].how).toContain("dealer's up-card");
+    expect(SIDE_BETS["match-the-dealer"].how).toContain("dealer's up-card");
+  });
+
+  it("the ace laws ride the right bets — the operator's ruled strings, pinned verbatim", () => {
+    expect(SIDE_BETS.over13.how).toBe("This side bet pays 1:1 if your first two cards total above 13.  Aces always count as 1 for this side bet.");
+    expect(SIDE_BETS.under13.how).toBe("This side bet pays 1:1 if your first two cards total below 13.  Aces always count as 1 for this side bet.");
+    expect(SIDE_BETS["lucky-lucky"].how).toBe(
+      "This side bet pays if your first two cards and the dealer's up-card make one of the designated hands.  Aces count as 1 or 11 for this side bet.",
+    );
+    expect(SIDE_BETS["twenty-one-plus-three"].how).toBe(
+      "This side bet pays if your first two cards and the dealer's up-card make one of the designated hands.",
+    );
   });
 });

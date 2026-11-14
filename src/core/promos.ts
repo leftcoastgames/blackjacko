@@ -170,6 +170,22 @@ export function settleModsFor(line: readonly PromoChip[], field: readonly PromoC
   return { insuranceOddsBonus, lineWinBonus, pushWins, airbags };
 }
 
+/** The hedge's rider fit (ruled 2026-11-13): every held Insurance Scam whose face seats, greedily — largest face first, equal faces to the higher odds bonus — so multiple scams ride one hedge and their effects stack additively (S5). */
+export function fitScamRiders(amount: number, held: PromoChip[]): PromoChip[] {
+  const order = held
+    .filter((c) => promoDef(c.id).base === "insurance-scam")
+    .sort((a, b) => b.denom - a.denom || (promoDef(b.id).params.oddsBonus ?? 0) - (promoDef(a.id).params.oddsBonus ?? 0));
+  const seats: PromoChip[] = [];
+  let remaining = Math.round(amount * 2) / 2;
+  for (const chip of order) {
+    if (chip.denom <= remaining) {
+      seats.push(chip);
+      remaining = Math.round((remaining - chip.denom) * 2) / 2;
+    }
+  }
+  return seats;
+}
+
 /** Σ Mulligan uses on a line (stake-order additive — S5). */
 export function mulliganUsesFor(line: readonly PromoChip[]): number {
   return line.reduce((sum, chip) => sum + (promoDef(chip.id).params.uses ?? 0), 0);

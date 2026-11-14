@@ -235,7 +235,7 @@ export function particles(
 }
 
 /** Make a kit-created object tappable — the one interactivity door. */
-export function interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image, useHandCursor = true): void {
+export function interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle, useHandCursor = true): void {
   obj.setInteractive(useHandCursor ? { useHandCursor: true } : undefined);
 }
 

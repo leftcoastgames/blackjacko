@@ -16,7 +16,7 @@ import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, safeShape, sameMoney, splittable, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
-import { promoDef, DROP_RATES, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
+import { promoDef, DROP_RATES, fitScamRiders, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -652,14 +652,15 @@ export class ChipBoard implements ChipMenuApi {
   /** Stacks with chips still mid-flight — grabs against them are refused, not raced. */
   private settling = new Set<ChipStack>();
 
-  /** Move live chips into a stack, animating each from its current sprite position. */
-  private absorbInto(target: ChipStack, chips: Chip[], clink = true): Promise<void> {
+  /** Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final midpoint seat. */
+  private absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false): Promise<void> {
     const posns = chips.map((c) => ({ x: c.img.x, y: c.img.y }));
     const room = Math.max(0, CHIPS.maxStack - target.count);
     const keep = chips.slice(0, room);
     const spill = chips.slice(room);
     target.addChips(keep);
     this.syncStack(target); // the glue law at every mutation — the ledger never lags the model
+    if (seat) this.seatBet(target); // the seat-before-flight law: the base finalizes before the offsets compute, so the tween's destination IS the final seat (ruled 2026-11-13)
     const g = this.geom();
     const jobs: Promise<void>[] = [];
     for (const [i, chip] of keep.entries()) {
@@ -1092,10 +1093,19 @@ export class ChipBoard implements ChipMenuApi {
       if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
       const chips = drag.takeAll();
       this.retire(drag);
-      void this.absorbInto(stack, chips).then(() => this.seatBet(stack)).then(() => this.colorUpStack(stack)).then(() => {
-        const staked = chips.filter((c) => this.chipPromo(c)).map((c) => ({ denom: c.denom, id: this.chipPromo(c)!.id }));
-        if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
-      });
+      // the drop's snap law (ruled 2026-11-13): a drag never flies — the release IS the landing; the pile seats at its final slots the same frame
+      for (const chip of chips) {
+        chip.ox = 0;
+        chip.oy = 0;
+      }
+      stack.addChips(chips); // the sort law re-seats smallest-on-top
+      this.syncStack(stack);
+      this.seatBet(stack);
+      stack.sync();
+      this.deps.sfx.play("chip-place");
+      const staked = chips.filter((c) => this.chipPromo(c)).map((c) => ({ denom: c.denom, id: this.chipPromo(c)!.id }));
+      if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
+      void this.colorUpStack(stack); // the color-up still rides after the snap (no-op when the shape is already minimal)
       if (target !== "bet") this.deps.announce(`${formatMoney(stack.value)} to the ${target === 0 ? "left" : "right"} side spot.`);
       return;
     }
@@ -1873,24 +1883,26 @@ export class ChipBoard implements ChipMenuApi {
     this.pushPulse(mains);
   }
 
-  /** The hedge is taken: the half-stake stands to the circle's right — the funds gate covered it. Even money instead pays flat: one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10). */
-  /** The largest held scam whose face fits the hedge — ties break toward the higher bonus (ruled 2026-11-10). */
-  private fittingScamChip(amount: number): Chip | undefined {
-    let best: Chip | undefined;
-    let face = 0;
-    let bonus = -1;
-    for (const stack of this.heldPromoStacks()) {
-      for (const chip of stack.chips) {
-        const def = this.chipPromo(chip);
-        if (def?.base !== "insurance-scam" || chip.denom > amount) continue;
-        const b = def.params.oddsBonus ?? 0;
-        if (chip.denom > face || (chip.denom === face && b > bonus)) { face = chip.denom; bonus = b; best = chip; }
-      }
+  /** The hedge's riders: every held scam whose face seats (core's greedy fit), resolved back to their real chips (ruled 2026-11-13). */
+  private fittingScamChips(amount: number): Chip[] {
+    const held = this.heldPromoStacks()
+      .flatMap((stack) => stack.chips)
+      .map((chip) => ({ chip, def: this.chipPromo(chip) }))
+      .filter((entry): entry is { chip: Chip; def: PromoDef } => entry.def?.base === "insurance-scam");
+    const seats = fitScamRiders(amount, held.map((entry) => ({ denom: entry.chip.denom, id: entry.def.id })));
+    const pool = [...held];
+    const seated: Chip[] = [];
+    for (const seat of seats) {
+      const at = pool.findIndex((entry) => entry.chip.denom === seat.denom && entry.def.id === seat.id);
+      const found = pool[at];
+      if (!found) continue;
+      pool.splice(at, 1);
+      seated.push(found.chip);
     }
-    return best;
+    return seated;
   }
 
-  /** The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam rider seats its crown, the funds gate covered (ruled 2026-11-10). */
+  /** The hedge is taken (or even money pays flat): the half-stake stands to the circle's right, the scam riders seat their crowns, the funds gate covered; even money instead pays flat — one clone of the main block lands beside it and no hedge ever stands (ruled 2026-11-10). */
   async onInsuranceTaken(amount: number, evenMoney?: boolean): Promise<void> {
     this.releaseDrag();
     if (evenMoney) {
@@ -1923,11 +1935,11 @@ export class ChipBoard implements ChipMenuApi {
     const drafted = this.inv.totalAt(RACK) + 1e-9 < amount;
     const anchor = this.insuranceAnchor();
     const stack = this.newStack("insurance", anchor.x, anchor.y);
-    // the fit law (ruled 2026-11-10): the largest held scam whose face fits the hedge moves in as a REAL chip — its face counts toward the hedge; the plain pull covers only the remainder
-    const scam = this.fittingScamChip(amount);
-    const remainder = scam ? Math.round((amount - scam.denom) * 2) / 2 : amount;
+    // the fit law (ruled 2026-11-13): every held scam whose face seats moves in as a REAL chip — the faces count toward the hedge and their effects stack additively (S5); the plain pull covers only the remainder
+    const scams = this.fittingScamChips(amount);
+    const remainder = Math.round((amount - scams.reduce((sum, c) => sum + c.denom, 0)) * 2) / 2;
     if (drafted) this.deps.announce("The saved slot funds the hedge.");
-    if (scam) {
+    for (const scam of scams) {
       const home = this.heldPromoStacks().find((s) => s.chips.includes(scam));
       if (home) {
         const at = home.chips.indexOf(scam);
@@ -2073,7 +2085,7 @@ export class ChipBoard implements ChipMenuApi {
     if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
     this.deps.announce(`${formatMoney(amount)} to the ${i === 0 ? "left" : "right"} side spot.`);
     this.deps.sfx.play("chip-stack-ladder");
-    void this.absorbInto(stack, pulled).then(() => this.seatBet(stack)).then(() => this.colorUpStack(stack)); // the main bet's own flight law: fly in, seat, color (ruled 2026-11-06)
+    void this.absorbInto(stack, pulled, true, true).then(() => this.colorUpStack(stack)); // the flight lands seated — fly in, color (the seat-before-flight law, ruled 2026-11-13)
     return true;
   }
 
@@ -2367,7 +2379,7 @@ export class ChipBoard implements ChipMenuApi {
     if (bet.count === 0) bet.setBase(anchor.x, anchor.y);
     const chips = slot.takeAll();
     this.retire(slot);
-    void this.absorbInto(bet, chips).then(() => this.seatBet(bet));
+    void this.absorbInto(bet, chips, true, true); // the seat-before-flight law — the slot's chips land at their final seats (ruled 2026-11-13)
     // the refill is a cage exchange: the rack lends the value loosely and the bay
     // colors it up to the saved shape — and if the rack can't cover it now, the
     // memory remembers and the quiet chore restages when the rack recovers
@@ -2400,7 +2412,7 @@ export class ChipBoard implements ChipMenuApi {
     if (stake.count === 0) stake.setBase(anchor.x, anchor.y);
     const chips = slot.takeAll();
     this.retire(slot);
-    void this.absorbInto(stake, chips).then(() => this.seatBet(stake)); // the slot's composition lands true — no color-up, same as the circle
+    void this.absorbInto(stake, chips, true, true); // the slot's composition lands true, seated — no color-up, same as the circle (ruled 2026-11-13)
     // the refill is the cage exchange, identical to the circle's: the bay colors back to the saved shape
     if (!this.exchangeIntoSlot(n, multiset)) {
       this.deps.announce(`Slot ${n} will restage when the rack can cover it.`);
@@ -2556,7 +2568,7 @@ export class ChipBoard implements ChipMenuApi {
           return false;
         }
         const bet0 = this.betStack(0);
-        if (bet0) await this.absorbInto(bet0, pulled);
+        if (bet0) await this.absorbInto(bet0, pulled, true, true); // the seat-before-flight law — the addition lands seated (ruled 2026-11-13)
       }
     } else {
       // set semantics: all standing bet money returns to the rack first (betFromSlot's law)
@@ -2588,7 +2600,7 @@ export class ChipBoard implements ChipMenuApi {
         }
         const slice = tranche.slice(i, i + room);
         i += slice.length;
-        await this.absorbInto(bet, slice);
+        await this.absorbInto(bet, slice, true, true); // the seat-before-flight law — every tranche lands seated (ruled 2026-11-13)
         have = bet.value;
         if (have + 1e-9 >= value) break;
         if (bet.count >= CHIPS.maxStack) await this.colorUpStack(bet);

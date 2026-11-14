@@ -139,13 +139,12 @@ export class BlackjackSoundscape {
   }
 
   // ------------------------------------------------------------------ start/stop
-  /** Start the soundscape, lazy-loading the ambience set plus the first track; the playlist's rest ensures itself track-by-track (ruled 2026-11-10). */
+  /** Start the soundscape: music leads — the head track self-ensures and plays the moment it is resident; the ambience set loads in parallel, its bed starting at the wake (ruled 2026-11-13: nothing waits on the ambience download). */
   start(opts?: StartOptions): void {
     if (this.destroyed) return;
+    this.loadThen([], () => this.beginStart(opts?.music ?? true));
     const keys = this.keysFor ? this.keysFor(this.currentLevel).filter((k) => !k.startsWith('music_')) : [];
-    const head = this.music.headTrack(); // the queue's first spin-up ensures its own key
-    if (head) keys.push(head);
-    this.loadThen(keys, () => this.beginStart(opts));
+    if (keys.length > 0) this.loadThen(keys, () => undefined); // the ambience set arms in parallel — setAmbienceEnabled starts the bed at its wake
   }
 
   /** Runs a step behind the load chain — a failed load never bricks the room: the step runs regardless (ruled 2026-11-07; the old catch swallowed it and rooms 1-3 booted silent). */
@@ -161,21 +160,15 @@ export class BlackjackSoundscape {
       });
   }
 
-  /** The unlock-gated start body, run only after the level's audio is resident. */
-  private beginStart(opts?: StartOptions): void {
+  /** The unlock-gated music start — run once the head track is resident (the staggered law: the channel self-ensures each track at its own play). */
+  private beginStart(withMusic: boolean): void {
     if (this.destroyed) return;
-    const withMusic = opts?.music ?? true;
-    const withAmbience = opts?.ambience ?? true;
 
     const go = (): void => {
       if (this.destroyed) return;
       this.started = true;
       this.tick.resume();
       if (withMusic && this.musicEnabled) this.music.start();
-      if (withAmbience && this.ambienceEnabled) {
-        this.bed.start();
-        this.spawner.start();
-      }
     };
 
     if (this.adapter.locked) this.adapter.onceUnlocked(go);

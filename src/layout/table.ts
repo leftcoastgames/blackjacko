@@ -112,6 +112,7 @@ const BTN_GAP_FRAC = 0.06; // the button gap, self-consistent: a fraction of the
 const BTN_COUNT = 6; // five action buttons + the Book (spec E14)
 const STACK_DX = 0.2; // stacked-card horizontal bias vs card width
 const STACK_DY = 0.14; // stacked-card vertical bias vs card height — a corner number always clears
+const BET_CLUSTER_INSET_FRAC = 0.25; // the bet ensemble's right inset vs the player zone — the circle and its ears sit a quarter-zone in from the right edge (ruled 2026-11-13; the operator's feel dial)
 const DEALER_GAP = 0.08; // dealer row pitch vs card width
 const HAND_W = 1.2; // a stacked hand's width vs card width
 const SPOT_H = 0.12; // spot diameter vs slot height
@@ -243,12 +244,14 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   // line, all the same distance above the controls panel; line 0's circle sits at the player zone's right edge,
   // cleared left of the bankroll text's column — and the player's cards follow their circles (ruled 2026-11-07)
   const readoutY = controls.y - metrics.textSize * 0.15; // a hair above the panel — the shared line (ruled 2026-11-07)
+
   const betSpots: Rect[] = slots.map((s, i) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
     const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
     if (i === 0) {
-      // the ensemble flush: the cluster's right extent (the right ear's edge, 0.85d out + half a circle) sits at the zone's edge
-      const cx = player.x + player.w - d * 1.35 - 2;
+      // the ensemble's seat (ruled 2026-11-13): the cluster's right extent (the right ear's edge, 0.85d out + half
+      // a circle) sits a quarter of the player zone's width in from the zone's right edge — clear of the bankroll
+      const cx = player.x + player.w - player.w * BET_CLUSTER_INSET_FRAC - d * 1.35;
       return { x: cx - d / 2, y: readoutY - d / 2, w: d, h: d };
     }
     return { x: s.x + s.w / 2 - d / 2, y: readoutY - d / 2, w: d, h: d };

@@ -10,6 +10,7 @@ import type { Deck } from "../decks/deck.ts";
 import { destroy, image } from "../kit.ts";
 import { cardSprite } from "../cardart.ts";
 import { chipTexture } from "./textures.ts";
+import { stampText } from "./helpers.ts";
 import { FX } from "../../config.ts";
 
 /** The director's scene-side dependencies, injected by the felt scene. */
@@ -133,6 +134,11 @@ export class EffectDirector {
     } catch (err) {
       console.warn(`[fx] ${id} threw`, err);
     }
+  }
+
+  /** A one-off felt stamp — the refusal family's door (the BET TOO LOW family, ruled 2026-11-13). */
+  stampAt(word: string, x: number, y: number, color = "#ffd700", ms = 1400): void {
+    stampText(this.ctx, x, y, word, color, ms);
   }
 
   /** Route one live event to every enabled, wired definition. */

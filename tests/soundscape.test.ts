@@ -69,15 +69,15 @@ describe("the demo clamp", () => {
 });
 
 describe("the lazy-load chain", () => {
-  it("start loads the boot level's ambience plus the first track, setLevel loads the target's ambience — the playlist staggers track-by-track (ruled 2026-11-10)", async () => {
+  it("start ensures the boot level's ambience set — the head track self-ensures at its own play, never gating on the ambience download (ruled 2026-11-13)", async () => {
     const loads: string[][] = [];
     const manager = makeManager(loads);
     expect(manager.levelCount).toBe(4);
     manager.start();
     await settle();
-    const wake = loads[0] as string[];
-    expect(wake.filter((k) => k.startsWith("music_"))).toHaveLength(1); // the queue's head only — the rest of the playlist loads at each track's own play
-    expect(wake.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(0).filter((k) => !k.startsWith("music_")));
+    const amb = loads.find((b) => b.some((k) => !k.startsWith("music_")));
+    expect(amb?.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(0).filter((k) => !k.startsWith("music_")));
+    expect(loads.flat().filter((k) => k.startsWith("music_")).length).toBeGreaterThanOrEqual(1); // the head self-ensured at its own play
     const infos: string[] = [];
     manager.onLevelChange = (info) => infos.push(info.name);
     manager.setLevel(3);
@@ -113,9 +113,8 @@ describe("the boot level law", () => {
     expect(manager.levelIndex).toBe(2); // the config IS the level — they can never disagree (ruled 2026-11-07)
     manager.start();
     await settle();
-    const wake = loads[0] as string[];
-    expect(wake.filter((k) => k.startsWith("music_"))).toHaveLength(1); // room 2's ambience + the queue's head — never the full level set
-    expect(wake.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(2).filter((k) => !k.startsWith("music_")));
+    const amb = loads.find((b) => b.some((k) => !k.startsWith("music_")));
+    expect(amb?.filter((k) => !k.startsWith("music_"))).toEqual(levelAssetKeys(2).filter((k) => !k.startsWith("music_"))); // room 2's ambience — the head self-ensures at its own play
     manager.destroy();
   });
 

@@ -44,12 +44,14 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   await heard(page, "Your current main bet is $5.");
   await page.waitForTimeout(400);
 
-  // the stakes: the empty slot refuses aloud and moves nothing; both ears stake; a repeat replaces
+  // the stakes: the empty slot opens the slot builder (the no-drag door) and moves nothing; both ears stake; a repeat replaces
   const before = await bankroll(page);
   const m0 = await mark(page);
   await key(page, "Control+4");
-  await heard(page, "Slot 4 is empty", { since: m0 });
+  await heard(page, "Bet slot 4 is empty — opening the bet builder.", { since: m0 });
   expect(await bankroll(page)).toBe(before);
+  await page.getByRole("button", { name: "Close the bet slot builder" }).click();
+  await expect(page.locator("#numero-wager")).toBeHidden();
   await key(page, "Alt+3");
   await heard(page, "$5 to the right side spot", { since: m0 });
   await key(page, "Control+3");

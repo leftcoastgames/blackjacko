@@ -1,6 +1,6 @@
 /**
  * The chip table's pure-law battery: the color-up solver's exactness on the
- * half-dollar grid, the pink-snapper rule, the splittable-loss halves, the
+ * half-dollar grid, the half-dollar rule, the splittable-loss halves, the
  * no-minting break guard, and money formatting. All headless — the felt
  * and the solver share this one truth.
  */

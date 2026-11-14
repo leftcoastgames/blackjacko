@@ -20,6 +20,9 @@ export interface LevelDef {
   sideB?: SideBetId;
   min: number;
   max: number;
+  /** the side bets' own stakes — the ruled per-level line (ruled 2026-11-13) */
+  sideMin: number;
+  sideMax: number;
   /** the session's opening rack (E16's buy-in) */
   buyIn: number;
   /** winnings above the buy-in that end the level (E16) — undefined: it never ends */
@@ -41,6 +44,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "under13",
     min: COREYS_DEFAULT.min,
     max: COREYS_DEFAULT.max,
+    sideMin: 1,
+    sideMax: 25,
     buyIn: 200,
     room: 0,
   },
@@ -52,6 +57,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "under13",
     min: 1,
     max: 25,
+    sideMin: 1,
+    sideMax: 25,
     buyIn: 75,
     winningsToWin: 40,
     room: 0,
@@ -64,6 +71,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "royal-match",
     min: 5,
     max: 100,
+    sideMin: 1,
+    sideMax: 50,
     buyIn: 500,
     winningsToWin: 200,
     room: 0,
@@ -76,6 +85,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "buster",
     min: 25,
     max: 500,
+    sideMin: 25,
+    sideMax: 75,
     buyIn: 2000,
     winningsToWin: 1500,
     room: 1,
@@ -88,6 +99,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "twenty-one-plus-three",
     min: 50,
     max: 1000,
+    sideMin: 25,
+    sideMax: 100,
     buyIn: 5000,
     winningsToWin: 6000,
     room: 2,
@@ -100,6 +113,8 @@ export const LEVELS: Record<LevelId, LevelDef> = {
     sideB: "buster",
     min: 100,
     max: 2000,
+    sideMin: 25,
+    sideMax: 100,
     buyIn: 8000,
     winningsToWin: 12500,
     room: 3,
@@ -108,5 +123,5 @@ export const LEVELS: Record<LevelId, LevelDef> = {
 
 /** The level's full table config — the shape merged over Corey's defaults, stakes and picks folded in. */
 export function tableOf(level: LevelDef): TableConfig {
-  return { ...COREYS_DEFAULT, ...level.table, min: level.min, max: level.max, sideA: level.sideA, sideB: level.sideB };
+  return { ...COREYS_DEFAULT, ...level.table, min: level.min, max: level.max, sideMin: level.sideMin, sideMax: level.sideMax, sideA: level.sideA, sideB: level.sideB };
 }

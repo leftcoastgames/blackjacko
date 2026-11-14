@@ -112,6 +112,19 @@ export const SETTLE_EFFECTS: FxDef[] = [
     },
   },
   {
+    id: "bet-too-low-fx",
+    label: "Bet too low",
+    category: "settle",
+    desc: "The deal refused under the table minimum: the BET TOO LOW stamp at the circle — the mute-proof refusal.",
+    defaultEnabled: true,
+    events: ["manual"],
+    play: (ctx) => {
+      const l = ctx.layout();
+      const spot = l.betSpots[0] ?? l.player;
+      stampText(ctx, spot.x + spot.w / 2, spot.y - 20, "BET TOO LOW", "#ffd700", 1400);
+    },
+  },
+  {
     id: "insurance-offer-fx",
     label: "Insurance offered",
     category: "settle",

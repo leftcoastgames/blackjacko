@@ -44,6 +44,10 @@ export interface TableConfig {
   pen: number;
   min: number;
   max: number;
+  /** the side bets' own stakes — the ruled per-level line folded by tableOf (ruled 2026-11-13); absent: the table's own stakes govern */
+  sideMin?: number;
+  /** the side bets' upper stakes */
+  sideMax?: number;
 }
 
 /** Corey's defaults: 1D S17 DAS RSA, no LS, 75% pen, $1–$25 (the felt's opening identity). */

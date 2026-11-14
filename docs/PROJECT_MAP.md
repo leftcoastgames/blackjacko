@@ -331,8 +331,9 @@ win gates (erratum E16) decided here, never on the felt.
 - `save(s: ProgressState)` — Persist the progression — a nicety, never a gate.
 - `playedShoe(s: ProgressState)` — One full shoe played at the current level — E16's minimum before a level can end.
 - `qualified(s: ProgressState, bankroll: number)` — The level's win gate (E16): a full shoe played, and the bankroll is buy-in plus the win threshold.
-- `advance(s: ProgressState)` — Advance to the next campaign level — unlocks it, zeroes the shoe count; the Bonus is the terminus.
-- `setLevel(s: ProgressState, id: LevelId)` — Jump straight to a level (the testLevel door) — the shoe count resets with the table.
+- `advance(s: ProgressState)` — Advance to the next campaign level — unlocks it, zeroes the shoe count; the Bonus is the terminus, and a won campaign stays won.
+- `setLevel(s: ProgressState, id: LevelId)` — Jump straight to a level (the testLevel door) — the shoe count resets with the table; the win rides along.
+- `beaten(s: ProgressState)` — The terminus beaten: the campaign is won, forever after (ruled 2026-11-14).
 
 ## src/main.ts
 
@@ -351,7 +352,8 @@ everything; the driver owns the game, the scene owns the table.
   - `activeSideBets()` — The felt's side-bet picks for the render's spots (the active two, in order).
   - `sideWagers()` — The staked side wagers (erratum E21): the door reads what stands on the ears — the felt stakes the money (CTRL/ALT+digits), the table only names the bets (ruled 2026-11-06).
   - `ensureAudio(keys: string[])` — Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion.
-  - `preload()` — Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely.
+  - `preload()` — Load the boot deck's art before the scene boots — one deck, the resolved pick; the game starts while everything else loads lazily (ruled 2026-11-13).
+  - `update()` — The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13).
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
   - `resolveShoeDeck()` — The fresh shoe resolves its deck: the drawn deck — fixed or random — loads at its own ceremony (the staggered law, ruled 2026-11-10); a failed deck stands down and the resident deck deals.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
@@ -360,9 +362,11 @@ everything; the driver owns the game, the scene owns the table.
   - `updateMulliganButton(view: { canMulligan?: boolean; line?: number })` — The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07).
   - `mulliganButton()` — The floating button, born once: bar-styled, keyed, tooltip-teaching (ruled 2026-11-07).
   - `hideMulliganButton()` — The floating button hides — the prompt closed or the mode moved on.
-  - `attachMulliganKey()` — The M key: dead unless the floating button is live — the tooltip teaches the binding (ruled 2026-11-07).
+  - `attachMulliganKey()` — The M key: dead unless the floating button is live, and it defers to the bar whenever the bar claims M — one emit per press (ruled 2026-11-07).
   - `onPromosStaked(chips_: { denom: number; id: PromoId }[])` — A promo stakes: the teaching lines fire here at stake time — Hot Hand's burn lives at the Deal press (ruled 2026-11-10).
   - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
+  - `pitReAskBlocked()` — The re-ask law: the pit holds its peace until a full shuffle passes after its last call — shoe games count shoes; the CSM keeps its machine-pass cooldown.
+  - `promptVictory()` — The terminus's call: the Bonus beaten — the victory panel resolves once and the campaign carries the win forever after.
   - `promptAdvance()` — E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer.
   - `cleanReload()` — The clean break: the progression saved, the seed param stripped (a new game is a new session — the replay tool lives only in a manual refresh), then the reload.
   - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
@@ -780,7 +784,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly to the tray — beginRound's clear and the tap's reclaim share one law.
   - `reclaimFelt()` — The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30).
   - `grabbableZone(zone: StackZone)` — The grab law's zone test: mid-hand only the fidget money moves; between hands everything does (the hover mirrors it).
-  - `hover(px: number, py: number)` — The hovered chip/stack wears white duplicates — one per chip, directly beneath its original, slightly larger (ruled 2026-10-30).
+  - `hover(px: number, py: number)` — The pointer's live report: the mouse plants the hover point, a touch clears it — touch never glows (ruled 2026-11-13). The highlight itself moves in the frame tick.
+  - `hoverTick()` — The frame tick: highlight exactly what's under the mouse, live — flights, reseats, and relayouts are followed every frame (ruled 2026-11-13).
+  - `followGlow()` — The glow follows: every copy re-places at its chip's live position, scale, and depth (ruled 2026-11-13).
   - `clearGlow()` — Destroy every live glow copy — no glow survives a left target (ruled 2026-10-30).
   - `buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number })` — The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30).
   - `whiteKeyFor(key: string)` — The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30).
@@ -805,7 +811,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `onSideBetStake(i: number, amount: number)` — A side bet stakes: the replace law — whatever stands on the ear flies home first, then the cage fills the spot fresh and colors it minimal (parity with the main bet's slot press; ruled 2026-11-06). False on a refusal — the refusals speak here.
   - `sideBetValue(i: number)` — The staked value standing on side spot i (0–1) — the door reads it at round start.
   - `onSideBetSettle(i: number, won: boolean, profit: number)` — A side bet settles: the loss flies the stake to the house; the win mints the profit beside the standing stake (the round-end sweep carries both home).
-  - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile, the lost half flies, the survivor stays.
+  - `partialLoss(stack: ChipStack, total: number, lost: number)` — A partial loss: split the pile by value — as many promos as the kept half fits survive, the plain covers the rest, the overflow promos ride the loss (ruled 2026-11-13).
   - `flyInPayout(line: number, amount: number)` — The dealer pays: minimal chips fly in from top center, parking in walked free slots.
   - `flyInPayoutAt(line: number, amount: number)` — The dealer pays at a walked slot: piles over the stack cap split into siblings.
   - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
@@ -1152,6 +1158,7 @@ shake budget, and the demo factories all live behind it.
   - `save()` — Persist the enabled map; safe where storage is absent.
   - `resetDefaults()` — Return every effect's arming to its code default — the operator's door back after a persisted drift.
   - `play(id: string, e?: FxEvent)` — Play one effect by id regardless of wiring — the debug menu's door.
+  - `stampAt(word: string, x: number, y: number, color = "#ffd700", ms = 1400)` — A one-off felt stamp — the refusal family's door (the BET TOO LOW family, ruled 2026-11-13).
   - `handle(e: FxEvent)` — Route one live event to every enabled, wired definition.
   - `panic()` — Destroy every transient and stop every ambient effect — the panic sweep.
   - `trackStreak(outcome: string)` — Track the win/loss streak from settle outcomes — the flame gauge's truth.
@@ -1433,7 +1440,7 @@ engine, and every animation through the skippable runner.
   - `settlePeekedHole()` — The true reveal: the ring fades, the card settles — the knowledge was already counted (E6b).
   - `drawTop()` — The sprite the next card draws from — the conveyor's take end on a machine, the stack's mouth otherwise (ruled 2026-11-10).
   - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card IS the draw-top — whatever sprite is being drawn from wears the face (ruled 2026-11-10).
-  - `applyPsychic()` — The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10).
+  - `applyPsychic(force = false)` — The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10); `force` repaints the live mouth on a fresh sight.
   - `clearPsychic()` — The preview clears — the back frame returns to the host (ruled 2026-11-10).
   - `mulliganSeat(line: number, btnW: number)` — Mulligan's seat: left of the active hand's last card — or its right when the left exits the felt (ruled 2026-11-10).
   - `mulliganDiscard(line: number)` — Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6).
@@ -1650,8 +1657,8 @@ and event spawner behind one duck bus, with the escalation ladder, mix
 profiles, tab suspend, the autoplay unlock, and main's lazy-load seams.
 
 - **class BlackjackSoundscape** — The soundscape engine — start it after boot; it waits for the unlock itself.
-  - `start(opts?: StartOptions)` — Start the soundscape, lazy-loading the ambience set plus the first track; the playlist's rest ensures itself track-by-track (ruled 2026-11-10).
-  - `beginStart(opts?: StartOptions)` — The unlock-gated start body, run only after the level's audio is resident.
+  - `start(opts?: StartOptions)` — Start the soundscape: music leads — the head track self-ensures and plays the moment it is resident; the ambience set loads in parallel, its bed starting at the wake (ruled 2026-11-13: nothing waits on the ambience download).
+  - `beginStart(withMusic: boolean)` — The unlock-gated music start — run once the head track is resident (the staggered law: the channel self-ensures each track at its own play).
   - `stop(fadeSec = 1.5)` — Fade everything out and stop.
   - `destroy()` — Stop everything and release the timers — the manager is dead after this.
   - `setMusicEnabled(enabled: boolean, fadeSec = 1.5)` — Master music toggle — starts or fades the channel.

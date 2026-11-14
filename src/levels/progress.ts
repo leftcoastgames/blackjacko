@@ -12,6 +12,8 @@ export interface ProgressState {
   level: LevelId;
   unlocked: LevelId[];
   shoes: number;
+  /** The Bonus beaten — the terminus victory, carried by every later transition (ruled 2026-11-14). */
+  won?: boolean;
 }
 
 /** The fresh felt: Corey's sandbox — the campaign starts when the player jumps into a level from the door (ruled 2026-11-06). */
@@ -31,7 +33,13 @@ export function load(): ProgressState {
     const level = parsed.level as LevelId;
     if (!unlocked.includes(level)) unlocked.push(level);
     for (const must of ["sandbox", "tutorial"] as const) if (!unlocked.includes(must)) unlocked.push(must);
-    return { level, unlocked, shoes: typeof parsed.shoes === "number" && parsed.shoes >= 0 ? Math.floor(parsed.shoes) : 0 };
+    const state: ProgressState = {
+      level,
+      unlocked,
+      shoes: typeof parsed.shoes === "number" && parsed.shoes >= 0 ? Math.floor(parsed.shoes) : 0,
+    };
+    if (parsed.won === true) state.won = true;
+    return state;
   } catch {
     return initial();
   }
@@ -58,16 +66,21 @@ export function qualified(s: ProgressState, bankroll: number): boolean {
   return s.shoes >= 1 && bankroll >= LEVELS[s.level].buyIn + win;
 }
 
-/** Advance to the next campaign level — unlocks it, zeroes the shoe count; the Bonus is the terminus. */
+/** Advance to the next campaign level — unlocks it, zeroes the shoe count; the Bonus is the terminus, and a won campaign stays won. */
 export function advance(s: ProgressState): ProgressState {
   const idx = LEVEL_ORDER.indexOf(s.level);
   const next = LEVEL_ORDER[idx + 1] ?? s.level;
   const unlocked = s.unlocked.includes(next) ? [...s.unlocked] : [...s.unlocked, next];
-  return { level: next, unlocked, shoes: 0 };
+  return { ...s, level: next, unlocked, shoes: 0 };
 }
 
-/** Jump straight to a level (the testLevel door) — the shoe count resets with the table. */
+/** Jump straight to a level (the testLevel door) — the shoe count resets with the table; the win rides along. */
 export function setLevel(s: ProgressState, id: LevelId): ProgressState {
   const unlocked = s.unlocked.includes(id) ? [...s.unlocked] : [...s.unlocked, id];
-  return { level: id, unlocked, shoes: 0 };
+  return { ...s, level: id, unlocked, shoes: 0 };
+}
+
+/** The terminus beaten: the campaign is won, forever after (ruled 2026-11-14). */
+export function beaten(s: ProgressState): ProgressState {
+  return { ...s, won: true };
 }

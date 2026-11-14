@@ -778,19 +778,22 @@ export class TableRenderer implements RenderPort {
   /** Psychic (E6): the shoe's next card IS the draw-top — whatever sprite is being drawn from wears the face (ruled 2026-11-10). */
   psychicPreview(card: number): void {
     this.psychicCard = card;
-    this.applyPsychic();
+    this.applyPsychic(true); // a new sighted card repaints the mouth NOW — the same-host guard never eats a sight (ruled 2026-11-13)
   }
 
-  /** The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10). */
-  private applyPsychic(): void {
+  /** The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10); `force` repaints the live mouth on a fresh sight. */
+  private applyPsychic(force = false): void {
     if (this.psychicCard === undefined) return;
     if (this.psychicHost && !this.psychicHost.active) this.psychicHost = undefined; // a shifted or rebuilt host died holding the face
     const host = this.drawTop();
-    if (!host || host === this.psychicHost) return;
+    if (!host) return;
     if (host === this.stack?.cut()) return; // the cut card never wears a face — the reshuffle is coming
-    if (this.psychicHost && this.psychicBack) this.psychicHost.setTexture(this.psychicBack); // the old host takes its back again
-    this.psychicBack = host.texture.key;
-    this.psychicHost = host;
+    const changed = host !== this.psychicHost;
+    if (changed) {
+      if (this.psychicHost && this.psychicBack) this.psychicHost.setTexture(this.psychicBack); // the old host takes its back again
+      this.psychicBack = host.texture.key;
+      this.psychicHost = host;
+    }
     const frame = this.deck.faceFor(this.psychicCard);
     const w = host.displayWidth;
     const h = host.displayHeight;

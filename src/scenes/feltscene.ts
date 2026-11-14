@@ -54,7 +54,7 @@ import { formatMoney } from "../ui/chips/defs.ts";
 import { cardRankIdx } from "../core/card.ts";
 import { tagTable } from "../core/count.ts";
 import { LEVELS, LEVEL_ORDER, tableOf, type LevelId } from "../levels/levels.ts";
-import { advance, load, playedShoe, qualified, save, setLevel, type ProgressState } from "../levels/progress.ts";
+import { advance, beaten, load, playedShoe, qualified, save, setLevel, type ProgressState } from "../levels/progress.ts";
 import { mountDebugMenu } from "../ui/debug/menu.ts";
 import { mountWagerPanel, type WagerHandle } from "../ui/wager.ts";
 import { mountHelp } from "../ui/help.ts";
@@ -82,7 +82,7 @@ const ZONE_COLORS = {
 export class FeltScene extends Phaser.Scene {
   private readout?: Phaser.GameObjects.Text;
   private overlay: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
-  private readouts: { obj: Phaser.GameObjects.Text; id: string }[] = [];
+  private readouts: { obj: Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle; id: string }[] = [];
   /** the campaign's progression — the level the felt boots, the unlocks, the shoes played at this level (erratum E16) */
   private progress: ProgressState = load();
   /** the felt's count-visualizer toggle — every exposed card flashes its Hi-Lo tag (ruled 2026-11-06) */
@@ -186,7 +186,7 @@ export class FeltScene extends Phaser.Scene {
     super("felt");
   }
 
-  /** Load every roster deck's art before the scene boots — all decks stay resident, the ceremony swaps freely. */
+  /** Load the boot deck's art before the scene boots — one deck, the resolved pick; the game starts while everything else loads lazily (ruled 2026-11-13). */
   preload(): void {
     const boot = resolveFixedDeck(this.table.deckId, this.table.easyToRead).entry;
     this.loadedDecks.add(boot.id);
@@ -194,22 +194,32 @@ export class FeltScene extends Phaser.Scene {
       if (f.svg) this.load.svg(f.key, f.file);
       else this.load.image(f.key, f.file);
     }
-    // random mode draws across the whole candidate list — the boot ceremony may pick any of them
+    // random mode: the boot pick draws with the ceremony's own stream math — draw #0 now, so the game starts on ONE deck
+    // (a ?seed= session derives it deterministically; a plain session's boot deck is arbitrary, as it always was)
+    let active = boot;
     if (this.table.deckMode === "random") {
-      for (const entry of randomCandidates(this.table.easyToRead)) {
-        if (this.loadedDecks.has(entry.id)) continue;
-        this.loadedDecks.add(entry.id);
-        for (const f of deckAssets(entry)) {
+      const cands = randomCandidates(this.table.easyToRead);
+      const stream = deriveStream(this.seed ?? sessionSeed(), DECK_SALT + this.deckDraws++ * 0x1000193);
+      active = cands[Math.floor(stream() * cands.length)] ?? cands[0]!;
+      if (active.id !== boot.id) {
+        this.loadedDecks.add(active.id);
+        for (const f of deckAssets(active)) {
           if (f.svg) this.load.svg(f.key, f.file);
           else this.load.image(f.key, f.file);
         }
       }
+      this.deckResolvedThisCeremony = true; // the boot ceremony reuses the boot pick — the flag resets at the ceremony's close
     }
     // the pixel chips: tiny pngs, always resident — the board routes to them while the active deck is pixel
     for (const d of DENOMS) this.load.image(pxChipKey(d.value), `assets/chips/pixel/${d.value}.png`);
     this.load.image(pxHalfKey("heads"), "assets/chips/pixel/0.5-heads.png");
     this.load.image(pxHalfKey("tails"), "assets/chips/pixel/0.5-tails.png");
-    this.deck = deckOf(boot);
+    this.deck = deckOf(active);
+  }
+
+  /** The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13). */
+  override update(): void {
+    this.chips?.hoverTick();
   }
 
   /** Boot the felt: camera background, the readout, and the resize hook. */
@@ -368,7 +378,7 @@ export class FeltScene extends Phaser.Scene {
         layout: () => this.layout as TableLayout,
         sfx,
         announce,
-        stakes: () => this.table,
+        stakes: () => ({ min: this.table.min, max: this.table.max, sideMin: this.table.sideMin ?? this.table.min, sideMax: this.table.sideMax ?? this.table.max }),
         onWagerPrompt: (mode) => this.wager?.open(mode),
         onPromoStaked: (chips_) => this.onPromosStaked(chips_), // the board's own hook — the teaching lines fire at the stake; the burn waits for the Deal press
         askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
@@ -377,8 +387,12 @@ export class FeltScene extends Phaser.Scene {
           return resolveDrop(this.promoRng, rate, this.table.promoDrops !== false, held);
         },
         promoTip: (text, x, y) => {
-          if (text) showPromoTip(text, x, y);
+          if (text && x !== undefined && y !== undefined) showPromoTip(text, x, y);
           else hidePromoTip();
+        },
+        onBetTooLow: (at, word) => {
+          if (at && word) fx.stampAt(word, at.x, at.y - 20, "#ffd700"); // the ear's own refusal stamp (ruled 2026-11-13)
+          else fx.play("bet-too-low-fx"); // the circle's def — the menu's Fire button and toggle live here
         },
         pixelChips: () => this.deck?.pixel ?? false,
       });
@@ -390,7 +404,7 @@ export class FeltScene extends Phaser.Scene {
         slotValue: (n) => chips.slotValue(n),
         placeWager: (target, promoIds) => chips.placeWager(target, promoIds),
         stageIntoSlot: (n, target) => chips.stageIntoSlot(n, target),
-        stakes: () => ({ min: this.table.min, max: this.table.max }),
+        stakes: () => ({ min: this.table.min, max: this.table.max, sideMin: this.table.sideMin ?? this.table.min, sideMax: this.table.sideMax ?? this.table.max }),
         reclaimFelt: () => chips.reclaimFelt(),
         heldPromos: () => chips.heldPromos(),
         standingStake: () => chips.standingStake(),
@@ -493,7 +507,10 @@ export class FeltScene extends Phaser.Scene {
           const at = await moneyPort.cutFlow(cards);
           // the shoe paints at the ceremony's close, never during it — the cut gathers a clean table (ruled 2026-11-05)
           this.render?.setCards(cards, this.table.decks);
-          if (qualified(this.progress, this.chips?.bankroll() ?? 0)) await this.promptAdvance(); // E16's gate: the pit calls at the shoe's end
+          if (qualified(this.progress, this.chips?.bankroll() ?? 0)) {
+            if (this.progress.level === "bonus" && !this.progress.won) await this.promptVictory(); // the terminus: the win, offered once
+            else if (!this.pitReAskBlocked()) await this.promptAdvance(); // E16's gate: the pit calls at the shoe's end — a full shuffle after its last call
+          }
           return at;
         },
         dealCard: async (dest, line, role, card) => {
@@ -548,8 +565,12 @@ export class FeltScene extends Phaser.Scene {
           }
           const cooled = !this.table.csm || this.csmCards - this.csmAskedAt >= 208; // the re-ask cooldown: one machine pass between pit calls
           if (cooled && qualified(this.progress, this.chips?.bankroll() ?? 0)) {
-            await this.promptAdvance(); // E16's gate, deferred to the hand's end — the pit never calls mid-hand
-            this.csmAskedAt = this.csmCards; // Stay or Advance — the pit holds its peace for the next machine pass
+            if (this.progress.level === "bonus" && !this.progress.won) {
+              await this.promptVictory(); // the terminus: the win, offered once — the pit never calls this table again
+            } else if (!this.pitReAskBlocked()) {
+              await this.promptAdvance(); // E16's gate, deferred to the hand's end — the pit never calls mid-hand
+              this.csmAskedAt = this.csmCards; // Stay or Advance — the pit holds its peace for the next machine pass
+            }
           }
         },
         // the mid-hand reconstruction: the same ritual minus the accuracy reset — the shoe is not over
@@ -689,6 +710,7 @@ export class FeltScene extends Phaser.Scene {
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close
         payTables: () => this.render?.payTableRects() ?? [], // TEMP (probe-side): the pay-table boxes' centers — the e2e click-through aims by them; ditched at the arc's close
+        spanishPrints: () => (this.sys.displayList ? (this.sys.displayList as unknown as { list: { type: string; depth: number }[] }).list.filter((o) => o.type === "Rectangle" && o.depth === -20).length : -1), // TEMP (probe-side): the Spanish boxes' live count — the resize-storm probe reads it; ditched at the arc's close
         soundscape, // the soundscape manager — live state for probes and the studio era
         studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
       };
@@ -704,14 +726,12 @@ export class FeltScene extends Phaser.Scene {
       // the saved slots and every setting survive
       if (c.kind === "retry") this.retrySession();
       // the side-bet stakes (erratum E21): CTRL/ALT+digits press a saved slot's value onto an ear —
-      // the ear's bet type must be picked in Table settings first, and the slot must hold a bet
+      // the ear's bet type must be picked in Table settings first; the board owns the empty bay (the builder door)
       if (c.kind === "sidebet-stake") {
         const bet = c.spot === 0 ? this.table.sideA : this.table.sideB;
-        const slot = this.chips?.slotValue(c.slot) ?? 0;
         if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
-        else if (slot <= 0) announce(`Slot ${c.slot} is empty — save a bet to it first.`);
         else {
-          this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07)
+          this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07); an empty bay opens the slot builder (ruled 2026-11-13)
           this.render?.sideStakeSpoken?.(c.spot as 0 | 1, this.chips?.sideBetValue(c.spot as 0 | 1) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
         }
       }
@@ -892,10 +912,11 @@ export class FeltScene extends Phaser.Scene {
     hidePromoTip();
   }
 
-  /** The M key: dead unless the floating button is live — the tooltip teaches the binding (ruled 2026-11-07). */
+  /** The M key: dead unless the floating button is live, and it defers to the bar whenever the bar claims M — one emit per press (ruled 2026-11-07). */
   private attachMulliganKey(): void {
     document.addEventListener("keydown", (e) => {
       if (e.key !== "m" && e.key !== "M") return;
+      if (this.controls?.handles("m")) return; // offer mode's bar binding owns M (ruled 2026-11-10) — the two emitters never double-fire
       if (!this.mulliganLive || anyModalOpen()) return;
       e.preventDefault();
       this.bus.emit({ kind: "mulligan" });
@@ -904,6 +925,8 @@ export class FeltScene extends Phaser.Scene {
 
   private csmCards = 0;
   private csmAskedAt = 0;
+  /** The last pit call's {level, shoes} — the re-ask law: no repeat until a full shuffle passes at the same table (ruled 2026-11-14). */
+  private lastPitAsk: { level: LevelId; shoes: number } | null = null;
 
   /** the pending destruction-warning answer (the yes/no machinery, ruled 2026-11-07) */
   private confirmResolve?: (ok: boolean) => void;
@@ -928,8 +951,64 @@ export class FeltScene extends Phaser.Scene {
   }
   private csmShoeCounted = false;
 
+  /** The re-ask law: the pit holds its peace until a full shuffle passes after its last call — shoe games count shoes; the CSM keeps its machine-pass cooldown. */
+  private pitReAskBlocked(): boolean {
+    if (this.table.csm) return false;
+    const ask = this.lastPitAsk;
+    return ask !== null && ask.level === this.progress.level && this.progress.shoes <= ask.shoes;
+  }
+
+  /** The terminus's call: the Bonus beaten — the victory panel resolves once and the campaign carries the win forever after. */
+  private promptVictory(): Promise<void> {
+    const net = (this.chips?.bankroll() ?? 0) - LEVELS[this.progress.level].buyIn;
+    return new Promise<void>((resolve) => {
+      const panel = document.createElement("div");
+      panel.id = "numero-victory";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-label", "You beat the game");
+      panel.style.cssText =
+        "position:fixed;z-index:82;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,14,12,0.96);color:#e8f5ee;border:1px solid #3a5a4a;border-radius:8px;font:13px/1.45 monospace;padding:14px 18px;max-width:min(92vw,480px);";
+      const h = document.createElement("h2");
+      h.textContent = "YOU BEAT THE GAME";
+      panel.appendChild(h);
+      const body = document.createElement("p");
+      body.textContent = `You're up ${formatMoney(net)} at the final table — every level cleared. The pit salutes you.`;
+      panel.appendChild(body);
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px;margin-top:10px;";
+      const done = (): void => {
+        window.removeEventListener("keydown", onKey, true);
+        panel.remove();
+        this.progress = beaten(this.progress);
+        save(this.progress);
+        announce("You beat the game — every level cleared. The table is yours.", { important: true });
+        resolve();
+      };
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Play on";
+      b.setAttribute("aria-label", "Play on — keep sitting at the final table");
+      b.style.cssText =
+        "min-height:44px;font:600 13px monospace;color:#e8f5ee;background:#0b5d3b;border:1px solid #3a5a4a;border-radius:6px;cursor:pointer;padding:6px 10px;";
+      b.addEventListener("click", () => done());
+      row.appendChild(b);
+      panel.appendChild(row);
+      const onKey = (e: KeyboardEvent): void => {
+        if (e.key === "y" || e.key === "Y" || e.key === "n" || e.key === "N" || e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          done();
+        }
+      };
+      window.addEventListener("keydown", onKey, true);
+      document.body.appendChild(panel);
+      b.focus();
+    });
+  }
+
   /** E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer. */
   private promptAdvance(): Promise<void> {
+    this.lastPitAsk = { level: this.progress.level, shoes: this.progress.shoes }; // the re-ask law: this table holds its peace until a full shuffle passes
     const next = LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(this.progress.level) + 1] ?? this.progress.level];
     const net = (this.chips?.bankroll() ?? 0) - LEVELS[this.progress.level].buyIn;
     return new Promise<void>((resolve) => {
@@ -1077,11 +1156,12 @@ export class FeltScene extends Phaser.Scene {
   private paintTableReadouts(): void {
     const l = this.layout;
     if (!l) return;
-    const stakes = text(this, l.stakesPoint.x, l.stakesPoint.y, `Table ${this.table.min} – ${this.table.max}`, {
+    const stakes = text(this, l.stakesPoint.x, l.stakesPoint.y, `Table ${this.table.min} – ${this.table.max}\nSide Bets ${this.table.sideMin ?? this.table.min} – ${this.table.sideMax ?? this.table.max}`, {
       id: "table stakes",
-      sr: `Table minimum ${this.table.min}, maximum ${this.table.max}.`,
+      sr: `Table minimum ${this.table.min}, maximum ${this.table.max}. Side bets run ${this.table.sideMin ?? this.table.min} to ${this.table.sideMax ?? this.table.max}.`,
       color: FELT.readout,
       size: l.metrics.textSize,
+      align: "center",
       stroke: "#000000",
       strokeWidth: 3,
     });
@@ -1146,14 +1226,19 @@ export class FeltScene extends Phaser.Scene {
       const superTitle = text(this, l.controls.x + boxW / 2, superTop + pad * 0.6, SPANISH_BONUS.super.header, { id: "spanish super header", sr: `${SPANISH_BONUS.super.header}.`, color: FELT.readout, size, align: "center" });
       superTitle.setOrigin(0.5, 0);
       superTitle.setDepth(-21);
-      rect(this, { x: l.controls.x, y: ladderTop, w: boxW, h: ladderH }, {
+      const ladderBox = rect(this, { x: l.controls.x, y: ladderTop, w: boxW, h: ladderH }, {
         id: "spanish bonus box", sr: "The Spanish bonus pays box.", color: 0xd8d4c0, alpha: 0, outlined: true,
       }).setDepth(-20);
-      rect(this, { x: l.controls.x, y: superTop, w: boxW, h: superH }, {
+      const superBox = rect(this, { x: l.controls.x, y: superTop, w: boxW, h: superH }, {
         id: "spanish super bonus box", sr: "The Spanish super bonus box.", color: 0xd8d4c0, alpha: 0, outlined: true,
       }).setDepth(-20);
       this.readouts.push({ obj: ladderBodyText, id: "spanish bonus table" });
       this.readouts.push({ obj: superBodyText, id: "spanish super bonus" });
+      // the titles and boxes join the tracked set — the readouts' teardown sweeps all six by their exact ids (the double-draw fix, ruled 2026-11-13)
+      this.readouts.push({ obj: ladderTitle, id: "spanish bonus header" });
+      this.readouts.push({ obj: superTitle, id: "spanish super header" });
+      this.readouts.push({ obj: ladderBox, id: "spanish bonus box" });
+      this.readouts.push({ obj: superBox, id: "spanish super bonus box" });
     }
   }
 

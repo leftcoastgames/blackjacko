@@ -1476,7 +1476,8 @@ engine, and every animation through the skippable runner.
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `setDeck(deck: Deck)` — Adopt a resolved deck: the swap ceremony calls this before rebuilding any art.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
-  - `paintHeatMeter(gauge: number)` — The heat meter's fill width for a gauge value — the visible fraction of the track (E22).
+  - `paintHeatMeter(gauge: number)` — The heat meter's paint (E22): the fill redraws at the live width — Shapes cache their geometry, so the bar draws through Graphics.
+  - `heatMeterState()` — TEMP (probe-side, E22): the meter's live truth — the console reads it when a flash hunts; ditched at the arc's close.
   - `heatWatched()` — Heat (E22): the watch fires — the meter mounts already filled to the silent accrual.
   - `heatGauge(gauge: number, watched: boolean)` — Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly.
   - `heatReturned()` — Heat (E22): the zero-hold completed — the meter fades down with the pit's un-watch.

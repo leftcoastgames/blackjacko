@@ -1,6 +1,6 @@
 {
   "name": "blackjacko",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Blackjacko — a card-counter blackjack campaign game (Balatro-shaped): pure-logic core + verification harness behind it, the Phaser front-end through the accessibility overhaul (the merge era begins).",
   "type": "module",
   "private": true,

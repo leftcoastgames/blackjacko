@@ -1,28 +1,26 @@
 # docs/current_plan.md — the active cycle: the merge campaign
 
-**Status:** active. **0.3.0 THE SOUNDSCAPE AND STUDIO is closed** — tagged
-`v0.3.0` (deployed to bj21.dunaway.io, verify 200), repo version field at
-0.3.0. The merge pattern continues (ruled 2026-11-02,
-`docs/instructions.md` §1a): feature work is automated outside the repo by
-autonomous agents, staged as payloads under `experimental/` (git-ignored,
-never committed), and merged into main **one update at a time** — each
-major feature merge earning a version number and a tag.
-`docs/ROADMAP.md` is retained as the guide (intent, exit-test thinking, the
-long ladder); it no longer sequences the future.
+**Status:** active. **0.4.0 THE SIDE BET ROSTER AND THE LEVELS
+FINALIZATION is closed** — tagged `v0.4.0` (deployed to bj21.dunaway.io,
+verify 200, 2026-11-21), repo version field at 0.4.0. The merge pattern
+continues (ruled 2026-11-02, `docs/instructions.md` §1a): feature work is
+automated outside the repo by autonomous agents, staged as payloads under
+`experimental/` (git-ignored, never committed), and merged into main
+**one update at a time** — each major feature merge earning a version
+number and a tag. `docs/ROADMAP.md` is retained as the guide (intent,
+exit-test thinking, the long ladder); it no longer sequences the future.
 
-**The next merge: 0.4.0 — the side bet roster and the levels finalization.**
-The payload `numero-sp21-sidebets/` (from
-`numero-sp21-sidebets-branch.zip`) is staged in `experimental/`. The
-ritual's first law: read its `MERGE_NOTES.md` before anything ports. The
-scope: the side bet roster ports onto the felt's wager surfaces, and the
-escalation levels finalize (the per-level content, the hostility dial, the
-level gates). Riding this merge per the E9 stamp: **the sandbox wiring** —
-Corey's Table's free-play mode (the practice rules: promo chips on or off,
-per-shoe stats, settable shoes and rules, the count visualizer) becomes the
-website level's live behavior instead of the default table's shadow.
-
-The inventory memo (diff the payload against main, feature by feature)
-awaits the operator's ratification before any porting lands.
+**The next merge: 0.5.0 — the meta patch.** The promo chips help the
+player; the **E20 heat overhaul** harms the player. **The complete-game
+gate: the game must feel like a complete game — everything after is
+polish.** The design is pending — the heat-effect roster, the mitigation
+mechanics, and the stacking order are ruled by the operator as the merge
+begins. No payload is staged yet; when one lands under `experimental/`,
+the ritual's first law applies: read its `MERGE_NOTES.md` before
+anything ports. Standing with it (ruled 2026-11-21): **the money-math
+battery is deferred permanently** — rarity stays feel-based per
+`docs/coreys-ruminations.md`; the Addendum-142 retraction stands final;
+no battery gates a merge.
 
 ## The ladder (authoritative)
 
@@ -30,9 +28,9 @@ awaits the operator's ratification before any porting lands.
 | --- | --- | --- |
 | **0.2.0** | the a11y overhaul — **CLOSED** | `numero-0.2.0-a11y/` — retired (the Addendum-75 precedent: full absorption proven, every port obligation carried into the dev_log addenda 76–95) |
 | **0.3.0** | the soundscape, studio, credits, decks, the demo/full build seam — **CLOSED 2026-11-05** | `blackjack-soundscape/` + `numero-0.2.0-studio/` — absorbed: four escalation levels live, the studio ships behind `?studio=1`, the credits system rides every asset, the deck roster holds nine packs (moon lounge cut from the rotation 2026-11-05), the website level is Corey's Table |
-| **0.4.0** | the side bet roster and the levels finalization | `numero-sp21-sidebets/` (from `numero-sp21-sidebets-branch.zip` — read its `MERGE_NOTES.md` first) |
+| **0.4.0** | the side bet roster and the levels finalization — **CLOSED 2026-11-21** | `numero-sp21-sidebets/` — absorbed: the roster rides the felt end-to-end (the core's side-wager door and `paytableFor`, the spots and the stakes, the nine VFX, the a11y journeys, the rules window), the levels finalize (the E16 ladder live, the mode machine with the sandbox default, the terminus victory and the pit re-ask law), the sandbox wiring lands (E9's stamp — Corey's Table is the website level's live behavior), and the promo chip campaign rides the cycle (Landings 2–7, the umbrella law, the bet placement workflow — Addenda 122–158) |
 | **0.5.0** | **the meta patch** — promo chips help the player; the **E20 heat overhaul** harms the player. **The complete-game gate: the game must feel like a complete game. Everything after is polish.** | design pending — the heat-effect roster and the mitigation mechanics land with the merge, ruled as it begins |
-| → **1.0.0** | polish patches — shipped | **target end of 2026 (~2 months)** — a real date; it rules the old "dates: none" law |
+| → **1.0.0** | polish patches — shipped | **target end of 2026 (~1 month)** — a real date; it rules the old "dates: none" law |
 
 ## Erratum E20 — the heat overhaul (ratified 2026-11-02)
 
@@ -69,71 +67,46 @@ The spec's S8 backoff design is superseded:
 
 ## Standing notes
 
-- **0.3.0 closed 2026-11-05** — tagged `v0.3.0`, deployed to bj21.dunaway.io
-  (verify 200). The gate's evidence: the operator's fine-toothed-comb pass
-  (every level, every sound — moon lounge cut from the rotation by ruling),
-  the hand-run list one era back, the full e2e matrix 19 passed / 0 failed,
-  the conservation chaos battery CONSERVED on seeds 5 and 7, and the
-  insurance flow inspected end-to-end on the i18-top-five take (five answer
-  timings, the taken hedge paid at +3). The round's fixes ride the tag: the
-  auto-exchange rewrite (the cage's fill-then-color law on every stake, the
-  round-end winnings homecoming, the whole-wager funds read, the exchange
-  lock's return, `safeShape`'s value law), the chip bake gate (the
-  vector/pixel swap's error texture), and the cut card matched to the deck
-  and flown with the fan.
-- **The TEMP tools are ditched** (ruled 2026-11-05): the `__numero.diag()`
-  surface, the pending-prompt getter, board's `debugProbeAt` wedge probe
-  and its `__numero.debugAt` door, and the five session probes — their
-  evidence filed in the dev log Addenda 119–121. A future stall hunt
-  re-adds the instrument per Addendum 120's pattern.
+- **0.4.0 closed 2026-11-21** — tagged `v0.4.0`, deployed to
+  bj21.dunaway.io (verify 200). The gate's evidence: the operator's comb
+  pass and the hand-run list one era back (ruled clean 2026-11-21),
+  `npm run check` green (669 tests / 50 files, map 102 modules, credits
+  0 FAIL), the full e2e matrix 24 passed / 48 declared project skips /
+  0 failed. The money-math battery is deferred permanently (rarity is
+  feel — `docs/coreys-ruminations.md`; the Addendum-142 retraction stands
+  final). The `__numero` census doors stayed their ditching: the e2e
+  aims and reads by them — re-home the e2e before any ditch.
+- **0.3.0 closed 2026-11-05** — tagged `v0.3.0`, deployed (verify 200).
+  Its evidence stands in the dev log: the fine-toothed-comb pass (moon
+  lounge cut from the rotation), the e2e matrix 19 passed / 0 failed,
+  conservation CONSERVED on seeds 5 and 7, the auto-exchange rewrite, the
+  chip bake gate, and the cut card flown with the fan. Its TEMP ditch
+  (the diag surface and the session probes, Addenda 119–121) retired dev
+  instruments with the evidence filed — the 0.4.0 census doors are
+  different: they are the e2e's own instrumentation.
 - The 0.1.0 hand-run list (ROADMAP §4) re-runs at every merge — one era
   back, always.
-- The old plan's preserved-roadmap copy is retired with this rewrite; the
-  full ladder text lives on in `docs/ROADMAP.md`, now the retained guide.
-- The soundscape payload is ~229 MB extracted; ruled 2026-11-04: the
-  engine lazy-loads per level, the demo build ships level 1's assets only,
-  and the repo carries the full set — `npm run dev` serves every level,
-  the web demo build prunes them out, the full builds carry all.
-- Ruled 2026-11-04 (the memo's ✎ stamps): the credits browser is deferred
-  until the title menu; the soundscape's tuning surface is an Options tab
-  named `soundscape` — per-sound toggles, a play button each, a level
-  switcher for all four levels (soundscape objects only; the synth layer
-  stands); the pixel decks render clean — nearest-neighbor pixels scaled
-  to card size, animation parity with vector art. Before the tag: the
-  operator's fine-toothed-comb pass over every level and every sound.
-- Ruled 2026-11-04 (Addendum 106): **deck imports are manual** —
-  english-style separated per-card SVGs plus a hand-written manifest,
-  calibrated by the operator's eyes. The automated sheet pipeline is
-  retired (three laws, three calibration rejections); the OCA packs,
-  kenney-vector, atlasnye, and the tjfree back park in `card images/`
-  staging; the large-text variants ride the manual path when they land.
-  The kenney tiling pipeline stays proven; the roster holds nine decks
-  (english + three K Pixel + five manual vector imports), lazy deck
-  residency keeps memory flat as manual decks join, and the untuned
-  vector decks ride the transposed english stack pair (0.7/1.15 — the
-  Debug offsets rig is closed "for now", living in git history).
-- Open items carried: full-game packaging for Itch/Steam/Google Play (the
-  seam landed with Landing 1 and grew 2026-11-05 into the **feature
-  framework**: `src/features.ts` + the two profiles — `npm run build` is the
-  **local door** (everything rides), `build:website` excludes the ladder and
-  trims audio to the website ambience; **the website level is Corey's Table,
-  the full game's sandbox mode, sharing level 1's ambience — not ladder level
-  1** (ruled 2026-11-05; the sandbox wiring is 0.4.0's); future features join
-  the registry one line each, the website profile by one word — the studio
-  joins its excludes when it lands); redouble indices
-  (E4's derivation path or a sourced table); save storage (ruled at the
-  merge that lands the save — the credits seen-log rides localStorage
-  until then).
-- **The studio landed 2026-11-05 (arc C closed)**: the three engine deltas
-  (Shoe protected widening, the resolver's one-line post-double decision
-  emit, the RoundDriver onShoePrepared mount — the payload's startTc
-  relocation stays rejected), all seven `src/studio/` modules house-lawed,
-  the ?studio=1 mount with the cue bar and the __numero.studio console
-  surface, `npm run dry-run` on plain node, and the six studio-take tests
-  headless. The studio ships in both builds (gated on ?studio=1 — inert
-  without it); it joins the website excludes only if the operator rules it.
-- **Remaining before the 0.3.0 tag**: the operator's fine-toothed-comb pass
-  (every soundscape level, every sound — the trimming surface is the
-  pre-audit toggles), the hand-run list one era back, the E9 amendment stamp
-  (the felt-native lower-third law), the full e2e matrix, the version bump →
-  `v0.3.0` → deploy → the 0.4.0 plan rewrite.
+- The soundscape payload is ~229 MB extracted: the engine lazy-loads per
+  level, the demo build ships level 1's assets only, and the repo carries
+  the full set — `npm run dev` serves every level, the web demo build
+  prunes them out, the full builds carry all. The staggered load laws
+  (ruled 2026-11-10, Addendum 150) govern the wake: the ambience set plus
+  the queue's head; each track ensures itself resident at its own
+  spin-up; the boot waits on one deck, not the roster.
+- Deck imports are manual (ruled 2026-11-04, Addendum 106): english-style
+  separated per-card SVGs plus a hand-written manifest, calibrated by the
+  operator's eyes. The roster holds nine decks; lazy deck residency keeps
+  memory flat; the untuned vector decks ride the transposed english stack
+  pair (0.7/1.15).
+- The feature framework (`src/features.ts`, two profiles): `npm run
+  build` is the local door (everything rides); `build:website` excludes
+  the ladder and trims audio to the website ambience; the Debug tab is
+  gated out of the website profile (Addendum 151). Future features join
+  the registry one line each. **The studio's website exclusion is still
+  an open ruling** — it ships inert behind `?studio=1` in both builds
+  until ruled.
+- Open items carried: redouble indices (E4's derivation path or a
+  sourced table); save storage (the save law ruled 2026-11-10 — promos
+  are session state, saved slots persist the amounts, never the
+  composition; the storage-mechanism ruling rides the merge that lands a
+  real save, and the credits seen-log rides localStorage until then).

@@ -1,0 +1,168 @@
+/**
+ * The two dials' arithmetic (E22), folded round by round: the watch's gate and
+ * one-time announcement, the gauge's gains and coolers, the Decision's ladder
+ * draw and zero-hold return, the chip laws, and the session boundary.
+ */
+import { describe, expect, it } from "vitest";
+import { HEAT_EFFECTS, HEAT_TABLE, HeatSystem, type HeatRoundInput } from "../src/core/heat.ts";
+
+/** A neutral round; the test overrides what it measures. */
+const R = (over: Partial<HeatRoundInput> = {}): HeatRoundInput => ({
+  net: 0,
+  wager: 1,
+  prevWager: 1,
+  tcAtBet: 0,
+  i18Plays: 0,
+  loudTells: 0,
+  blunders: 0,
+  sideBetPlayed: false,
+  camouflage: false,
+  touristLost: false,
+  ...over,
+});
+
+describe("dial 1 — the streak watch", () => {
+  it("fires once at the fourth consecutive won round, and refires after a return to normal", () => {
+    const h = new HeatSystem();
+    expect(h.onRound(R({ net: 1 })).watchFired).toBe(false);
+    expect(h.onRound(R({ net: 2 })).watchFired).toBe(false);
+    expect(h.onRound(R({ net: 1 })).watchFired).toBe(false);
+    const fourth = h.onRound(R({ net: 1 }));
+    expect(fourth.watchFired).toBe(true);
+    expect(h.watched).toBe(true);
+    expect(h.onRound(R({ net: 1 })).watchFired).toBe(false); // once — the meter is already on the table
+    h.onSessionEnd();
+    h.streak = 3; // a fresh sitting, already hot
+    expect(h.onRound(R({ net: 1 })).watchFired).toBe(true);
+  });
+
+  it("holds pushes neutral and resets on a loss", () => {
+    const h = new HeatSystem();
+    h.onRound(R({ net: 1 }));
+    h.onRound(R({ net: 1 }));
+    h.onRound(R({ net: 1 }));
+    h.onRound(R({ net: 0 })); // a push is nothing
+    expect(h.streak).toBe(3);
+    h.onRound(R({ net: -1 }));
+    expect(h.streak).toBe(0);
+  });
+});
+
+describe("dial 2 — the gains", () => {
+  it("reads the count-matched raise at both sizes, win or lose", () => {
+    const h = new HeatSystem();
+    h.watched = true; // full rate — the multiplier is its own test
+    expect(h.onRound(R({ wager: 3, prevWager: 2, tcAtBet: 1, net: -1 })).gained).toBe(HEAT_TABLE.gains.raise); // the bet is the tell, lose or no
+    expect(h.onRound(R({ wager: 3, prevWager: 1, tcAtBet: 2, net: 1 })).gained).toBe(HEAT_TABLE.gains.bigRaise);
+    expect(h.onRound(R({ wager: 2, prevWager: 1, tcAtBet: 0 })).gained).toBe(0); // a degenerate's raise is not the counter's
+  });
+
+  it("accrues silently at half rate before the watch", () => {
+    const cold = new HeatSystem();
+    expect(cold.onRound(R({ i18Plays: 1 })).gained).toBeCloseTo(HEAT_TABLE.gains.i18Play * HEAT_TABLE.unwatchedGainMult, 10);
+    const hot = new HeatSystem();
+    hot.watched = true;
+    expect(hot.onRound(R({ i18Plays: 1 })).gained).toBe(HEAT_TABLE.gains.i18Play);
+  });
+
+  it("prices the accuracy tells — the plain deviation and the loud reads", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    expect(h.onRound(R({ i18Plays: 1 })).gained).toBe(HEAT_TABLE.gains.i18Play);
+    expect(h.onRound(R({ loudTells: 1 })).gained).toBe(HEAT_TABLE.gains.loudTell);
+  });
+
+  it("halves gains under a staked Camouflage (the chip law)", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    expect(h.onRound(R({ i18Plays: 1, camouflage: true })).gained).toBeCloseTo(HEAT_TABLE.gains.i18Play * HEAT_TABLE.camouflageMult, 10);
+  });
+});
+
+describe("dial 2 — the coolers", () => {
+  it("prices the leak menu: the side wager, the blunder, the anti-correlated lower", () => {
+    const h = new HeatSystem();
+    const sb = h.onRound(R({ sideBetPlayed: true }));
+    expect(sb.cooled).toBe(HEAT_TABLE.coolers.sideBet);
+    const bl = h.onRound(R({ blunders: 2 }));
+    expect(bl.cooled).toBe(2 * HEAT_TABLE.coolers.blunder);
+    const lo = h.onRound(R({ wager: 1, prevWager: 2, tcAtBet: 2 }));
+    expect(lo.cooled).toBe(HEAT_TABLE.coolers.betLowered);
+  });
+
+  it("cools only on a loss streak — lone losses never do, the raised bet bleeds harder", () => {
+    const h = new HeatSystem();
+    expect(h.onRound(R({ net: -1, wager: 2, prevWager: 1 })).cooled).toBe(0);
+    expect(h.onRound(R({ net: -1, wager: 2, prevWager: 1 })).cooled).toBe(0);
+    const third = h.onRound(R({ net: -1, wager: 2, prevWager: 1 }));
+    expect(third.cooled).toBe(HEAT_TABLE.coolers.lossStreakCool + HEAT_TABLE.coolers.raisedLossExtra); // the big raise bleeding
+    const flat = h.onRound(R({ net: -1, wager: 1, prevWager: 1 }));
+    expect(flat.cooled).toBe(HEAT_TABLE.coolers.lossStreakCool);
+    h.onRound(R({ net: 1 }));
+    expect(h.onRound(R({ net: -1 })).cooled).toBe(0); // the win reset the streak
+  });
+});
+
+describe("the Decision", () => {
+  it("fires the ladder in order with no repeats, re-arming at half", () => {
+    const h = new HeatSystem();
+    const max = R({ i18Plays: 20, loudTells: 5 }); // well past the ceiling in one round
+    const first = h.onRound(max);
+    expect(first.firedEffects.map((e) => e.id)).toEqual(["pamphlet"]);
+    expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
+    h.onRound(max);
+    expect(h.effects()[1]).toBe("california");
+    expect(h.effects().length).toBe(2);
+    for (let i = 0; i < 20; i++) h.onRound(max);
+    expect(h.effects().length).toBe(HEAT_EFFECTS.length); // the whole ladder, then the well is dry
+    const dry = h.onRound(max);
+    expect(dry.firedEffects).toEqual([]);
+    expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
+  });
+
+  it("returns the player to normal after the zero-hold, and the watch can refire", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    h.gauge = 5;
+    h.onRound(R({ sideBetPlayed: true })); // drained to 0, hold begins
+    expect(h.gauge).toBe(0);
+    expect(h.onRound(R()).returnedToNormal).toBe(false);
+    h.onRound(R({ i18Plays: 1 })); // the gauge climbs — the hold resets
+    expect(h.zeroHold).toBe(0);
+    for (let i = 0; i < HEAT_TABLE.zeroHoldRounds + 1; i++) h.onRound(R({ blunders: 1 })); // one round drains 8 → 3 first
+    expect(h.watched).toBe(false); // the pit looked away
+    expect(h.onRound(R({ net: 1 })).watchFired).toBe(false); // one win is not a streak
+  });
+
+  it("tears the file up when a staked Tourist loses (the chip law)", () => {
+    const h = new HeatSystem();
+    h.gauge = 80;
+    h.onRound(R({ touristLost: true, i18Plays: 20 }));
+    expect(h.gauge).toBeLessThanOrEqual(HEAT_TABLE.gains.i18Play * 20); // the reset lands before the gains
+  });
+});
+
+describe("the session boundary (ruled 2026-11-12)", () => {
+  it("resets the dials and the placards", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    h.gauge = 90;
+    h.onRound(R({ i18Plays: 20 })); // a placard fires
+    expect(h.effects().length).toBe(1);
+    h.onSessionEnd();
+    expect(h.gauge).toBe(HEAT_TABLE.gaugeStart);
+    expect(h.watched).toBe(false);
+    expect(h.streak).toBe(0);
+    expect(h.effects()).toEqual([]);
+  });
+});
+
+describe("the roster", () => {
+  it("holds twelve unique effects in escalating tier order", () => {
+    expect(HEAT_EFFECTS).toHaveLength(12);
+    expect(new Set(HEAT_EFFECTS.map((e) => e.id)).size).toBe(12);
+    const tiers = HEAT_EFFECTS.map((e) => e.tier);
+    expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
+    expect(HEAT_EFFECTS.every((e) => e.line.length > 0)).toBe(true); // the marketing law: every placard has its pitch
+  });
+});

@@ -1,18 +1,20 @@
 /**
  * The heat table rules' mechanics (E22), pinned round-by-round on a scripted
  * shoe: Push 22's friendly push (and Push Power's antidote), ENHC's no-hole
- * flow, the shill's pre-hit burn, and the collection fee riding the round net.
+ * flow, the shill's pre-hit burn, the collection fee riding the round net,
+ * and the redouble through the mulligan interrupt (the operator's repro).
  */
 import { describe, expect, it } from "vitest";
 import { playRound, type RoundEvent } from "../src/core/resolver.ts";
 import { Shoe } from "../src/core/shoe.ts";
-import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
+import { blackjackRuleset, spanish21Ruleset, type Ruleset } from "../src/core/rules.ts";
 import { mulberry32 } from "../src/core/rng.ts";
 import { makeCard, RANK_IDX } from "../src/core/card.ts";
 import type { PromoChip } from "../src/core/promos.ts";
 import type { Action, Strategy } from "../src/core/strategy/view.ts";
 
 const { ace, five, six, seven, nine, ten } = RANK_IDX;
+const { two, three, four } = { two: 1, three: 2, four: 3 };
 
 /** A shoe whose next cards are the script; the real shuffled shoe takes over when it runs dry. */
 class ScriptedShoe extends Shoe {
@@ -41,37 +43,6 @@ async function round(ruleset: Ruleset, script: number[], strategy: Strategy = ST
   const result = await playRound({ ruleset, shoe, strategy, betUnits: 1, unitDollars: 25, events: (e) => events.push(e), promos });
   return { net: result.net, events, shoe };
 }
-
-describe("Push 22 (E22)", () => {
-  it("pushes standing lines on a dealer 22 and still pays the Buster side bet", async () => {
-    // player 19 stands; dealer 6 + 10 + 6 = 22
-    const script = [c(nine), c(six), c(ten), c(ten), c(six)];
-    const plain = await round(blackjackRuleset({ push22: false }), script);
-    expect(plain.net).toBe(1); // the 22 is a bust without the placard
-    const p22 = await round(blackjackRuleset({ push22: true }), script);
-    expect(p22.net).toBe(0);
-    expect(p22.events.some((e) => e.kind === "line-settled" && e.outcome === "push")).toBe(true);
-    expect(p22.events.some((e) => e.kind === "dealer-busted")).toBe(true); // the raw read: 22 > 21
-  });
-
-  it("lets a 23 bust as normal", async () => {
-    // dealer 6 + 10 + 7 = 23
-    const res = await round(blackjackRuleset({ push22: true }), [c(nine), c(six), c(ten), c(ten), c(seven)]);
-    expect(res.net).toBe(1);
-  });
-
-  it("lets a staked Push Power convert the friendly push right back to a win", async () => {
-    const chip: PromoChip = { id: "push-power", denom: 5 };
-    const res = await round(
-      blackjackRuleset({ push22: true }),
-      [c(nine), c(six), c(ten), c(ten), c(six)],
-      STAND,
-      { lines: [[chip]], field: [chip], lostLastHand: false },
-    );
-    expect(res.net).toBe(1);
-    expect(res.events.some((e) => e.kind === "line-settled" && e.promo?.pushConverted)).toBe(true);
-  });
-});
 
 describe("European Rules — ENHC (E22)", () => {
   const enhc = () => blackjackRuleset({ noHoleCard: true, peek: false });
@@ -138,5 +109,96 @@ describe("California Rules — the collection (E22)", () => {
     // player 19 vs dealer 19 — a push that costs a dollar
     const res = await round(blackjackRuleset({ collectionPerHand: 1 }), [c(nine), c(nine), c(ten), c(ten), c(nine)]);
     expect(res.net).toBeCloseTo(-1 / 25, 10);
+  });
+});
+
+describe("the scratch event log (debug)", () => {
+  it("logs every event of the operator's repro round", async () => {
+    const sp21 = spanish21Ruleset({ redoubleMax: 3, s17: true, rescue: true });
+    const chip: PromoChip = { id: "mulligan-1", denom: 1 };
+    const script: Action[] = ["D", "S", "REDOUBLE", "S", "S"];
+    const strat: Strategy = {
+      play: async (v): Promise<Action> => {
+        const answer = script.shift() ?? "S";
+        console.log("[scratch] play →", answer, "| doubled:", v.doubled, "canRedouble:", v.canRedouble, "total:", v.total);
+        return answer;
+      },
+      insurance: async () => false,
+    };
+    const events: RoundEvent[] = [];
+    const shoe = new ScriptedShoe(sp21, [c(two), c(nine), c(four), c(seven), c(six), c(three), c(six)]);
+    const result = await playRound({
+      ruleset: sp21,
+      shoe,
+      strategy: strat,
+      betUnits: 1,
+      unitDollars: 25,
+      promos: { lines: [[chip]], field: [chip], lostLastHand: false },
+      events: (e) => {
+        events.push(e);
+        if (e.kind === "decision" || e.kind === "line-settled" || e.kind === "mulligan-offer") console.log("[scratch] event:", JSON.stringify(e));
+      },
+    });
+    console.log("[scratch] net:", result.net, "| doubles:", events.filter((e) => e.kind === "card" && e.role === "double").length);
+  });
+});
+
+describe("redouble through the mulligan interrupt (the operator's repro)", () => {
+  it("a doubled hand landing below 21 keeps its redouble after the mulligan offer", async () => {
+    // SP21: player 2+4 = 6 doubles (draws 6 → 12); the mulligan offer fires and declines;
+    // the post-double prompt answers REDOUBLE (draws 3 → 15), the second offer declines, the hand stands.
+    // dealer seven+nine draws a six into 22 — the doubled-twice line wins at four times the stake.
+    const sp21 = spanish21Ruleset({ redoubleMax: 3, s17: true, rescue: true });
+    const chip: PromoChip = { id: "mulligan-1", denom: 1 };
+    const script: Action[] = ["S", "D", "S", "REDOUBLE", "S", "S"]; // the pre-decision offer, the double, the landing offer, the redouble, the second offer, the stand
+    const strat: Strategy = {
+      play: async (_v): Promise<Action> => script.shift() ?? "S",
+      insurance: async () => false,
+    };
+    const events: RoundEvent[] = [];
+    const shoe = new ScriptedShoe(sp21, [c(two), c(nine), c(four), c(seven), c(six), c(three), c(six)]);
+    const result = await playRound({
+      ruleset: sp21,
+      shoe,
+      strategy: strat,
+      betUnits: 1,
+      unitDollars: 25,
+      promos: { lines: [[chip]], field: [chip], lostLastHand: false },
+      events: (e) => events.push(e),
+    });
+    const doubles = events.filter((e) => e.kind === "card" && e.to === "player" && e.role === "double").length;
+    expect(doubles).toBe(2); // the redouble drew — the doubled wager rides at twice the stake
+    expect(result.net).toBe(4); // the doubled-twice line wins at four times the stake
+  });
+});
+
+describe("Push 22 (E22)", () => {
+  it("pushes standing lines on a dealer 22 and still pays the Buster side bet", async () => {
+    // player 19 stands; dealer 6 + 10 + 6 = 22
+    const script = [c(nine), c(six), c(ten), c(ten), c(six)];
+    const plain = await round(blackjackRuleset({ push22: false }), script);
+    expect(plain.net).toBe(1); // the 22 is a bust without the placard
+    const p22 = await round(blackjackRuleset({ push22: true }), script);
+    expect(p22.net).toBe(0);
+    expect(p22.events.some((e) => e.kind === "line-settled" && e.outcome === "push")).toBe(true);
+    expect(p22.events.some((e) => e.kind === "dealer-busted")).toBe(true); // the raw read: 22 > 21
+  });
+
+  it("lets a 23 bust as normal", async () => {
+    // dealer 6 + 10 + 7 = 23
+    const res = await round(blackjackRuleset({ push22: true }), [c(nine), c(six), c(ten), c(ten), c(seven)]);
+    expect(res.net).toBe(1);
+  });
+
+  it("lets a staked Push Power convert the friendly push right back to a win", async () => {
+    const chip: PromoChip = { id: "push-power", denom: 5 };
+    const res = await round(
+      blackjackRuleset({ push22: true }),
+      [c(nine), c(six), c(ten), c(ten), c(six)],
+      STAND,
+      { lines: [[chip]], field: [chip], lostLastHand: false },
+    );
+    expect(res.net).toBe(1);
+    expect(res.events.some((e) => e.kind === "line-settled" && e.promo?.pushConverted)).toBe(true);
   });
 });

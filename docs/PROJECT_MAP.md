@@ -128,6 +128,7 @@ chip — face value at risk, the ability live only while staked.
 
 - `promoFor(base: PromoBase, tier: PromoTier)` — The def a drop hands out: the rolled family at the rolled tier, capped at the family's top rank.
 - `promoDef(id: PromoId)` — The def for a chip id — the roster is total over the id union.
+- `mintGuaranteeFor(outcome: LineOutcome, bonus: Sp21Bonus | undefined)` — The mint guarantee (ruled 2026-11-21): blackjacks and bonus pays land a promo guaranteed — a plain draw-to-21 rolls like any win.
 - `rollTier(rng: RngFn)` — Roll a tier by S4's weights against one rng draw.
 - `rollPromo(rng: RngFn)` — Roll a whole promo: a uniform family, then its tier (S4's order — rarity governs drops).
 - `resolveDrop(…)` — The drop economy's one gate (E21): the rate draw, the family, the tier — and the held cap's decline. The felt calls it at every payout mint; off consumes nothing.

@@ -16,7 +16,7 @@ import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, safeShape, sameMoney, sumChips } from "./defs.ts";
 import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
-import { promoDef, DROP_RATES, fitScamRiders, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
+import { promoDef, DROP_RATES, fitScamRiders, mintGuaranteeFor, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -1900,7 +1900,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** One line settles: payout lands, losses fly, pushes breathe. */
   async onSettle(line: number, outcome: LineOutcome, net: number, promo?: PromoLedger, bonus?: Sp21Bonus): Promise<void> {
-    const bonusPay = outcome === "blackjack" || outcome === "twenty-one" || bonus !== undefined; // the guarantee: every bonus pay lands a promo (ruled 2026-11-10)
+    const bonusPay = mintGuaranteeFor(outcome, bonus); // the guarantee: blackjacks and bonus pays land a promo — a plain draw-to-21 rolls like any win (ruled 2026-11-21)
     if (line === 0) this.lastMainLost = outcome === "lose" || outcome === "bust"; // Ghost's trigger — the main line's memory (E6a)
     const mains = this.betStacks().filter((s) => s.line === line);
     if (mains.length === 0) return;

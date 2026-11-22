@@ -5458,3 +5458,18 @@ player, the design ruled as the merge begins. The complete-game gate is
 next: the game must feel like a complete game; everything after is
 polish.
 
+## Addendum 159 — the deploy's 502: the bj21-web container and the reboot law (2026-11-21)
+
+The 0.4.0 deploy's first verify read **502** — Cloudflare's edge, not the
+app: the origin had no web server answering. The cause: the `server` box
+rebooted 2026-11-20 18:24 and every site container returned **except
+`bj21-web`** (Exited 0 at the reboot; no restart policy, unlike its
+siblings). The 0.4.0 rsync had landed clean in
+`~/opt/web/bj21` (mounted at `/usr/share/nginx/html`) — nothing was
+serving it. **Ruled 2026-11-21:** `docker start bj21-web` by hand; the
+restart policy deliberately left untouched — **a reboot orphans bj21-web
+until a manual start**, and the operator may re-rule the policy any time.
+Post-start verify: the live page 200, title Numero, and the served
+bundle hash `index-z_-TZ3Cs.js` matching the local `dist/` build — the
+0.4.0 tag is what the world sees.
+

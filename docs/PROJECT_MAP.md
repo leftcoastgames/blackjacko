@@ -1453,6 +1453,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `resetMachineRamp()` — A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types).
   - `sessionEnd()` — A sitting boundary (E22, ruled 2026-11-12): placards, watch, and gauge die — boot, refresh, level change, table change, bust re-buy.
+  - `armWatchDebug()` — The debug door (E22): arm the watch — the dials read the threshold, so the very next settled round fires the watch. False when heat is off at this table.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.)

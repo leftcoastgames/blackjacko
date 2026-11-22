@@ -5,7 +5,7 @@
  */
 import type { SfxDirector } from "../sfx/director.ts";
 import type { ChipMenuApi } from "../chips/board.ts";
-import { captionsEnabled, cardScale, chipScale, textScale, setTextScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel } from "../domshell.ts";
+import { captionsEnabled, cardScale, chipScale, textScale, setTextScale, setCardScale, setChipScale, setCaptionsEnabled, getGameSpeed, setGameSpeed, isVerbose, setVerbose, isFormTarget, anyModalOpen, openModal, closeModal, setUtilityBarEnabled, utilityBarEnabled, singleKeysEnabled, setSingleKeysEnabled, hapticsEnabled, setHapticsEnabled, mountUtilityButtons, appRoot, frameDialogPanel, announce } from "../domshell.ts";
 import { etrEntries, resolveFixedDeck, rosterDecks, type RosterEntry } from "../decks/roster.ts";
 import type { BlackjackSoundscape } from "../soundscape/manager.ts";
 import { localStoragePrefs } from "../soundscape/prefs.ts";
@@ -27,6 +27,8 @@ export interface DebugMenuDeps {
   tableLocked?: () => boolean;
   /** the testLevel door (local builds): the level-jump list */
   levels?: { list(): { id: string; label: string }[]; jump(id: string): void };
+  /** the heat arm (E22): the watch arms at the threshold — the next settled round mounts the meter */
+  heatArm?: { arm(): boolean };
   /** the count visualizer's persisted toggle (E9's practice aid) */
   viz?: { get(): boolean; set(on: boolean): void };
   /** the soundscape manager, when the felt is mounted — the Audio tab's dials drive it */
@@ -59,6 +61,7 @@ const MENU_CSS = `
 #numero-fx-acc { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
 #numero-fx-table { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
 #numero-fx-audio { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
+#numero-fx-dbg { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
 #numero-fx-acc .row, #numero-fx-table .row, #numero-fx-audio .row { display: flex; align-items: center; gap: 10px; }
 #numero-fx-acc .row label, #numero-fx-table .row label, #numero-fx-audio .row label { flex: 0 0 auto; cursor: pointer; }
 #numero-fx-game { display: flex; gap: 6px; }
@@ -285,6 +288,26 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
       panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
     });
     section.appendChild(spawn);
+    dbg.appendChild(section);
+  }
+  // the heat arm (E22): arm the watch — the dials read the threshold, the next settled round mounts the meter (ruled 2026-11-21)
+  if (dbg && deps.heatArm) {
+    const section = document.createElement("div");
+    section.style.cssText = "margin:0 0 12px;pointer-events:auto;opacity:1;";
+    const h = document.createElement("h3");
+    h.textContent = "HEAT";
+    section.appendChild(h);
+    const arm = document.createElement("button");
+    arm.type = "button";
+    arm.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
+    arm.textContent = "Activate heat";
+    arm.setAttribute("aria-label", "Activate heat — arm the watch, the next settled round mounts the meter");
+    arm.addEventListener("click", () => {
+      const armed = deps.heatArm?.arm() ?? false;
+      panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
+      if (!armed) announce("Heat is off at this table — jump to a level first.", { important: true }); // the gate never mystifies (E22)
+    });
+    section.appendChild(arm);
     dbg.appendChild(section);
   }
   if (deps.viz) {

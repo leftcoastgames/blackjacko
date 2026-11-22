@@ -288,6 +288,22 @@ describe("the chips ride the field (E22)", () => {
   });
 });
 
+describe("the arm door (the debug law, E22)", () => {
+  it("arms the watch even after a loss reset — the very next settle mounts the meter", async () => {
+    const t = build({ cards: [...WIN4, ...LOSE4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 2); // a win, then a loss — the streak is dead
+    expect(t.driver.armWatchDebug()).toBe(true); // armed: the dials read the threshold
+    await playRounds(t, 1);
+    expect(t.port.watched).toHaveLength(1); // the very next settle mounts the meter
+    expect(t.spoken.some((line) => line === "The Pit Boss is Watching.")).toBe(true);
+  });
+
+  it("answers false when heat is off at the table", () => {
+    const t = build({ heatOn: false, cards: [...WIN4] });
+    expect(t.driver.armWatchDebug()).toBe(false);
+  });
+});
+
 describe("the session boundary (E22)", () => {
   it("sessionEnd kills the sitting — the ladder restarts from the top", async () => {
     const t = build({ cards: [...WIN4, ...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });

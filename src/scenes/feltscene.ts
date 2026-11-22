@@ -48,6 +48,7 @@ import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
 import { promoDef, resolveDrop, type PromoId } from "../core/promos.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
+import type { Ruleset } from "../core/rules.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
 import { SIDE_BETS } from "../core/sidebets.ts";
 import { formatMoney } from "../ui/chips/defs.ts";
@@ -153,6 +154,8 @@ export class FeltScene extends Phaser.Scene {
   private accuracyView?: AccuracyView;
   /** the decision referee — its play tier follows the live table (Spanish judges with its I18) */
   private judge?: SimPlayer;
+  /** the ruleset the live shoe was built from — the effective table under the fired placards (E22) */
+  private shoeRuleset?: Ruleset;
   /** the side-bet rules window — the felt pay-table click's teaching door (ruled 2026-11-13) */
   private sideBetRules?: SideBetRulesHandle;
   /** the SP21 intro flag — once per session (ruled 2026-10-30) */
@@ -640,8 +643,8 @@ export class FeltScene extends Phaser.Scene {
       announce,
       ruleset,
       rulesetOf: () => rulesetOf(this.table),
-      makeShoe: () => {
-        const rs = rulesetOf(this.table);
+      makeShoe: (rs: Ruleset) => {
+        this.shoeRuleset = rs; // the effective table under the fired placards — the reconstruction counts read it (E22)
         const stream = deriveStream(seed, SHOE_SALT + shoesBuilt++ * 0x1000193);
         // the studio's take rides a ScriptedShoe — the script is consulted at deal time, immune to the ceremony
         const shoe = this.studio ? new ScriptedShoe(rs, stream, this.studio) : new Shoe(rs, stream);
@@ -660,9 +663,11 @@ export class FeltScene extends Phaser.Scene {
       promos: () => this.chips?.stakedPromos(),
       standingStake: () => this.chips?.standingStake() ?? { main: 0, mainPromos: [], sides: [0, 0] },
       askConfirm: (q) => this.askConfirm(q),
+      /** Heat (E22): the activation law (ruled 2026-11-21) — the ladder levels and the demo play it; the Tutorial and the local sandbox never do */
+      heat: () => (featureEnabled("ladder") ? this.progress.level !== "tutorial" && this.progress.level !== "sandbox" : true),
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
-        const rs = rulesetOf(this.table);
+        const rs = this.shoeRuleset ?? rulesetOf(this.table); // the effective table — Eight-Deck's +2 decks count here too (E22)
         const cards = rs.decks * (rs.spanish ? 48 : 52) - live.length;
         announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
         return await this.render!.cutFlow(cards);
@@ -672,6 +677,7 @@ export class FeltScene extends Phaser.Scene {
       // the opening ceremony: the boot shoe is only official once it has been cut —
       // the SP21 intro rides the ceremony wrapper's once-per-session gate (ruled 2026-10-30)
       driver.stageTableForBoot();
+      driver.sessionEnd(); // the sitting opens clean — boot, refresh, and every clean break land here (E22, ruled 2026-11-12)
       void driver.runOpening();
       this.book = mountBook(ruleset);
       this.book.layout(this.layout); // the panel is born positioned — the first B press just toggles it
@@ -820,6 +826,7 @@ export class FeltScene extends Phaser.Scene {
   /** The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand. */
   private retrySession(): void {
     this.driver?.resetMachineRamp(); // a new sitting: the machine's stacked Deep Pen dies with the old one (ruled 2026-11-10)
+    this.driver?.sessionEnd(); // a new sitting: the placards come down, the gauge and the watch die (E22, ruled 2026-11-12)
     if (!this.chips) return;
     const buyIn = LEVELS[this.progress.level].buyIn; // the level's own buy-in (E16) — the sandbox's is Corey's $200
     this.chips.retrySession(buyIn, LEVELS[this.progress.level].min);

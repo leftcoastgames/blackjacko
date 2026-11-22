@@ -118,6 +118,7 @@ export type RoundEvent =
   | { kind: 'peek' }
   | { kind: 'peek-clean' }
   | { kind: 'insurance-offered' }
+  | { kind: 'collection'; amount: number }
   | { kind: 'insurance-taken'; amount: number; evenMoney: boolean }
   | { kind: 'player-twenty-one'; line: number }
   | { kind: 'made-hand'; line: number; total: number }
@@ -185,6 +186,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
 
   // California Rules (E22): the per-round collection rides the net from the first chip — pushes become losses, the streak watch sees the fee
   let net = rules.collectionPerHand ? -rules.collectionPerHand / unitDollars : 0;
+  if (rules.collectionPerHand) emit({ kind: 'collection', amount: rules.collectionPerHand }); // the felt's money layer books the take (E22)
   let atRisk = 0;
   let naturals = 0;
   let deepPenWins = 0;

@@ -3,6 +3,7 @@
  * the Heat Gauge (count/bet-aware, opening at half) accrues toward the Decision —
  * the accrual table, the thresholds, and the ruled 12-effect roster as pure data + arithmetic.
  */
+import type { Ruleset } from "./rules.ts";
 
 /** The ruled heat effects (E22) — union over the 12-effect roster. */
 export type HeatEffectId =
@@ -124,6 +125,21 @@ export function heatEffect(id: HeatEffectId): HeatEffectDef {
   const def = HEAT_EFFECTS.find((e) => e.id === id);
   if (!def) throw new Error(`no such heat effect: ${id}`);
   return def;
+}
+
+/** The rule-level placards' table surgery (E22): the base plus the active effects — six of the twelve bend the ruleset; the six policy placards are the felt's job. */
+export function applyHeatRules(base: Ruleset, active: readonly HeatEffectId[]): Ruleset {
+  const r: Ruleset = { ...base };
+  if (active.includes("push-22")) r.push22 = true;
+  if (active.includes("european")) {
+    r.noHoleCard = true;
+    r.peek = false;
+  }
+  if (active.includes("california")) r.collectionPerHand = 1;
+  if (active.includes("shill")) r.shillBurn = true;
+  if (active.includes("eight-deck")) r.decks = base.decks + 2;
+  if (active.includes("machine")) r.csm = { decks: r.decks, refillEvery: 1 };
+  return r;
 }
 
 /** The two dials' tuning table (E22) — measured by the heat harness, re-ruled by feel. */

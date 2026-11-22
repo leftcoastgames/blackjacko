@@ -107,6 +107,8 @@ export function phraseFor(e: RoundEvent): string {
       return "Insurance is offered.";
     case "insurance-taken":
       return `Insurance taken for ${e.amount}.`;
+    case "collection":
+      return `The house collects its $${e.amount} table charge. Thank you for keeping this felt pristine.`;
     case "player-twenty-one":
       return `You draw to twenty-one on hand ${e.line + 1}.`;
     case "dealer-blackjack":

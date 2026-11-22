@@ -736,6 +736,7 @@ export class FeltScene extends Phaser.Scene {
         bankroll: () => this.chips?.bankroll() ?? 0,
         isBust: () => this.chips?.isBust() ?? false,
         accuracy: () => this.accuracy?.snapshot() ?? null,
+        heatMeter: () => this.render?.heatMeterState?.() ?? null, // TEMP (probe-side): the meter's live truth — ditched at the arc's close
         tray: () => this.chips?.trayFootprints() ?? [],
         shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
         deckCensus: () => ({

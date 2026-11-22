@@ -66,12 +66,14 @@ export class TableRenderer implements RenderPort {
   private csmChain: Promise<void> = Promise.resolve();
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
-  /** the heat meter (E22): the track and the fill along the pit's top — hidden until the watch mounts them */
+  /** the heat meter (E22): the track along the pit's top and the Graphics-drawn fill — hidden until the watch mounts them */
   private heatTrack?: Phaser.GameObjects.Rectangle;
-  private heatFill?: Phaser.GameObjects.Rectangle;
+  private heatFillGfx?: Phaser.GameObjects.Graphics;
   private heatShown = false;
   /** the last gauge the dials reported — the watch mounts the meter already filled to it */
   private heatGaugeValue = 50;
+  /** the width fraction the fill last drew — the tween's start */
+  private heatFillValue = 50;
   /** the rack-sort tap — the feltscene bridges it to the chip board */
   private bankrollCb?: () => void;
 
@@ -204,30 +206,50 @@ export class TableRenderer implements RenderPort {
     this.betSpotText.setOrigin(0.5);
     this.betSpotText.setDepth(-19);
     // the heat meter (E22): a slim fill bar along the pit's top — hidden until the watch mounts it,
-    // already filled to the silent accrual (the reveal's horror, rendered); the number never shows
+    // already filled to the silent accrual (the reveal's horror, rendered); the number never shows.
+    // the fill draws through Graphics — Shapes cache their geometry, so width tweens are silent no-ops
     const mt = { x: l.pit.x + 4, y: l.pit.y + 2, w: Math.max(40, l.pit.w - 8), h: HEAT_METER.height };
     this.heatTrack = rect(this.scene, mt, { id: "heat meter", sr: "The pit's heat meter — it fills while the pit boss watches.", color: HEAT_METER.track, alpha: HEAT_METER.trackAlpha });
     this.heatTrack.setDepth(100).setVisible(false);
-    this.heatFill = rect(this.scene, mt, { id: "heat meter fill", sr: "", color: HEAT_METER.fill, alpha: HEAT_METER.fillAlpha });
-    this.heatFill.setDepth(101).setVisible(false);
+    this.heatFillGfx = graphics(this.scene, { id: "heat meter fill", sr: "" }); // TEMP (probe-side): the live truth reads through __numero.heatMeter — ditched at the arc's close
+    this.heatFillGfx.setDepth(101).setVisible(false);
   }
 
-  /** The heat meter's fill width for a gauge value — the visible fraction of the track (E22). */
+  /** The heat meter's paint (E22): the fill redraws at the live width — Shapes cache their geometry, so the bar draws through Graphics. */
   private paintHeatMeter(gauge: number): void {
     const track = this.heatTrack;
-    const fill = this.heatFill;
+    const fill = this.heatFillGfx;
     if (!track || !fill) return;
     const w = Math.max(0, Math.min(100, gauge)) / 100 * track.width;
-    this.scene.tweens.add({ targets: fill, width: w, duration: 450, ease: "Sine.easeOut" });
+    fill.clear();
+    if (w > 0) {
+      fill.fillStyle(HEAT_METER.fill, HEAT_METER.fillAlpha);
+      fill.fillRect(track.x, track.y, w, HEAT_METER.height);
+    }
+  }
+
+  /** TEMP (probe-side, E22): the meter's live truth — the console reads it when a flash hunts; ditched at the arc's close. */
+  heatMeterState(): object {
+    return {
+      shown: this.heatShown,
+      gauge: this.heatGaugeValue,
+      fill: this.heatFillValue,
+      trackVisible: this.heatTrack?.visible ?? null,
+      fillVisible: this.heatFillGfx?.visible ?? null,
+      trackAlpha: this.heatTrack?.alpha ?? null,
+      fillAlpha: this.heatFillGfx?.alpha ?? null,
+      trackW: this.heatTrack?.width ?? null,
+    };
   }
 
   /** Heat (E22): the watch fires — the meter mounts already filled to the silent accrual. */
   async heatWatched(): Promise<void> {
     const track = this.heatTrack;
-    const fill = this.heatFill;
+    const fill = this.heatFillGfx;
     if (!track || !fill || this.heatShown) return;
     this.heatShown = true;
-    fill.width = (this.heatGaugeValue / 100) * track.width; // the file was open the whole time — it shows at its true level
+    this.heatFillValue = this.heatGaugeValue;
+    this.paintHeatMeter(this.heatGaugeValue); // the file was open the whole time — it shows at its true level
     track.setVisible(true).setAlpha(0);
     fill.setVisible(true).setAlpha(0);
     this.scene.tweens.add({ targets: [track, fill], alpha: 1, duration: 600, ease: "Sine.easeOut" }); // the one-way settle-in — a yoyo here faded the meter straight back out (the quarter-second flash, ruled 2026-11-21)
@@ -237,13 +259,17 @@ export class TableRenderer implements RenderPort {
   /** Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly. */
   heatGauge(gauge: number, watched: boolean): void {
     this.heatGaugeValue = gauge;
-    if (this.heatShown && watched) this.paintHeatMeter(gauge);
+    if (this.heatShown && watched && gauge !== this.heatFillValue) {
+      const proxy = { v: this.heatFillValue };
+      this.scene.tweens.add({ targets: proxy, v: gauge, duration: 450, ease: "Sine.easeOut", onUpdate: () => this.paintHeatMeter(proxy.v) });
+      this.heatFillValue = gauge;
+    }
   }
 
   /** Heat (E22): the zero-hold completed — the meter fades down with the pit's un-watch. */
   async heatReturned(): Promise<void> {
     const track = this.heatTrack;
-    const fill = this.heatFill;
+    const fill = this.heatFillGfx;
     if (!track || !fill || !this.heatShown) return;
     this.heatShown = false;
     this.scene.tweens.add({
@@ -263,7 +289,7 @@ export class TableRenderer implements RenderPort {
   /** Heat (E22): the session boundary — the meter hides instantly; the sitting died clean. */
   heatSessionEnd(): void {
     const track = this.heatTrack;
-    const fill = this.heatFill;
+    const fill = this.heatFillGfx;
     if (!track || !fill) return;
     this.heatShown = false;
     this.scene.tweens.killTweensOf([track, fill]);
@@ -1928,6 +1954,11 @@ export class TableRenderer implements RenderPort {
     const bc = this.betCircle();
     this.betSpotText?.setPosition(bc.x, bc.y);
     this.betSpotText?.setFontSize(Math.max(9, bc.r * 0.8));
+    // the heat meter re-derives from the fresh pit solve — the fill repaints at the new geometry (E22)
+    const hmt = { x: this.layout.pit.x + 4, y: this.layout.pit.y + 2, w: Math.max(40, this.layout.pit.w - 8), h: HEAT_METER.height };
+    this.heatTrack?.setPosition(hmt.x, hmt.y);
+    this.heatTrack?.setSize?.(hmt.w, hmt.h);
+    if (this.heatShown) this.paintHeatMeter(this.heatFillValue);
     const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     const r = fitIn(box, this.deck.aspect);
     for (const [line, list] of this.lines) {

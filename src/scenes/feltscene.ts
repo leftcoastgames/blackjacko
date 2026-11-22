@@ -11,7 +11,7 @@ import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
-import { destroy, rect, text } from "../ui/kit.ts";
+import { destroy, interactive, rect, text } from "../ui/kit.ts";
 import { announce, anyModalOpen, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
@@ -37,6 +37,9 @@ import { RoundDriver } from "../ui/round/driver.ts";
 import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { HeatTally } from "../ui/heat-tally.ts";
+import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
+import { ledgerLines } from "../ui/heat-ledger.ts";
+import { heatEffect } from "../core/heat.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
 import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
@@ -159,6 +162,8 @@ export class FeltScene extends Phaser.Scene {
   private shoeRuleset?: Ruleset;
   /** the side-bet rules window — the felt pay-table click's teaching door (ruled 2026-11-13) */
   private sideBetRules?: SideBetRulesHandle;
+  /** the game rules window (E22) — the table's rules and the hung placards, in plain language */
+  private gameRules?: GameRulesHandle;
   /** the SP21 intro flag — once per session (ruled 2026-10-30) */
   private sp21IntroSeen = false;
   /** the studio director — the recording rig (?studio=1&take=); undefined in the shipped game */
@@ -292,6 +297,9 @@ export class FeltScene extends Phaser.Scene {
       this.render.setSideBets(this.activeSideBets()); // the table's side-bet picks render their spots at boot (erratum E21)
       this.sideBetRules = mountSideBetRules();
       this.sideBetRules.setBets(this.activeSideBets());
+      this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
+      this.gameRules = mountGameRules(); // the game rules window — the rules print's click and the utility cluster's door (E22)
+      this.gameRules.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []);
       this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
@@ -552,7 +560,15 @@ export class FeltScene extends Phaser.Scene {
           await this.render?.heatReturned?.(); // the meter fades down with the pit's un-watch
           registerObject("pit watch", "state", "The pit boss has looked away — the meter is down."); // the state row follows the pit's gaze (E22)
         },
-        heatSessionEnd: () => this.render?.heatSessionEnd?.(), // the sitting died — the meter hides instantly (E22)
+        heatPlacard: async () => {
+          this.refreshReadouts(); // the ledger grows — the placard's line joins the print (E22)
+          this.gameRules?.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []); // the window recomposes live (E22)
+        },
+        heatSessionEnd: () => {
+          this.render?.heatSessionEnd?.(); // the sitting died — the meter hides instantly (E22)
+          this.refreshReadouts(); // the ledger clears with the sitting
+          this.gameRules?.setTable(this.table, this.tableRuleTags(), []); // the window drops its placards (E22)
+        },
         sight: (what, card) => {
           if (what === "hole") this.render?.peekHole?.(card);
           else this.render?.psychicPreview?.(card);
@@ -1171,6 +1187,7 @@ export class FeltScene extends Phaser.Scene {
     this.wager?.layout(this.layout);
     this.help?.layout(this.layout);
     this.sideBetRules?.layout(this.layout);
+    this.gameRules?.layout(this.layout);
     this.menuLayout?.(this.layout);
   }
 
@@ -1190,24 +1207,33 @@ export class FeltScene extends Phaser.Scene {
     stakes.setOrigin(0.5, 1);
     stakes.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     this.readouts.push({ obj: stakes, id: "table stakes" });
-    const rules = text(this, l.rulesPoint.x, l.rulesPoint.y, this.tableRuleTags().join("\n"), {
+    // the rules ledger (E22, ruled 2026-11-21): house rules first, the fired placards appending below,
+    // growing down the discard tray — the ratchet erases from the top when the dealer area would take a line
+    const lineH = l.metrics.textSize * 1.35;
+    const budget = Math.max(1, Math.floor((l.discard.h - 6) / lineH));
+    const effectIds = this.driver?.activeHeatEffects() ?? [];
+    const effectNames = effectIds.map((id) => heatEffect(id).name);
+    const plan = ledgerLines(this.tableRuleTags(), effectNames, budget);
+    const rules = text(this, l.rulesPoint.x, l.discard.y + 2, plan.lines.join("\n"), {
       id: "table rules",
-      sr: `Table rules: ${this.tableRuleTags().join("; ")}.`,
+      sr: `${plan.lines.join("; ")}${plan.erased > 0 ? `; and ${plan.erased} erased rule${plan.erased === 1 ? "" : "s"} still in effect` : ""}.`,
       color: FELT.readout,
       size: l.metrics.textSize,
       align: "center",
       stroke: "#000000",
       strokeWidth: 3,
     });
-    rules.setOrigin(0.5, 1);
+    rules.setOrigin(0.5, 0); // top-anchored at the tray's top — the ledger grows downward (ruled 2026-11-21)
     rules.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     // pulled toward the screen's center whenever the letters would bleed past the safe edge
     rules.setX(
       Math.min(
-        Math.max(l.rulesPoint.x, l.safe.x + rules.width / 2 + 4),
+        Math.max(l.discard.x + l.discard.w / 2, l.safe.x + rules.width / 2 + 4),
         l.safe.x + l.safe.w - rules.width / 2 - 4,
       ),
     );
+    interactive(rules);
+    rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
     this.readouts.push({ obj: rules, id: "table rules" });
     // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
     // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)

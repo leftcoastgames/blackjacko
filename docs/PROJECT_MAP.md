@@ -1347,6 +1347,24 @@ menu groups by, and the one shape every effect definition takes. Pure types
 and constants: no engine code, no DOM, so tests can build registries headless.
 
 
+## src/ui/gamerules.ts
+
+The game rules window (E22, ruled 2026-11-21): the felt's standing teaching
+surface — the table's rules and every hung placard with plain-language
+prose, opened from the rules print's click or the utility cluster.
+
+- `ruleBlock(tag: string)` — One rule tag's block: the tag as printed, then its plain language.
+- `effectBlock(id: HeatEffectId)` — One placard's block: the diegetic name, the favor it ships as, and the plain language of how it works.
+- `mountGameRules()` — Mount the game rules window: the hidden panel, its modal law, and the named trigger.
+
+## src/ui/heat-ledger.ts
+
+The effects ledger (E22, ruled 2026-11-21): the rule print grows downward
+through the discard tray — house rules first, then each fired placard;
+over budget the top erases and the rest ratchet up — erased rules stay in effect.
+
+- `ledgerLines(tableRules: readonly string[], effects: readonly string[], maxLines: number)` — Plan the ledger: the FIFO over the line budget — the top erases, the rest ratchet up (ruled 2026-11-21).
+
 ## src/ui/heat-tally.ts
 
 The felt's heat auditor (E22): the pit's round-scoped read of the player's

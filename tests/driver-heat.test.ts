@@ -254,13 +254,12 @@ describe("the leak and the return (E22)", () => {
       },
     });
     await playRounds(t, 21);
-    expect(t.port.watched).toHaveLength(2); // round 4 mounted the meter; the round-20 return lets the held streak remount it at round 21
+    expect(t.port.watched).toHaveLength(1); // round 4 mounted the meter — the minimum run holds the pit's eyes past the hold
     expect(t.port.gauges[4]?.gauge).toBe(40); // the leak's first −10
     expect(t.port.gauges[8]?.gauge).toBe(0); // drained at round 9
-    expect(t.port.gauges[19]).toEqual({ gauge: 0, watched: false }); // the twelfth zero round — the pit looks away
-    expect(t.port.returned()).toBe(1); // the zero-hold completed — once
-    expect(t.spoken.filter((line) => line === "The pit boss loses interest and drifts away.")).toHaveLength(1);
-    expect(t.port.gauges.at(-1)).toEqual({ gauge: 0, watched: true }); // the held streak re-fires — the arms race continues
+    expect(t.port.gauges[19]).toEqual({ gauge: 0, watched: true }); // the zero-hold is full — the floor still holds
+    expect(t.port.returned()).toBe(0); // the minimum run keeps the watch alive past the hold
+    expect(t.port.gauges.at(-1)).toEqual({ gauge: 0, watched: true }); // the arms race continues
   });
 });
 

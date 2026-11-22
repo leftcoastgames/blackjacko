@@ -230,7 +230,8 @@ export class TableRenderer implements RenderPort {
     fill.width = (this.heatGaugeValue / 100) * track.width; // the file was open the whole time — it shows at its true level
     track.setVisible(true).setAlpha(0);
     fill.setVisible(true).setAlpha(0);
-    this.scene.tweens.add({ targets: [track, fill], alpha: 1, y: "+=2", duration: 600, ease: "Sine.easeOut", yoyo: true, hold: 300 });
+    this.scene.tweens.add({ targets: [track, fill], alpha: 1, duration: 600, ease: "Sine.easeOut" }); // the one-way settle-in — a yoyo here faded the meter straight back out (the quarter-second flash, ruled 2026-11-21)
+    this.scene.tweens.add({ targets: [track, fill], y: "+=2", duration: 300, ease: "Sine.easeOut", yoyo: true }); // the mount's micro-drop, on its own tween
   }
 
   /** Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly. */

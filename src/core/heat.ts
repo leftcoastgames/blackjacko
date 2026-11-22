@@ -154,6 +154,8 @@ export const HEAT_TABLE = {
   unwatchedGainMult: 0.5,
   /** rounds the gauge must sit at zero, while watched, to return to normal */
   zeroHoldRounds: 12,
+  /** the watch's minimum run (ruled 2026-11-21): rounds since the mount before any zero-hold return — the pit's attention never evaporates in a turn */
+  watchMinimumRounds: 20,
   /** the gauge re-arms here after an effect fires (E20's stacking language — the arms race continues) */
   rearmPercent: 50,
   /** dial 2's suspicion gains — count-matched raises and accuracy, at the S8 lineage's magnitude */
@@ -250,6 +252,8 @@ export class HeatSystem {
   private lossStreak = 0;
   /** rounds spent at zero while watched — the hold that returns the player to normal */
   zeroHold = 0;
+  /** rounds since the watch mounted — the minimum run's ledger (ruled 2026-11-21) */
+  watchRounds = 0;
   private readonly fired: HeatEffectId[] = [];
 
   /** The active effects (draw order) — the harness reads this each round to patch the table. */
@@ -272,6 +276,7 @@ export class HeatSystem {
       this.watched = true;
       this.zeroHold = 0; // the hold counts fresh rounds at zero, while watched
     }
+    if (this.watched) this.watchRounds++; // the minimum run's ledger climbs every watched round (ruled 2026-11-21)
 
     // dial 2 — the gain: count-matched raises and accuracy (the round that fires the watch accrued unwatched)
     let gained = 0;
@@ -314,13 +319,15 @@ export class HeatSystem {
       this.gauge = HEAT_TABLE.rearmPercent;
     }
 
-    // the Decision — zero: hold long enough while watched and the pit looks away; the file stays clean
+    // the Decision — zero: hold long enough while watched and the pit looks away; the file stays clean.
+    // the watch's minimum run (ruled 2026-11-21) gates the return — the pit's attention never evaporates in a turn
     let returnedToNormal = false;
     if (this.gauge <= 0) {
       this.zeroHold++;
-      if (this.watched && this.zeroHold >= HEAT_TABLE.zeroHoldRounds) {
+      if (this.watched && this.zeroHold >= HEAT_TABLE.zeroHoldRounds && this.watchRounds >= HEAT_TABLE.watchMinimumRounds) {
         this.watched = false;
         this.zeroHold = 0;
+        this.watchRounds = 0;
         returnedToNormal = true;
       }
     } else {
@@ -337,6 +344,7 @@ export class HeatSystem {
     this.watched = false;
     this.lossStreak = 0;
     this.zeroHold = 0;
+    this.watchRounds = 0;
     this.fired.length = 0;
   }
 }

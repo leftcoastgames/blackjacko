@@ -284,6 +284,13 @@ export class RoundDriver {
     this.deps.port.heatSessionEnd?.();
   }
 
+  /** The debug door (E22): arm the watch — the dials read the threshold, so the very next settled round fires the watch. False when heat is off at this table. */
+  armWatchDebug(): boolean {
+    if (!this.heat) return false;
+    this.heat.streak = HEAT_TABLE.watchStreak;
+    return true;
+  }
+
   /** The strategy's prompt gate: light the bar only once the pump has landed. */
   promptGate(mode: ControlMode, legal?: ControlLegality): void {
     void this.pumpIdle().then(() => this.deps.controls.setMode(mode, legal));

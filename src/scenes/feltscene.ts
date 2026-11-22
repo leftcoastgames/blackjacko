@@ -643,6 +643,9 @@ export class FeltScene extends Phaser.Scene {
               jump: (id) => this.jumpToLevel(id as LevelId),
             }
           : undefined,
+        heatArm: {
+          arm: () => this.driver?.armWatchDebug() ?? false, // the watch arms at the threshold — the next settle mounts the meter (E22)
+        },
         viz: {
           get: () => this.countViz,
           set: (on) => {

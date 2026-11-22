@@ -7,6 +7,8 @@
 import { cardRankIdx, isTenValue } from "./card.ts";
 import { tagTable } from "./count.ts";
 import type { RngFn } from "./rng.ts";
+import type { LineOutcome } from "./resolver.ts";
+import type { Sp21Bonus } from "./hand.ts";
 
 /** A card byte — the one-byte rankIdx×4+suit encoding (card.ts). */
 type Card = number;
@@ -107,6 +109,11 @@ export const TIER_WEIGHTS: Record<PromoTier, number> = { common: 70, uncommon: 2
 
 /** The ruled drop rates per bet (E21, re-rated 2026-11-10): main 1/8, side 1/4 — max one promo per bet; the buy-in drops none (its four ride guaranteed). */
 export const DROP_RATES = { main: 1 / 8, side: 1 / 4 } as const;
+
+/** The mint guarantee (ruled 2026-11-21): blackjacks and bonus pays land a promo guaranteed — a plain draw-to-21 rolls like any win. */
+export function mintGuaranteeFor(outcome: LineOutcome, bonus: Sp21Bonus | undefined): boolean {
+  return outcome === "blackjack" || outcome === "super-bonus" || bonus !== undefined;
+}
 
 /** The held-promo cap: drops auto-decline while six ride the rack (S4's overflow law). */
 export const MAX_HELD_PROMOS = 6;

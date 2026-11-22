@@ -16,6 +16,8 @@ import {
   splittable,
   sumChips,
 } from "../src/ui/chips/defs.ts";
+import { mintGuaranteeFor } from "../src/core/promos.ts";
+import type { Sp21Bonus } from "../src/core/hand.ts";
 
 describe("the color-up solver", () => {
   it("breaks the classic casino amounts to their minimal chips", () => {
@@ -145,5 +147,17 @@ describe("money formatting", () => {
     expect(sameMoney(25, 24.999)).toBe(true);
     expect(sameMoney(25, 24.4)).toBe(false);
     expect(sameMoney(7.5, 7.5)).toBe(true);
+  });
+});
+
+describe("the mint guarantee (ruled 2026-11-21)", () => {
+  it("blackjacks and bonus pays are guaranteed — a plain draw-to-21 rolls like any win", () => {
+    expect(mintGuaranteeFor("blackjack", undefined)).toBe(true); // the natural
+    expect(mintGuaranteeFor("super-bonus", undefined)).toBe(true); // the suited sevens — the biggest pay in the game
+    expect(mintGuaranteeFor("twenty-one", "7-7-7 suited" as unknown as Sp21Bonus)).toBe(true); // a bonus-carried 21
+    expect(mintGuaranteeFor("twenty-one", undefined)).toBe(false); // the ruling: a plain draw-to-21 rolls
+    expect(mintGuaranteeFor("win", undefined)).toBe(false);
+    expect(mintGuaranteeFor("push", undefined)).toBe(false);
+    expect(mintGuaranteeFor("lose", undefined)).toBe(false);
   });
 });

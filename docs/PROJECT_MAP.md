@@ -1347,6 +1347,17 @@ menu groups by, and the one shape every effect definition takes. Pure types
 and constants: no engine code, no DOM, so tests can build registries headless.
 
 
+## src/ui/heat-tally.ts
+
+The felt's heat auditor (E22): the pit's round-scoped read of the player's
+play — the index deviations, the loud tells, and the visible blunders the
+gauge drinks — collected and zeroed at every round's settle.
+
+- **class HeatTally** — The felt's heat auditor: the basic chart and the I18/F4 oracle judge every play (E22).
+  - `record(v: PlayerView, played: Action)` — Judge one play: index play / loud tell / blunder / nothing (basic-safe).
+  - `recordInsurance(v: InsuranceView, took: boolean)` — Judge one hedge: at-index takes are loud tells, off-index takes are blunders.
+  - `readAndReset()` — The round's read — collected at the settle, zeroed for the next.
+
 ## src/ui/help.ts
 
 The shortcuts card — one place lists every key, every button path, and the
@@ -1446,6 +1457,11 @@ engine, and every animation through the skippable runner.
 - **class TableRenderer** — The dealt shoe's live rendering: hand groups, dealer row, HUD, stack, marker.
   - `setDeck(deck: Deck)` — Adopt a resolved deck: the swap ceremony calls this before rebuilding any art.
   - `mount()` — Build the standing furniture: the count HUD, the bankroll, the live stack.
+  - `paintHeatMeter(gauge: number)` — The heat meter's fill width for a gauge value — the visible fraction of the track (E22).
+  - `heatWatched()` — Heat (E22): the watch fires — the meter mounts already filled to the silent accrual.
+  - `heatGauge(gauge: number, watched: boolean)` — Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly.
+  - `heatReturned()` — Heat (E22): the zero-hold completed — the meter fades down with the pit's un-watch.
+  - `heatSessionEnd()` — Heat (E22): the session boundary — the meter hides instantly; the sitting died clean.
   - `paintInsuranceLine(frac = 1, letters = 9)` — The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30).
   - `rebuildStack()` — The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29).
   - `shoeExtent()` — The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29).

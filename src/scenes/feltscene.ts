@@ -36,6 +36,7 @@ import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
+import { HeatTally } from "../ui/heat-tally.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
 import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
@@ -427,6 +428,7 @@ export class FeltScene extends Phaser.Scene {
       // the referee is the same decision layer the sims run — the live table picks the tier (Spanish judges with its I18)
       const judge = new SimPlayer({ play: this.table.game === "sp21" ? "sp21-i18" : "i18+fab4", insurance: "index" });
       this.judge = judge;
+      const heatTally = new HeatTally(); // the pit's own read — the basic chart and the I18 oracle judge every play (E22)
       const accuracy = new AccuracyTally();
       const accuracyView = new AccuracyView(this);
       this.accuracy = accuracy;
@@ -445,6 +447,7 @@ export class FeltScene extends Phaser.Scene {
           };
           const correct = judge.play(judged) === action;
           accuracy.record(correct, correct ? undefined : mistakePhrase(view, action));
+          heatTally.record(judged, action); // the pit's read rides the same judged view — the gauge drinks it (E22)
           accuracyView.flash(correct);
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
@@ -452,6 +455,7 @@ export class FeltScene extends Phaser.Scene {
           if ((chips.stakedPromos().field.length ?? 0) > 0) return; // the judge never sees a promo hand (ruled 2026-11-07)
           const correct = judge.insurance(view) === took;
           accuracy.record(correct, correct ? undefined : insuranceMistakePhrase(view, took));
+          heatTally.recordInsurance(view, took); // the hedge reads too: at-index takes are loud, off-index takes are blunders (E22)
           accuracyView.flash(correct);
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
@@ -539,6 +543,16 @@ export class FeltScene extends Phaser.Scene {
           await moneyPort.sideBetSettled?.(spot, bet, tier, won, net);
           this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows the settle (ruled 2026-11-06)
         },
+        heatWatched: async () => {
+          await this.render?.heatWatched?.(); // the meter mounts already filled — the silent accrual made visible (E22)
+          registerObject("pit watch", "state", "The pit boss is watching the table — the meter is up."); // the spoken read's standing presence (E22)
+        },
+        heatGauge: (gauge, watched) => this.render?.heatGauge?.(gauge, watched), // the fill tweens, filling and draining visibly (E22)
+        heatReturned: async () => {
+          await this.render?.heatReturned?.(); // the meter fades down with the pit's un-watch
+          registerObject("pit watch", "state", "The pit boss has looked away — the meter is down."); // the state row follows the pit's gaze (E22)
+        },
+        heatSessionEnd: () => this.render?.heatSessionEnd?.(), // the sitting died — the meter hides instantly (E22)
         sight: (what, card) => {
           if (what === "hole") this.render?.peekHole?.(card);
           else this.render?.psychicPreview?.(card);
@@ -665,6 +679,7 @@ export class FeltScene extends Phaser.Scene {
       askConfirm: (q) => this.askConfirm(q),
       /** Heat (E22): the activation law (ruled 2026-11-21) — the ladder levels and the demo play it; the Tutorial and the local sandbox never do */
       heat: () => (featureEnabled("ladder") ? this.progress.level !== "tutorial" && this.progress.level !== "sandbox" : true),
+      heatReads: () => heatTally.readAndReset(), // the judge's round tally — collected and zeroed at the settle (E22)
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
         const rs = this.shoeRuleset ?? rulesetOf(this.table); // the effective table — Eight-Deck's +2 decks count here too (E22)

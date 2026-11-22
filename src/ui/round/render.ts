@@ -7,7 +7,7 @@ import Phaser from "phaser";
 import type { LineOutcome } from "../../core/resolver.ts";
 import type { Action } from "../../core/strategy/view.ts";
 import { dealerPitch, insuranceLineY, type Rect, type TableLayout } from "../../layout/table.ts";
-import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT } from "../../config.ts";
+import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT, HEAT_METER } from "../../config.ts";
 import { formatMoney } from "../chips/defs.ts";
 import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, place, resize, shouldSkip } from "../anim.ts";
 import type { Deck } from "../decks/deck.ts";
@@ -66,6 +66,12 @@ export class TableRenderer implements RenderPort {
   private csmChain: Promise<void> = Promise.resolve();
   private countText?: Phaser.GameObjects.Text;
   private bankrollText?: Phaser.GameObjects.Text;
+  /** the heat meter (E22): the track and the fill along the pit's top — hidden until the watch mounts them */
+  private heatTrack?: Phaser.GameObjects.Rectangle;
+  private heatFill?: Phaser.GameObjects.Rectangle;
+  private heatShown = false;
+  /** the last gauge the dials reported — the watch mounts the meter already filled to it */
+  private heatGaugeValue = 50;
   /** the rack-sort tap — the feltscene bridges it to the chip board */
   private bankrollCb?: () => void;
 
@@ -197,6 +203,71 @@ export class TableRenderer implements RenderPort {
     });
     this.betSpotText.setOrigin(0.5);
     this.betSpotText.setDepth(-19);
+    // the heat meter (E22): a slim fill bar along the pit's top — hidden until the watch mounts it,
+    // already filled to the silent accrual (the reveal's horror, rendered); the number never shows
+    const mt = { x: l.pit.x + 4, y: l.pit.y + 2, w: Math.max(40, l.pit.w - 8), h: HEAT_METER.height };
+    this.heatTrack = rect(this.scene, mt, { id: "heat meter", sr: "The pit's heat meter — it fills while the pit boss watches.", color: HEAT_METER.track, alpha: HEAT_METER.trackAlpha });
+    this.heatTrack.setDepth(100).setVisible(false);
+    this.heatFill = rect(this.scene, mt, { id: "heat meter fill", sr: "", color: HEAT_METER.fill, alpha: HEAT_METER.fillAlpha });
+    this.heatFill.setDepth(101).setVisible(false);
+  }
+
+  /** The heat meter's fill width for a gauge value — the visible fraction of the track (E22). */
+  private paintHeatMeter(gauge: number): void {
+    const track = this.heatTrack;
+    const fill = this.heatFill;
+    if (!track || !fill) return;
+    const w = Math.max(0, Math.min(100, gauge)) / 100 * track.width;
+    this.scene.tweens.add({ targets: fill, width: w, duration: 450, ease: "Sine.easeOut" });
+  }
+
+  /** Heat (E22): the watch fires — the meter mounts already filled to the silent accrual. */
+  async heatWatched(): Promise<void> {
+    const track = this.heatTrack;
+    const fill = this.heatFill;
+    if (!track || !fill || this.heatShown) return;
+    this.heatShown = true;
+    fill.width = (this.heatGaugeValue / 100) * track.width; // the file was open the whole time — it shows at its true level
+    track.setVisible(true).setAlpha(0);
+    fill.setVisible(true).setAlpha(0);
+    this.scene.tweens.add({ targets: [track, fill], alpha: 1, y: "+=2", duration: 600, ease: "Sine.easeOut", yoyo: true, hold: 300 });
+  }
+
+  /** Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly. */
+  heatGauge(gauge: number, watched: boolean): void {
+    this.heatGaugeValue = gauge;
+    if (this.heatShown && watched) this.paintHeatMeter(gauge);
+  }
+
+  /** Heat (E22): the zero-hold completed — the meter fades down with the pit's un-watch. */
+  async heatReturned(): Promise<void> {
+    const track = this.heatTrack;
+    const fill = this.heatFill;
+    if (!track || !fill || !this.heatShown) return;
+    this.heatShown = false;
+    this.scene.tweens.add({
+      targets: [track, fill],
+      alpha: 0,
+      duration: 800,
+      ease: "Sine.easeIn",
+      onComplete: () => {
+        track.setVisible(false);
+        fill.setVisible(false);
+        track.setAlpha(1);
+        fill.setAlpha(1);
+      },
+    });
+  }
+
+  /** Heat (E22): the session boundary — the meter hides instantly; the sitting died clean. */
+  heatSessionEnd(): void {
+    const track = this.heatTrack;
+    const fill = this.heatFill;
+    if (!track || !fill) return;
+    this.heatShown = false;
+    this.scene.tweens.killTweensOf([track, fill]);
+    track.setVisible(false).setAlpha(1);
+    fill.setVisible(false).setAlpha(1);
   }
 
   /** The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30). */

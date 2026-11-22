@@ -37,6 +37,16 @@ export const CARD = {
   hoverFrac: 0.5,
 } as const;
 
+/** The heat meter's skin (E22, ruled 2026-11-21): a slim fill bar along the pit's top — visible only while watched, the number never shows. */
+export const HEAT_METER = {
+  track: 0x1a1a1a,
+  trackAlpha: 0.6,
+  fill: 0xc8102e,
+  fillAlpha: 0.9,
+  /** the bar's height in px at reference scale — eyes rule the look at the comb pass */
+  height: 7,
+} as const;
+
 /** Closed captions (CEA-style, spec E8): bottom-center band, on by default. */
 export const CAPTIONS = {
   background: "rgba(0, 0, 0, 0.75)",

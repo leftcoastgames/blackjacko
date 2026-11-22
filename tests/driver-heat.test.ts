@@ -1,0 +1,285 @@
+/**
+ * The driver's heat wiring (E22): the dials drink each settled round — the
+ * judge's tally door feeds the gauge, the watch mounts the meter at the fourth
+ * win, the placard ladder fires in order with the marketing lines, the leak
+ * drains toward the zero-hold return, the chips ride the field, and the
+ * session boundary kills the sitting.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { CommandBus } from "../src/ui/input/bus.ts";
+import { RoundDriver, type DriverShoe, type RenderPort } from "../src/ui/round/driver.ts";
+import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
+import type { Action, PlayerView } from "../src/core/strategy/view.ts";
+import type { HeatEffectDef } from "../src/core/heat.ts";
+import type { PromoChip } from "../src/core/promos.ts";
+import type { SideBetWager } from "../src/core/sidebets.ts";
+
+const ruleset: Ruleset = blackjackRuleset({ decks: 1 });
+
+/** A shoe with a scripted queue — full determinism for every flow (the round-driver idiom). */
+class FakeShoe implements DriverShoe {
+  private queue: number[];
+  private dealtN = 0;
+  needsShuffleFlag = false;
+  readonly total: number;
+  cutIndex: number;
+  get cards(): readonly number[] {
+    return this.queue;
+  }
+  count = {
+    runningCount: () => 0,
+    decksRemaining: () => 1,
+    cardsSeen: () => 0,
+    trueCount: () => 0,
+    rawTrueCount: () => 0,
+    expose: () => {},
+    knownRemoval: () => {},
+    recycle: () => {},
+    reset: () => {},
+  };
+
+  constructor(cards: number[]) {
+    this.queue = [...cards];
+    this.total = cards.length;
+    this.cutIndex = cards.length + 1; // the scenario shoe never auto-ends — the test rules every boundary
+  }
+
+  cut(at: number): void {
+    const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
+    for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number);
+  }
+
+  deal(): number {
+    if (this.queue.length === 0) throw new Error("the fake shoe ran dry — size the scenario so its rounds finish");
+    this.dealtN++;
+    return this.queue.shift() as number;
+  }
+
+  /** Vegas reconstruction: the queue rebuilds from a synthetic full deck minus the live cards. */
+  reconstruct(live: readonly number[], seen: readonly number[], at: number): void {
+    void seen;
+    void at;
+    const want = new Map<number, number>();
+    for (const c of live) want.set(c, (want.get(c) ?? 0) + 1);
+    const rebuilt: number[] = [];
+    let b = 0;
+    while (rebuilt.length < this.total - live.length) {
+      const card = b % 52;
+      const n = want.get(card) ?? 0;
+      if (n === 0) rebuilt.push(card);
+      else want.set(card, n - 1);
+      b++;
+    }
+    this.queue = rebuilt;
+    this.dealtN = 0;
+  }
+
+  remaining(): number {
+    return this.queue.length;
+  }
+  dealtCount(): number {
+    return this.dealtN;
+  }
+  needsShuffle(): boolean {
+    return this.needsShuffleFlag || this.dealtN >= this.cutIndex;
+  }
+  shuffle(): void {
+    this.needsShuffleFlag = false;
+    this.dealtN = 0;
+  }
+  discard(): void {}
+  recycleDiscards(): void {}
+}
+
+/** A stand-only script strategy — the heat wiring needs no decisions beyond standing. */
+class StandStrategy {
+  async play(_view: PlayerView): Promise<Action> {
+    return "S";
+  }
+  async insurance(): Promise<boolean> {
+    return false;
+  }
+}
+
+/** The heat-recording port: the five dials' surfaces, logged and counted. */
+function heatPort() {
+  let bal = 200;
+  const gauges: { gauge: number; watched: boolean }[] = [];
+  const watched: number[] = [];
+  const placards: string[] = [];
+  let returned = 0;
+  let sessionEnds = 0;
+  const port: RenderPort = {
+    beginRound: () => {},
+    dealCard: () => Promise.resolve(),
+    revealHole: () => Promise.resolve(),
+    createLine: () => Promise.resolve(),
+    settleLine: (_line, _outcome, net) => {
+      bal += net;
+      return Promise.resolve();
+    },
+    insuranceSettled: () => {},
+    dealerBusted: () => {},
+    playerTwentyOne: () => {},
+    dealerBlackjack: () => Promise.resolve(),
+    peek: () => Promise.resolve(),
+    peekClean: () => {},
+    insuranceOffered: () => {},
+    decision: () => {},
+    insuranceTaken: () => Promise.resolve(),
+    endRound: () => Promise.resolve(),
+    burnCard: () => Promise.resolve(),
+    updateCounts: () => {},
+    setBankroll: () => {},
+    cutFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
+    reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
+    relayout: () => {},
+    heatGauge: (gauge, watchedNow) => gauges.push({ gauge, watched: watchedNow }),
+    heatWatched: () => {
+      watched.push(1);
+      return Promise.resolve();
+    },
+    heatPlacard: (def: HeatEffectDef) => {
+      placards.push(def.id);
+      return Promise.resolve();
+    },
+    heatReturned: () => {
+      returned++;
+      return Promise.resolve();
+    },
+    heatSessionEnd: () => {
+      sessionEnds++;
+    },
+  };
+  return { port, gauges, watched, placards, returned: () => returned, sessionEnds: () => sessionEnds, balance: () => bal };
+}
+
+/** Wait until the predicate holds (the pump and the resolver settle async). */
+async function until(pred: () => boolean): Promise<void> {
+  await vi.waitFor(() => {
+    if (!pred()) throw new Error("not yet");
+  });
+}
+
+const S = (rank: number): number => rank * 4;
+/** One won round in four cards: player T+9 stands on 19, dealer T+8 stands on 18. */
+const WIN4 = [S(9), S(8), S(9), S(7)];
+/** One lost round in four cards: player T+5 stands on 15, dealer T+9 stands on 19. */
+const LOSE4 = [S(9), S(9), S(4), S(8)];
+
+/** Build the headless heat table: gate, judgement door, side-bets door, promo field, and a mode-recording bar. */
+function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; loudTells: number; blunders: number }; sideBets?: () => SideBetWager[]; field?: PromoChip[]; cards: number[] }) {
+  const bus = new CommandBus();
+  const port = heatPort();
+  const spoken: string[] = [];
+  const modes: string[] = [];
+  const field = opts.field; // captured: the narrowing holds inside the closure
+  const driver = new RoundDriver({
+    bus,
+    strategy: new StandStrategy(),
+    port: port.port,
+    controls: { setMode: (mode) => modes.push(mode) },
+    announce: (text) => spoken.push(text),
+    ruleset,
+    rulesetOf: () => ruleset,
+    makeShoe: () => new FakeShoe(opts.cards),
+    bankrollProvider: () => port.balance(),
+    betUnits: 1,
+    heat: () => opts.heatOn ?? true,
+    heatReads: opts.judgement ?? (() => ({ i18Plays: 0, loudTells: 0, blunders: 0 })),
+    sideBets: opts.sideBets,
+    promos: field ? () => ({ lines: [[]], field, lostLastHand: false }) : undefined,
+  });
+  return { bus, driver, port, spoken, modes };
+}
+
+/** Drive `n` rounds: one Deal each, waited back to idle. */
+async function playRounds(t: { bus: CommandBus; modes: string[] }, n: number): Promise<void> {
+  for (let i = 0; i < n; i++) {
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.modes.at(-1) === "idle");
+  }
+}
+
+describe("the watch (E22)", () => {
+  it("fires once at the fourth consecutive win — the meter mounts, the line speaks once", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4] });
+    await playRounds(t, 4);
+    expect(t.port.watched).toHaveLength(1); // once — the meter is already on the table
+    expect(t.spoken.filter((line) => line === "The Pit Boss is Watching.")).toHaveLength(1);
+    expect(t.port.gauges[0]).toEqual({ gauge: 50, watched: false }); // the silent accrual holds the start
+    expect(t.port.gauges[3]).toEqual({ gauge: 50, watched: true }); // the watch rides the fourth settle
+  });
+});
+
+describe("the placard ladder (E22)", () => {
+  it("the judgement door feeds the gauge — the ladder fires in order, re-arming at half", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 2);
+    expect(t.port.placards).toEqual(["pamphlet", "california"]); // the ruled draw order, no repeats
+    expect(t.port.gauges[1]?.gauge).toBe(50); // the re-arm
+    expect(t.spoken.some((line) => line.startsWith("New Player Orientation Pamphlet."))).toBe(true);
+    expect(t.spoken.some((line) => line.startsWith("California Rules. For your convenience"))).toBe(true); // the marketing law: the favor ships spoken
+  });
+});
+
+describe("the leak and the return (E22)", () => {
+  it("a staked side bet drains the gauge — held at zero, the pit looks away", async () => {
+    const leak: SideBetWager[] = [{ bet: "lucky-lucky", stake: 1 }];
+    let rounds = 0;
+    const cards: number[] = [];
+    for (let i = 0; i < 21; i++) cards.push(...WIN4); // every round 19 vs 18 — the sides decide the dials
+    const t = build({
+      cards,
+      sideBets: () => {
+        rounds++;
+        return rounds > 4 ? leak : []; // the watch mounts first, then the leak begins
+      },
+    });
+    await playRounds(t, 21);
+    expect(t.port.watched).toHaveLength(2); // round 4 mounted the meter; the round-20 return lets the held streak remount it at round 21
+    expect(t.port.gauges[4]?.gauge).toBe(40); // the leak's first −10
+    expect(t.port.gauges[8]?.gauge).toBe(0); // drained at round 9
+    expect(t.port.gauges[19]).toEqual({ gauge: 0, watched: false }); // the twelfth zero round — the pit looks away
+    expect(t.port.returned()).toBe(1); // the zero-hold completed — once
+    expect(t.spoken.filter((line) => line === "The pit boss loses interest and drifts away.")).toHaveLength(1);
+    expect(t.port.gauges.at(-1)).toEqual({ gauge: 0, watched: true }); // the held streak re-fires — the arms race continues
+  });
+});
+
+describe("the gate (E22)", () => {
+  it("heat off means the dials never mount and no port ever fires", async () => {
+    const t = build({ heatOn: false, cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4, ...WIN4] });
+    await playRounds(t, 5);
+    expect(t.port.gauges).toEqual([]);
+    expect(t.port.watched).toEqual([]);
+    expect(t.spoken.some((line) => line.includes("Pit Boss"))).toBe(false);
+  });
+});
+
+describe("the chips ride the field (E22)", () => {
+  it("a staked Camouflage halves the round's gains", async () => {
+    const t = build({ cards: [...WIN4], judgement: () => ({ i18Plays: 2, loudTells: 0, blunders: 0 }), field: [{ id: "camouflage", denom: 25 }] });
+    await playRounds(t, 1);
+    expect(t.port.gauges[0]?.gauge).toBe(54); // 16 halved by the silent accrual, halved again by the chip — both multipliers stack (E22)
+  });
+
+  it("a lost staked Tourist tears the file to zero", async () => {
+    const t = build({ cards: [...LOSE4], field: [{ id: "tourist", denom: 25 }] });
+    await playRounds(t, 1);
+    expect(t.port.gauges[0]?.gauge).toBe(0); // the reset lands before the arithmetic — a loss never heated the gauge
+  });
+});
+
+describe("the session boundary (E22)", () => {
+  it("sessionEnd kills the sitting — the ladder restarts from the top", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 2);
+    expect(t.port.placards).toEqual(["pamphlet", "california"]);
+    t.driver.sessionEnd();
+    expect(t.port.sessionEnds()).toBe(1);
+    expect(t.port.gauges.at(-1)).toEqual({ gauge: 50, watched: false }); // the meter resets to the closed start
+    await playRounds(t, 1);
+    expect(t.port.placards).toEqual(["pamphlet", "california", "pamphlet"]); // the fresh sitting climbs from the courtesy tier
+  });
+});

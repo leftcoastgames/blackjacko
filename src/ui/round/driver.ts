@@ -13,6 +13,7 @@ import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
 import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "../announcements.ts";
+import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, type HeatEffectDef } from "../../core/heat.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -98,6 +99,16 @@ export interface RenderPort {
   reconstructFlow(cards: number): Promise<number>;
   /** Re-place every live sprite from a fresh solve (resize, split). */
   relayout(): void;
+  /** Heat (E22): the watch fires — the meter mounts on the pit, already partly filled (the silent accrual made visible). */
+  heatWatched?(): Promise<void> | void;
+  /** Heat (E22): the gauge's live value after each round — the meter fills and drains; watched false means the pit looked away. */
+  heatGauge?(gauge: number, watched: boolean): void;
+  /** Heat (E22): a placard fires — the felt hangs it in the effects ledger and speaks the favor (the marketing law). */
+  heatPlacard?(def: HeatEffectDef): Promise<void> | void;
+  /** Heat (E22): the zero-hold completed — the pit looks away, the meter comes down. */
+  heatReturned?(): Promise<void> | void;
+  /** Heat (E22): the session boundary — placards, watch, and gauge die with the sitting. */
+  heatSessionEnd?(): void;
 }
 
 /** The driver's controls surface — the real bar, or a fake in tests. */
@@ -154,6 +165,14 @@ export class RoundDriver {
   private csmRounds = 0;
   /** Deep Pen's CSM ramp — hands added between returns by staked wins (ruled 2026-11-07) */
   private csmPenHands = 0;
+  /** the two dials (E22) — mounted only where the felt rules heat lives */
+  private readonly heat?: HeatSystem;
+  /** the previous round's stake — the raise tell's baseline */
+  private prevWager = 0;
+  /** the round's line-0 loss — Tourist's reset trigger (the chip's E6 law) */
+  private lineLost = false;
+  /** the floored true count at the wager — the count-matched raise's read */
+  private tcAtBet = 0;
 
   constructor(
     private readonly deps: {
@@ -197,10 +216,15 @@ export class RoundDriver {
       standingStake?: () => { main: number; mainPromos: string[]; sides: number[] };
       /** the destruction warning's ask — the yes/no machinery on the insurance bindings (ruled 2026-11-07) */
       askConfirm?: (question: string) => Promise<boolean>;
+      /** Heat (E22): the activation gate — answered once at mount; the felt rules where heat lives (the ladder and the demo, never the tutorial or the local sandbox) */
+      heat?: () => boolean;
+      /** Heat (E22): the judge's round tally — the accuracy referee's three-way read, collected and zeroed at every round's settle */
+      heatReads?: () => { i18Plays: number; loudTells: number; blunders: number };
     },
   ) {
     this.shoe = deps.makeShoe();
     this.ruleset = deps.ruleset;
+    this.heat = deps.heat?.() ? new HeatSystem() : undefined;
     deps.bus.on((c) => {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
       // a Deal press during the cut ceremony: skip the ritual and deal the moment it lands
@@ -227,6 +251,14 @@ export class RoundDriver {
   resetMachineRamp(): void {
     this.csmPenHands = 0;
     this.shoe.resetSessionPen?.();
+  }
+
+  /** A sitting boundary (E22, ruled 2026-11-12): placards, watch, and gauge die — boot, refresh, level change, table change, bust re-buy. */
+  sessionEnd(): void {
+    this.heat?.onSessionEnd();
+    this.prevWager = 0;
+    this.deps.port.heatGauge?.(HEAT_TABLE.gaugeStart, false);
+    this.deps.port.heatSessionEnd?.();
   }
 
   /** The strategy's prompt gate: light the bar only once the pump has landed. */
@@ -266,6 +298,8 @@ export class RoundDriver {
         for (const _card of burned) await this.deps.port.burnCard(); // the composition change made flesh — the tray takes them
       }
     }
+    this.lineLost = false; // Tourist's reset watches line 0 fresh each round (E22)
+    this.tcAtBet = this.shoe.count.trueCount(); // the wager's count — the pit's correlation read (E22)
     // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
     this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
     this.staked = this.deps.sideBets?.() ?? [];
@@ -298,6 +332,7 @@ export class RoundDriver {
           tc: this.shoe.count.trueCount(),
           cutAt: this.shoe.cutIndex,
         });
+        if (e.kind === "line-settled" && e.line === 0) this.lineLost = e.outcome === "lose" || e.outcome === "bust"; // Tourist's trigger rides the live settle stream (E22)
         if (DEBUG.replay && e.kind === "card") {
           console.log("[replay] card", e.role, e.card ?? "(hidden)");
         }
@@ -305,6 +340,37 @@ export class RoundDriver {
       },
     });
     await this.pumpIdle();
+    // the dials drink the round (E22): the pit's read is the real count and the real wagers — the HUD's blindness is the player's
+    if (this.heat) {
+      const judged = this.deps.heatReads?.() ?? { i18Plays: 0, loudTells: 0, blunders: 0 };
+      const field = this.deps.promos?.()?.field ?? [];
+      const report = this.heat.onRound({
+        net: res.net,
+        wager: stake,
+        prevWager: this.prevWager,
+        tcAtBet: this.tcAtBet,
+        i18Plays: judged.i18Plays,
+        loudTells: judged.loudTells,
+        blunders: judged.blunders,
+        sideBetPlayed: this.staked.length > 0,
+        camouflage: field.some((chip) => chip.id === "camouflage"),
+        touristLost: field.some((chip) => chip.id === "tourist") && this.lineLost,
+      });
+      this.prevWager = stake;
+      this.deps.port.heatGauge?.(report.gauge, report.watched);
+      if (report.watchFired) {
+        this.deps.announce(HEAT_WATCH_LINE, { important: true });
+        await this.deps.port.heatWatched?.();
+      }
+      for (const def of report.firedEffects) {
+        this.deps.announce(`${def.name}. ${def.line}`, { important: true }); // the marketing law: every placard ships as a favor (E22)
+        await this.deps.port.heatPlacard?.(def);
+      }
+      if (report.returnedToNormal) {
+        this.deps.announce(HEAT_NORMAL_LINE, { important: true });
+        await this.deps.port.heatReturned?.();
+      }
+    }
     if (res.deepPenWins) {
       // Deep Pen's consumed ramp (ruled 2026-11-10): the shoe's cut slides live; the machine stacks hands between returns for the whole sitting
       if (this.ruleset.csm) {

@@ -107,7 +107,8 @@ export async function runScenario(scenario: Scenario, hands: number, seed: numbe
     } else if (csm) {
       // the machine washes on cadence (refillEvery + the stacked window) or when it runs dry — the count resets either way
       if (sinceRefill >= csm.refillEvery + csmHands || shoe.remaining() < MIN_CARDS_FOR_ROUND) {
-        shoe.shuffle();
+        // the machine's wash is the recycle law (ruled 2026-11-07) — a plain shuffle() empties the staged tray without rejoining it, collapsing the machine card by card (the ruminations' predicted harness gap)
+        shoe.recycleDiscards();
         player.resetWong();
         stats.shoes++;
         sinceRefill = 0;

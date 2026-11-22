@@ -121,7 +121,7 @@ describe("the Decision", () => {
     expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
   });
 
-  it("returns the player to normal after the zero-hold, and the watch can refire", () => {
+  it("returns the player to normal after the zero-hold — the minimum run served — and the watch can refire", () => {
     const h = new HeatSystem();
     h.watched = true;
     h.gauge = 5;
@@ -130,9 +130,19 @@ describe("the Decision", () => {
     expect(h.onRound(R()).returnedToNormal).toBe(false);
     h.onRound(R({ i18Plays: 1 })); // the gauge climbs — the hold resets
     expect(h.zeroHold).toBe(0);
-    for (let i = 0; i < HEAT_TABLE.zeroHoldRounds + 1; i++) h.onRound(R({ blunders: 1 })); // one round drains 8 → 3 first
-    expect(h.watched).toBe(false); // the pit looked away
+    for (let i = 0; i < HEAT_TABLE.watchMinimumRounds + 2; i++) h.onRound(R({ blunders: 1 })); // the hold fills long before the run is served
+    expect(h.watched).toBe(false); // the run served — the pit looked away
     expect(h.onRound(R({ net: 1 })).watchFired).toBe(false); // one win is not a streak
+  });
+
+  it("the watch's minimum run — the return waits out the floor even at gauge zero", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    h.gauge = 0;
+    for (let i = 0; i < HEAT_TABLE.zeroHoldRounds + 2; i++) h.onRound(R()); // the hold is full — the run is not
+    expect(h.watched).toBe(true); // the floor holds the pit's eyes
+    for (let i = 0; i < HEAT_TABLE.watchMinimumRounds; i++) h.onRound(R());
+    expect(h.watched).toBe(false); // the run served — the pit looks away
   });
 
   it("tears the file up when a staked Tourist loses (the chip law)", () => {

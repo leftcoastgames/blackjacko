@@ -109,13 +109,19 @@ function heatPort() {
   const placards: string[] = [];
   let returned = 0;
   let sessionEnds = 0;
+  const settledNets: number[] = [];
+  const outcomes: string[] = [];
+  const collections: number[] = [];
+  let intros = 0;
   const port: RenderPort = {
     beginRound: () => {},
     dealCard: () => Promise.resolve(),
     revealHole: () => Promise.resolve(),
     createLine: () => Promise.resolve(),
-    settleLine: (_line, _outcome, net) => {
+    settleLine: (_line, outcome, net) => {
       bal += net;
+      settledNets.push(net);
+      outcomes.push(outcome);
       return Promise.resolve();
     },
     insuranceSettled: () => {},
@@ -127,6 +133,9 @@ function heatPort() {
     insuranceOffered: () => {},
     decision: () => {},
     insuranceTaken: () => Promise.resolve(),
+    collection: (amount: number) => {
+      collections.push(amount);
+    },
     endRound: () => Promise.resolve(),
     burnCard: () => Promise.resolve(),
     updateCounts: () => {},
@@ -134,6 +143,10 @@ function heatPort() {
     cutFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     relayout: () => {},
+    csmIntro: () => {
+      intros++;
+      return Promise.resolve();
+    },
     heatGauge: (gauge, watchedNow) => gauges.push({ gauge, watched: watchedNow }),
     heatWatched: () => {
       watched.push(1);
@@ -151,7 +164,7 @@ function heatPort() {
       sessionEnds++;
     },
   };
-  return { port, gauges, watched, placards, returned: () => returned, sessionEnds: () => sessionEnds, balance: () => bal };
+  return { port, gauges, watched, placards, returned: () => returned, sessionEnds: () => sessionEnds, settledNets, outcomes, collections, intros: () => intros, balance: () => bal };
 }
 
 /** Wait until the predicate holds (the pump and the resolver settle async). */
@@ -173,6 +186,7 @@ function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; l
   const port = heatPort();
   const spoken: string[] = [];
   const modes: string[] = [];
+  const built: Ruleset[] = []; // every shoe construction the driver ordered — the placards' surgery made flesh
   const field = opts.field; // captured: the narrowing holds inside the closure
   const driver = new RoundDriver({
     bus,
@@ -182,7 +196,10 @@ function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; l
     announce: (text) => spoken.push(text),
     ruleset,
     rulesetOf: () => ruleset,
-    makeShoe: () => new FakeShoe(opts.cards),
+    makeShoe: (rs: Ruleset) => {
+      built.push(rs);
+      return new FakeShoe(opts.cards);
+    },
     bankrollProvider: () => port.balance(),
     betUnits: 1,
     heat: () => opts.heatOn ?? true,
@@ -190,7 +207,7 @@ function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; l
     sideBets: opts.sideBets,
     promos: field ? () => ({ lines: [[]], field, lostLastHand: false }) : undefined,
   });
-  return { bus, driver, port, spoken, modes };
+  return { bus, driver, port, spoken, modes, built };
 }
 
 /** Drive `n` rounds: one Deal each, waited back to idle. */
@@ -281,5 +298,57 @@ describe("the session boundary (E22)", () => {
     expect(t.port.gauges.at(-1)).toEqual({ gauge: 50, watched: false }); // the meter resets to the closed start
     await playRounds(t, 1);
     expect(t.port.placards).toEqual(["pamphlet", "california", "pamphlet"]); // the fresh sitting climbs from the courtesy tier
+  });
+});
+
+describe("the placards bend the live table (E22, landing 2)", () => {
+  it("California Rules fires — the round after the firing hears the house's collection", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 3); // the placard hangs at round 2's settle; round 3 is the first under the fee
+    expect(t.port.placards[1]).toBe("california"); // the ladder's second draw
+    expect(t.port.settledNets[1]).toBe(1); // the firing round played under the old table — the placard hangs at its settle
+    expect(t.port.collections).toEqual([1]); // round 3 heard the house's take once — the money layer books it (the core's net already rides the fee, resolver-heat's own pin)
+    expect(t.spoken.some((line) => line.includes("The house collects its $1 table charge"))).toBe(true); // the collection speaks
+  });
+
+  it("Push 22 fires — a dealer 22 pushes the standing line it would have busted", async () => {
+    // round 5: player 8+9 stands on 17; dealer 6+10 draws a six into 22 — the friendly push
+    const t = build({ cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4, S(7), S(5), S(8), S(9), S(5)], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 5); // renaissance hangs third; push-22 is the ladder's fourth draw, at round 4's settle
+    expect(t.port.placards[3]).toBe("push-22");
+    expect(t.port.outcomes[3]).toBe("win"); // round 4's own dealer-bust played under the old table
+    expect(t.port.outcomes[4]).toBe("push"); // the 22 is a friendly push under the placard
+    expect(t.port.settledNets[4]).toBe(0);
+  });
+
+  it("the Machine fires — the machine slides in and the next shoe is a refill-every-hand CSM", async () => {
+    const cards: number[] = [];
+    for (let i = 0; i < 12; i++) cards.push(...WIN4); // the softlock apex hangs twelfth in the ladder
+    const t = build({ cards, judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 12);
+    expect(t.port.placards[11]).toBe("machine");
+    expect(t.port.intros()).toBeGreaterThanOrEqual(1); // the machine slid into the shoe cell at the idle ceremony
+    expect(t.built.at(-1)?.csm).toEqual({ decks: 3, refillEvery: 1 }); // the effective count — Eight-Deck's +2 already hung when the Machine drew
+  });
+
+  it("Eight-Deck fires — the next shoe is built at base + 2 through the cut ceremony, never the machine intro", async () => {
+    const cards: number[] = [];
+    for (let i = 0; i < 10; i++) cards.push(...WIN4); // ten max rounds walk the ladder into the count war's eight-deck house
+    const t = build({ cards, judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    await playRounds(t, 10);
+    expect(t.port.placards[9]).toBe("eight-deck"); // tier 3's construction placard
+    expect(t.built.at(-1)?.decks).toBe(3); // the one-deck base + 2 — the mechanic, not the name
+    expect(t.port.intros()).toBe(0); // a shoe rebuild runs the cut ceremony — the machine intro is the Machine's alone
+  });
+
+  it("the getter reads the sitting, and the session boundary clears it", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+    expect(t.driver.activeHeatEffects()).toEqual([]); // nothing fired yet
+    await playRounds(t, 1);
+    expect(t.driver.activeHeatEffects()).toEqual(["pamphlet"]); // the placard hangs
+    t.driver.sessionEnd();
+    expect(t.driver.activeHeatEffects()).toEqual([]); // the sitting died
+    await playRounds(t, 1);
+    expect(t.driver.activeHeatEffects()).toEqual(["pamphlet"]); // the fresh sitting climbs from the courtesy tier again
   });
 });

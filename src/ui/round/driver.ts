@@ -13,7 +13,7 @@ import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
 import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "../announcements.ts";
-import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, type HeatEffectDef } from "../../core/heat.ts";
+import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, applyHeatRules, type HeatEffectDef, type HeatEffectId } from "../../core/heat.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -81,6 +81,8 @@ export interface RenderPort {
   decision(action: Action): void;
   /** The hedge is taken — the money stands at the circle's side; even money pays flat instead (ruled 2026-11-10). */
   insuranceTaken(amount: number, evenMoney?: boolean): Promise<void> | void;
+  /** California Rules (E22): the house's per-round collection — the money layer books the take. */
+  collection?(amount: number): Promise<void> | void;
   /** The round's cards sweep to the discard tray. */
   endRound(): Promise<void>;
   /** CSM only: the machine slides into the shoe cell — no cut ceremony, nothing to cut (ruled 2026-11-07) */
@@ -151,7 +153,7 @@ export class RoundDriver {
   /** the felt changed the table — applies at the next shoe boundary */
   private tableDirty = false;
   private state: "idle" | "busy" = "idle";
-  /** the cut ceremony is live — Deal presses defer and fire the moment it lands */
+  /** The cut ceremony is live — Deal presses defer and fire the moment it lands */
   private cutRunning = false;
   private dealQueued = false;
   private hands = 1;
@@ -160,6 +162,8 @@ export class RoundDriver {
   private idleResolvers: (() => void)[] = [];
   private cutAnnounced = false;
   private staked: SideBetWager[] = [];
+  /** a fired placard changed the shoe's construction (the Machine, Eight-Deck) — the rebuild lands at the next idle ceremony (E22) */
+  private placardRebuild = false;
 
   /** the CSM hand counter — hands since the last discard return (ruled 2026-11-07) */
   private csmRounds = 0;
@@ -184,7 +188,8 @@ export class RoundDriver {
       ruleset: Ruleset;
       /** the felt's live table — consulted at every shoe boundary to rebuild the shoe */
       rulesetOf: () => Ruleset;
-      makeShoe: () => DriverShoe;
+      /** the shoe factory — built from the driver's EFFECTIVE ruleset: the fired placards ride along (E22) */
+      makeShoe: (ruleset: Ruleset) => DriverShoe;
       /** the derived bankroll — the money layer's inventory answers, the driver never counts */
       bankrollProvider: () => number;
       betUnits: number;
@@ -222,9 +227,10 @@ export class RoundDriver {
       heatReads?: () => { i18Plays: number; loudTells: number; blunders: number };
     },
   ) {
-    this.shoe = deps.makeShoe();
     this.ruleset = deps.ruleset;
     this.heat = deps.heat?.() ? new HeatSystem() : undefined;
+    this.ruleset = this.recomputeRuleset();
+    this.shoe = deps.makeShoe(this.ruleset);
     deps.bus.on((c) => {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
       // a Deal press during the cut ceremony: skip the ritual and deal the moment it lands
@@ -235,6 +241,23 @@ export class RoundDriver {
   /** The bankroll right now (units) — always the money layer's answer, never a driver count. */
   get balance(): number {
     return this.deps.bankrollProvider();
+  }
+
+  /** The fired placards (draw order) — the felt's meter and effects ledger read the sitting live (E22). */
+  activeHeatEffects(): readonly HeatEffectId[] {
+    return this.heat?.effects() ?? [];
+  }
+
+  /** Recompute the live ruleset: the felt's table plus the fired placards' surgery (E22). */
+  private recomputeRuleset(): Ruleset {
+    this.ruleset = applyHeatRules(this.deps.rulesetOf(), this.heat?.effects() ?? []);
+    return this.ruleset;
+  }
+
+  /** True when a placard changed the shoe's construction — the rebuild ceremonies key on it (E22). */
+  private shoeConstructionChanged(before: Ruleset): boolean {
+    const after = this.ruleset;
+    return before.decks !== after.decks || !!before.csm !== !!after.csm;
   }
 
   /** The active hand count — the renderer re-solves the band from it. */
@@ -366,6 +389,11 @@ export class RoundDriver {
         this.deps.announce(`${def.name}. ${def.line}`, { important: true }); // the marketing law: every placard ships as a favor (E22)
         await this.deps.port.heatPlacard?.(def);
       }
+      if (report.firedEffects.length > 0) {
+        const before = this.ruleset;
+        this.recomputeRuleset(); // the placard bends the live table — the next round resolves under it (E22)
+        if (this.shoeConstructionChanged(before)) this.placardRebuild = true; // the Machine, Eight-Deck: a new construction means a fresh shoe at the idle ceremony
+      }
       if (report.returnedToNormal) {
         this.deps.announce(HEAT_NORMAL_LINE, { important: true });
         await this.deps.port.heatReturned?.();
@@ -384,7 +412,7 @@ export class RoundDriver {
     this.deps.port.setBankroll(this.deps.bankrollProvider());
     // a new shoe: hold busy through the ritual — the state hole (idle during the ceremony)
     // let Deal presses spawn concurrent rounds mid-animation (the unplayable second hand)
-    if (this.shoe.needsShuffle() || this.tableDirty) {
+    if (this.shoe.needsShuffle() || this.tableDirty || this.placardRebuild) {
       await this.refreshShoe(); // the swap + the ceremony (or the machine's intro) live in refreshShoe now (ruled 2026-11-07)
       return;
     }
@@ -436,11 +464,19 @@ export class RoundDriver {
   private async refreshShoe(): Promise<void> {
     this.state = "busy";
     this.deps.controls.setMode("busy");
+    if (this.placardRebuild) {
+      // a fired placard changed the shoe's construction (the Machine, Eight-Deck): a fresh shoe from the
+      // effective ruleset — applied on the spot with a fresh setup, no furniture commit (the table didn't move, E22)
+      this.recomputeRuleset();
+      this.shoe = this.deps.makeShoe(this.ruleset);
+      this.csmRounds = 0; // a fresh machine counts from zero
+      this.placardRebuild = false;
+    }
     if (this.tableDirty) {
       this.deps.onTableApplied?.(); // the staged table commits here — one state, one swap, never mid-round (ruled 2026-10-29)
-      this.shoe = this.deps.makeShoe(); // the new shoe: constructor shuffles with the shared, advancing rng
+      this.recomputeRuleset(); // the fresh base — the table change is a sitting boundary, the felt ended the placards before calling (E22)
+      this.shoe = this.deps.makeShoe(this.ruleset); // the new shoe: constructor shuffles with the shared, advancing rng
       this.resetMachineRamp(); // a table change is a new sitting for the machine — the stacked Deep Pen dies with it (ruled 2026-11-10)
-      this.ruleset = this.deps.rulesetOf();
       this.tableDirty = false;
     }
     if (this.ruleset.csm) {
@@ -584,6 +620,9 @@ export class RoundDriver {
         break;
       case "insurance-taken":
         await this.deps.port.insuranceTaken(e.amount, e.evenMoney);
+        break;
+      case "collection":
+        await this.deps.port.collection?.(e.amount); // the money layer books the house's take (E22)
         break;
       case "sight":
         this.deps.port.sight?.(e.what, e.card); // the private knowledge surface — the count already quantified on sight (E6b)

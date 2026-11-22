@@ -4,7 +4,8 @@
  * draw and zero-hold return, the chip laws, and the session boundary.
  */
 import { describe, expect, it } from "vitest";
-import { HEAT_EFFECTS, HEAT_TABLE, HeatSystem, type HeatRoundInput } from "../src/core/heat.ts";
+import { blackjackRuleset } from "../src/core/rules.ts";
+import { HEAT_EFFECTS, HEAT_TABLE, HeatSystem, applyHeatRules, type HeatRoundInput } from "../src/core/heat.ts";
 
 /** A neutral round; the test overrides what it measures. */
 const R = (over: Partial<HeatRoundInput> = {}): HeatRoundInput => ({
@@ -164,5 +165,27 @@ describe("the roster", () => {
     const tiers = HEAT_EFFECTS.map((e) => e.tier);
     expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
     expect(HEAT_EFFECTS.every((e) => e.line.length > 0)).toBe(true); // the marketing law: every placard has its pitch
+  });
+});
+
+describe("applyHeatRules — the rule-level placards' surgery (E22)", () => {
+  it("patches each rule placard onto a copy, never the base", () => {
+    const base = blackjackRuleset({ decks: 6 });
+    expect(applyHeatRules(base, ["push-22"]).push22).toBe(true);
+    expect(base.push22).toBeUndefined(); // the base stands untouched
+    const euro = applyHeatRules(base, ["european"]);
+    expect(euro.noHoleCard).toBe(true);
+    expect(euro.peek).toBe(false); // ENHC never peeks — there is no hole card
+    expect(applyHeatRules(base, ["california"]).collectionPerHand).toBe(1);
+    expect(applyHeatRules(base, ["shill"]).shillBurn).toBe(true);
+    expect(applyHeatRules(base, ["eight-deck"]).decks).toBe(8); // the base's 6 + 2
+  });
+
+  it("the Machine forces a refill-every-hand CSM at the effective deck count — and nothing active means the base", () => {
+    const base = blackjackRuleset({ decks: 6, pen: 0.75 });
+    const machine = applyHeatRules(base, ["eight-deck", "machine"]); // the ladder order: the decks grew first
+    expect(machine.csm).toEqual({ decks: 8, refillEvery: 1 });
+    expect(applyHeatRules(base, [])).toEqual(base); // the identity: no placards, no surgery
+    expect(applyHeatRules(base, ["pamphlet", "mandate"])).toEqual(base); // the policy placards are not ruleset fields
   });
 });

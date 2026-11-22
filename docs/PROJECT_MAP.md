@@ -103,6 +103,7 @@ the accrual table, the thresholds, and the ruled 12-effect roster as pure data +
   - `onRound(r: HeatRoundInput)` — Fold one settled round through both dials and the Decision; the report carries the announcements.
   - `onSessionEnd()` — The session boundary (ruled 2026-11-12): placards, watch, and gauge die with the sitting.
 - `heatEffect(id: HeatEffectId)` — The Def by id — total over the union.
+- `applyHeatRules(base: Ruleset, active: readonly HeatEffectId[])` — The rule-level placards' table surgery (E22): the base plus the active effects — six of the twelve bend the ruleset; the six policy placards are the felt's job.
 
 ## src/core/player.ts
 
@@ -1416,6 +1417,9 @@ human's bus strategy. Pure orchestration; the port and controls inject.
 
 - **class RoundDriver** — The felt's state machine: Deal in, one full round through the core, bankroll out.
   - `balance()` — The bankroll right now (units) — always the money layer's answer, never a driver count.
+  - `activeHeatEffects()` — The fired placards (draw order) — the felt's meter and effects ledger read the sitting live (E22).
+  - `recomputeRuleset()` — Recompute the live ruleset: the felt's table plus the fired placards' surgery (E22).
+  - `shoeConstructionChanged(before: Ruleset)` — True when a placard changed the shoe's construction — the rebuild ceremonies key on it (E22).
   - `activeHands()` — The active hand count — the renderer re-solves the band from it.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `resetMachineRamp()` — A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types).

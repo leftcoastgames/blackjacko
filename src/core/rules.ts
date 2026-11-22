@@ -1,6 +1,6 @@
 /**
  * Rulesets (S2): all rules data-driven, per the locked spec.
- * US hole-card (peek) throughout — ENHC is out of scope for this stage.
+ * US hole-card (peek) is the default; ENHC rides E22's noHoleCard flag (standard rulesets only).
  * The two factories return full Ruleset values; overrides patch any field but `name`.
  */
 
@@ -43,6 +43,16 @@ export interface Ruleset {
 
   /** US hole-card game: dealer peeks on A/10 up */
   peek: boolean;
+
+  // --- the heat effects' table rules (E22) — optional, off when absent ---
+  /** Push 22: a dealer total of exactly 22 pushes every standing main line instead of busting (side bets read the raw total) */
+  push22?: boolean;
+  /** ENHC (E22's European Rules): no hole card — the dealer's second card comes after player action; a dealer natural takes doubled/split wagers in full; standard rulesets only */
+  noHoleCard?: boolean;
+  /** California Rules: a per-round collection in dollars, folded into the round net */
+  collectionPerHand?: number;
+  /** Company at Third Base: an extra unseen, uncounted burn before every player-requested draw */
+  shillBurn?: boolean;
 
   /** the CSM: a {decks}-deck machine that refills its discards every {refillEvery} hands — no cut card, the count resets at refill (E16's level 3) */
   csm?: { decks: number; refillEvery: number };
@@ -141,5 +151,9 @@ export function describeRuleset(r: Ruleset): string {
   if (r.csm) parts.push(`CSM ${r.csm.decks}d refill ${r.csm.refillEvery}`);
   else parts.push(`pen ${(r.pen * 100).toFixed(0)}%`);
   if (r.burn) parts.push('burn');
+  if (r.push22) parts.push('P22');
+  if (r.noHoleCard) parts.push('ENHC');
+  if (r.collectionPerHand) parts.push(`fee $${r.collectionPerHand}`);
+  if (r.shillBurn) parts.push('shill');
   return parts.join(' ');
 }

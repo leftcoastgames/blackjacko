@@ -91,6 +91,19 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 - `sp21BonusOf(cards: number[])` — The named bonus behind a 21 (null when none applies) — the multiplier's facts, made addressable.
 - `isSuitedTripleSeven(cards: number[])` — Suited 7-7-7 in exactly 3 cards (super bonus precondition).
 
+## src/core/heat.ts
+
+The two-dial heat system (E22): the Streak Watch (count-blind) reveals the meter,
+the Heat Gauge (count/bet-aware, opening at half) accrues toward the Decision —
+the accrual table, the thresholds, and the ruled 12-effect roster as pure data + arithmetic.
+
+- **class HeatSystem** — The two dials + the Decision: pure state machine over the accrual table, session-scoped.
+  - `effects()` — The active effects (draw order) — the harness reads this each round to patch the table.
+  - `has(id: HeatEffectId)` — True when the effect's placard hangs in the pit.
+  - `onRound(r: HeatRoundInput)` — Fold one settled round through both dials and the Decision; the report carries the announcements.
+  - `onSessionEnd()` — The session boundary (ruled 2026-11-12): placards, watch, and gauge die with the sitting.
+- `heatEffect(id: HeatEffectId)` — The Def by id — total over the union.
+
 ## src/core/player.ts
 
 SimPlayer: the advantage player. BJ precedence: Fab 4 (15 v 10 yielding to the
@@ -126,9 +139,9 @@ chip — face value at risk, the ability live only while staked.
 
 ## src/core/resolver.ts
 
-HandResolver (S12): round = deal+expose → insurance (ace up) → US peek →
-player turn (hit/stand/double/split/LS/rescue, resplitMax, aces, Mulligan)
-→ dealer turn → settle; the hole counts only at reveal (S3).
+HandResolver (S12): deal+expose → insurance (ace up) → US peek → player turn →
+dealer turn → settle; the hole counts only at reveal (S3). E22's heat rules ride
+the ruleset: ENHC, Push 22, the collection fee, the shill's pre-hit burn.
 
 - `newTally()` — A zeroed RoundTally for optional diagnostics collection.
 - `newLine(stake: number)` — A fresh play-phase line carrying one stake.
@@ -139,7 +152,7 @@ player turn (hit/stand/double/split/LS/rescue, resplitMax, aces, Mulligan)
 - `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11'; restricted ranges are hard totals only).
 - `canRedouble(line: Line, rules: Ruleset)` — Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap.
 - `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false, mulliganOffer = false)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
-- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, M→S, doubled hands → RESCUE/REDOUBLE/S).
+- `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, M→S, doubled hands → RESCUE/REDOUBLE/S). Exported for the heat auditor: the pit reads the clamped act, not the wish (E22).
 
 ## src/core/rng.ts
 
@@ -154,7 +167,7 @@ Every scenario run is exactly reproducible from its integer seed.
 ## src/core/rules.ts
 
 Rulesets (S2): all rules data-driven, per the locked spec.
-US hole-card (peek) throughout — ENHC is out of scope for this stage.
+US hole-card (peek) is the default; ENHC rides E22's noHoleCard flag (standard rulesets only).
 The two factories return full Ruleset values; overrides patch any field but `name`.
 
 - `blackjackRuleset(overrides: RulesetOverrides = {})` — Standard blackjack ruleset.
@@ -386,8 +399,8 @@ everything; the driver owns the game, the scene owns the table.
 ## src/sim/cli.ts
 
 Console UI for the verification battery (user-locked: console-only output).
-Suites: verify | anchors | sweep | pen | count | list; scales quick/standard/print (1M/20M/100M).
-e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d-s17-wong --hands 20e6`.
+Suites: verify | anchors | sweep | pen | count | sidebets | heat | list; scales quick/standard/print (1M/20M/100M).
+e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--suite heat --hands 2e6`.
 
 - `parseArgs(argv: string[])` — Parse --suite/--scenario/--hands/--scale/--seed/--list from argv; throws on unknown args.
 - `parseHands(s: string)` — Accept plain integers or scientific notation ("20e6").
@@ -401,7 +414,35 @@ e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d
 - `printResultRow(res: ScenarioResult, baseline?: ScenarioResult)` — Print one scenario's result row — the columns matching printHeader, the side-EV columns preferring the staked bet.
 - `printHeader()` — The column header line matching printResultRow.
 - `runGroup(name: string, scenarios: Scenario[], hands: number, seed: number)` — Run a scenario list in order, then the monotonic check when the group declares one.
+- `printHeatHeader()` — The forced-isolate table's header.
+- `printHeatRow(res: HeatScenarioResult, baseEv?: number)` — One forced-isolate row — ΔEV against the baseline (the Renaissance against its side-bet base).
+- `printHeatLiveRow(res: HeatScenarioResult)` — One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram.
+- `runHeatSuite(hands: number, seed: number, only?: string)` — Run the heat suite: the forced isolates (Δ table), then the live two-dial set; `only` scopes to one scenario id.
 - `main()` — CLI entry: parse args, dispatch to --list / --scenario / a named suite.
+
+## src/sim/heat-runner.ts
+
+The heat harness (E22): the two-dial system over the sim loop — the auditor
+judges plays against the basic chart and the I18/F4 oracle, the placards patch
+the ruleset and wager policy; forced scenarios pin one placard, live run the arms race.
+
+- `play(v: PlayerView)` — Strip the count fields before the inner strategy sees the view.
+- `insurance(v: InsuranceView)` — The insurance view loses its count too — a blind player never takes the index hedge.
+- `play(v: PlayerView)` — Forward the play, then judge it: index play / loud tell / blunder / nothing (basic-safe).
+- `insurance(v: InsuranceView)` — Forward the hedge, then judge it: at-index takes are loud tells, off-index takes are blunders.
+- `reset()` — Zero the round's tallies.
+- `effectiveRuleset(base: Ruleset, active: readonly HeatEffectId[])` — The effective ruleset the resolver sees: the base table plus the active placards' rule patches.
+- `shoeRebuildNeeded(built: Ruleset, want: Ruleset)` — True when the shoe must be rebuilt: the placards changed its construction (decks or the machine).
+- `runHeatScenario(sc: HeatScenario, hands: number, seed: number)` — Run one heat scenario for `hands` rounds at `seed` — the no-heat baseline rides the same loop.
+
+## src/sim/heat-scenarios.ts
+
+The heat suite's roster (E22): the no-heat baseline, twelve forced-placard isolates
+(the EV-damage table — placards pinned from round 0, dials inert), and the live set
+(pure counter / leaking counter / tourist / Camouflage ride) — dial dynamics as verdict.
+
+- `forcedIsolate(id: HeatEffectId, sideBets?: SideBetWager[])` — One forced isolate per roster entry.
+- `heatScenarioById(id: string)` — The heat scenario by id.
 
 ## src/sim/promo-strategies.ts
 

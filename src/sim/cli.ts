@@ -1,10 +1,13 @@
 /**
  * Console UI for the verification battery (user-locked: console-only output).
- * Suites: verify | anchors | sweep | pen | count | list; scales quick/standard/print (1M/20M/100M).
- * e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--scenario anchor-6d-s17-wong --hands 20e6`.
+ * Suites: verify | anchors | sweep | pen | count | sidebets | heat | list; scales quick/standard/print (1M/20M/100M).
+ * e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--suite heat --hands 2e6`.
  */
 import { runScenario, type ScenarioResult, type Scenario } from './runner.ts';
 import { ALL_SCENARIOS, scenarioById, scenariosByGroup } from './scenarios.ts';
+import { runHeatScenario, type HeatScenarioResult } from './heat-runner.ts';
+import { HEAT_SCENARIOS, heatScenarioById } from './heat-scenarios.ts';
+import { heatEffect } from '../core/heat.ts';
 import { describeRuleset } from '../core/rules.ts';
 
 const SCALES: Record<string, number> = {
@@ -205,6 +208,99 @@ async function runGroup(name: string, scenarios: Scenario[], hands: number, seed
   void withMonotonic;
 }
 
+/** The forced-isolate table's header. */
+function printHeatHeader(): void {
+  console.log([
+    pad('SCENARIO', 24),
+    pad('PLACARD', 30),
+    padL('HANDS', 9),
+    padL('AVGBET', 6),
+    padL('EV%', 9),
+    padL('±SE', 8),
+    padL('U/100', 7),
+    padL('ΔEV', 9),
+  ].join(' '));
+  console.log('-'.repeat(108));
+}
+
+/** One forced-isolate row — ΔEV against the baseline (the Renaissance against its side-bet base). */
+function printHeatRow(res: HeatScenarioResult, baseEv?: number): void {
+  const st = res.stats;
+  const forced = res.scenario.heat?.forced?.[0];
+  const name = forced ? heatEffect(forced).name : res.scenario.id === 'heat-sidebets' ? 'side bets, no placard' : '(none — the baseline)';
+  const delta = baseEv === undefined ? NaN : st.evPctInitial() - baseEv;
+  console.log([
+    pad(res.scenario.id, 24),
+    pad(name, 30),
+    padL(String(res.hands), 9),
+    padL(st.avgInitialBet().toFixed(2), 6),
+    padL(fmtPct(st.evPctInitial()), 9),
+    padL(`±${(st.seEvPctInitial() * 100).toFixed(3)}`, 8),
+    padL(st.unitsPer100().toFixed(2), 7),
+    padL(Number.isNaN(delta) ? '—' : fmtPct(delta), 9),
+  ].join(' '));
+}
+
+/** One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram. */
+function printHeatLiveRow(res: HeatScenarioResult): void {
+  const st = res.stats;
+  const d = res.diag;
+  const watch = ((d.watchedRounds / res.hands) * 100).toFixed(1);
+  const gauge = (d.gaugeSum / res.hands).toFixed(1);
+  const fires = Object.values(d.effectFires).reduce((a, b) => a + (b ?? 0), 0);
+  const top = Object.entries(d.effectFires)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, 3)
+    .map(([id, n]) => `${id.slice(0, 8)}×${n}`)
+    .join(' ');
+  console.log([
+    pad(res.scenario.id, 26),
+    padL(st.avgInitialBet().toFixed(2), 6),
+    padL(fmtPct(st.evPctInitial()), 9),
+    padL(`±${(st.seEvPctInitial() * 100).toFixed(3)}`, 8),
+    padL(st.unitsPer100().toFixed(2), 7),
+    padL(`${watch}%`, 7),
+    padL(gauge, 6),
+    padL(String(fires), 5),
+    `w${d.watchCount} z${d.returnsToNormal} idx${((d.i18Plays / res.hands) * 100).toFixed(1)}% ${top}`,
+  ].join(' '));
+}
+
+/** Run the heat suite: the forced isolates (Δ table), then the live two-dial set; `only` scopes to one scenario id. */
+async function runHeatSuite(hands: number, seed: number, only?: string): Promise<void> {
+  const single = only !== undefined;
+  const want = (id: string): boolean => (single ? id === only || (only.startsWith('heat-f-') && id === 'heat-baseline') || (only === 'heat-f-renaissance' && id === 'heat-sidebets') : true);
+  console.log(`\n=== HEAT (E22) — FORCED ISOLATES: the placard EV-damage table ===`);
+  printHeatHeader();
+  let ms = 0;
+  const baseline = await runHeatScenario(heatScenarioById('heat-baseline')!, hands, seed);
+  ms += baseline.elapsedMs;
+  const sidebase = await runHeatScenario(heatScenarioById('heat-sidebets')!, hands, seed);
+  ms += sidebase.elapsedMs;
+  if (want('heat-baseline')) printHeatRow(baseline);
+  for (const sc of HEAT_SCENARIOS) {
+    if (!sc.id.startsWith('heat-f-') || !want(sc.id)) continue;
+    const res = await runHeatScenario(sc, hands, seed);
+    ms += res.elapsedMs;
+    printHeatRow(res, sc.id === 'heat-f-renaissance' ? sidebase.stats.evPctInitial() : baseline.stats.evPctInitial());
+  }
+  if (want('heat-sidebets')) printHeatRow(sidebase, baseline.stats.evPctInitial());
+  console.log(`    (${(ms / 1000).toFixed(1)}s total)`);
+
+  if (single && !only!.startsWith('heat-live-')) return;
+  console.log(`\n=== HEAT (E22) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts) ===`);
+  console.log([pad('SCENARIO', 26), padL('AVGBET', 6), padL('EV%', 9), padL('±SE', 8), padL('U/100', 7), padL('WATCH%', 7), padL('GAUGE', 6), padL('EFF', 5), 'w=watch-fires z=zero-returns idx=tell-rate top-firings'].join(' '));
+  console.log('-'.repeat(140));
+  ms = 0;
+  for (const sc of HEAT_SCENARIOS) {
+    if (!sc.id.startsWith('heat-live-') || (single && only !== sc.id)) continue;
+    const res = await runHeatScenario(sc, hands, seed);
+    ms += res.elapsedMs;
+    printHeatLiveRow(res);
+  }
+  console.log(`    (${(ms / 1000).toFixed(1)}s total)`);
+}
+
 /** CLI entry: parse args, dispatch to --list / --scenario / a named suite. */
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
@@ -218,13 +314,21 @@ async function main(): Promise<void> {
     for (const s of ALL_SCENARIOS) {
       console.log(`${pad(s.id, 28)} [${s.group}] ${s.name}`);
     }
+    for (const s of HEAT_SCENARIOS) {
+      console.log(`${pad(s.id, 28)} [heat] ${s.name}`);
+    }
     return;
   }
 
   if (opts.scenario) {
     const sc = scenarioById(opts.scenario);
-    if (!sc) throw new Error(`unknown scenario: ${opts.scenario} (try --list)`);
-    runGroup('single', [sc], hands, opts.seed);
+    if (sc) {
+      runGroup('single', [sc], hands, opts.seed);
+      return;
+    }
+    const hs = heatScenarioById(opts.scenario);
+    if (!hs) throw new Error(`unknown scenario: ${opts.scenario} (try --list)`);
+    await runHeatSuite(hands, opts.seed, hs.id);
     return;
   }
 
@@ -256,6 +360,9 @@ async function main(): Promise<void> {
       break;
     case 'sidebets':
       await runGroup('SIDE BETS — the final roster, one bet per level ruleset (E21)', scenariosByGroup('sidebets'), hands, opts.seed);
+      break;
+    case 'heat':
+      await runHeatSuite(hands, opts.seed);
       break;
     default:
       throw new Error(`unknown suite: ${opts.suite}`);

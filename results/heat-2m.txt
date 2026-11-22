@@ -1,0 +1,31 @@
+BLACKJACK BALATRO — CORE VERIFICATION HARNESS v0.1.0
+scale=quick hands/scenario=2,000,000 seed=7
+count convention: floored TC · deck-keyed total-dependent charts · US hole-card
+
+=== HEAT (E22) — FORCED ISOLATES: the placard EV-damage table ===
+SCENARIO                 PLACARD                            HANDS AVGBET       EV%      ±SE   U/100       ΔEV
+------------------------------------------------------------------------------------------------------------
+heat-baseline            (none — the baseline)            2000000   1.61   +0.703%   ±0.133    1.13         —
+heat-f-pamphlet          New Player Orientation Pamphl…   2000000   1.00   -0.396%   ±0.081   -0.40   -1.098%
+heat-f-california        California Rules                 2000000   1.61   -1.788%   ±0.133   -2.87   -2.491%
+heat-f-renaissance       The Side Bet Renaissance         2000000   1.61   +0.703%   ±0.133    1.13   +1.752%
+heat-f-push-22           Push 22                          2000000   1.61   -6.392%   ±0.128  -10.26   -7.094%
+heat-f-european          European Rules                   2000000   1.60   +0.692%   ±0.133    1.10   -0.011%
+heat-f-promotion         The Promotion                    2000000   5.24   -0.123%   ±0.083   -0.64   -0.825%
+heat-f-half-shoe         The Half-Shoe                    2000000   1.11   -0.258%   ±0.093   -0.29   -0.960%
+heat-f-fresh-setup       Fresh Setup                      2000000   1.00   -0.746%   ±0.081   -0.75   -1.449%
+heat-f-mandate           The Mandate                      2000000   1.06   -0.076%   ±0.094   -0.08   -0.779%
+heat-f-eight-deck        We're an Eight-Deck House        2000000   1.45   +0.428%   ±0.127    0.62   -0.274%
+heat-f-shill             Company at Third Base            2000000   1.47   +0.509%   ±0.127    0.75   -0.193%
+heat-f-machine           The Machine                      2000000   1.00   -0.330%   ±0.081   -0.33   -1.033%
+heat-sidebets            side bets, no placard            2000000   1.61   -1.050%   ±0.188   -1.69   -1.752%
+    (86.6s total)
+
+=== HEAT (E22) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts) ===
+SCENARIO                   AVGBET       EV%      ±SE   U/100  WATCH%  GAUGE   EFF w=watch-fires z=zero-returns idx=tell-rate top-firings
+--------------------------------------------------------------------------------------------------------------------------------------------
+heat-live-counter            1.27   +0.171%   ±0.117    0.22   62.8%   48.5 10950 w18673 z531 idx3.9% pamphlet×10950
+heat-live-cooler             1.61   -1.050%   ±0.188   -1.69   17.5%    1.5     1 w23464 z19549 idx5.5% pamphlet×1
+heat-live-tourist            1.00   -0.364%   ±0.081   -0.36   61.0%   32.6     0 w19093 z2877 idx0.0%
+heat-live-camouflage-chip    1.53   +0.629%   ±0.130    0.96   63.0%   44.8  2504 w18591 z341 idx5.2% pamphlet×2504
+    (30.3s total)

@@ -5429,3 +5429,32 @@ places, with the deep-sim and CSM faces unmeasurable by declaration. All closed 
 
 Pins: `beaten` sets, the save round-trips it, and both transitions carry the win (levels.test, the fresh campaign asserted unbeaten). Pinned live through the `victoryProbe` TEMP door (ditched at the arc's close): the panel opens, any key closes it, and `won: true` survives a reload. Gates: `npm run check` green.
 
+## The 0.4.0 gate — tagged, deployed, closed (2026-11-21)
+
+The pre-tag gates all passed: the operator's fine-toothed-comb pass over
+the merged surface — every level, the side bets, the promos — and the
+hand-run list one era back, both ruled clean 2026-11-21 ("everything
+looks good"); `npm run check` green (669 tests / 50 files, map 102
+modules, a11y 64 files, credits 0 FAIL); and the full e2e matrix
+24 passed / 48 declared project skips / 0 failed. The close-out commit
+rises the version field to 0.4.0 — no code rides it.
+
+Two rulings filed at the gate. **The money-math battery is deferred
+permanently** — rarity stays feel-based per `docs/coreys-ruminations.md`
+("the math exists to give baselines, never to set the table"); the
+Addendum-142 retraction stands as final, the checker stays stood down,
+and no battery gates this or any future tag. **The arcs' promised TEMP
+ditching stayed its hand** ("ditched at the arc's close", Addenda
+156–158): the `__numero` census doors are load-bearing — the e2e suite
+aims and reads by them (`sidebets.spec`'s click-through reads
+`payTables`; the exchange aims by `tray`; the journeys read `accuracy`
+and the spoken transcript) — so the doors live until the e2e aims
+without them, and the re-homing is a future session's scoped diff.
+
+Tagged `v0.4.0`, pushed to both remotes with the tag, deployed to
+bj21.dunaway.io (verify 200). The plan is rewritten for 0.5.0 — the meta
+patch: the promo chips help the player, the E20 heat overhaul harms the
+player, the design ruled as the merge begins. The complete-game gate is
+next: the game must feel like a complete game; everything after is
+polish.
+

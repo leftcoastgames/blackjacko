@@ -5,14 +5,24 @@
  * drains toward the zero-hold return, the chips ride the field, and the
  * session boundary kills the sitting.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";
 import { RoundDriver, type DriverShoe, type RenderPort } from "../src/ui/round/driver.ts";
 import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
 import type { Action, PlayerView } from "../src/core/strategy/view.ts";
-import type { HeatEffectDef } from "../src/core/heat.ts";
+import { HEAT_TABLE, type HeatEffectDef } from "../src/core/heat.ts";
 import type { PromoChip } from "../src/core/promos.ts";
 import type { SideBetWager } from "../src/core/sidebets.ts";
+
+// the ladder walks test draw order and table surgery, not spacing — the settle
+// law's lock gets its own describe at the real value (E24)
+const REAL_COOLDOWN = HEAT_TABLE.placardCooldownRounds;
+beforeAll(() => {
+  (HEAT_TABLE as { placardCooldownRounds: number }).placardCooldownRounds = 0;
+});
+afterAll(() => {
+  (HEAT_TABLE as { placardCooldownRounds: number }).placardCooldownRounds = REAL_COOLDOWN;
+});
 
 const ruleset: Ruleset = blackjackRuleset({ decks: 1 });
 
@@ -286,6 +296,27 @@ describe("the chips ride the field (E22)", () => {
     expect(t.port.gauges[0]?.gauge).toBe(0); // the reset lands before the arithmetic — a loss never heated the gauge
   });
 });
+
+describe("the settle law through the driver (E24)", () => {
+  it("the second placard waits out the lock — pinned full through the gap, the ladder climbs after", async () => {
+    (HEAT_TABLE as { placardCooldownRounds: number }).placardCooldownRounds = REAL_COOLDOWN;
+    try {
+      const cards: number[] = [];
+      for (let i = 0; i < REAL_COOLDOWN + 1; i++) cards.push(...WIN4); // every round maxes the judgement and wins
+      const t = build({ cards, judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
+      await playRounds(t, REAL_COOLDOWN); // the pamphlet fired at round 1 — the lock holds through the gap
+      expect(t.port.placards).toEqual(["pamphlet"]); // one placard, the whole lock long
+      expect(t.port.gauges.at(-1)?.gauge).toBe(100); // the gauge pinned at cap the whole gap
+      await playRounds(t, 1);
+      expect(t.port.placards).toEqual(["pamphlet", "california"]); // the expiry round hangs the ladder's next rung
+    } finally {
+      (HEAT_TABLE as { placardCooldownRounds: number }).placardCooldownRounds = 0;
+    }
+  }, 30_000);
+});
+
+
+
 
 describe("the arm door (the debug law, E22)", () => {
   it("arms the watch even after a loss reset — the very next settle mounts the meter", async () => {

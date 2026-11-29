@@ -6,7 +6,7 @@
 import { mulberry32 } from '../core/rng.ts';
 import { Shoe } from '../core/shoe.ts';
 import { playRound, clampAction } from '../core/resolver.ts';
-import { HeatSystem, type HeatEffectId } from '../core/heat.ts';
+import { HeatSystem, HEAT_TABLE, type HeatEffectId } from '../core/heat.ts';
 import { SimPlayer, type SimPlayerConfig } from '../core/player.ts';
 import { insuranceByI18 } from '../core/strategy/i18.ts';
 import { cardValue } from '../core/card.ts';
@@ -69,6 +69,8 @@ export interface HeatDiagnostics {
   upSittingFires: number;
   /** up-sittings that fired at least once — the ordering gate's coverage rate (E23) */
   upSittingsWithFire: number;
+  /** rounds the gauge sat at cap while the settle law's lock held — the blocked fires' mass (E24) */
+  cooldownBlocks: number;
 }
 
 /** A heat run's output: the standard stats block plus the diagnostics. */
@@ -209,7 +211,7 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
   const diag: HeatDiagnostics = {
     watchCount: 0, watchedRounds: 0, effectFires: {}, gaugeSum: 0, gaugeMax: 0,
     returnsToNormal: 0, i18Plays: 0, blunders: 0,
-    sittings: 0, upSittings: 0, upSittingFires: 0, upSittingsWithFire: 0,
+    sittings: 0, upSittings: 0, upSittingFires: 0, upSittingsWithFire: 0, cooldownBlocks: 0,
   };
   let sittingNet = 0;
   let sittingFires = 0;
@@ -357,6 +359,7 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
       diag.returnsToNormal += report.returnedToNormal ? 1 : 0;
       for (const e of report.firedEffects) diag.effectFires[e.id] = (diag.effectFires[e.id] ?? 0) + 1;
       sittingFires += report.firedEffects.length;
+      if (report.gauge >= HEAT_TABLE.gaugeMax && report.cooldownLeft > 0) diag.cooldownBlocks++;
       diag.i18Plays += (auditor?.i18Plays ?? 0) + (auditor?.loudTells ?? 0) + (auditor?.insuranceTells ?? 0);
       diag.blunders += auditor?.blunders ?? 0;
     }

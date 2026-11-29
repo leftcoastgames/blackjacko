@@ -136,14 +136,17 @@ describe("the Decision", () => {
     const first = h.onRound(max);
     expect(first.firedEffects.map((e) => e.id)).toEqual(["pamphlet"]);
     expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
-    h.onRound(max);
+    const gap = HEAT_TABLE.placardCooldownRounds; // the settle law: the lock runs its rounds between fires
+    for (let i = 0; i < gap; i++) h.onRound(max);
     expect(h.effects()[1]).toBe("california");
     expect(h.effects().length).toBe(2);
-    for (let i = 0; i < 20; i++) h.onRound(max);
+    for (let k = 0; k < HEAT_EFFECTS.length - 2; k++) {
+      for (let i = 0; i < gap; i++) h.onRound(max);
+    }
     expect(h.effects().length).toBe(HEAT_EFFECTS.length); // the whole ladder, then the well is dry
     const dry = h.onRound(max);
     expect(dry.firedEffects).toEqual([]);
-    expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
+    expect(h.gauge).toBe(HEAT_TABLE.gaugeMax); // the well is dry — the file stays full (E24's cap semantics)
   });
 
   it("returns the player to normal after the zero-hold — the minimum run served — and the watch can refire", () => {
@@ -175,6 +178,44 @@ describe("the Decision", () => {
     h.gauge = 80;
     h.onRound(R({ touristLost: true, i18Plays: 20 }));
     expect(h.gauge).toBeLessThanOrEqual(HEAT_TABLE.gains.i18Play * 20); // the reset lands before the gains
+  });
+});
+
+describe("the settle law (E24) — the placard cooldown", () => {
+  it("no second fire during the lock — the gauge holds at cap, then fires on the expiry round", () => {
+    const h = new HeatSystem();
+    const max = R({ i18Plays: 20, loudTells: 5 });
+    expect(h.onRound(max).firedEffects.map((e) => e.id)).toEqual(["pamphlet"]); // the first fire opens the lock
+    expect(h.cooldown).toBe(HEAT_TABLE.placardCooldownRounds);
+    for (let i = 0; i < HEAT_TABLE.placardCooldownRounds - 1; i++) {
+      const r = h.onRound(max);
+      expect(r.firedEffects).toEqual([]); // locked — the previous effect settles
+      expect(r.gauge).toBe(HEAT_TABLE.gaugeMax); // the file stays full — the cap parks it
+      expect(r.cooldownLeft).toBeGreaterThan(0);
+    }
+    const expiry = h.onRound(max);
+    expect(expiry.firedEffects.map((e) => e.id)).toEqual(["california"]); // the lock lifted at the expiry round
+    expect(expiry.cooldownLeft).toBe(HEAT_TABLE.placardCooldownRounds);
+  });
+
+  it("a drop below the cap during the lock is honest — the gauge sits where it fell", () => {
+    const h = new HeatSystem();
+    h.onRound(R({ i18Plays: 20, loudTells: 5 })); // pamphlet, the lock begins
+    const cooled = h.onRound(R({ sideBetPlayed: true })); // the leak drains the full file mid-lock
+    expect(cooled.gauge).toBeLessThan(HEAT_TABLE.gaugeMax); // the cap holds nothing — the drop is real
+    for (let i = 0; i < HEAT_TABLE.placardCooldownRounds - 2; i++) h.onRound(R({ i18Plays: 20, loudTells: 5 })); // the lock runs out below the cap
+    const expiry = h.onRound(R({ i18Plays: 20, loudTells: 5 }));
+    expect(expiry.firedEffects.map((e) => e.id)).toEqual(["california"]); // re-maxed while locked — the expiry fire lands anyway
+    expect(expiry.gauge).toBe(HEAT_TABLE.rearmPercent);
+  });
+
+  it("the session boundary clears the lock with everything else", () => {
+    const h = new HeatSystem();
+    h.onRound(R({ i18Plays: 20, loudTells: 5 }));
+    expect(h.cooldown).toBe(HEAT_TABLE.placardCooldownRounds);
+    h.onSessionEnd();
+    expect(h.cooldown).toBe(0);
+    expect(h.onRound(R({ i18Plays: 20, loudTells: 5 })).firedEffects.length).toBe(1); // the fresh sitting climbs from the top immediately
   });
 });
 

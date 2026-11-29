@@ -19,7 +19,7 @@ export interface Reservation {
   r: number;
 }
 
-/** The scan's tuning: the column gap, a floor band the solver never enters, and the locality law. */
+/** The scan's tuning: the column gap, a floor band the solver never enters, the locality law, and the cell walk's order. */
 export interface PlacementOpts {
   /** the breathing room between footprints, as a fraction of r (the tight-column look) */
   gapFrac?: number;
@@ -27,6 +27,7 @@ export interface PlacementOpts {
   keepOutBelow?: number;
   /** order candidates by distance from this point instead of reading order — a re-solve moves a stack the minimum, never across the rack */
   near?: { x: number; y: number };
+  /** the cell walk's order: "row" reads left-to-right (default), "column" stacks top-to-bottom — the sort's tight-rack law (ruled 2026-11-23) */
   scan?: "row" | "column";
 }
 

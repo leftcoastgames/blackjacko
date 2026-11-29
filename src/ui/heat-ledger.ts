@@ -18,3 +18,33 @@ export function ledgerLines(tableRules: readonly string[], effects: readonly str
   const kept = Math.max(0, Math.min(all.length, maxLines));
   return { lines: all.slice(all.length - kept), erased: all.length - kept };
 }
+
+/** Word-wrap one rule line at the character budget — words keep their spaces, a long word hard-breaks (Addendum 163). */
+export function wrapRuleLine(line: string, maxChars: number): string[] {
+  const rows: string[] = [];
+  let row = "";
+  for (const word of line.split(" ")) {
+    if (word.length > maxChars) {
+      if (row) {
+        rows.push(row);
+        row = "";
+      }
+      for (const chunk of word.match(new RegExp(`.{1,${maxChars}}`, "g")) ?? [word]) rows.push(chunk);
+      continue;
+    }
+    const next = row ? `${row} ${word}` : word;
+    if (next.length > maxChars) {
+      rows.push(row);
+      row = word;
+    } else {
+      row = next;
+    }
+  }
+  if (row) rows.push(row);
+  return rows.length > 0 ? rows : [""];
+}
+
+/** Wrap every rule line — the box's own width is the law, the rows grow downward (Addendum 163). */
+export function wrapRuleLines(lines: readonly string[], maxChars: number): string[] {
+  return lines.flatMap((line) => wrapRuleLine(line, maxChars));
+}

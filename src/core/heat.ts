@@ -150,6 +150,7 @@ export function applyHeatRules(base: Ruleset, active: readonly HeatEffectId[]): 
     r.peek = false;
   }
   if (active.includes("california")) r.collectionPerHand = 1;
+  if (active.includes("renaissance")) r.sideBetsSuspended = true; // the side wagers die — insurance stays stakable (the roster's law)
   if (active.includes("shill")) r.shillBurn = true;
   if (active.includes("eight-deck")) r.decks = base.decks + 2;
   if (active.includes("machine")) r.csm = { decks: r.decks, refillEvery: 1 };

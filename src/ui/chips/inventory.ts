@@ -102,6 +102,13 @@ export class ChipInventory {
     return [...this.chips.values()].map((c) => ({ denom: c.denom, place: c.place }));
   }
 
+  /** The promo-identity chips in existence, every place — the generation cap's own count; a staked or slotted promo still exists (Addendum 163). */
+  promoCount(): number {
+    let n = 0;
+    for (const chip of this.chips.values()) if (chip.promo) n++;
+    return n;
+  }
+
   /** Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id. */
   destroy(id: number): InvChip | undefined {
     const chip = this.chips.get(id);

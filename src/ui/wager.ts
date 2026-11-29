@@ -23,6 +23,8 @@ export interface WagerBoardApi {
   stakeSide(spot: 0 | 1, target: readonly number[]): boolean;
   /** the picked side bets per ear — undefined when the spot carries no bet */
   sidePicks(): [string | undefined, string | undefined];
+  /** the Renaissance's shutter — the side wagers are suspended while the placard hangs (E22); absent means open */
+  sideBetsClosed?(): boolean;
   /** return every chip on the felt home to the rack — the sweep */
   reclaimFelt(): void;
   /** the table's live stakes — the side fields when the table rules them (the side legs read them) */
@@ -224,8 +226,9 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     };
     mk("Bet the main bet", "main");
     const picks = api.sidePicks();
+    const closed = api.sideBetsClosed?.() ?? false;
     for (const s of [0, 1] as const) {
-      if (picks[s] !== undefined) mk(`Bet the ${picks[s]} side bet`, s);
+      if (picks[s] !== undefined && !closed) mk(`Bet the ${picks[s]} side bet`, s);
     }
     body.appendChild(list);
   }
@@ -541,7 +544,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         saveNote = "";
       } else {
         const picks = api.sidePicks();
-        const hasSides = picks[0] !== undefined || picks[1] !== undefined;
+        const hasSides = (picks[0] !== undefined || picks[1] !== undefined) && !api.sideBetsClosed?.(); // the shutter stands down the side legs — a main-only question skips the step (E22)
         flow = m.kind === "side"
           ? { legs: [], leg: { target: m.spot, amount: 0, promos: [] }, step: "amount", saveOpen: false }
           : { legs: [], leg: hasSides ? null : { target: "main", amount: 0, promos: [] }, step: hasSides ? "target" : "amount", saveOpen: false };

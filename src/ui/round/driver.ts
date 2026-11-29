@@ -335,6 +335,11 @@ export class RoundDriver {
       }
       return;
     }
+    // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
+    this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
+    // the money locks the moment the deal is accepted — the Hot Hand burn flies after the lock,
+    // never over grabbable bets (the operator's mid-burn removal, 2026-11-23)
+    this.deps.port.beginRound();
     // the Hot Hand burn fires at the Deal press, not the stake — one burn per hand, never spammable (ruled 2026-11-10)
     const lows = hotHandLows(this.deps.promos?.()?.field ?? []);
     if (lows > 0) {
@@ -346,10 +351,7 @@ export class RoundDriver {
     }
     this.lineLost = false; // Tourist's reset watches line 0 fresh each round (E22)
     this.tcAtBet = this.shoe.count.trueCount(); // the wager's count — the pit's correlation read (E22)
-    // the shoe's truth lands before the first card of every round — the mount default never goes stale (ruled 2c.9)
-    this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex);
-    this.staked = this.deps.sideBets?.() ?? [];
-    this.deps.port.beginRound();
+    this.staked = this.ruleset.sideBetsSuspended ? [] : this.deps.sideBets?.() ?? []; // the Renaissance's shutter — staked ears resolve nothing while it hangs (E22)
     this.announceEvent({ kind: "round-start" });
     const res = await playRound({
       ruleset: this.ruleset,

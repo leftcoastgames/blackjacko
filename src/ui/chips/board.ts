@@ -214,7 +214,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** One forced promo def — the guaranteed mint's roll (the family and tier roll normally); null when drops are disabled at this table. */
   private rollDropDef(): PromoDef | null {
-    const gate = this.deps.resolveDrop?.(1, this.heldPromos().length);
+    const gate = this.deps.resolveDrop?.(1, this.inv.promoCount()); // the cap counts every owned promo, all places (Addendum 163)
     return gate?.chip ?? null;
   }
 
@@ -458,7 +458,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Arm the current mint's budget: one roll (or the guaranteed hit) — the first mint chip consumes it, the overflow declines with the house's line. */
   private beginMint(rate: number, forcePromo = false): void {
-    const gate = this.deps.resolveDrop?.(forcePromo ? 1 : rate, this.heldPromos().length);
+    const gate = this.deps.resolveDrop?.(forcePromo ? 1 : rate, this.inv.promoCount()); // the cap counts every owned promo, all places (Addendum 163)
     if (gate?.chip && !gate.declined) {
       this.mintPromo = gate.chip;
       return;

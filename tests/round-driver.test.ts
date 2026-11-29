@@ -12,6 +12,7 @@ import { Shoe } from "../src/core/shoe.ts";
 import { mulberry32 } from "../src/core/rng.ts";
 import { SHOE_SALT } from "../src/config.ts";
 import type { Action, PlayerView } from "../src/core/strategy/view.ts";
+import type { PromoChip } from "../src/core/promos.ts";
 
 const ruleset: Ruleset = blackjackRuleset({ decks: 1 });
 
@@ -51,6 +52,13 @@ class FakeShoe implements DriverShoe {
     const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
     this.cuts.push(c);
     for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number); // rotation only — the pen is the house's (E15)
+  }
+
+  removeKnown(n: number, klass: "low" | "high", windowSize = 20): number[] {
+    // the pin's stand-in: the head of the window leaves, class-blind — the order law reads the flights, not the tags
+    const burned: number[] = [];
+    for (let i = 0; i < n && i < windowSize && this.queue.length > 0; i++) burned.push(this.queue.shift() as number);
+    return burned;
   }
 
   deal(): number {
@@ -221,8 +229,8 @@ function fakeControls() {
   };
 }
 
-/** Build the full headless table: bus, human, driver — script and shoe injected. */
-function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset, cutFrac?: number) {
+/** Build the full headless table: bus, human, driver — script and shoe injected; the staked promos feed the Hot Hand's burn. */
+function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset, cutFrac?: number, promos: PromoChip[] = []) {
   const bus = new CommandBus();
   const port = fakePort();
   const controls = fakeControls();
@@ -241,6 +249,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false, rs:
     makeShoe: () => shoe,
     bankrollProvider: () => port.balance(),
     betUnits: 1,
+    promos: promos.length > 0 ? () => ({ lines: [], field: promos, lostLastHand: false }) : undefined,
   });
   strategy.onPrompt = (mode, view) =>
     driver.promptGate(mode, view ? { double: view.canDouble, split: view.canSplit, surrender: view.canSurrender, rescue: view.canRescue } : undefined);
@@ -660,5 +669,16 @@ describe("the ceremony's own burn (ruled 2026-10-30)", () => {
     const firstCardAfter = t.port.log.findIndex((l, i) => i > begins[1] && l.startsWith("card"));
     const between = t.port.log.slice(begins[1] + 1, firstCardAfter).filter((l) => l === "burn").length;
     expect(between).toBe(1);
+  });
+});
+
+describe("the money lock vs the Hot Hand burn (2026-11-23)", () => {
+  const twelveTens = (): number[] => Array.from({ length: 12 }, () => S(10));
+  it("beginRound locks the felt before any burn card flies — the bets are never grabbable mid-burn", async () => {
+    const t = build(["S"], twelveTens(), false, blackjackRuleset({ decks: 1 }), 0.25, [{ id: "hot-hand-1", denom: 1 }]);
+    t.bus.emit({ kind: "deal" }); // the staked Hot Hand owes three lows — the burn flies inside the round's opening
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log).toContain("burn");
+    expect(t.port.log.indexOf("begin")).toBeLessThan(t.port.log.indexOf("burn")); // the lock lands first — the felt is dead money before the first discard
   });
 });

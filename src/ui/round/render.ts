@@ -905,9 +905,15 @@ export class TableRenderer implements RenderPort {
     return host ? { alive: host.active, tex: host.texture.key, depth: host.depth } : null;
   }
 
-  /** TEMP (probe-side): the pay-table boxes' centers and bets — the e2e click-through aims by them; ditched at the arc's close. */
-  payTableRects(): { bet: SideBetId; x: number; y: number }[] {
-    return this.sideBetUi.map((ui) => ({ bet: ui.bet, x: Math.round(ui.box.x + ui.box.width / 2), y: Math.round(ui.box.y + ui.box.height / 2) }));
+  /** TEMP (probe-side): the pay-table boxes' bets and full rects (centers for the e2e aims, size for the rules bump); ditched at the arc's close. */
+  payTableRects(): { bet: SideBetId; x: number; y: number; w: number; h: number }[] {
+    return this.sideBetUi.map((ui) => ({
+      bet: ui.bet,
+      x: Math.round(ui.box.x + ui.box.width / 2),
+      y: Math.round(ui.box.y + ui.box.height / 2),
+      w: Math.round(ui.box.width),
+      h: Math.round(ui.box.height),
+    }));
   }
 
   /** The peek's seat offset: the player's second-card law (playerPoint index 1) mirrored across the table — +dx across, one dy up. */

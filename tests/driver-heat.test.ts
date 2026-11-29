@@ -418,6 +418,25 @@ describe("the placards bend the live table (E22, landing 2)", () => {
     expect(t.port.settledNets[4]).toBe(0);
   });
 
+  it("the Renaissance suspends the side wagers — staked ears settle nothing while it hangs", async () => {
+    const settles: string[] = [];
+    const t = build({
+      cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4, ...WIN4],
+      judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }),
+      sideBets: () => [{ bet: "lucky-lucky", stake: 1 }], // the leak rides every round — the Renaissance's victim
+      portWrap: (p) => ({
+        ...p,
+        sideBetSettled: async (spot, bet, tier, won, net) => {
+          settles.push(`${bet}:${won ? "w" : "l"}`);
+          await p.sideBetSettled?.(spot, bet, tier, won, net);
+        },
+      }),
+    });
+    await playRounds(t, 4); // renaissance hangs at round 3's settle — round 4 is the first under the shutter
+    expect(t.port.placards[2]).toBe("renaissance");
+    expect(settles).toHaveLength(3); // rounds 1-3 under the open table — one leak settlement each; round 4 resolves nothing
+  });
+
   it("the Machine fires — the machine slides in and the next shoe is a refill-every-hand CSM", async () => {
     const cards: number[] = [];
     for (let i = 0; i < 12; i++) cards.push(...WIN4); // the softlock apex hangs twelfth in the ladder

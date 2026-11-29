@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { findFreeSpot, rackCapacity, type Reservation } from "../src/ui/chips/placement.ts";
+import { findFreeSpot, rackCapacity, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";
 
 const AREA = { x: 0, y: 0, w: 400, h: 300 };
 const R = 20;
@@ -104,3 +104,42 @@ describe("the rack's placement solver", () => {
   });
 });
 
+describe("the promo shelf band (ruled 2026-11-23)", () => {
+  const W = R * 15;
+  const CHIP_H = R * 0.9;
+  const BAND = R * 0.16;
+  const BAY_TOP = R * 20;
+
+  it("the first seat hugs the bays — the chip's visible bottom clears the bay top by a fraction of r", () => {
+    const seats = shelfBandSeats(W, R, CHIP_H, BAND, BAY_TOP, 1);
+    expect(seats).toHaveLength(1);
+    const seat = seats[0] as { x: number; y: number; top: number };
+    const bottom = seat.y - R - BAND + CHIP_H / 2; // the chip's face center rides slotRel(0) above the base
+    expect(bottom).toBeCloseTo(BAY_TOP - R * 0.4, 5);
+    expect(seat.top).toBeLessThan(BAY_TOP); // the band's top line rides above the bays
+  });
+
+  it("the row centers across the tray and fills left-to-right at the rack's pitch", () => {
+    const seats = shelfBandSeats(W, R, CHIP_H, BAND, BAY_TOP, 3);
+    const pitch = R * 2 + R * 0.12;
+    expect(seats[0]!.x).toBeCloseTo(W / 2 - pitch, 5);
+    expect(seats[1]!.x).toBeCloseTo(W / 2, 5);
+    expect(seats[2]!.x).toBeCloseTo(W / 2 + pitch, 5);
+    expect(seats[0]!.y).toBe(seats[2]!.y);
+  });
+
+  it("the overflow wraps upward — the band's top rises, never downward into the bays", () => {
+    const seats = shelfBandSeats(W, R, CHIP_H, BAND, BAY_TOP, 7);
+    expect(seats).toHaveLength(7);
+    expect(seats[6]!.y).toBeLessThan(seats[0]!.y); // the wrapped row sits above, never below
+    for (const seat of seats) {
+      const bottom = seat.y - R - BAND + CHIP_H / 2;
+      expect(bottom).toBeLessThanOrEqual(BAY_TOP - R * 0.4 + 0.5); // every row's chip clears the bay top
+    }
+    expect(Math.min(...seats.map((s) => s.top))).toBe(seats[6]!.top); // the band's top follows the wrap
+  });
+
+  it("an empty shelf opens no band — the rack's floor stays at the bays", () => {
+    expect(shelfBandSeats(W, R, CHIP_H, BAND, BAY_TOP, 0)).toEqual([]);
+  });
+});

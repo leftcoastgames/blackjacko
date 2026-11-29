@@ -10,7 +10,7 @@ import type { LineOutcome, PromoLedger } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, graphics, image as kitImage, rect, text, circle } from "../kit.ts";
-import { findFreeSpot, rackCapacity, type RackArea, type Reservation } from "./placement.ts";
+import { findFreeSpot, rackCapacity, shelfBandSeats, type RackArea, type Reservation, type ShelfSeat } from "./placement.ts";
 import { registerObject, hapticTick, anyModalOpen } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
@@ -253,27 +253,35 @@ export class ChipBoard implements ChipMenuApi {
     );
   }
 
-  /** The shelf's i-th seat — the placeShelf grid's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */
-  private shelfSeat(i: number): { x: number; y: number } {
-    const bays = this.slotBays();
+  /** The shelf band's seats — the pure band math fed the tray's real width, the bay grid's top, and the held promo count. */
+  private shelfSeats(): ShelfSeat[] {
+    const t = this.deps.layout().chipTray;
     const g = this.geom();
-    const bay = bays[i % Math.max(1, bays.length)] as { x: number; y: number; w: number; h: number } | undefined;
-    if (!bay) return this.topCenter();
-    const gridTop = Math.min(...bays.map((b) => b.y));
-    const gridBottom = Math.max(...bays.map((b) => b.y + b.h));
-    const lift = gridBottom - gridTop + g.r * 0.8;
-    return { x: bay.x + bay.w / 2, y: bay.y - lift };
+    const bays = this.slotBays();
+    if (bays.length === 0) return [];
+    const bayTop = Math.min(...bays.map((b) => b.y));
+    return shelfBandSeats(t.w, g.r, g.h, g.band, bayTop, this.shelfStacks().length);
   }
 
-  /** Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07). */
+  /** The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */
+  private shelfSeat(i: number): { x: number; y: number } {
+    return this.shelfSeats()[i] ?? this.topCenter();
+  }
+
+  /** Seat the shelf: a centered promo row hugging the bays' top, wrapping upward — the promo zone rides directly above the bet slots, never inside the rack band (ruled 2026-11-23). */
   private placeShelf(): void {
-    const bays = this.slotBays();
-    if (bays.length === 0) return;
+    const seats = this.shelfSeats();
     this.shelfStacks().forEach((stack, i) => {
-      const seat = this.shelfSeat(i);
+      const seat = seats[i];
+      if (!seat) return;
       stack.setBase(seat.x, seat.y);
     });
     for (const stack of this.shelfStacks()) stack.sync();
+    const top = seats.length > 0 ? Math.min(...seats.map((s) => s.top)) : Number.POSITIVE_INFINITY;
+    if (Math.abs(top - this.shelfBandTop) > 0.5) {
+      this.shelfBandTop = top;
+      this.restackTray(); // the band's arrival or departure moved the rack's floor — the standing stacks re-solve
+    }
   }
 
   /** The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10). */
@@ -728,13 +736,16 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- the tray's ground ---
 
-  /** The tray's solver inputs: its rect and the bay band's keep-out line. */
+  /** The tray's solver inputs: its rect and the keep-out line — the bay band's floor, or the promo shelf's top when promos are held (ruled 2026-11-23). */
   private trayArea(): { area: RackArea; keepOutBelow: number } {
     const t = this.deps.layout().chipTray;
     const bays = this.slotBays();
+    const bayTop = bays.length > 0 ? Math.min(...bays.map((b) => b.y)) : t.y + t.h;
+    const seats = this.shelfSeats();
+    const shelfTop = seats.length > 0 ? Math.min(...seats.map((s) => s.top)) : Number.POSITIVE_INFINITY;
     return {
       area: { x: t.x, y: t.y, w: t.w, h: t.h },
-      keepOutBelow: Math.min(...bays.map((b) => b.y)),
+      keepOutBelow: Math.min(bayTop, shelfTop),
     };
   }
 
@@ -767,6 +778,9 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Where each denomination's stack stands — the homecoming law: chips return to their own ground, even after their stack retired (ruled 2026-11-03). */
   private trayHomes = new Map<number, { x: number; y: number }>();
+
+  /** The shelf band's last seen top line — its arrival or departure re-solves the rack's floor (ruled 2026-11-23). */
+  private shelfBandTop = Number.POSITIVE_INFINITY;
 
   /** The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground. */
   private trayTargetFor(denom: number): ChipStack {

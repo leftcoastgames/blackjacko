@@ -1,20 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { findFreeSpot, type Reservation } from "../src/ui/chips/placement.ts";
+import { findFreeSpot, rackCapacity, type Reservation } from "../src/ui/chips/placement.ts";
 
 const AREA = { x: 0, y: 0, w: 400, h: 300 };
 const R = 20;
 
 describe("the rack's placement solver", () => {
-  it("plants the first footprint at the tray's top-left, riding slightly high", () => {
+  it("plants the first footprint on the centered grid's top row, riding slightly high", () => {
     const p = findFreeSpot(AREA, [], R);
-    expect(p).toEqual({ x: R, y: R * 1.2 });
+    const cell = R * 2 + R * 0.12; // the tight dial (ruled 2026-11-23)
+    const cols = Math.floor((AREA.w - R * 2) / cell) + 1;
+    const left = R + ((AREA.w - R * 2) - (cols - 1) * cell) / 2; // the remainder splits across both rails
+    expect(p).toEqual({ x: left, y: R * 1.2 });
   });
 
   it("walks right along the row — the second footprint lands one cell over, never overlapping", () => {
     const first = findFreeSpot(AREA, [], R) as { x: number; y: number };
     const second = findFreeSpot(AREA, [{ x: first.x, y: first.y, r: R }], R) as { x: number; y: number };
-    expect(second.x).toBeCloseTo(first.x + R * 2 + R * 0.3, 5);
+    expect(second.x).toBeCloseTo(first.x + R * 2.12, 5);
     expect(second.y).toBe(first.y);
     expect(Math.hypot(second.x - first.x, second.y - first.y)).toBeGreaterThanOrEqual(R * 2);
   });
@@ -59,4 +62,45 @@ describe("the rack's placement solver", () => {
     expect(p.x).toBeGreaterThan(R * 20);
     expect(Math.hypot(p.x - occupied.x, p.y - occupied.y)).toBeLessThan(R * 5);
   });
+
+  it("column scan stacks the walk downward — the sort's tight-rack law (ruled 2026-11-23)", () => {
+    const first = findFreeSpot(AREA, [], R, { scan: "column" }) as { x: number; y: number };
+    const second = findFreeSpot(AREA, [{ x: first.x, y: first.y, r: R }], R, { scan: "column" }) as {
+      x: number;
+      y: number;
+    };
+    expect(second.x).toBeCloseTo(first.x, 5); // straight down — the column fills before it widens
+    expect(second.y).toBeCloseTo(first.y + R * 2.12, 5);
+    expect(second.y).toBeGreaterThan(first.y);
+  });
+
+  it("the capacity and the scan agree — the rack fills to exactly the capacity's count, then stands full", () => {
+    const placed: Reservation[] = [];
+    const cap = rackCapacity(AREA, R);
+    for (let i = 0; i < cap; i++) {
+      const p = findFreeSpot(AREA, placed, R);
+      expect(p).not.toBeNull();
+      placed.push({ x: (p as { x: number; y: number }).x, y: (p as { x: number; y: number }).y, r: R });
+    }
+    expect(findFreeSpot(AREA, placed, R)).toBeNull();
+  });
+
+  it("a re-solve into a narrower tray keeps every pair clear — the overlap law (ruled 2026-11-23)", () => {
+    const wide = { x: 0, y: 0, w: R * 20, h: R * 4 };
+    const narrow = { x: 0, y: 0, w: R * 6, h: R * 14 };
+    const placed: Reservation[] = [];
+    for (let i = 0; i < 6; i++) {
+      const p = findFreeSpot(wide, placed, R) as { x: number; y: number };
+      placed.push({ x: p.x, y: p.y, r: R });
+    }
+    const moved: Reservation[] = [];
+    for (const old of placed) {
+      const p = findFreeSpot(narrow, moved, R, { near: { x: old.x, y: old.y } }) as { x: number; y: number };
+      moved.push({ x: p.x, y: p.y, r: R });
+    }
+    for (let i = 0; i < moved.length; i++)
+      for (let j = i + 1; j < moved.length; j++)
+        expect(Math.hypot(moved[i]!.x - moved[j]!.x, moved[i]!.y - moved[j]!.y)).toBeGreaterThanOrEqual(R * 2);
+  });
 });
+

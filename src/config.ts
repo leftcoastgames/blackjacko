@@ -124,6 +124,10 @@ export const CEREMONY = {
   minStep: 2,
   /** the vertical margin the ceremony column must clear, total (ruled 2026-10-29) */
   marginPx: 16,
+  /** the ceremony's depth band: above every chip (150) and FX wash (260), under the mid-flip coin (300) — the ritual plays over the felt (ruled 2026-11-23) */
+  depth: 280,
+  /** the ceremony curtain's depth: an invisible click-swallower above everything, so no felt handler leaks under the ritual (ruled 2026-11-23) */
+  curtainDepth: 320,
 } as const;
 
 /** The action buttons (spec E12): card-shaped placeholders — paper and ink. */

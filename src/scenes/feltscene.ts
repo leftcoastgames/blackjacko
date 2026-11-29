@@ -294,6 +294,7 @@ export class FeltScene extends Phaser.Scene {
         deriveStream(seed, CUTSEQ_SALT),
         (hands: number) => this.reflow(this.scale.gameSize.width, this.scale.gameSize.height, hands),
         (x: number, y: number) => this.chips?.hitTest(x, y) ?? false,
+        (active: boolean) => this.chips?.setCeremonyLock(active), // the ceremony's edges lock the chips' own gestures (ruled 2026-11-23)
       );
       this.render.setLayout(this.layout);
       this.render.setCsm(!!this.table.csm);

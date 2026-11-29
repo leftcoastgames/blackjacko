@@ -90,6 +90,10 @@ export class ChipDragger {
 
   /** A move: the hovered chip wears the ring; past the tap threshold the grab materializes and the pile chases. */
   private onMove(p: Phaser.Input.Pointer): void {
+    if (this.host.locked()) {
+      this.pending = null; // the ceremony (or a lock) owns the table — an armed press dies, the hover ring stands down (ruled 2026-11-23)
+      return;
+    }
     this.host.hover(p.worldX, p.worldY);
     if (this.handle) {
       this.handle.stack.setBase(p.worldX - this.handle.offX, p.worldY - this.handle.offY);
@@ -108,6 +112,10 @@ export class ChipDragger {
 
   /** A release: a still-armed press is a tap (the host acts); a live grab resolves its drop. */
   private onUp(p: Phaser.Input.Pointer): void {
+    if (this.pending && this.host.locked()) {
+      this.pending = null; // an armed press never taps through a lock — the ceremony's own release owns this (ruled 2026-11-23)
+      return;
+    }
     if (this.pending) {
       this.pending = null;
       this.host.tapAt(p.worldX, p.worldY);

@@ -96,6 +96,7 @@ export class ChipBoard implements ChipMenuApi {
   /** the bear's visibility latch — the icon hangs only while the California placard does */
   private collectionOn = false;
   /** the ceremony's input lock: true while a cut flow owns the table — chip gestures stand down (ruled 2026-11-23) */
+  private ceremonyOn = false;
   private dragger: ChipDragger | undefined;
 
   /** Build the board around its dependencies; nothing spawns until seed. */
@@ -106,7 +107,7 @@ export class ChipBoard implements ChipMenuApi {
       this.clearGlow();
     });
     this.dragger = new ChipDragger(deps.scene, {
-      locked: () => !this.inputOn,
+      locked: () => !this.inputOn || this.ceremonyOn,
       tryGrab: (x, y) => this.tryGrab(x, y),
       hover: (x, y) => this.hover(x, y),
       tapAt: (x, y) => this.tapAt(x, y),
@@ -3223,6 +3224,12 @@ export class ChipBoard implements ChipMenuApi {
   setInputEnabled(v: boolean): void {
     this.inputOn = v;
     if (!v) this.releaseDrag();
+  }
+
+  /** The ceremony's lock: while a cut flow runs, chip taps, grabs, hover, and the wheel all stand down (ruled 2026-11-23). */
+  setCeremonyLock(v: boolean): void {
+    this.ceremonyOn = v;
+    if (v) this.releaseDrag();
   }
 
   /** Toggle the wheel-riffle fidget. */

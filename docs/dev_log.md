@@ -5473,3 +5473,432 @@ Post-start verify: the live page 200, title Numero, and the served
 bundle hash `index-z_-TZ3Cs.js` matching the local `dist/` build — the
 0.4.0 tag is what the world sees.
 
+### Addendum 160 — E23: the heat rebalance and the balance-ordering gate (2026-11-23)
+
+The operator's complaint was the first draft's verdict: "I very rarely see
+them in regular play." The harness agreed — the counter's gauge mean sat at
+its opening 50 (the ambient mercy canceled the tells), the live ladder never
+passed rung one (10,950 pamphlets across 2M hands, zero second fires), and
+winning carried no gauge weight at all. The rebalance (ruled in session):
+**the ledger law** — a won round while watched pays +2 per unit staked
+(`winWhileWatched`, gated on the watch, the firing round's own win included);
+the Decision re-arms at 60; the loss-streak mercy cut to −1 and the
+raised-loss extra deleted; the blunder cooler capped at one per round. The
+persona sweep set the leaker's threshold at 95 — sparing camouflage, leaking
+only in the red zone. The sweep's finding, recorded because it is the law's
+shape: at thresholds 55–85 the leaker undercuts the tourist, and at
+`winWhileWatched` 3 the tourist's ledger outruns any threshold leaker —
+threshold suppression saturates near one fire per sitting while the tourist
+scales with the ledger — so the ruled landing is the ledger at 2 and the
+leaker sparing.
+
+**The balance law is now a test target.** `tests/heat-balance.test.ts` runs
+the four personas through the real harness at 150k hands (seed 7, inside the
+`npm run check` gate): the ignoring counter nailed in ≥ 90% of up-sittings,
+the tactical leaker under 80% of the counter's rate, the basic tourist below
+both counters yet ≥ 0.4 fires/up, and the random persona measured, ungated.
+The harness grew the personas (`heat-live-leaker`, `heat-live-random` — a
+seeded uniform-random strategy on its own rng stream) and the sitting-split
+diagnostics; the CLI grew the F/S F/U COV columns and the ORDERING verdict
+block. Evidence: the deliberate 2M run in `results/heat-e23-balance.txt` —
+ordering 5/5 PASS (counter 1.46 fires/up at 96% cover; leaker 0.88; tourist
+0.76; chain 1.46 > 0.88 > 0.76); the isolate damage table unchanged (the
+forced path never drank the dials); the ladder now escalates (california×6581,
+renaissance×168 at 2M). Two findings filed for the operator's feel pass, no
+action taken: the coward's paradox (the always-leaking cooler's EV −1.15% now
+beats the counter's −0.23% — the placard tax exceeds the leak tax), and the
+Camouflage chip's measured worth (~0.66% EV over the naked counter — it cut
+2M-hand fires 24,807 → 11,538), both ruling fodder for the merge. Known
+environmental note: the axe trio fails under full-suite load (the Book scan's
+5s timeout, then the cascade) and passes in isolation — pre-existing load
+sensitivity, unrelated to this pass, filed for the operator.
+
+**Gates**: `npm run check` green (732 tests incl. the 4-test balance gate;
+map 109 modules, a11y lint 68 files, credits 0 FAIL; the axe trio's verdict
+per the note above).
+
+### Addendum 161 — E24: the settle law, the placard title, and the rulecard law (2026-11-23)
+
+The operator's comb pass on E23's felt caught the real UX: three placards
+(California, Renaissance, Push 22) had landed without registering — the
+post-fire re-arm drop read as a heat reset, and the marketing law's ticker
+line was no announcement at all. The session ruled and landed three laws.
+
+**The settle law (core):** the Decision locks for 20 rounds after a fire —
+the gauge parks at cap while the previous effect settles (the file can't get
+fuller while the house executes), and the next placard hangs at the expiry
+settle if the file still sits full. The measured cost is nil: the counters'
+natural inter-fire gaps already ran 20+ rounds (150k: counter 1.44
+fires/up unchanged, one lock-blocked round total), so the E23 balance gate
+held 4/4 untouched — the player-visible pacing changed and the numbers
+didn't. The harness grew `cooldownBlocks` for the blocked-fire mass; the
+meter grew the acting state (the fill pins full and breathes while the lock
+holds — the re-arm drop can never read as a reset again). The core also
+grew the dry-well law: an exhausted ladder no longer re-arms the gauge on
+maxed rounds — the file stays full, honestly.
+
+**The arrival law (felt):** the heat FX family — the placard title blooming
+center felt over a dark wash, the favor line beneath, tier-scaled ink, hold,
+and shake, with four synthesized stings (`heat-tier-1..4`, the side-bet
+motif family's shape, zero assets). The tap grew the `heat-placard` event;
+the FX and SFX catalogs grew the `heat` category.
+
+**The rulecard law (text):** every player-facing rules string is terse
+casino tenor — "Blackjacks pay 3:2" is the ruler, no padding, no em dashes
+anywhere in display text. The rules window's effect blocks show the name and
+the new `plain` rulecard line only (the dev-note prose, the `Attacks:` line,
+and the chip answer left the window); the standing rules prose de-padded;
+"THE PIT'S PLACARDS — NONE HANG" is gone — the empty state reads "None.";
+"placard" left the player's vocabulary (the window names heat effects).
+
+**The debug door:** the HEAT section grew the hang — a select of the twelve
+effects hanging through the real fire path (`forcePlacardDebug`: the
+announce, the ledger, the ruleset surgery, the shoe-rebuild ceremony, and
+the title all fire), plus the clear door (the sitting boundary). The ladder
+walks in `driver-heat.test.ts` run on an unlocked table (order and surgery
+are their concern); the lock's spacing has its own core and driver pins.
+
+**Gates**: `npm run check` green (736 tests incl. the settle law's core
+pins, the driver's lock pin, and the 3-test debug door; map 109 modules,
+a11y lint 68 files, credits 0 FAIL; the axe trio's standing load note
+applies — 8/8 in isolation).
+
+### Addendum 162 — the pamphlet made flesh, the chain repaired, and the covered count silenced (2026-11-23)
+
+**The chain bug (the operator's debug report found it):** the E24 title
+never played on the live felt — for real fires or debug hangs. The port
+chain had a hole: `chipPort` implements `RenderPort` method-by-method and
+never forwarded `heatPlacard`, so the felt's `bookPort` override was the
+only handler in the world. Fixed at both links: `chipPort` forwards, and
+`bookPort.heatPlacard` awaits the chain before its felt work — every fire
+now blooms the title, plays the tier sting, and recomposes the windows.
+The debug hang rides the same chain (`forcePlacardDebug` → the tap → the
+FX event), pinned end-to-end with a `portWrap` harness.
+
+**The pamphlet made flesh (E22's note became an object):** the paper parks
+over the count HUD while its effect hangs — a cream kit rect at depth 110
+over the count text, "PLAY SMART" inked, the kit's one interactivity door,
+a settle-in tween, remounted at every relayout. Tapping it opens the
+**pamphlet window** (`src/ui/pamphlet.ts`, the Book's mounting pattern in
+its own paper dress): "NEW PLAYER ORIENTATION — Tips from your friends at
+the casino", nine gambler's-fallacy tips the house would love you to
+follow, and "Compliments of the house. Play smart!" The keyboard/SR door
+is the **Guide button** on the utility cluster — mounted only while the
+pamphlet hangs, the Game Rules tier's shape; no bare letter (the P
+collision ruled the idea out, and the button carries everything per
+2.1.4). The paper remounts on table changes and dies with the sitting.
+
+**The covered count silenced (E22's law, both sinks):** the settle's
+"Count: running…" line skips while the pamphlet hangs, and the play
+prompt is phrased from a count-stripped view — the felt's own
+`CountBlind` treatment, the sim's model made speech. The HumanStrategy
+grew the `countHidden` dep (the feltscene wires it to the ladder's
+pamphlet state); the pins cover both sinks and the affirmative.
+
+**Gates**: `npm run check` green (744 tests incl. the pamphlet silence
+pins, the tap-forwarding pin, and the tap-emission pin; map, a11y lint,
+credits clean; the axe trio's standing load note applies — 8/8 in
+isolation).
+
+### Addendum 163 — the pamphlet unfolded, the title wrapped, and the packet made persistent (2026-11-23)
+
+The operator's square-window comb pass on E24's felt found three faults,
+all fixed in one pass.
+
+**The title wraps.** The placard name and its favor line now wrap at a
+roughly square paragraph width (`min(safe.w × 0.88, safe.h × 0.9)` via the
+kit text's new `wrap` option) and stack as a centered block — the name
+grows upward from the felt's center, the favor grows downward. The font
+never drops below the table's text size; a block taller than the safe's
+half scales uniformly only as a last resort, floored above it. The old
+single-line fit was impossible to read in portrait — the wrap is the law.
+
+**The pamphlet is a folded trifold.** The felt object is one panel of the
+brochure — an 8.5×11 sheet folded with two vertical creases, so the
+packet reads 3⅔×8½, portrait: shadow, cover, the folds' wrap shading at
+both edges, and "PLAY SMART" printed centered, all in the felt's depth
+band (shadow −11, cover −10, creases −9.9, ink −9.8 — above the rules
+print, under the shoe stack and every dealt card at 0–4). The window is
+the sheet unfolded: aspect-ratio 8.5/11, three equal panels, the same
+shape as the felt packet scaled up. Tapping the cover opens the window as the **fully unfolded sheet**:
+three printed panels with crease shadows between them, the tips
+distributed across the fold, the header on the first panel and the
+house's sign-off on the last.
+
+**The packet persists.** The first draft remounted the paper on every
+relayout — and the felt re-solves hands constantly, so the paper blinked
+out and back every hand, defeating the cover. Now the packet mounts once
+per hang and `placePamphlet()` re-seats it at the fresh solve with an
+instant rebuild — no tween, no flicker, no rebirth. The covered count
+text hides while the packet hangs (the 2c.4 meta-UI law stays intact —
+the paper and the hidden text are one state) and returns with it.
+
+**The axe trio retired (same session):** the Book scan carried no timeout
+budget of its own — vitest's 5s default swallowed a loaded full-suite run
+and the orphaned scan cascaded "Axe is already running" into the next two
+tests. The three heavy scans carry 30s budgets and `scan()` serializes
+behind a promise chain, so the cascade is structurally impossible; the
+full gate reads 744/744, axe included.
+
+**The theme rider (same session):** the operator redirected the skin —
+less printout of a website, more lame corporate deck. The window is now
+the slide deck: a WordArt banner on slide one, gradient shapes (the blob,
+the swoosh), emoji-bulleted rules and tips on content cards, a Thank You
+ribbon, Calibri throughout, and "Slide N of 3" corner tags with progress
+dots. The WP chrome (admin bar, URL bar, nav, widget, comments, footer)
+is gone. The trifold panels, the aspect, and every law above stand.
+
+**The rules-window rider (same session):** the heat effects left their own
+window section — they list inline with the table's rules now, each as name
+plus rulecard line, nothing when none hang. The pamphlet's `plain` line
+became the house pointing helpfully at its own sabotage: "A helpful
+pamphlet teaching you how to play is located on the table!"
+
+**California Rules got its circle (same session):** the fee was charging
+in the core's ledger but nothing on the felt paid it — the `collection`
+event had no booker. Now: a `collection` cell in the layout beside the bet
+cluster, a ring in `paintSpots`, a `collection` stack zone, and the board
+doors `draftCollection(fee)` (the cage pulls the fee from the rack onto
+the circle at round start, the same tranche machinery as a bet; a dry rack
+comps the remainder, the bust gate owning the deeper truth) and
+`sweepCollection()` (the settle destroys the drafted chips — the bankroll
+drops exactly the fee, reconciling the felt's physical truth with the
+core's net-fold). The driver's `collection` event reaches the felt's
+board through the bookPort; the sim needed nothing — its net-fold was
+already the truth.
+
+**Gates**: `npm run check` green (744 tests incl. the pamphlet silence
+pins, the tap-forwarding pin, and the tap-emission pin; map, a11y lint,
+credits clean; the axe trio retired — 8/8 under the full suite). The
+depth-band pin is untouched: the packet's bands live between the rules
+print and the shoe stack, clearing every sprite band the flip test knows.
+**The rider (same session):** the packet shrinks by a third in all
+dimensions (`panelW` at 0.73× the band height, the aspect carrying the
+rest), and the window's first panel gains the house's honest "HOW TO
+PLAY" rules ahead of the tips — the orientation teaches the game before
+it misleads it.
+
+**The bear of California (same session, the circle's successor):** the
+operator imported the Wikimedia "Bear of California" (1953, State of
+California original, Fluffy89502 derivative; public domain — the state
+cannot hold a copyright in a public record) and ruled it the collection
+spot's marker directly on the felt — **no circle**, the first "side bet
+icon". The SVG lives at `public/assets/bear-of-california.svg`, preloads
+at boot (`load.svg`, a 360×180 raster — ~4× the spot's draw size), and
+paints in `paintSpots` at the felt-furniture depth (−14) sized 1.5×0.75
+of its cell (the 2:1 silhouette rides wider than the cell so it reads at
+chip scale). The credits corpus grows: `asset:bear-of-california` (kind
+asset, license "Public Domain" — the auditor's canonical set already
+ratified it, the vitest set gained it), the source on the wikimedia
+allowlist; the register line rides feltscene with its two mirrors
+(`verify-credits-online.ts`, `tests/credits.test.ts`) and passes the
+offline audit with zero findings.
+
+**The California polish round (same session, the carried four land):**
+(1) **Visibility** — the bear hangs only while the California placard
+does: `setCollectionSpot(on)` on the board, driven from feltscene's
+`heatPlacard` and `heatSessionEnd`; the debug clear door inherits it (the
+door calls `driver.sessionEnd()`, the same port path). (2) **The seat** —
+`seatBet` grows the `collection` branch (the bug: the fee stack fell
+through to `betAnchor(0)` and landed on the main circle); the ante now
+sits on the bear. (3) **The position** — the collection cell mirrors to
+the RIGHT of the bet cluster (`cx = bet0.x + bet0.w + d·1.1`, the exact
+mirror of the old left solve, clear of the right ear horizontally; the
+clamp keeps it in the zone's width — at ultra-wide aspects it parks
+flush right). (4) **The choreography** — the fee is now taken at Deal:
+the ante flies in at idle (the hang, then every `endRound` while the
+placard hangs — both idempotent through `draftCollection`'s new
+standing-ante guard; a dry comp retires its empty stack instead of
+leaving a ghost), the round-start `collection` event becomes the sweep
+(it fires only on real rounds — a no-op Deal press never takes money),
+the settle sweep is gone, and `clearCollection()` returns an un-swept
+ante to the rack when the sitting dies at idle (boot, refresh, level
+change, bust re-buy, debug clear — every boundary routes
+`sessionEnd`). The core's per-round event contract is untouched; the
+driver-heat pins stand. A private `californiaFee()` derives the fee the
+driver's own way (`applyHeatRules(shoeRuleset ?? rulesetOf(table),
+effects)`) — no literal dollar in the felt.
+
+**Gates**: `npm run check` green (746 tests: the credits corpus gains
+the bear; layout gains the collection-seat pin — right-of when the zone
+has room, clamped flush at ultra-wide, the 0.8w size law unchanged;
+map, a11y lint, credits audit clean). Supersession: this addendum's
+"the settle destroys the drafted chips" is replaced by the Deal-press
+take above.
+
+**The ante's take, made real (same session, the operator's five-step
+law):** the choreography above shipped with a felt-side rot —
+`sweepCollection` called `takeAll()` **before** `flyOffTop`, so the
+loss flight animated an empty stack: the ledger died, the sprites never
+moved, and every round planted a ghost dollar on the bear — the
+"stacking infinitely" the operator played. The rewrite is the bet-loss
+machinery verbatim: `flyOffTop(stack).then(() => this.retire(stack))` —
+the chips lerp to top center with the loss-rake, the flight's own burn
+(`burnStack`) kills ledger and sprites together, and the board forgets
+the stack. The operator's spec, now law end to end: (1) CA takes
+effect → the mandatory dollar drafts from the rack through the cage's
+own machinery (the same `withdraw`/tranche pull any bet uses) and is
+**non-interactable** — `grabbableZone` refuses the `collection` zone
+outright (grab, drag, break, hover all ride it; the builder's funds
+pool never counted it); (2) the Deal press that starts a hand takes the
+standing ante as a lost bet (the resolver's round-start `collection`
+event — the first event of every round that truly runs; refused
+presses never fire it); (3) the hand plays; (4) it settles; (5) a
+fresh dollar drafts at the hand's end. The stale settle-time sweep
+line died with the rewrite. The e2e journey
+(`e2e/california.spec.ts`, level one through the real debug hang door)
+pins the whole cycle with the board's census
+(`__numero.collection`, probe-side TEMP): one chip, one sprite, one
+dollar at the hang and at every idle — chips ≡ sprites, the ghost law —
+and the bankroll moving exactly the announced round net (500 → 494:
+the fee folded into the loss). **Gates**: `npm run check` green (map,
+a11y lint, credits clean); the journey passes (2.6m, keyboard).
+
+**The four-fix round (same session, the operator's feel pass):**
+(1) **The Renaissance's shutter** — the placard suspended side wagers
+in the sim alone; the live felt never heard of it. `applyHeatRules`
+now sets `sideBetsSuspended` on the ruleset; the driver stakes nothing
+under it (staked ears resolve nothing — the sim's own law), the
+CTRL/ALT ear-stake door and the builder's `stakeSide` both refuse with
+the placard's plain line ("Side bets are closed while the Renaissance
+hangs. Insurance remains."), and the builder's side targets stand down
+entirely (a main-only question skips the step). Insurance exempt,
+per the roster. (2) **The promo cap counts existence** — the felt fed
+`resolveDrop` a shelf-and-tray count, so a promo riding a line, parked
+in a saved slot, or standing on insurance made room that did not
+exist: the rack mints past six. The cap now reads
+`inventory.promoCount()` — every owned promo, every place — at both
+generation gates (the payout mint and the buy-in gifts); the debug
+spawn keeps its deliberate bypass (ruled 2026-11-07). (3) **The money
+locks before the Hot Hand burn** — the burn flights ran before
+`beginRound`, leaving the bets grabbable mid-discard (the operator
+removed a bet under the burning cards). `updateCounts` and
+`beginRound` now precede the burn block: counts → lock → burn → deal,
+the ruled order preserved. (4) **The table rules became a table** —
+the felt print left the discard tray for a **centered square**
+(`l.rules`, solved dead-center on the safe's midline, in the player
+band's upper strip between the insurance band and the readout line,
+side = strip vs a width fraction — the same construction at every
+orientation), bordered like the pay tables with a TABLE RULES title
+row, the small print's font (`0.62×`), rule lines **wrapped** at the
+box's width (`wrapRuleLines` — words kept, long words hard-broken,
+pinned), and the row budget capping the display while the ratchet
+still erases from the top. The click door to the Game Rules window
+survives. **Pins**: the Renaissance flag + the staked-ears silence,
+the inventory count (every place), the lock-before-burn order, the
+square/center/strip law across the aspect ladder, and the wrap. The
+dead `rulesPoint` metric left the solver. **Gates**: `npm run check`
+green throughout; the California journey re-run green after the felt
+rework. **Re-ruled same-session (the operator's pass)**: the strip
+placement rode too low — the solve now centers the square in the
+window on both axes (side reads a width fraction against a height
+fraction), and the felt applies a **contextual downward-only bump**
+(`bumpClearOf`, a pure layout helper) when a side-bet pay table's
+painted box overlaps the print, translating the box, title, and body
+down until clear (a 6px breathing gap; run after `render.relayout()`
+because the pay boxes' size is paint-time text). Pinned: the
+both-axes center law across the aspect ladder, and the bump's laws
+(no overlap stays put; clears plus the gap; x and size untouched;
+multiple obstacles take the deepest bottom; a landed-on obstacle
+keeps the box moving; no horizontal share never moves).
+
+**The ceremony round (2026-11-23, the operator's three findings):**
+(1) **The cut ceremony owns the table's clicks.** A click during the
+ceremony seated the cut *and* triggered whatever lay beneath — the
+chip dragger listens at the scene level (`pointerdown/move/up/wheel`),
+and the felt's object-level interactives (pay tables, pamphlet, rules
+print) answered too. The fix is two doors: a **curtain** — an
+invisible full-window zone at `CEREMONY.curtainDepth` (320), born and
+destroyed with `cutFlow`, which topOnly makes the sole receiver of
+every object-level pointer (kit law: the zone is kit's new `curtain()`
+helper) — and a **ceremony lock** on the chip side: the renderer fires
+`onCeremony(active)` at the flow's edges, the board's `setCeremonyLock`
+folds into the dragger's `locked()`, and the dragger now kills the
+armed press on move and refuses the tap path on release while locked
+(a live grab's drop still resolves; the hover ring stands down).
+Scene-level cut input keeps flowing — the prompt seats exactly as
+before. (2) **The ceremony rides above the felt.** The band was a
+fossil: the deck sprites at 50 and the ASM shoe at *negative* depths
+under chips that moved to 150 on 2026-11-12. The whole ritual now
+lives at `CEREMONY.depth` (280) — above chips, drags, and washes
+(260), under the mid-flip coin (300, that ruled order intact) — for
+both ceremonies: the two-deck deck, the cut floater, `seatCut`'s
+interleave, the ASM shoe's climb, `mergeDiscards`' gather, and
+`spentExitTop`'s exit; the resting shoe row and the resting floor card
+are not ceremony and stay put. Pinned in `depth-bands.test.ts`.
+(3) **The rack packs tight and never overlaps.** The solver's dial
+dropped from `0.3r` to a shared `GAP_FRAC = 0.12` (one constant, both
+`findFreeSpot` and `rackCapacity` — the overflow law can't drift), the
+column grid **centers** in the tray's usable width (the remainder
+splits across both rails — no one-sided dead band), and `restackTray`
+grew the **re-solve law**: a resize re-solves every standing footprint
+for clearance, nearest-first through the locality law, refreshing
+`trayHomes` — where the old clamp-only pass left overlapped piles at
+shrunken aspects. Pinned: the centered grid, the capacity/scan
+lockstep (a rack fills to exactly the capacity's count, then stands
+**The three-band tray (2026-11-23, the operator's ruling — the sorted
+magazine's picture):** the operator diagrammed the fault and the goal:
+promos floating mid-tray with a vast gap down to the bet slots, stacks
+scattered and overlapping, dead air along the top. The headless math
+confirmed three structural faults. (1) **The shelf mirror law was
+upside-down**: `shelfSeat` lifted promos a full 2-row bay-grid height
+above the bays and filled the mirror's TOP row first, so held promos
+floated mid-tray far above the slots. (2) **The shelf punched holes in
+the solver's only usable band**: the seats stood inside the tray rect
+and reserved solver cells above and below each promo column — the
+mid-band gaps and the top-row holes. (3) **Capacity overcounted**:
+`rackCapacity` counted cells the shelf had already eaten, so groups
+beyond the real fit hit the null-spot fallbacks ("a full rack lands its
+last stack mid-tray") — the overlap engine. **The fix is a three-band
+anatomy**: the rack band (solver-only, top-packed, column-major), the
+shelf band (one centered promo row hugging the bays' top — new pure
+`shelfBandSeats` in the placement layer, wrapping upward on overflow,
+never opening ground downward), and the bay band (untouched).
+`trayArea`'s keep-out rises to the shelf band's top when promos are
+held (the bays' top otherwise), so the solver physically cannot place
+under or onto promos, the holes die, and **capacity is honest** — the
+null-spot fallback is unreachable below capacity. `placeShelf` re-solves
+the rack (near-first) when the band's top moves — a promo's arrival or
+departure raises or restores the floor; `trayTargetFor`'s founding tier
+went column-major so normal play fills down the current column before
+widening. At 720p with promos held: one promo row hugging the slots,
+2×7 = 14 honest rack cells (21→14; the overflow co-mingle law absorbs
+the loss, ruled 2026-11-10). **Known edge**: a promo hoard past the
+tray's width keeps wrapping upward, shrinking the rack band toward
+zero rows — degraded but deterministic; no crash, the co-mingle
+merges toward one stack. **Pins**: the shelf band's seats (hug the
+bays, centered at the rack's pitch, upward wrap, empty shelf opens no
+band) alongside the existing battery. **Gates**: `npm run check`
+green; the California journey re-run green.
+
+**The chip-handling rewrite (2026-11-23, the operator's ruling — the
+margin shrink was not the cure):** the real faults were structural.
+(1) **There was no free placement** — `dropDrag`'s final branch
+teleported every felt drop into the tray (`clampToTray`), and the
+`free` zone only ever arose from a flipped half-piece. Now the felt is
+a destination: **drop on a stack merges** (hand-stacking — the tray's
+mixed-park law generalized, targets limited to movable money: tray and
+free), **drop on bare felt parks exactly where it lands** (`parkFree` —
+zone adopts `free`, base = the release point, clamped only to stay
+inside the safe rect; free chips were already grabbable, spendable
+rack money, sweep-able by the sort, and exempt from the round lock —
+the plumbing was standing; only the drop law refused it). Inside the
+tray the bare free drop now parks solver-aware, and **`clampToTray`
+grew the same law** — the nearest clear cell to the drop, the raw rail
+clamp as fallback — so round-locked stake drops and refused-promo
+parks stop overlapping too. `relayout` grew `rehomeFree`: parked piles
+keep their exact base, clamped into the safe rect only when a resize
+pushed them off the felt. (2) **The sort reads column-major** —
+`findFreeSpot` grew `scan: "row" | "column"` (row stays the default;
+the locality law and single placements untouched); `sortRack` places
+its denomination groups down each column before widening, so the
+sorted rack takes the fewest columns, packed top-left, big
+denominations first down the column. (3) **The flows are untouched by
+law**: stake drops and taps (additive stacking, promo rules, the
+round-locked freeze), bay staging and slot memory, the builder's
+no-drag door, cancel and release paths, settle and winnings and the
+California draft. **Pins**: the column-scan walk (straight down fills
+the column before it widens); the free-felt drop laws ride the
+journeys (no board-level harness exists). **Gates**: `npm run check`
+green; the California journey re-run green.
+

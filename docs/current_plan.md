@@ -67,6 +67,26 @@ The spec's S8 backoff design is superseded:
 
 ## Standing notes
 
+- **E24 landed (2026-11-23): the settle law, the title, and the rulecard
+  law.** The placard cooldown (20 rounds, hold-at-cap — measured nil-cost:
+  the counters' natural gaps already ran longer), the center-felt placard
+  title with four synthesized tier stings, the meter's acting pulse, the
+  debug hang door (any effect, the real fire path), and the rulecard law
+  (player-facing rules text: terse casino tenor, no em dashes; the rules
+  window shows name + `plain` only; "placard" left the player vocabulary).
+  The E23 balance gate held 4/4 under the cooldown; the axe trio retired
+  (the scans serialize with 30s budgets — green under the full suite).
+- **E23 landed (2026-11-23): the heat rebalance is the 0.5.0 opener's
+  measured ground.** The ledger law (+2/unit won while watched), re-arm 60,
+  the ambient mercy slashed, the blunder cooler capped — and the
+  balance-ordering law as a hard gate (`tests/heat-balance.test.ts`, inside
+  `npm run check`): the ignoring counter nailed ≥ 90% of up-sittings, the
+  tactical leaker under 80% of its rate, the basic tourist below both,
+  random measured ungated. The ORDERING verdicts print in every deliberate
+  heat run; the 2M evidence is `results/heat-e23-balance.txt`. Open feel
+  items carried to the merge: Push 22's magnitude, the coward's paradox
+  (always-leak EV now beats the counter's), the Camouflage uncommon stamp,
+  placard selection.
 - **0.4.0 closed 2026-11-21** — tagged `v0.4.0`, deployed to
   bj21.dunaway.io (verify 200). The gate's evidence: the operator's comb
   pass and the hand-run list one era back (ruled clean 2026-11-21),

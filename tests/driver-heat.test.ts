@@ -317,6 +317,29 @@ describe("the settle law through the driver (E24)", () => {
 
 
 
+describe("the debug hang door (E24)", () => {
+  it("hangs one effect through the real fire path — the ledger hears it and the ladder dedupes", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4] });
+    expect(t.driver.forcePlacardDebug("california")).toBe(true);
+    expect(t.driver.activeHeatEffects()).toEqual(["california"]); // the placard hangs
+    expect(t.driver.forcePlacardDebug("california")).toBe(false); // the roster's dedupe
+    await playRounds(t, 1);
+    expect(t.port.placards).toEqual(["california"]); // the real ceremony ran — the announce and the ledger
+  });
+
+  it("answers false when heat is off at the table", () => {
+    const t = build({ heatOn: false, cards: [...WIN4] });
+    expect(t.driver.forcePlacardDebug("california")).toBe(false);
+  });
+
+  it("a hung Push 22 bends the round — the dealer's 22 pushes instead of busting", async () => {
+    const t = build({ cards: [S(7), S(5), S(8), S(9), S(5)] }); // player stands; dealer 6+10 draws a six into 22
+    expect(t.driver.forcePlacardDebug("push-22")).toBe(true);
+    await playRounds(t, 1);
+    expect(t.port.outcomes[0]).toBe("push"); // the friendly push under the hung placard
+    expect(t.port.settledNets[0]).toBe(0);
+  });
+});
 
 describe("the arm door (the debug law, E22)", () => {
   it("arms the watch even after a loss reset — the very next settle mounts the meter", async () => {

@@ -13,7 +13,7 @@ import type { Shoe } from "../../core/shoe.ts";
 import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
 import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "../announcements.ts";
-import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, applyHeatRules, type HeatEffectDef, type HeatEffectId } from "../../core/heat.ts";
+import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, applyHeatRules, heatEffect, type HeatEffectDef, type HeatEffectId } from "../../core/heat.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -104,7 +104,7 @@ export interface RenderPort {
   /** Heat (E22): the watch fires — the meter mounts on the pit, already partly filled (the silent accrual made visible). */
   heatWatched?(): Promise<void> | void;
   /** Heat (E22): the gauge's live value after each round — the meter fills and drains; watched false means the pit looked away. */
-  heatGauge?(gauge: number, watched: boolean): void;
+  heatGauge?(gauge: number, watched: boolean, cooling?: boolean): void;
   /** Heat (E22): a placard fires — the felt hangs it in the effects ledger and speaks the favor (the marketing law). */
   heatPlacard?(def: HeatEffectDef): Promise<void> | void;
   /** Heat (E22): the zero-hold completed — the pit looks away, the meter comes down. */
@@ -291,6 +291,20 @@ export class RoundDriver {
     return true;
   }
 
+  /** The debug door (E24): hang one heat effect through the real fire path — the felt learns it mid-sitting. False when heat is off or it already hangs. */
+  forcePlacardDebug(id: HeatEffectId): boolean {
+    if (!this.heat) return false;
+    if (this.heat.has(id)) return false;
+    this.heat.forceDebug(id);
+    const before = this.ruleset;
+    this.recomputeRuleset();
+    if (this.shoeConstructionChanged(before)) this.placardRebuild = true; // the Machine, Eight-Deck: the ceremony keys on the construction
+    const def = heatEffect(id);
+    this.deps.announce(`${def.name}. ${def.line}`, { important: true }); // the marketing law: the forced hang ships announced too
+    void this.deps.port.heatPlacard?.(def);
+    return true;
+  }
+
   /** The strategy's prompt gate: light the bar only once the pump has landed. */
   promptGate(mode: ControlMode, legal?: ControlLegality): void {
     void this.pumpIdle().then(() => this.deps.controls.setMode(mode, legal));
@@ -387,7 +401,7 @@ export class RoundDriver {
         touristLost: field.some((chip) => chip.id === "tourist") && this.lineLost,
       });
       this.prevWager = stake;
-      this.deps.port.heatGauge?.(report.gauge, report.watched);
+      this.deps.port.heatGauge?.(report.gauge, report.watched, report.cooldownLeft > 0);
       if (report.watchFired) {
         this.deps.announce(HEAT_WATCH_LINE, { important: true });
         await this.deps.port.heatWatched?.();

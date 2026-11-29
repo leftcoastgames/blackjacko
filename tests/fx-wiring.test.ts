@@ -125,6 +125,10 @@ const WIRED_INDIRECT: Record<string, string> = {
   "made-18": "the made-hand event's total map (settle.ts)",
   "made-19": "the made-hand event's total map (settle.ts)",
   "made-20": "the made-hand event's total map (settle.ts)",
+  "heat-tier-1": "the heat title's tier lookup (heat.ts)",
+  "heat-tier-2": "the heat title's tier lookup (heat.ts)",
+  "heat-tier-3": "the heat title's tier lookup (heat.ts)",
+  "heat-tier-4": "the heat title's tier lookup (heat.ts)",
 };
 
 /** The orphan recipes that stay menu-only until their milestone lands — the report's documented residue. */

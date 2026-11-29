@@ -84,6 +84,10 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       await inner.sideBetSettled?.(spot, bet, tier, won, net);
       emit({ type: "sidebet", spot, bet, tier, won });
     },
+    heatPlacard: (def) => {
+      inner.heatPlacard?.(def);
+      emit({ type: "heat-placard", effect: def.id, name: def.name, line: def.line, tier: def.tier }); // the favor ships loud (E24)
+    },
     peek: () => {
       emit({ type: "peek" }); // the hiss and the stamp speak when the cards lift, not after they settle (ruled 2026-11-10)
       return inner.peek();

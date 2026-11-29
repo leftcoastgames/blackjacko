@@ -11,7 +11,7 @@ import type { FxCategory, FxDef } from "../src/ui/fx/types.ts";
 import type { TableLayout } from "../src/layout/table.ts";
 import type { Deck } from "../src/ui/decks/deck.ts";
 
-const VALID_CATS: FxCategory[] = ["cards", "settle", "chips", "tension", "promo", "sidebets"];
+const VALID_CATS: FxCategory[] = ["cards", "settle", "chips", "tension", "promo", "sidebets", "heat"];
 
 let ALL_EFFECTS: FxDef[];
 let directorCtor: typeof import("../src/ui/fx/director.ts").EffectDirector;

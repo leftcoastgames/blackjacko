@@ -640,4 +640,28 @@ export const SFX_DEFS: SfxDef[] = [
       e.tone({ at: at + 0.1, freq: N(4), dur: 0.5, type: "square", gain: 0.1 });
       e.tone({ at: at + 0.1, freq: N(7), dur: 0.5, type: "square", gain: 0.1 });
     } },
+
+  // --- heat: the placard's arrival, one sting per tier (E24) ---
+  { id: "heat-tier-1", label: "Heat tier 1 — the courtesy", category: "heat", desc: "A bright corporate chime pair — the favor's fake warmth.", defaultEnabled: true,
+    play: (e) => {
+      e.chime({ freq: N(4), dur: 0.4, gain: 0.12 });
+      e.chime({ at: 0.14, freq: N(11), dur: 0.5, gain: 0.11 });
+      tick(e, 0.3, 3400, 0.05);
+    } },
+  { id: "heat-tier-2", label: "Heat tier 2 — the rules", category: "heat", desc: "A colder two-note figure a tritone apart — the table just changed.", defaultEnabled: true,
+    play: (e) => {
+      e.tone({ freq: N(2), dur: 0.16, type: "triangle", gain: 0.12 });
+      e.tone({ at: 0.18, freq: N(-4), dur: 0.34, type: "triangle", gain: 0.12 });
+    } },
+  { id: "heat-tier-3", label: "Heat tier 3 — the count war", category: "heat", desc: "Three descending saw tones — the back room has read your play.", defaultEnabled: true,
+    play: (e) => {
+      for (let i = 0; i < 3; i++) e.tone({ at: i * 0.16, freq: N(3 - i * 3), dur: 0.2, type: "sawtooth", gain: 0.1 });
+      e.thud({ at: 0.48, gain: 0.18, freq: 60 });
+    } },
+  { id: "heat-tier-4", label: "Heat tier 4 — the machine", category: "heat", desc: "A sub thump under a metallic tick ladder and a detuned saw swell — the human game.", defaultEnabled: true,
+    play: (e) => {
+      e.thud({ at: 0, gain: 0.3, freq: 48 });
+      for (let i = 0; i < 5; i++) tick(e, 0.12 + i * 0.09, 2100 + i * 240, 0.09);
+      e.sweep({ at: 0.1, from: 320, to: 640, dur: 0.7, type: "sawtooth", gain: 0.09 });
+    } },
 ];

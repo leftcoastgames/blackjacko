@@ -74,6 +74,8 @@ export class TableRenderer implements RenderPort {
   private heatGaugeValue = 50;
   /** the width fraction the fill last drew — the tween's start */
   private heatFillValue = 50;
+  /** the settle law's acting pulse (E24) — the pinned-full meter breathes while the lock holds */
+  private heatCoolPulse?: Phaser.Tweens.Tween;
   /** the rack-sort tap — the feltscene bridges it to the chip board */
   private bankrollCb?: () => void;
 
@@ -256,13 +258,22 @@ export class TableRenderer implements RenderPort {
     this.scene.tweens.add({ targets: [track, fill], y: "+=2", duration: 300, ease: "Sine.easeOut", yoyo: true }); // the mount's micro-drop, on its own tween
   }
 
-  /** Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly. */
-  heatGauge(gauge: number, watched: boolean): void {
+  /** Heat (E22, E24): the gauge's live value after each round — the fill tweens, filling and draining visibly; the settle law's lock pins the fill full with a slow pulse. */
+  heatGauge(gauge: number, watched: boolean, cooling = false): void {
     this.heatGaugeValue = gauge;
     if (this.heatShown && watched && gauge !== this.heatFillValue) {
       const proxy = { v: this.heatFillValue };
       this.scene.tweens.add({ targets: proxy, v: gauge, duration: 450, ease: "Sine.easeOut", onUpdate: () => this.paintHeatMeter(proxy.v) });
       this.heatFillValue = gauge;
+    }
+    const fill = this.heatFillGfx;
+    if (!fill) return;
+    if (cooling && !this.heatCoolPulse) {
+      this.heatCoolPulse = this.scene.tweens.add({ targets: fill, alpha: { from: 1, to: 0.55 }, duration: 700, yoyo: true, repeat: -1, ease: "Sine.easeInOut" }); // the pit is acting — the pinned-full meter breathes
+    } else if (!cooling && this.heatCoolPulse) {
+      this.heatCoolPulse.stop();
+      this.heatCoolPulse = undefined;
+      fill.setAlpha(1);
     }
   }
 

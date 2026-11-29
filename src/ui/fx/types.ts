@@ -8,6 +8,7 @@ import type { LineOutcome } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { Action } from "../../core/strategy/view.ts";
 import type { SideBetId } from "../../core/sidebets.ts";
+import type { HeatEffectId, HeatTier } from "../../core/heat.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import type { Deck } from "../decks/deck.ts";
 
@@ -36,10 +37,11 @@ export type FxEvent =
   | { type: "counts"; rc: number; tc: number; dealt: number; cutAt: number }
   | { type: "bankroll"; units: number; prev: number }
   | { type: "sidebet"; bet: SideBetId; tier: string; won: boolean; spot: number }
-  | { type: "promo"; phase: "wagered" | "won" | "lost" | "expired"; family: string };
+  | { type: "promo"; phase: "wagered" | "won" | "lost" | "expired"; family: string }
+  | { type: "heat-placard"; effect: HeatEffectId; name: string; line: string; tier: HeatTier };
 
 /** The effect families the menu and catalog group by. */
-export type FxCategory = "cards" | "settle" | "chips" | "tension" | "promo" | "sidebets";
+export type FxCategory = "cards" | "settle" | "chips" | "tension" | "promo" | "sidebets" | "heat";
 
 /** The sound families the menu groups by. */
 export type SfxCategory =
@@ -52,7 +54,8 @@ export type SfxCategory =
   | "spanish21"
   | "sidebets"
   | "promo"
-  | "ui";
+  | "ui"
+  | "heat";
 
 /** Live-wired moments a definition reacts to; "manual" means debug-trigger only. */
 export type FxTrigger = FxEvent["type"] | "manual";

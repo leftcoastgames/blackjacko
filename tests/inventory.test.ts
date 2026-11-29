@@ -199,3 +199,18 @@ describe("the slot memory law (ruled 2026-10-29): a slot remembers its worth", (
     expect(slotShortfall([], [25])).toBe(0);
   });
 });
+
+describe("the promo generation cap's count (Addendum 163)", () => {
+  it("promoCount reads every place — a staked or slotted promo still exists", () => {
+    const inv = new ChipInventory();
+    inv.spawn(5, RACK, { id: "hot-hand-1" });
+    inv.spawn(5, betPlace(0), { id: "mulligan-1" }); // riding the line — the old count missed it
+    inv.spawn(25, slotPlace(1), { id: "insurance-scam-1" }); // parked in a saved slot — invisible too
+    inv.spawn(25, slotPlace(2)); // plain — never counted
+    expect(inv.promoCount()).toBe(3);
+    const gone = inv.spawn(5, HELD, { id: "airbag" });
+    expect(inv.promoCount()).toBe(4);
+    inv.destroy(gone.id);
+    expect(inv.promoCount()).toBe(3); // the burn frees the cap's room
+  });
+});

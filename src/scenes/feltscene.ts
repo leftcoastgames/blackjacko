@@ -4,14 +4,14 @@
  * everything; the driver owns the game, the scene owns the table.
  */
 import Phaser from "phaser";
-import { solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
+import { bumpClearOf, solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { featureEnabled } from "../features.ts";
 import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
 import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
-import { destroy, interactive, rect, text } from "../ui/kit.ts";
+import { destroy, interactive, rect, roundRect, text } from "../ui/kit.ts";
 import { announce, anyModalOpen, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
@@ -38,7 +38,7 @@ import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
 import { HeatTally } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
-import { ledgerLines } from "../ui/heat-ledger.ts";
+import { ledgerLines, wrapRuleLines } from "../ui/heat-ledger.ts";
 import { applyHeatRules, heatEffect, type HeatEffectId } from "../core/heat.ts";
 import { mountPamphlet, type PamphletHandle } from "../ui/pamphlet.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
@@ -88,7 +88,9 @@ const ZONE_COLORS = {
 export class FeltScene extends Phaser.Scene {
   private readout?: Phaser.GameObjects.Text;
   private overlay: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
-  private readouts: { obj: Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle; id: string }[] = [];
+  private readouts: { obj: Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Graphics; id: string }[] = [];
+  /** the rules ledger's three print objects — the contextual bump translates them as one (Addendum 163) */
+  private rulesPrint: { box: Phaser.GameObjects.Graphics; title: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | null = null;
   /** the campaign's progression — the level the felt boots, the unlocks, the shoes played at this level (erratum E16) */
   private progress: ProgressState = load();
   /** the felt's count-visualizer toggle — every exposed card flashes its Hi-Lo tag (ruled 2026-11-06) */
@@ -430,11 +432,16 @@ export class FeltScene extends Phaser.Scene {
         heldPromos: () => chips.heldPromos(),
         standingStake: () => chips.standingStake(),
         stakeSide: (spot, target) => {
+          if (this.sideBetsClosed()) {
+            announce("Side bets are closed while the Renaissance hangs. Insurance remains.", { important: true });
+            return false;
+          }
           const ok = this.chips?.onSideBetStake(spot, target.reduce((a, v) => a + v, 0)) ?? false;
           if (ok) this.render?.sideStakeSpoken?.(spot, this.chips?.sideBetValue(spot) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
           return ok;
         },
         sidePicks: () => [this.table.sideA ? SIDE_BETS[this.table.sideA].name : undefined, this.table.sideB ? SIDE_BETS[this.table.sideB].name : undefined],
+        sideBetsClosed: () => this.sideBetsClosed(), // the Renaissance's shutter — the builder's side legs stand down (E22)
       });
       // the ear tap rides the board's tapAt now (identical discrimination to the main circle); the builder opens pre-targeted through onWagerPrompt
       this.bus.on((c) => {
@@ -797,11 +804,14 @@ export class FeltScene extends Phaser.Scene {
       // the side-bet stakes (erratum E21): CTRL/ALT+digits press a saved slot's value onto an ear —
       // the ear's bet type must be picked in Table settings first; the board owns the empty bay (the builder door)
       if (c.kind === "sidebet-stake") {
-        const bet = c.spot === 0 ? this.table.sideA : this.table.sideB;
-        if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
+        if (this.sideBetsClosed()) announce("Side bets are closed while the Renaissance hangs. Insurance remains.", { important: true });
         else {
-          this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07); an empty bay opens the slot builder (ruled 2026-11-13)
-          this.render?.sideStakeSpoken?.(c.spot as 0 | 1, this.chips?.sideBetValue(c.spot as 0 | 1) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+          const bet = c.spot === 0 ? this.table.sideA : this.table.sideB;
+          if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
+          else {
+            this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07); an empty bay opens the slot builder (ruled 2026-11-13)
+            this.render?.sideStakeSpoken?.(c.spot as 0 | 1, this.chips?.sideBetValue(c.spot as 0 | 1) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
+          }
         }
       }
       if (c.kind === "defeat") {
@@ -1210,6 +1220,7 @@ export class FeltScene extends Phaser.Scene {
     if (this.render && this.layout) {
       this.render.setLayout(this.layout);
       this.render.relayout();
+      this.bumpRulesClearOfSideBets(); // after the pay boxes exist — their paint-time size decides the bump (Addendum 163)
       this.driver?.relayout();
       this.chips?.relayout();
     }
@@ -1239,14 +1250,41 @@ export class FeltScene extends Phaser.Scene {
     stakes.setOrigin(0.5, 1);
     stakes.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     this.readouts.push({ obj: stakes, id: "table stakes" });
-    // the rules ledger (E22, ruled 2026-11-21): house rules first, the fired placards appending below,
-    // growing down the discard tray — the ratchet erases from the top when the dealer area would take a line
-    const lineH = l.metrics.textSize * 1.35;
-    const budget = Math.max(1, Math.floor((l.discard.h - 6) / lineH));
+    // the rules ledger (E22, Addendum 163): a centered square print between the dealer's and the
+    // player's cards — bordered like the pay tables, the small print's font; rule lines wrap at the
+    // box's width, the row budget caps the display, and the ratchet still erases from the top
+    const small = Math.max(9, Math.round(l.metrics.textSize * 0.62)); // the pay prints' font (ruled 2026-11-07)
+    const pad = 6;
+    const lineH = small * 1.35;
+    const innerW = l.rules.w - pad * 2;
+    const maxChars = Math.max(10, Math.floor(innerW / (small * 0.62))); // the monospace grid's width law
+    const maxRows = Math.max(1, Math.floor((l.rules.h - pad * 2 - lineH) / lineH)); // the box's row budget — the title takes its own row
     const effectIds = this.driver?.activeHeatEffects() ?? [];
     const effectNames = effectIds.map((id) => heatEffect(id).name);
-    const plan = ledgerLines(this.tableRuleTags(), effectNames, budget);
-    const rules = text(this, l.rulesPoint.x, l.discard.y + 2, plan.lines.join("\n"), {
+    const plan = ledgerLines(wrapRuleLines(this.tableRuleTags(), maxChars), wrapRuleLines(effectNames, maxChars), maxRows);
+    const box = roundRect(this, l.rules, {
+      id: "table rules box",
+      sr: "The table rules print — press the lines below for the full Game Rules window.",
+      radius: 8,
+      fill: false,
+      stroke: parseInt(FELT.readout.slice(1), 16),
+      strokeWidth: 1.5,
+      alpha: 0.55,
+    });
+    box.setDepth(-15); // felt print — under the cards, part of the table (ruled 2c.4)
+    this.readouts.push({ obj: box, id: "table rules box" });
+    const cx = l.rules.x + l.rules.w / 2;
+    const title = text(this, cx, l.rules.y + pad, "TABLE RULES", {
+      id: "table rules title",
+      sr: "Table rules.",
+      color: FELT.readout,
+      size: small,
+      align: "center",
+    });
+    title.setOrigin(0.5, 0);
+    title.setDepth(-15);
+    this.readouts.push({ obj: title, id: "table rules title" });
+    const rules = text(this, cx, l.rules.y + pad + lineH, plan.lines.join("\n"), {
       id: "table rules",
       sr: `${plan.lines.join("; ")}${plan.erased > 0 ? `; and ${plan.erased} erased rule${plan.erased === 1 ? "" : "s"} still in effect` : ""}.`,
       color: FELT.readout,
@@ -1267,6 +1305,7 @@ export class FeltScene extends Phaser.Scene {
     interactive(rules);
     rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
     this.readouts.push({ obj: rules, id: "table rules" });
+    this.rulesPrint = { box, title, body: rules }; // the bump translates these three as one (Addendum 163)
     // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
     // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)
     if (rulesetOf(this.table).spanish) {
@@ -1322,6 +1361,17 @@ export class FeltScene extends Phaser.Scene {
     }
   }
 
+  /** The rules print's contextual bump: translate the print down past any overlapping side-bet pay table, only when they overlap (Addendum 163). */
+  private bumpRulesClearOfSideBets(): void {
+    if (!this.layout || !this.rulesPrint || !this.render) return;
+    const rects = this.render.payTableRects().map((p) => ({ x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h }));
+    const dy = bumpClearOf(this.layout.rules, rects).y - this.layout.rules.y;
+    if (dy <= 0) return;
+    const print = this.rulesPrint;
+    print.box.setY(print.box.y + dy);
+    print.title.setY(print.title.y + dy);
+    print.body.setY(print.body.y + dy);
+  }
 
   /** The California fee under the live effects — zero while the placard does not hang (Addendum 163). */
   private californiaFee(): number {
@@ -1330,6 +1380,11 @@ export class FeltScene extends Phaser.Scene {
     return applyHeatRules(this.shoeRuleset ?? rulesetOf(this.table), effects).collectionPerHand ?? 0;
   }
 
+  /** The Renaissance's shutter — the side wagers are suspended while the placard hangs; insurance is exempt (E22's roster). */
+  private sideBetsClosed(): boolean {
+    const effects = this.driver?.activeHeatEffects() ?? [];
+    return applyHeatRules(this.shoeRuleset ?? rulesetOf(this.table), effects).sideBetsSuspended === true;
+  }
 
   /** The pamphlet's felt state (E22): the paper parks over the count HUD while its effect hangs, gone with the sitting. */
   private syncPamphlet(): void {

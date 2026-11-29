@@ -51,6 +51,8 @@ export interface Ruleset {
   noHoleCard?: boolean;
   /** California Rules: a per-round collection in dollars, folded into the round net */
   collectionPerHand?: number;
+  /** The Side Bet Renaissance (E22): every side wager is suspended — insurance is exempt and remains stakable */
+  sideBetsSuspended?: boolean;
   /** Company at Third Base: an extra unseen, uncounted burn before every player-requested draw */
   shillBurn?: boolean;
 

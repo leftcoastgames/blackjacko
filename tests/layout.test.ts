@@ -5,7 +5,7 @@
  * the buttons share the control panel's single calculated value.
  */
 import { describe, it, expect } from "vitest";
-import { dealerPitch, solveTable, type Rect, type TableLayout } from "../src/layout/table.ts";
+import { bumpClearOf, dealerPitch, solveTable, type Rect, type TableLayout } from "../src/layout/table.ts";
 
 /** True when inner sits fully inside outer (with a float tolerance). */
 function contains(outer: Rect, inner: Rect): boolean {
@@ -152,8 +152,11 @@ describe("layout: the ratio sweep", () => {
           expect(l.readoutLineY, where).toBeCloseTo(l.controls.y - l.metrics.textSize * 0.15);
           expect(l.stakesPoint.x, where).toBeCloseTo(l.pit.x + l.pit.w / 2);
           expect(l.stakesPoint.y, where).toBeCloseTo(l.pit.y + l.pit.h);
-          expect(l.rulesPoint.x, where).toBeCloseTo(l.discard.x + l.discard.w / 2); // the discard tray, centered both ways (ruled 2026-11-07)
-          expect(l.rulesPoint.y, where).toBeCloseTo(l.discard.y + l.discard.h / 2);
+          // the rules ledger's square (Addendum 163, re-ruled): dead-center in the window — both
+          // axes on the safe's middle, square, the same construction at every orientation
+          expect(l.rules.w, where).toBe(l.rules.h);
+          expect(l.rules.x + l.rules.w / 2, where).toBeCloseTo(l.safe.x + l.safe.w / 2);
+          expect(l.rules.y + l.rules.h / 2, where).toBeCloseTo(l.safe.y + l.safe.h / 2);
         }
       }
     });
@@ -250,5 +253,44 @@ describe("dealerPitch — the row's compression law (ruled 2c.7)", () => {
   });
   it("floored so a corner number stays visible", () => {
     expect(dealerPitch(50, 640, W, G)).toBeCloseTo(22);
+  });
+});
+
+describe("the rules print's contextual bump (Addendum 163)", () => {
+  const base: Rect = { x: 100, y: 200, w: 120, h: 120 };
+
+  it("no overlap — the box stays exactly where the solve put it", () => {
+    expect(bumpClearOf(base, [])).toEqual(base);
+    expect(bumpClearOf(base, [{ x: 400, y: 100, w: 50, h: 50 }])).toEqual(base); // clear above
+    expect(bumpClearOf(base, [{ x: 0, y: 200, w: 60, h: 60 }])).toEqual(base); // beside, not under
+  });
+
+  it("a pay table over the box bumps it down to clear, plus the gap — x and size untouched", () => {
+    const bumped = bumpClearOf(base, [{ x: 120, y: 260, w: 100, h: 80 }]); // hangs over the box's top half
+    expect(bumped.y).toBe(260 + 80 + 6);
+    expect(bumped.x).toBe(base.x);
+    expect(bumped.w).toBe(base.w);
+    expect(bumped.h).toBe(base.h);
+  });
+
+  it("multiple obstacles take the deepest bottom — one move clears everything below", () => {
+    const bumped = bumpClearOf(base, [
+      { x: 120, y: 240, w: 80, h: 20 }, // shallow graze
+      { x: 150, y: 280, w: 60, h: 60 }, // hangs deeper
+    ]);
+    expect(bumped.y).toBe(280 + 60 + 6);
+    expect(bumped.y).toBeGreaterThan(base.y); // downward-only, never up
+  });
+
+  it("a bump that lands on a lower obstacle keeps going until clear", () => {
+    const bumped = bumpClearOf(base, [
+      { x: 120, y: 220, w: 80, h: 30 }, // pushes the box to y=256
+      { x: 120, y: 260, w: 80, h: 40 }, // the landed-on box: overlap at y=256..300
+    ]);
+    expect(bumped.y).toBe(260 + 40 + 6);
+  });
+
+  it("a side bet with no horizontal share never moves the box", () => {
+    expect(bumpClearOf(base, [{ x: 400, y: 220, w: 80, h: 80 }])).toEqual(base);
   });
 });

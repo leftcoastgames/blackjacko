@@ -253,6 +253,7 @@ describe("applyHeatRules — the rule-level placards' surgery (E22)", () => {
     expect(euro.noHoleCard).toBe(true);
     expect(euro.peek).toBe(false); // ENHC never peeks — there is no hole card
     expect(applyHeatRules(base, ["california"]).collectionPerHand).toBe(1);
+    expect(applyHeatRules(base, ["renaissance"]).sideBetsSuspended).toBe(true); // the shutter — the side wagers die, insurance exempt
     expect(applyHeatRules(base, ["shill"]).shillBurn).toBe(true);
     expect(applyHeatRules(base, ["eight-deck"]).decks).toBe(8); // the base's 6 + 2
   });

@@ -5,7 +5,7 @@
  * in effect (the print is memory, not law).
  */
 import { describe, expect, it } from "vitest";
-import { ledgerLines } from "../src/ui/heat-ledger.ts";
+import { ledgerLines, wrapRuleLine, wrapRuleLines } from "../src/ui/heat-ledger.ts";
 
 const HOUSE = ["S17 • RSA • DAS", "Blackjack Pays 3:2"];
 
@@ -30,5 +30,27 @@ describe("the effects ledger (E22)", () => {
     const plan = ledgerLines(HOUSE, ["Pamphlet"], 0);
     expect(plan.lines).toEqual([]);
     expect(plan.erased).toBe(3);
+  });
+});
+
+describe("the rule wrap (Addendum 163)", () => {
+  it("a line longer than the budget wraps at word boundaries — short lines ride alone", () => {
+    expect(wrapRuleLine("Blackjack Pays 3:2", 30)).toEqual(["Blackjack Pays 3:2"]);
+    expect(wrapRuleLine("Big news: our Side Bet Suite is being upgraded", 16)).toEqual([
+      "Big news: our",
+      "Side Bet Suite",
+      "is being",
+      "upgraded",
+    ]);
+  });
+
+  it("a word longer than the budget hard-breaks — nothing overflows the box", () => {
+    expect(wrapRuleLine("Counterclockwise", 8)).toEqual(["Counterc", "lockwise"]);
+    expect(wrapRuleLine("", 10)).toEqual([""]);
+  });
+
+  it("wrapRuleLines wraps the whole print — every row fits the box's width law", () => {
+    expect(wrapRuleLines(HOUSE, 8).length).toBeGreaterThan(2);
+    for (const row of wrapRuleLines(HOUSE, 8)) expect(row.length).toBeLessThanOrEqual(8);
   });
 });

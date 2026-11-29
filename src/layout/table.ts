@@ -87,6 +87,8 @@ export interface TableLayout {
   insuranceLine: Rect;
   /** the collection circle's seat: the house drafts its California fee here (E22) */
   collection: Rect;
+  /** the rules ledger's square print (Addendum 163): dead-center in the window, square; the felt bumps it down past the side-bet pay tables when they overlap */
+  rules: Rect;
   countHud: Rect;
   controls: Rect;
   chipTray: Rect;
@@ -98,8 +100,6 @@ export interface TableLayout {
   stakesPoint: Point;
   /** the shared readout line — the session readout, the bankroll text, and the bet circles all stand on it (ruled 2026-11-07) */
   readoutLineY: number;
-  /** deck extra's floor, centered — the table-rules readout's home */
-  rulesPoint: Point;
   metrics: TableMetrics;
 }
 
@@ -279,6 +279,16 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     return { x, y: bet0.y, w: d, h: d };
   })();
 
+  // the rules ledger's square (Addendum 163, re-ruled): dead-center in the window — both axes on the
+  // safe's middle; the side reads a width fraction against a height fraction, the same construction
+  // at every orientation; the felt's contextual bump lives in bumpClearOf, never in this solve
+  const rulesSide = Math.max(48, Math.min(safe.w * 0.34, safe.h * 0.3));
+  const rules: Rect = {
+    x: safe.x + safe.w / 2 - rulesSide / 2,
+    y: safe.y + safe.h / 2 - rulesSide / 2,
+    w: rulesSide,
+    h: rulesSide,
+  };
 
   // the insurance line: the curved bar's band just under the dealer zone, across the player's width (ruled 2026-10-30)
   const insuranceLine: Rect = {
@@ -305,6 +315,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     betSpots,
     sideBetSpots,
     collection,
+    rules,
     insuranceLine,
     countHud,
     controls,
@@ -313,7 +324,17 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     readoutLineY: readoutY, // the one line every standing readout stands on — session, bankroll, the bet circles (ruled 2026-11-07)
     bankrollPoint: { x: axisFlip ? safe.x + 4 : safe.x + safe.w - 4, y: readoutY }, // the bankroll text stands on the shared readout line (ruled 2026-11-07)
     stakesPoint: { x: pit.x + pit.w / 2, y: pit.y + pit.h },
-    rulesPoint: { x: (discard.x + discard.w / 2), y: (discard.y + discard.h / 2) }, // the discard tray, centered both ways (ruled 2026-11-07)
     metrics,
   };
+}
+
+/** Bump a rect straight down until it clears every obstacle (plus a small gap) — downward-only, x and size untouched (Addendum 163). */
+export function bumpClearOf(base: Rect, obstacles: Rect[], gap = 6): Rect {
+  let dy = 0;
+  for (const o of obstacles) {
+    const horizontal = base.x < o.x + o.w && o.x < base.x + base.w;
+    const vertical = base.y + dy < o.y + o.h && o.y < base.y + dy + base.h;
+    if (horizontal && vertical) dy = Math.max(dy, o.y + o.h + gap - base.y);
+  }
+  return { ...base, y: base.y + dy };
 }

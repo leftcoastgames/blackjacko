@@ -766,9 +766,9 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full. */
-  private findTraySpot(exclude?: ChipStack, near?: { x: number; y: number }): { x: number; y: number } | null {
+  private findTraySpot(exclude?: ChipStack, near?: { x: number; y: number }, scan?: "row" | "column"): { x: number; y: number } | null {
     const { area, keepOutBelow } = this.trayArea();
-    return findFreeSpot(area, this.trayReservations(exclude), this.geom().r, { keepOutBelow, near });
+    return findFreeSpot(area, this.trayReservations(exclude), this.geom().r, { keepOutBelow, near, scan });
   }
 
   /** The first clear ground for a spill pile — the solver's tightest free spot, never overlapping. */
@@ -862,11 +862,30 @@ export class ChipBoard implements ChipMenuApi {
 
   /** The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03). */
   private restackTray(): void {
-    const tray = this.deps.layout().chipTray;
+    const t = this.deps.layout().chipTray;
     const g = this.geom();
-    for (const stack of this.trayStacks()) {
-      const x = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, stack.baseX));
-      const y = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, stack.baseY));
+    // the re-solve law (ruled 2026-11-23): a resize re-solves every standing footprint for
+    // clearance — nearest-first so each stack moves the minimum — where the old clamp left
+    // overlapped piles at shrunken aspects
+    const stacks = [...this.trayStacks()].sort((a, b) => a.baseY - b.baseY || a.baseX - b.baseX);
+    for (const stack of stacks) {
+      const near = { x: stack.baseX, y: stack.baseY };
+      const spot = this.findTraySpot(stack, near) ?? { x: stack.baseX, y: stack.baseY };
+      const x = Math.max(t.x + g.r, Math.min(t.x + t.w - g.r, spot.x));
+      const y = Math.max(t.y + g.r * 0.6, Math.min(t.y + t.h - g.r * 0.4, spot.y));
+      if (x !== stack.baseX || y !== stack.baseY) stack.setBase(x, y);
+      if (stack.homeDenom !== undefined) this.trayHomes.set(stack.homeDenom, { x: stack.baseX, y: stack.baseY });
+    }
+  }
+
+  /** The parked piles' rails: a free stack keeps its exact base — clamped into the safe rect only when a resize pushed it off the felt (ruled 2026-11-23). */
+  private rehomeFree(): void {
+    const l = this.deps.layout();
+    const g = this.geom();
+    for (const stack of this.stacks) {
+      if (stack.zone !== "free" || stack.empty) continue;
+      const x = Math.max(l.safe.x + g.r, Math.min(l.safe.x + l.safe.w - g.r, stack.baseX));
+      const y = Math.max(l.safe.y + g.r, Math.min(l.safe.y + l.safe.h - g.r, stack.baseY));
       if (x !== stack.baseX || y !== stack.baseY) stack.setBase(x, y);
     }
   }
@@ -1198,11 +1217,36 @@ export class ChipBoard implements ChipMenuApi {
       this.clampToTray(drag, px, py);
       return;
     }
-    // out of every zone: the shortest move back — clamp to the nearest tray rail
-    this.clampToTray(drag, px, py);
+    // out of every zone: the felt's park law (ruled 2026-11-23) — a drop on a stack merges
+    // (hand-stacking), a drop on bare felt parks exactly where it lands, never re-homed
+    const feltTarget = this.stacks.find(
+      (s) => s !== drag && (s.zone === "tray" || s.zone === "free") && !s.empty && s.hitBody(px, py),
+    );
+    if (feltTarget) {
+      const chips = drag.takeAll();
+      this.retire(drag);
+      void this.absorbInto(feltTarget, chips);
+      return;
+    }
+    this.parkFree(drag, px, py);
   }
 
-  /** The shortest move back: clamp a held pile to the nearest point inside the tray. */
+  /** The felt's park: the pile stands exactly where it landed — free rack money, clamped only to stay on the felt (ruled 2026-11-23). */
+  private parkFree(drag: ChipStack, px: number, py: number): void {
+    const l = this.deps.layout();
+    const g = this.geom();
+    drag.slot = -1;
+    const x = Math.max(l.safe.x + g.r, Math.min(l.safe.x + l.safe.w - g.r, px));
+    const y = Math.max(l.safe.y + g.r, Math.min(l.safe.y + l.safe.h - g.r, py));
+    drag.setBase(x, y);
+    drag.setZone("free");
+    drag.reseat(); // the zone adoption is a composition event — the pile re-seats
+    this.syncStack(drag);
+    drag.sync();
+    this.deps.sfx.play("chip-place");
+  }
+
+  /** The shortest move back: park a held pile in the tray, solver-aware — the nearest clear cell to the drop, the raw rail clamp as fallback (ruled 2026-11-23). */
   private clampToTray(drag: ChipStack, px: number, py: number): void {
     const tray = this.deps.layout().chipTray;
     const g = this.geom();
@@ -2434,6 +2478,7 @@ export class ChipBoard implements ChipMenuApi {
   /** Re-place every stack after a resize or a hands re-solve. */
   relayout(): void {
     this.restackTray();
+    this.rehomeFree(); // parked piles keep their exact base — clamped only when a resize pushed them off the felt (ruled 2026-11-23)
     this.repaintBays();
     this.repaintSpots();
     for (const stack of this.slotStacks()) {
@@ -2655,9 +2700,10 @@ export class ChipBoard implements ChipMenuApi {
       stacks.splice(Math.min(best, bestOther), 1);
     }
     // the placement: each denomination group claims the tightest free ground in order —
-    // columns emerge from the tray's real width, and the bays' floor band stays clear
+    // the scan reads column-major (the tight-rack law, ruled 2026-11-23): stacks fill a
+    // column top-to-bottom, then the next, so the sorted rack takes the fewest columns
     for (const group of stacks) {
-      const spot = this.findTraySpot();
+      const spot = this.findTraySpot(undefined, undefined, "column");
       const t = this.deps.layout().chipTray;
       const g = this.geom();
       const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };

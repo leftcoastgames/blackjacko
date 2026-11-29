@@ -24,6 +24,7 @@ import {
   anyModalOpen,
 } from "../src/ui/domshell.ts";
 import { blackjackRuleset } from "../src/core/rules.ts";
+import { mountPamphlet } from "../src/ui/pamphlet.ts";
 
 /** The shell's static HTML, exactly as index.html ships it. */
 function mountShellHtml(): void {
@@ -412,6 +413,46 @@ describe("the refused press (S7, 3.3.1)", () => {
     press("h"); // hit resolves the prompt
     expect(seen.map((c) => c.kind)).toContain("hit");
     human.dispose();
+  });
+
+  it("closing the pamphlet by Escape pops the modal stack — the felt's keys unmute (E22)", () => {
+    const pamph = mountPamphlet();
+    pamph.open();
+    expect(anyModalOpen()).toBe(true); // the pamphlet holds the stack
+    press("Escape");
+    expect(anyModalOpen()).toBe(false); // the contract: onClose closes — the stack drains
+    pamph.destroy();
+  });
+
+  it("the pamphlet strips the count from the play prompt (E22)", () => {
+    const view = {
+      total: 16,
+      soft: false,
+      cardCount: 2,
+      cards: [10, 6],
+      up: 10,
+      canDouble: true,
+      canSplit: false,
+      canSurrender: true,
+      canRescue: false,
+      canRedouble: false,
+      doubled: false,
+      fromSplit: false,
+      splitOf: 0,
+      tc: 3,
+      rawTc: 3,
+      runningCount: 9,
+      decksRemaining: 3,
+    } as Parameters<HumanStrategy["play"]>[0];
+    const hidden = new HumanStrategy(bus, controls, { double: () => true, split: () => true, insurance: () => true }, undefined, () => true);
+    void hidden.play(view);
+    expect(spoken()).toMatch(/your hand: 16, dealer shows ten/i);
+    expect(spoken()).not.toMatch(/true count/i); // the paper is over the HUD — the prompt loses its index clause
+    hidden.dispose();
+    const seen2 = new HumanStrategy(bus, controls, { double: () => true, split: () => true, insurance: () => true }, undefined, () => false);
+    void seen2.play(view);
+    expect(spoken()).toMatch(/true count plus 3/i); // without the pamphlet the index speaks as always
+    seen2.dispose();
   });
 });
 

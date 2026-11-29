@@ -577,7 +577,7 @@ export class RoundDriver {
     }
     this.announceEvent(e);
     if (e.kind === "round-end") {
-      this.deps.announce(countPhrase(rc, tc));
+      if (!this.heat?.has("pamphlet")) this.deps.announce(countPhrase(rc, tc)); // the pamphlet's law (E22): the covered count never speaks
       for (const line of stakeRecapPhrases(this.deps.standingStake?.() ?? { main: 0, mainPromos: [], sides: [0, 0] })) {
         this.deps.announce(line); // step 0: what already stands, spoken after the count (the bet workflow, ruled 2026-11-12)
       }

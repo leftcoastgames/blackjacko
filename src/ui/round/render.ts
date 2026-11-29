@@ -122,6 +122,14 @@ export class TableRenderer implements RenderPort {
   private sideBetConfig: SideBetId[] = [];
   /** the pay-table tap door — the felt's rules window opens for the tapped bet (ruled 2026-11-13) */
   onPayTableTap?: (bet: SideBetId) => void;
+  /** the pamphlet tap door — the house's myths window opens for the tapped pamphlet (E22) */
+  onPamphletTap?: () => void;
+  /** the pamphlet (E22/E24): the folded packet parked over the count HUD while its effect hangs */
+  private pamphletShadow?: Phaser.GameObjects.Rectangle;
+  private pamphletCover?: Phaser.GameObjects.Rectangle;
+  private pamphletCreaseL?: Phaser.GameObjects.Rectangle;
+  private pamphletCreaseR?: Phaser.GameObjects.Rectangle;
+  private pamphletText?: Phaser.GameObjects.Text;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -306,6 +314,70 @@ export class TableRenderer implements RenderPort {
     this.scene.tweens.killTweensOf([track, fill]);
     track.setVisible(false).setAlpha(1);
     fill.setVisible(false).setAlpha(1);
+  }
+
+  /** The pamphlet (E22/E24): the folded packet parked over the count HUD while its effect hangs — tap the cover for the house's tips. */
+  setPamphlet(up: boolean): void {
+    if (up) {
+      if (!this.pamphletCover) this.buildPamphlet(false); // the hang's arrival — the paper settles in
+      this.countText?.setVisible(false); // the HUD is covered (E22): the paper is the felt's truth now
+    } else {
+      this.destroyPamphlet();
+      this.countText?.setVisible(true);
+    }
+  }
+
+  /** Build the folded packet once: shadow, cover, the folds' wrap shading, and the cover's printed title. */
+  private buildPamphlet(instant: boolean): void {
+    const box = this.layout.countHud;
+    const panelW = box.h * 0.73; // one brochure panel, shrunk by a third (E24)
+    const panelH = panelW * (8.5 / 3.667); // the panel stands at the letter's full height (E24's trifold law)
+    const x = box.x + (box.w - panelW) / 2; // centered over the count cell
+    const y = box.y; // top-anchored at the cell's top — the letter stands down toward the dealer band
+    const ts = this.layout.metrics.textSize;
+    this.pamphletShadow = rect(this.scene, { x: x + 4, y: y + 5, w: panelW, h: panelH }, { id: "pamphlet shadow", sr: "The pamphlet's shadow on the felt.", color: 0x1a1208 });
+    this.pamphletShadow.setDepth(-11).setAlpha(instant ? 0.3 : 0);
+    this.pamphletCover = rect(this.scene, { x, y, w: panelW, h: panelH }, { id: "pamphlet cover", sr: "A folded house pamphlet covers the count display. Tap it to read the house's tips.", color: 0xf3ead6 });
+    this.pamphletCover.setDepth(-10).setAlpha(instant ? 1 : 0);
+    this.pamphletCreaseL = rect(this.scene, { x: x + 3, y: y + 6, w: 4, h: panelH - 12 }, { id: "pamphlet fold left", sr: "The pamphlet's left fold shading.", color: 0xd9c8a4 });
+    this.pamphletCreaseL.setDepth(-9.9).setAlpha(instant ? 1 : 0);
+    this.pamphletCreaseR = rect(this.scene, { x: x + panelW - 7, y: y + 6, w: 4, h: panelH - 12 }, { id: "pamphlet fold right", sr: "The pamphlet's right fold shading.", color: 0xd9c8a4 });
+    this.pamphletCreaseR.setDepth(-9.9).setAlpha(instant ? 1 : 0);
+    this.pamphletText = text(this.scene, x + panelW / 2, y + panelH * 0.28, "PLAY\nSMART", { id: "pamphlet label", color: "#8a1c1c", size: Math.max(12, Math.floor(ts * 1.2)), align: "center" });
+    this.pamphletText.setOrigin(0.5, 0.5);
+    this.pamphletText.setDepth(-9.8).setAlpha(instant ? 1 : 0);
+    interactive(this.pamphletCover);
+    this.pamphletCover.on("pointerup", () => this.onPamphletTap?.());
+    if (!instant) {
+      const parts = [this.pamphletShadow, this.pamphletCover, this.pamphletCreaseL, this.pamphletCreaseR, this.pamphletText];
+      const finalAlpha = [0.3, 1, 1, 1, 1];
+      parts.forEach((p, i) => {
+        p.setAlpha(0);
+        p.y -= 10;
+        this.scene.tweens.add({ targets: p, alpha: finalAlpha[i], y: "+=10", duration: 380, delay: i * 40, ease: "Quad.easeOut" }); // the paper settles in, part by part
+      });
+    }
+  }
+
+  /** Re-seat the packet at the fresh solve — an instant rebuild, no tween, no flicker (E24). */
+  placePamphlet(): void {
+    if (!this.pamphletCover) return;
+    this.destroyPamphlet();
+    this.buildPamphlet(true);
+  }
+
+  /** Tear the packet down — the count HUD's truth returns. */
+  private destroyPamphlet(): void {
+    if (this.pamphletShadow) destroy(this.scene, this.pamphletShadow, "pamphlet shadow");
+    if (this.pamphletCover) destroy(this.scene, this.pamphletCover, "pamphlet cover");
+    if (this.pamphletCreaseL) destroy(this.scene, this.pamphletCreaseL, "pamphlet fold left");
+    if (this.pamphletCreaseR) destroy(this.scene, this.pamphletCreaseR, "pamphlet fold right");
+    if (this.pamphletText) destroy(this.scene, this.pamphletText, "pamphlet label");
+    this.pamphletShadow = undefined;
+    this.pamphletCover = undefined;
+    this.pamphletCreaseL = undefined;
+    this.pamphletCreaseR = undefined;
+    this.pamphletText = undefined;
   }
 
   /** The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30). */
@@ -1959,6 +2031,9 @@ export class TableRenderer implements RenderPort {
     const ts = this.layout.metrics.textSize;
     this.countText?.setPosition(this.layout.countHud.x + 8, this.layout.countHud.y + 6);
     this.countText?.setFontSize(ts);
+    if (this.pamphletCover) {
+      this.placePamphlet(); // the packet re-seats at the fresh solve — persistent, no rebirth (E24)
+    }
     this.bankrollText?.setPosition(this.layout.bankrollPoint.x, this.layout.bankrollPoint.y);
     this.bankrollText?.setOrigin(this.layout.axisFlip ? 0 : 1, 1);
     this.bankrollText?.setFontSize(ts);

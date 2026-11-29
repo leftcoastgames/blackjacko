@@ -26,6 +26,8 @@ export interface HeatEffectDef {
   line: string;
   /** what it does, mechanically — the harness and the doc quote this */
   note: string;
+  /** the rulecard line (E24): the terse player-facing mechanic — casino tenor, no padding */
+  plain: string;
   /** the player resource it attacks */
   attacks: string;
   /** the promo chip answer — "(open)" where the pairing awaits a ruling */
@@ -36,8 +38,9 @@ export interface HeatEffectDef {
 export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
   {
     id: 'pamphlet', tier: 1, name: 'New Player Orientation Pamphlet',
-    line: 'Welcome to the family! Please enjoy this complimentary guide to smarter play — we\'ve set it right where you like to look.',
+    line: 'Welcome to the family! Please enjoy this complimentary guide to smarter play; we\'ve set it right where you like to look.',
     note: 'A clickable pamphlet parks on the felt over the RC/TC display; the count HUD is covered until the session ends. The harness models it as count-blind play and count-blind bet sizing.',
+    plain: 'A helpful pamphlet teaching you how to play is located on the table!',
     attacks: 'information — the count display',
     antidote: 'Hot Hand (its burn announces count deltas — the chip becomes a makeshift count display)',
   },
@@ -45,13 +48,15 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'california', tier: 1, name: 'California Rules',
     line: 'For your convenience, a modest one-dollar table charge keeps this felt pristine for you.',
     note: 'A $1 collection per round, folded into the round net. Pushes become net losses; the streak watch sees the fee.',
+    plain: '$1 per hand, every hand.',
     attacks: 'economy — a flat per-round tax',
     antidote: 'Insurance Scam (+odds insurance prints the fee back)',
   },
   {
     id: 'renaissance', tier: 1, name: 'The Side Bet Renaissance',
-    line: 'Big news — our Side Bet Suite is being upgraded to serve you better. Insurance remains available; you demanded it.',
+    line: 'Big news: our Side Bet Suite is being upgraded to serve you better. Insurance remains available; you demanded it.',
     note: 'All side wagers are suspended (the free coolers die); insurance is exempt and remains the one stakable side action.',
+    plain: 'Side bets are closed. Insurance stays.',
     attacks: 'the cooling menu — the gauge\'s decay levers',
     antidote: 'Insurance Scam (the one surviving side bet, at +odds, becomes the dedicated cooling channel)',
   },
@@ -59,13 +64,15 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'push-22', tier: 2, name: 'Push 22',
     line: 'We just don\'t feel right taking your money on a technicality. Should the dealer make twenty-two, we\'ll call it a friendly push.',
     note: 'A dealer total of exactly 22 pushes every standing main line instead of busting; totals of 23+ still bust, and side bets read the raw total (a 22 pays Buster wagers).',
+    plain: 'Dealer 22 is a push, not a bust.',
     attacks: 'payout algebra — dealer-bust equity',
     antidote: 'Push Power (the push converts right back to a win, line-bound)',
   },
   {
     id: 'european', tier: 2, name: 'European Rules',
-    line: 'Experience the game the way it was meant to be played — the classic European table, where the dealer draws with quiet dignity.',
+    line: 'Experience the game the way it was meant to be played: the classic European table, where the dealer draws with quiet dignity.',
     note: 'ENHC: no hole card — the dealer\'s second card comes after player action; a dealer natural takes doubled and split wagers in full; naturals push. Peek and Perfect Prediction see nothing (there is no hole card to see). Insurance is still offered on an ace and settles at the dealer\'s second card.',
+    plain: 'No hole card. A dealer blackjack takes doubled and split bets.',
     attacks: 'rules + the hole-card chips (Peek, Perfect Prediction)',
     antidote: 'Airbag (caps exactly the doubled-line losses ENHC creates)',
   },
@@ -73,13 +80,15 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'promotion', tier: 2, name: 'The Promotion',
     line: 'Congratulations! Your play has earned you automatic enrollment in our High Limit Elite tier.',
     note: 'The table minimum quintuples, effective immediately. Against the Mandate the higher floor wins (E2\'s stricter-wins law).',
+    plain: 'Table minimum is five times higher.',
     attacks: 'camouflage economics — the low end of the spread now costs',
     antidote: '(open — Martingale\'s Ghost survives the floor; flagged for the harness)',
   },
   {
     id: 'half-shoe', tier: 3, name: 'The Half-Shoe',
-    line: 'A brisker, more dynamic shoe experience — less waiting, more winning.',
+    line: 'A brisker, more dynamic shoe experience. Less waiting, more winning.',
     note: 'Penetration is cut to 50% immediately (the cut card moves mid-shoe — no shuffle, the count survives) and rides every shuffle until the session boundary. Under the Machine it is a no-op (there is no cut to halve).',
+    plain: 'Penetration is cut to 50%.',
     attacks: 'deck depth — hands per good count',
     antidote: 'Deep Pen (the won-hand ramp claws the cut right back — the same session dial, inverted)',
   },
@@ -87,13 +96,15 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'fresh-setup', tier: 3, name: 'Fresh Setup',
     line: 'A fresh deck is a lucky deck. We shuffle for you.',
     note: 'Preferential shuffle: before any round whose pre-deal floored TC is +2 or hotter, the shoe is washed (shoe games only).',
+    plain: 'The shoe is shuffled whenever the count reaches +2.',
     attacks: 'the count itself — hot shoes never pay',
     antidote: 'Psychic (the sight re-fires on every new top card — the knowledge survives the wash)',
   },
   {
     id: 'mandate', tier: 3, name: 'The Mandate',
-    line: 'Wagering, simplified — your opening bet was clearly your comfortable number, and we\'ll keep it right there for you.',
+    line: 'Wagering, simplified: your opening bet was clearly your comfortable number, and we\'ll keep it right there for you.',
     note: 'The flat-bet lock (E2): the wager is pinned to the current shoe\'s opening bet, re-armed at every shuffle. No raises means no count-matched-raise gains — the spread is gone.',
+    plain: 'Your bet is locked to the shoe\'s opening bet.',
     attacks: 'bet spread — the count-correlated raise',
     antidote: 'Martingale\'s Ghost (doubled settlements restore payout variance — the only spread left)',
   },
@@ -101,6 +112,7 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'eight-deck', tier: 3, name: 'We\'re an Eight-Deck House',
     line: 'More cards, more fun!',
     note: 'Decks +2, applied on the spot with a fresh setup (the count resets with the wash). Count density falls; every true count means less.',
+    plain: 'Two more decks join the shoe.',
     attacks: 'count density — the meaning of +1',
     antidote: 'Perfect Prediction (the forced ten is composition-agnostic)',
   },
@@ -108,6 +120,7 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'shill', tier: 4, name: 'Company at Third Base',
     line: 'Our dealer\'s signature dealing style adds a little surprise to every hit.',
     note: 'An extra burn card fires before every player-requested draw (hits, double draws, mulligan rehits) — unseen, uncounted, never exposed. The shoe drains faster per hit and Psychic\'s sighted top card is eaten at the moment of use.',
+    plain: 'One extra card is burned before each hit.',
     attacks: 'card flow — shoe depth per count, and the Psychic chip',
     antidote: '(open — Camouflage flagged; the pairing awaits a ruling)',
   },
@@ -115,6 +128,7 @@ export const HEAT_EFFECTS: readonly HeatEffectDef[] = [
     id: 'machine', tier: 4, name: 'The Machine',
     line: 'Frictionless play, uninterrupted. Welcome to the future of the game.',
     note: 'The shoe becomes a CSM (refill every hand): every round deals from the full composition, the count is dead, and Deep Pen\'s ramp dies with the cut card. The softlock apex.',
+    plain: 'Cards shuffle every hand. The count is dead.',
     attacks: 'everything count-shaped',
     antidote: 'Peek (hole-card information survives the machine)',
   },

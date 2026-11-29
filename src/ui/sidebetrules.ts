@@ -71,7 +71,7 @@ export function mountSideBetRules(): SideBetRulesHandle {
   const panel = document.createElement("div");
   panel.id = "numero-siderules";
   panel.setAttribute("aria-modal", "true");
-  panel.setAttribute("aria-label", "Side Bets — how each side bet works");
+  panel.setAttribute("aria-label", "Side Bets: how each side bet works");
   const content = document.createElement("div");
   panel.appendChild(content);
   const close = document.createElement("button");
@@ -90,7 +90,7 @@ export function mountSideBetRules(): SideBetRulesHandle {
   const show = (bets: readonly SideBetId[]): void => {
     content.replaceChildren();
     const title = document.createElement("h2");
-    title.textContent = "SIDE BETS — HOW THEY PAY";
+    title.textContent = "SIDE BETS: HOW THEY PAY";
     content.appendChild(title);
     for (const bet of bets) content.appendChild(betBlock(bet));
   };
@@ -116,7 +116,7 @@ export function mountSideBetRules(): SideBetRulesHandle {
   trigger.type = "button";
   trigger.id = "numero-siderules-btn";
   trigger.textContent = "Side Bets";
-  trigger.setAttribute("aria-label", "Side Bets — how each side bet works"); // the visible label lives inside the name — Label in Name (2.5.3)
+  trigger.setAttribute("aria-label", "Side Bets: how each side bet works"); // the visible label lives inside the name — Label in Name (2.5.3)
   trigger.addEventListener("click", () => toggle());
   const cluster = mountUtilityButtons();
   cluster.appendChild(trigger);

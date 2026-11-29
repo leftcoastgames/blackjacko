@@ -31,23 +31,21 @@ const RULES_CSS = `
 #numero-gamerules h2 { font: 700 13px monospace; margin: 0 0 8px; color: #8fd8b0; letter-spacing: 0.05em; }
 #numero-gamerules h3 { font: 700 11px monospace; margin: 12px 0 4px; color: #8fd8b0; letter-spacing: 0.06em; }
 #numero-gamerules p { color: #9fb8a8; margin: 6px 0 0; }
-#numero-gamerules p.favor { color: #cfe8da; font-style: italic; }
-#numero-gamerules p.answer { color: #8fd8b0; margin-top: 2px; }
 #numero-gamerules .close { position: absolute; top: 8px; right: 10px; font: 700 11px monospace; text-transform: lowercase; background: #0b5d3b;
   color: #e8f5ee; border: 1px solid #3a5a4a; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 #numero-gamerules button:focus-visible { outline: 2px solid #ffd700; }
 `;
 
-/** The standing rules' plain-language prose, keyed by the tag's leading token. */
+/** The standing rules' plain language, keyed by the tag's leading token (E24's rulecard law: terse, no padding). */
 const RULE_PROSE: Record<string, string> = {
-  S17: "The dealer stands on all 17s.",
-  H17: "The dealer hits soft 17 — one more card can come.",
-  RSA: "You may resplit aces when the table gives you another ace.",
-  "No RSA": "Split aces take one card each — no resplitting.",
-  DAS: "You may double down after splitting a pair.",
-  "No DAS": "No doubling after a split — the split hands play out as they stand.",
-  Redoubling: "After a double, you may double again — the Spanish game's escalation.",
-  "Late Surrender": "You may forfeit half your bet and fold a bad first hand, after the dealer checks for blackjack.",
+  S17: "Dealer stands on all 17s.",
+  H17: "Dealer hits soft 17.",
+  RSA: "Resplit aces allowed.",
+  "No RSA": "Split aces get one card each. No resplit.",
+  DAS: "Double after split allowed.",
+  "No DAS": "No double after split.",
+  Redoubling: "Redouble allowed after a double.",
+  "Late Surrender": "Forfeit half your bet and fold, after the dealer checks for blackjack.",
 };
 
 /** One rule tag's block: the tag as printed, then its plain language. */
@@ -58,30 +56,22 @@ function ruleBlock(tag: string): HTMLElement {
   block.appendChild(title);
   for (const token of tag.split("•").map((s) => s.trim())) {
     const prose = document.createElement("p");
-    prose.textContent = RULE_PROSE[token] ?? `${token} — the table plays it as printed.`;
+    prose.textContent = RULE_PROSE[token] ?? token;
     block.appendChild(prose);
   }
   return block;
 }
 
-/** One placard's block: the diegetic name, the favor it ships as, and the plain language of how it works. */
+/** One hung effect's block: the diegetic name and the rulecard line (E24: the mechanic, plainly). */
 function effectBlock(id: HeatEffectId): HTMLElement {
   const def = heatEffect(id);
   const block = document.createElement("section");
   const title = document.createElement("h3");
   title.textContent = def.name.toUpperCase();
   block.appendChild(title);
-  const favor = document.createElement("p");
-  favor.className = "favor";
-  favor.textContent = `"${def.line}"`;
-  block.appendChild(favor);
   const how = document.createElement("p");
-  how.textContent = def.note;
+  how.textContent = def.plain;
   block.appendChild(how);
-  const answer = document.createElement("p");
-  answer.className = "answer";
-  answer.textContent = `Attacks: ${def.attacks}. The chip answer: ${def.antidote}.`;
-  block.appendChild(answer);
   return block;
 }
 
@@ -94,7 +84,7 @@ export function mountGameRules(): GameRulesHandle {
   const panel = document.createElement("div");
   panel.id = "numero-gamerules";
   panel.setAttribute("aria-modal", "true");
-  panel.setAttribute("aria-label", "Game Rules — how this table and its placards work");
+  panel.setAttribute("aria-label", "Game Rules: how this table works");
   const content = document.createElement("div");
   panel.appendChild(content);
   const close = document.createElement("button");
@@ -114,20 +104,12 @@ export function mountGameRules(): GameRulesHandle {
   const show = (cfg: TableConfig, rules: readonly string[], effects: readonly HeatEffectId[]): void => {
     content.replaceChildren();
     const title = document.createElement("h2");
-    title.textContent = "GAME RULES — THE TABLE AND THE PIT";
+    title.textContent = "GAME RULES";
     content.appendChild(title);
     const summary = document.createElement("p");
     summary.textContent = describeTable(cfg);
     content.appendChild(summary);
     for (const tag of rules) content.appendChild(ruleBlock(tag));
-    const heat = document.createElement("h2");
-    heat.textContent = effects.length > 0 ? "THE PIT'S PLACARDS" : "THE PIT'S PLACARDS — NONE HANG";
-    content.appendChild(heat);
-    if (effects.length === 0) {
-      const none = document.createElement("p");
-      none.textContent = "No placards hang — the pit is easy. Win four hands in a row and meet the pit boss.";
-      content.appendChild(none);
-    }
     for (const id of effects) content.appendChild(effectBlock(id));
   };
   const closePanel = (): void => {
@@ -146,7 +128,7 @@ export function mountGameRules(): GameRulesHandle {
   trigger.type = "button";
   trigger.id = "numero-gamerules-btn";
   trigger.textContent = "Game Rules";
-  trigger.setAttribute("aria-label", "Game Rules — how this table and its placards work"); // the visible label lives inside the name — Label in Name (2.5.3)
+  trigger.setAttribute("aria-label", "Game Rules: how this table works"); // the visible label lives inside the name — Label in Name (2.5.3)
   trigger.addEventListener("click", () => openPanel());
   const cluster = mountUtilityButtons();
   cluster.appendChild(trigger);

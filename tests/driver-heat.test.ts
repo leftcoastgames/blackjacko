@@ -225,16 +225,16 @@ describe("the watch (E22)", () => {
     expect(t.port.watched).toHaveLength(1); // once — the meter is already on the table
     expect(t.spoken.filter((line) => line === "The Pit Boss is Watching.")).toHaveLength(1);
     expect(t.port.gauges[0]).toEqual({ gauge: 50, watched: false }); // the silent accrual holds the start
-    expect(t.port.gauges[3]).toEqual({ gauge: 50, watched: true }); // the watch rides the fourth settle
+    expect(t.port.gauges[3]).toEqual({ gauge: 52, watched: true }); // the watch rides the fourth settle — and the fourth win's ledger pays at full rate (E23)
   });
 });
 
 describe("the placard ladder (E22)", () => {
-  it("the judgement door feeds the gauge — the ladder fires in order, re-arming at half", async () => {
+  it("the judgement door feeds the gauge — the ladder fires in order, re-arming above the midline (E23)", async () => {
     const t = build({ cards: [...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
     await playRounds(t, 2);
     expect(t.port.placards).toEqual(["pamphlet", "california"]); // the ruled draw order, no repeats
-    expect(t.port.gauges[1]?.gauge).toBe(50); // the re-arm
+    expect(t.port.gauges[1]?.gauge).toBe(60); // the re-arm above the midline (E23 raised it from 50)
     expect(t.spoken.some((line) => line.startsWith("New Player Orientation Pamphlet."))).toBe(true);
     expect(t.spoken.some((line) => line.startsWith("California Rules. For your convenience"))).toBe(true); // the marketing law: the favor ships spoken
   });
@@ -255,8 +255,8 @@ describe("the leak and the return (E22)", () => {
     });
     await playRounds(t, 21);
     expect(t.port.watched).toHaveLength(1); // round 4 mounted the meter — the minimum run holds the pit's eyes past the hold
-    expect(t.port.gauges[4]?.gauge).toBe(40); // the leak's first −10
-    expect(t.port.gauges[8]?.gauge).toBe(0); // drained at round 9
+    expect(t.port.gauges[4]?.gauge).toBe(42); // the leak round's net is a push (the lost side stake) — no ledger, just the −10
+    expect(t.port.gauges[8]?.gauge).toBe(2); // five leak rounds drain 52 at −10 a round
     expect(t.port.gauges[19]).toEqual({ gauge: 0, watched: true }); // the zero-hold is full — the floor still holds
     expect(t.port.returned()).toBe(0); // the minimum run keeps the watch alive past the hold
     expect(t.port.gauges.at(-1)).toEqual({ gauge: 0, watched: true }); // the arms race continues

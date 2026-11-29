@@ -1,7 +1,7 @@
 /**
- * The two dials' arithmetic (E22), folded round by round: the watch's gate and
- * one-time announcement, the gauge's gains and coolers, the Decision's ladder
- * draw and zero-hold return, the chip laws, and the session boundary.
+ * The two dials' arithmetic (E22, rebalanced E23), folded round by round: the
+ * watch's gate and one-time announcement, the gauge's ledger gains and coolers,
+ * the Decision's ladder draw and zero-hold return, the chip laws, the session.
  */
 import { describe, expect, it } from "vitest";
 import { blackjackRuleset } from "../src/core/rules.ts";
@@ -54,7 +54,7 @@ describe("dial 2 — the gains", () => {
     const h = new HeatSystem();
     h.watched = true; // full rate — the multiplier is its own test
     expect(h.onRound(R({ wager: 3, prevWager: 2, tcAtBet: 1, net: -1 })).gained).toBe(HEAT_TABLE.gains.raise); // the bet is the tell, lose or no
-    expect(h.onRound(R({ wager: 3, prevWager: 1, tcAtBet: 2, net: 1 })).gained).toBe(HEAT_TABLE.gains.bigRaise);
+    expect(h.onRound(R({ wager: 3, prevWager: 1, tcAtBet: 2, net: -1 })).gained).toBe(HEAT_TABLE.gains.bigRaise);
     expect(h.onRound(R({ wager: 2, prevWager: 1, tcAtBet: 0 })).gained).toBe(0); // a degenerate's raise is not the counter's
   });
 
@@ -80,23 +80,48 @@ describe("dial 2 — the gains", () => {
   });
 });
 
+describe("the ledger law (E23) — won rounds while the meter is on", () => {
+  it("pays per unit staked while watched, and nothing while the pit looks away", () => {
+    const cold = new HeatSystem();
+    expect(cold.onRound(R({ net: 1, wager: 5 })).gained).toBe(0); // unwatched wins are not the crime
+    const hot = new HeatSystem();
+    hot.watched = true;
+    expect(hot.onRound(R({ net: 1, wager: 5 })).gained).toBe(HEAT_TABLE.gains.winWhileWatched * 5); // the ledger reads the size
+  });
+
+  it("the watch-firing round's own win counts — dial 1 mounts before dial 2 reads", () => {
+    const h = new HeatSystem();
+    h.onRound(R({ net: 1 }));
+    h.onRound(R({ net: 1 }));
+    h.onRound(R({ net: 1 }));
+    expect(h.onRound(R({ net: 1 })).gained).toBe(HEAT_TABLE.gains.winWhileWatched); // wager 1 — the fourth win pays at full rate
+  });
+
+  it("a push earns nothing, and Camouflage halves the ledger like any gain", () => {
+    const h = new HeatSystem();
+    h.watched = true;
+    expect(h.onRound(R({ net: 0, wager: 9 })).gained).toBe(0);
+    expect(h.onRound(R({ net: 1, wager: 6, camouflage: true })).gained).toBeCloseTo(HEAT_TABLE.gains.winWhileWatched * 6 * HEAT_TABLE.camouflageMult, 10);
+  });
+});
+
 describe("dial 2 — the coolers", () => {
-  it("prices the leak menu: the side wager, the blunder, the anti-correlated lower", () => {
+  it("prices the leak menu: the side wager, the capped blunder, the anti-correlated lower", () => {
     const h = new HeatSystem();
     const sb = h.onRound(R({ sideBetPlayed: true }));
     expect(sb.cooled).toBe(HEAT_TABLE.coolers.sideBet);
     const bl = h.onRound(R({ blunders: 2 }));
-    expect(bl.cooled).toBe(2 * HEAT_TABLE.coolers.blunder);
+    expect(bl.cooled).toBe(HEAT_TABLE.coolers.blunder); // the first blunder only — a string reads as drunk, not as camouflage (E23)
     const lo = h.onRound(R({ wager: 1, prevWager: 2, tcAtBet: 2 }));
     expect(lo.cooled).toBe(HEAT_TABLE.coolers.betLowered);
   });
 
-  it("cools only on a loss streak — lone losses never do, the raised bet bleeds harder", () => {
+  it("cools only on a loss streak — lone losses never do, and the raised bet no longer bleeds extra (E23)", () => {
     const h = new HeatSystem();
     expect(h.onRound(R({ net: -1, wager: 2, prevWager: 1 })).cooled).toBe(0);
     expect(h.onRound(R({ net: -1, wager: 2, prevWager: 1 })).cooled).toBe(0);
     const third = h.onRound(R({ net: -1, wager: 2, prevWager: 1 }));
-    expect(third.cooled).toBe(HEAT_TABLE.coolers.lossStreakCool + HEAT_TABLE.coolers.raisedLossExtra); // the big raise bleeding
+    expect(third.cooled).toBe(HEAT_TABLE.coolers.lossStreakCool); // the token mercy (E23 slashed it from 3)
     const flat = h.onRound(R({ net: -1, wager: 1, prevWager: 1 }));
     expect(flat.cooled).toBe(HEAT_TABLE.coolers.lossStreakCool);
     h.onRound(R({ net: 1 }));
@@ -105,7 +130,7 @@ describe("dial 2 — the coolers", () => {
 });
 
 describe("the Decision", () => {
-  it("fires the ladder in order with no repeats, re-arming at half", () => {
+  it("fires the ladder in order with no repeats, re-arming above the midline", () => {
     const h = new HeatSystem();
     const max = R({ i18Plays: 20, loudTells: 5 }); // well past the ceiling in one round
     const first = h.onRound(max);

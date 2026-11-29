@@ -1,5 +1,5 @@
 /**
- * The two-dial heat system (E22): the Streak Watch (count-blind) reveals the meter,
+ * The two-dial heat system (E22, rebalanced E23): the Streak Watch (count-blind) reveals the meter,
  * the Heat Gauge (count/bet-aware, opening at half) accrues toward the Decision —
  * the accrual table, the thresholds, and the ruled 12-effect roster as pure data + arithmetic.
  */
@@ -156,12 +156,14 @@ export const HEAT_TABLE = {
   zeroHoldRounds: 12,
   /** the watch's minimum run (ruled 2026-11-21): rounds since the mount before any zero-hold return — the pit's attention never evaporates in a turn */
   watchMinimumRounds: 20,
-  /** the gauge re-arms here after an effect fires (E20's stacking language — the arms race continues) */
-  rearmPercent: 50,
-  /** dial 2's suspicion gains — count-matched raises and accuracy, at the S8 lineage's magnitude */
+  /** the gauge re-arms here after an effect fires (E20's stacking language — E23 raised it: the arms race accelerates within a sitting) */
+  rearmPercent: 60,
+  /** dial 2's suspicion gains — the ledger (E23), count-matched raises, and accuracy, at the S8 lineage's magnitude */
   gains: {
     /** a raise made while the floored TC is at/above this counts as count-correlated */
     countMatchTc: 1,
+    /** the ledger law (E23): a won round while the meter is on the table pays this per unit staked — the big win under the boss's nose reads loudest */
+    winWhileWatched: 2,
     /** the count-matched raise's gain (the bet is the tell, win or lose) */
     raise: 15,
     /** a count-matched raise of this multiple (or more) over the previous wager */
@@ -173,20 +175,18 @@ export const HEAT_TABLE = {
     /** the loud subset: index insurance and the at-index 10-10 split — S8's loudest reads, retained */
     loudTell: 20,
   },
-  /** dial 2's coolers — deliberate leaks that buy bar room (side bet and blunder are E21/S8's ruled values) */
+  /** dial 2's coolers — deliberate leaks that buy bar room (E23 slashed the ambient mercy: the house no longer relaxes for free) */
   coolers: {
     /** any side wager this round (E21's kept hook) */
     sideBet: 10,
-    /** each visible blunder: a non-basic, non-index action, or an off-index insurance take (S8's ruled value) */
+    /** the first visible blunder of the round — a non-basic, non-index action, or an off-index insurance take (E23 capped it: a string of blunders reads as drunk, not as camouflage) */
     blunder: 5,
     /** lowering the wager while the TC is at/above the count-match line — the anti-correlation */
     betLowered: 6,
     /** a loss streak counts from this many consecutive lost rounds */
     lossStreakLen: 3,
-    /** each lost round while the streak runs (the house relaxes when you keep bleeding) */
-    lossStreakCool: 3,
-    /** extra cooling when the streak's lost wager was a big raise — the raised bet bleeding is the house's favorite sight */
-    raisedLossExtra: 3,
+    /** each lost round while the streak runs (E23: a token mercy — the ignoring counter can no longer coast on it) */
+    lossStreakCool: 1,
   },
   /** a staked Camouflage multiplies gains by this (the chip's E6 law) */
   camouflageMult: 0.5,
@@ -278,8 +278,9 @@ export class HeatSystem {
     }
     if (this.watched) this.watchRounds++; // the minimum run's ledger climbs every watched round (ruled 2026-11-21)
 
-    // dial 2 — the gain: count-matched raises and accuracy (the round that fires the watch accrued unwatched)
+    // dial 2 — the gain: the ledger (won rounds while the meter is on), count-matched raises, and accuracy (E23)
     let gained = 0;
+    if (this.watched && r.net > 0) gained += HEAT_TABLE.gains.winWhileWatched * r.wager;
     const countMatched = r.tcAtBet !== null && r.tcAtBet >= HEAT_TABLE.gains.countMatchTc;
     if (r.wager > r.prevWager && countMatched) {
       gained += r.wager >= r.prevWager * HEAT_TABLE.gains.bigRaiseX ? HEAT_TABLE.gains.bigRaise : HEAT_TABLE.gains.raise;
@@ -291,14 +292,13 @@ export class HeatSystem {
     // the coolers: deliberate leaks — the only pressure valve (the no-absence law, E22)
     let cooled = 0;
     if (r.sideBetPlayed) cooled += HEAT_TABLE.coolers.sideBet;
-    cooled += r.blunders * HEAT_TABLE.coolers.blunder;
+    if (r.blunders > 0) cooled += HEAT_TABLE.coolers.blunder; // the first blunder only — a string reads as drunk, not as camouflage (E23)
     if (r.wager < r.prevWager && countMatched) cooled += HEAT_TABLE.coolers.betLowered;
     if (r.net < 0) {
       this.lossStreak++;
       if (this.lossStreak >= HEAT_TABLE.coolers.lossStreakLen) {
-        // a streak in flight — every further loss cools (a lone loss never does)
+        // a streak in flight — every further loss cools (a lone loss never does; E23 cut the raised-loss extra)
         cooled += HEAT_TABLE.coolers.lossStreakCool;
-        if (r.wager >= r.prevWager * HEAT_TABLE.gains.bigRaiseX) cooled += HEAT_TABLE.coolers.raisedLossExtra;
       }
     } else if (r.net > 0) {
       this.lossStreak = 0;

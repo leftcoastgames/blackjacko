@@ -241,13 +241,16 @@ function printHeatRow(res: HeatScenarioResult, baseEv?: number): void {
   ].join(' '));
 }
 
-/** One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram. */
+/** One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram, the sitting split (E23). */
 function printHeatLiveRow(res: HeatScenarioResult): void {
   const st = res.stats;
   const d = res.diag;
   const watch = ((d.watchedRounds / res.hands) * 100).toFixed(1);
   const gauge = (d.gaugeSum / res.hands).toFixed(1);
   const fires = Object.values(d.effectFires).reduce((a, b) => a + (b ?? 0), 0);
+  const perSitting = d.sittings > 0 ? (fires / d.sittings).toFixed(2) : '—';
+  const perUp = d.upSittings > 0 ? (d.upSittingFires / d.upSittings).toFixed(2) : '—';
+  const cov = d.upSittings > 0 ? `${((d.upSittingsWithFire / d.upSittings) * 100).toFixed(0)}%` : '—';
   const top = Object.entries(d.effectFires)
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
     .slice(0, 3)
@@ -262,8 +265,30 @@ function printHeatLiveRow(res: HeatScenarioResult): void {
     padL(`${watch}%`, 7),
     padL(gauge, 6),
     padL(String(fires), 5),
+    padL(perSitting, 5),
+    padL(perUp, 5),
+    padL(cov, 4),
     `w${d.watchCount} z${d.returnsToNormal} idx${((d.i18Plays / res.hands) * 100).toFixed(1)}% ${top}`,
   ].join(' '));
+}
+
+/** The ordering-law verdicts (E23): the balance gate restated over the live rows just printed. */
+function printOrdering(results: Map<string, HeatScenarioResult>): void {
+  const metric = (id: string): { fpu: number; cov: number } | undefined => {
+    const r = results.get(id);
+    if (!r || r.diag.upSittings === 0) return undefined;
+    return { fpu: r.diag.upSittingFires / r.diag.upSittings, cov: r.diag.upSittingsWithFire / r.diag.upSittings };
+  };
+  const c = metric('heat-live-counter');
+  const l = metric('heat-live-leaker');
+  const t = metric('heat-live-tourist');
+  if (!c || !l || !t) return;
+  const verdict = (ok: boolean): string => (ok ? 'PASS' : 'FAIL');
+  console.log(`    ${verdict(c.cov >= 0.9 && c.fpu >= 1.2)} counter nailed while up — cover ${(c.cov * 100).toFixed(0)}%, fires/up ${c.fpu.toFixed(2)}`);
+  console.log(`    ${verdict(l.fpu < c.fpu * 0.8)} camouflage reduces the nails — leaker ${l.fpu.toFixed(2)} vs counter ${c.fpu.toFixed(2)}`);
+  console.log(`    ${verdict(t.fpu < l.fpu && t.fpu < c.fpu)} tourist below both counters — fires/up ${t.fpu.toFixed(2)}`);
+  console.log(`    ${verdict(t.fpu >= 0.4)} tourist capable on the streaks — fires/up ${t.fpu.toFixed(2)}, cover ${(t.cov * 100).toFixed(0)}%`);
+  console.log(`    ${verdict(t.fpu < l.fpu && l.fpu < c.fpu)} ordering chain — counter ${c.fpu.toFixed(2)} > leaker ${l.fpu.toFixed(2)} > tourist ${t.fpu.toFixed(2)} (random measured, ungated)`);
 }
 
 /** Run the heat suite: the forced isolates (Δ table), then the live two-dial set; `only` scopes to one scenario id. */
@@ -288,17 +313,23 @@ async function runHeatSuite(hands: number, seed: number, only?: string): Promise
   console.log(`    (${(ms / 1000).toFixed(1)}s total)`);
 
   if (single && !only!.startsWith('heat-live-')) return;
-  console.log(`\n=== HEAT (E22) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts) ===`);
-  console.log([pad('SCENARIO', 26), padL('AVGBET', 6), padL('EV%', 9), padL('±SE', 8), padL('U/100', 7), padL('WATCH%', 7), padL('GAUGE', 6), padL('EFF', 5), 'w=watch-fires z=zero-returns idx=tell-rate top-firings'].join(' '));
+  console.log(`\n=== HEAT (E22/E23) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts; F/S F/U COV = the sitting split) ===`);
+  console.log([pad('SCENARIO', 26), padL('AVGBET', 6), padL('EV%', 9), padL('±SE', 8), padL('U/100', 7), padL('WATCH%', 7), padL('GAUGE', 6), padL('EFF', 5), padL('F/S', 5), padL('F/U', 5), padL('COV', 4), 'w=watch-fires z=zero-returns idx=tell-rate top-firings'].join(' '));
   console.log('-'.repeat(140));
   ms = 0;
+  const live = new Map<string, HeatScenarioResult>();
   for (const sc of HEAT_SCENARIOS) {
     if (!sc.id.startsWith('heat-live-') || (single && only !== sc.id)) continue;
     const res = await runHeatScenario(sc, hands, seed);
     ms += res.elapsedMs;
+    live.set(sc.id, res);
     printHeatLiveRow(res);
   }
   console.log(`    (${(ms / 1000).toFixed(1)}s total)`);
+  if (!single) {
+    console.log(`\n=== HEAT (E23) — ORDERING: the balance law over the live set ===`);
+    printOrdering(live);
+  }
 }
 
 /** CLI entry: parse args, dispatch to --list / --scenario / a named suite. */

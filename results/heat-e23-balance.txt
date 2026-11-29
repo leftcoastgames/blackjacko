@@ -1,0 +1,43 @@
+BLACKJACK BALATRO — CORE VERIFICATION HARNESS v0.1.0
+scale=quick hands/scenario=2,000,000 seed=7
+count convention: floored TC · deck-keyed total-dependent charts · US hole-card
+ruling: E23 — the heat rebalance (the ledger law, re-arm 60, the mercy slashed,
+the blunder cap) and the balance-ordering law (tests/heat-balance.test.ts pins
+it at 150k hands; this battery is the 2M deliberate evidence, 2026-11-23)
+
+=== HEAT (E22) — FORCED ISOLATES: the placard EV-damage table ===
+SCENARIO                 PLACARD                            HANDS AVGBET       EV%      ±SE   U/100       ΔEV
+------------------------------------------------------------------------------------------------------------
+heat-baseline            (none — the baseline)            2000000   1.61   +0.703%   ±0.133    1.13         —
+heat-f-pamphlet          New Player Orientation Pamphl…   2000000   1.00   -0.396%   ±0.081   -0.40   -1.098%
+heat-f-california        California Rules                 2000000   1.61   -1.788%   ±0.133   -2.87   -2.491%
+heat-f-renaissance       The Side Bet Renaissance         2000000   1.61   +0.703%   ±0.133    1.13   +1.752%
+heat-f-push-22           Push 22                          2000000   1.61   -6.392%   ±0.128  -10.26   -7.094%
+heat-f-european          European Rules                   2000000   1.60   +0.692%   ±0.133    1.10   -0.011%
+heat-f-promotion         The Promotion                    2000000   5.24   -0.123%   ±0.083   -0.64   -0.825%
+heat-f-half-shoe         The Half-Shoe                    2000000   1.11   -0.258%   ±0.093   -0.29   -0.960%
+heat-f-fresh-setup       Fresh Setup                      2000000   1.00   -0.746%   ±0.081   -0.75   -1.449%
+heat-f-mandate           The Mandate                      2000000   1.06   -0.076%   ±0.094   -0.08   -0.779%
+heat-f-eight-deck        We're an Eight-Deck House        2000000   1.45   +0.428%   ±0.127    0.62   -0.274%
+heat-f-shill             Company at Third Base            2000000   1.47   +0.509%   ±0.127    0.75   -0.193%
+heat-f-machine           The Machine                      2000000   1.00   -0.330%   ±0.081   -0.33   -1.033%
+heat-sidebets            side bets, no placard            2000000   1.61   -1.050%   ±0.188   -1.69   -1.752%
+    (183.6s total)
+
+=== HEAT (E22/E23) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts; F/S F/U COV = the sitting split) ===
+SCENARIO                   AVGBET       EV%      ±SE   U/100  WATCH%  GAUGE   EFF   F/S   F/U  COV w=watch-fires z=zero-returns idx=tell-rate top-firings
+--------------------------------------------------------------------------------------------------------------------------------------------
+heat-live-counter            1.18   -0.233%   ±0.110   -0.27   63.2%   67.6 24807  1.24  1.46  96% w18457 z0 idx3.1% pamphlet×18058 californ×6581 renaissa×168
+heat-live-cooler             1.58   -1.145%   ±0.189   -1.80   23.4%    2.6   940  0.05  0.08   8% w21623 z16174 idx5.4% pamphlet×940
+heat-live-leaker             1.18   -0.032%   ±0.112   -0.04   63.2%   69.0 16394  0.82  0.88  84% w18460 z0 idx3.3% pamphlet×15847 californ×546 renaissa×1
+heat-live-tourist            1.00   -0.369%   ±0.081   -0.37   62.6%   62.5 10127  0.51  0.76  72% w18339 z0 idx0.0% pamphlet×9681 californ×446
+heat-live-random             6.51  -43.002%   ±0.097 -279.77   13.6%    9.9  5084  0.25  1.43  43% w5410 z230 idx1.4% pamphlet×2291 californ×1351 renaissa×770
+heat-live-camouflage-chip    1.33   +0.427%   ±0.122    0.57   63.1%   61.3 11538  0.58  0.70  70% w18465 z0 idx4.2% pamphlet×11521 californ×17
+    (109.7s total)
+
+=== HEAT (E23) — ORDERING: the balance law over the live set ===
+    PASS counter nailed while up — cover 96%, fires/up 1.46
+    PASS camouflage reduces the nails — leaker 0.88 vs counter 1.46
+    PASS tourist below both counters — fires/up 0.76
+    PASS tourist capable on the streaks — fires/up 0.76, cover 72%
+    PASS ordering chain — counter 1.46 > leaker 0.88 > tourist 0.76 (random measured, ungated)

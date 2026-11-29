@@ -36,6 +36,10 @@ export interface HeatScenario {
   sideBets?: SideBetWager[];
   /** the staked heat-pair promo, on the felt every round: Camouflage halves gains, a lost Tourist resets the gauge */
   promo?: { id: 'camouflage' | 'tourist'; denom: number };
+  /** the tactical leaker (E23): while watched at/above this gauge the round stakes the leak wagers — sparing camouflage */
+  leak?: { watchAboveGauge: number; wagers: SideBetWager[] };
+  /** the random persona (E23, measured-only): uniform-random legal play and 1-12 wagers — the pit's control */
+  randomPlay?: boolean;
   note?: string;
 }
 
@@ -57,6 +61,14 @@ export interface HeatDiagnostics {
   i18Plays: number;
   /** visible blunders made (the cooler, for the dynamics report) */
   blunders: number;
+  /** completed sittings (the 100-hand session boundary) */
+  sittings: number;
+  /** sittings that ended net-positive */
+  upSittings: number;
+  /** placard fires inside up-sittings — the "nailed while up" mass (E23) */
+  upSittingFires: number;
+  /** up-sittings that fired at least once — the ordering gate's coverage rate (E23) */
+  upSittingsWithFire: number;
 }
 
 /** A heat run's output: the standard stats block plus the diagnostics. */
@@ -83,6 +95,26 @@ class CountBlind implements Strategy {
   /** The insurance view loses its count too — a blind player never takes the index hedge. */
   async insurance(v: InsuranceView): Promise<boolean> {
     return this.inner.insurance({ ...v, tc: null, rawTc: null });
+  }
+}
+
+/** The random persona (E23): uniform-random legal actions and a coin-flip hedge — measured, never ruled. */
+class RandomStrategy implements Strategy {
+  private readonly rng: () => number;
+  constructor(rng: () => number) {
+    this.rng = rng;
+  }
+  /** Pick uniformly among the actions the view declares legal. */
+  play(v: PlayerView): Action {
+    const legal: Action[] = ['H', 'S'];
+    if (v.canDouble) legal.push('D');
+    if (v.canSplit) legal.push('P');
+    if (v.canSurrender) legal.push('R');
+    return legal[Math.floor(this.rng() * legal.length)] as Action;
+  }
+  /** The hedge on a coin flip. */
+  insurance(): boolean {
+    return this.rng() < 0.5;
   }
 }
 
@@ -177,6 +209,24 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
   const diag: HeatDiagnostics = {
     watchCount: 0, watchedRounds: 0, effectFires: {}, gaugeSum: 0, gaugeMax: 0,
     returnsToNormal: 0, i18Plays: 0, blunders: 0,
+    sittings: 0, upSittings: 0, upSittingFires: 0, upSittingsWithFire: 0,
+  };
+  let sittingNet = 0;
+  let sittingFires = 0;
+  let sittingRounds = 0;
+  const randRng = mulberry32((seed ^ 0x9e3779b9) >>> 0); // the random persona's own stream — decisions never interleave with the shoe
+  const randomStrategy = sc.randomPlay ? new RandomStrategy(randRng) : undefined;
+  const closeSitting = (): void => {
+    if (sittingRounds === 0) return;
+    diag.sittings++;
+    if (sittingNet > 0) {
+      diag.upSittings++;
+      diag.upSittingFires += sittingFires;
+      if (sittingFires > 0) diag.upSittingsWithFire++;
+    }
+    sittingNet = 0;
+    sittingFires = 0;
+    sittingRounds = 0;
   };
   if (!live) for (const id of sc.heat?.forced ?? []) diag.effectFires[id] = 1;
 
@@ -194,6 +244,7 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
   for (let i = 0; i < hands; i++) {
     // the sitting boundary (ruled 2026-11-12): placards, watch, and gauge die; the ramps too; the raise baseline restarts
     if (i > 0 && i % SESSION_HANDS === 0) {
+      closeSitting();
       heat?.onSessionEnd();
       if (live) active = [];
       shoe.resetSessionPen();
@@ -246,19 +297,20 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
     // the wager: sized on the count (blind under the Pamphlet), then the Mandate's lock and the Promotion's floor
     const tc = shoe.count.trueCount();
     const blind = active.includes('pamphlet') ? null : tc;
-    let bet = player.betUnits(blind);
+    let bet = sc.randomPlay ? 1 + Math.floor(randRng() * 12) : player.betUnits(blind);
     if (active.includes('mandate') && shoeOpeningWager !== null) bet = shoeOpeningWager;
     if (active.includes('promotion')) bet = Math.max(bet, tableMin * 5);
     if (shoeOpeningWager === null) shoeOpeningWager = bet;
 
     // the strategy stack: the Pamphlet blinds, the live audit wraps whatever the player can see
-    let strategy: Strategy = player;
+    let strategy: Strategy = randomStrategy ?? player;
     if (active.includes('pamphlet')) strategy = new CountBlind(strategy);
     const auditor = heat ? new HeatAuditor(strategy) : undefined;
     if (auditor) strategy = auditor;
 
-    // the side wagers die under the Renaissance (insurance is exempt — it rides the main game's insurance flow)
-    const wagers = active.includes('renaissance') ? undefined : sc.sideBets;
+    // the side wagers die under the Renaissance (insurance is exempt); the leaker stakes only while watched and hot (E23)
+    const leaking = !!heat && !!sc.leak && heat.watched && heat.gauge >= sc.leak.watchAboveGauge;
+    const wagers = active.includes('renaissance') ? undefined : leaking ? sc.leak!.wagers : sc.sideBets;
     let lineLost = false;
     const res = await playRound({
       ruleset: eff,
@@ -281,6 +333,8 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
     player.noteOutcome(res.net);
     sinceRefill++;
     prevLost = lineLost;
+    sittingNet += res.net;
+    sittingRounds++;
 
     // the dials drink the round: the pit's read (the real count, the real wagers — the HUD's blindness is the player's)
     if (heat) {
@@ -302,11 +356,14 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
       diag.gaugeMax = Math.max(diag.gaugeMax, report.gauge);
       diag.returnsToNormal += report.returnedToNormal ? 1 : 0;
       for (const e of report.firedEffects) diag.effectFires[e.id] = (diag.effectFires[e.id] ?? 0) + 1;
+      sittingFires += report.firedEffects.length;
       diag.i18Plays += (auditor?.i18Plays ?? 0) + (auditor?.loudTells ?? 0) + (auditor?.insuranceTells ?? 0);
       diag.blunders += auditor?.blunders ?? 0;
     }
     prevWager = bet;
   }
+
+  closeSitting();
 
   return {
     scenario: sc,

@@ -1,7 +1,7 @@
 /**
- * The heat suite's roster (E22): the no-heat baseline, twelve forced-placard isolates
- * (the EV-damage table — placards pinned from round 0, dials inert), and the live set
- * (pure counter / leaking counter / tourist / Camouflage ride) — dial dynamics as verdict.
+ * The heat suite's roster (E22/E23): the no-heat baseline, twelve forced-placard
+ * isolates (the EV-damage table — placards pinned from round 0, dials inert), and the
+ * live set: the ignoring counter, the tactical leaker, the tourist, the random persona.
  */
 import { blackjackRuleset } from '../core/rules.ts';
 import { HEAT_EFFECTS, type HeatEffectId } from '../core/heat.ts';
@@ -83,12 +83,30 @@ export const HEAT_SCENARIOS: HeatScenario[] = [
     heat: {},
   },
   {
+    id: 'heat-live-leaker',
+    name: 'the full system, the counter who leaks only while watched and hot (E23)',
+    ruleset: BASE_TABLE,
+    player: COUNTER,
+    unitDollars: 25,
+    heat: {},
+    leak: { watchAboveGauge: 95, wagers: LEAK },
+  },
+  {
     id: 'heat-live-tourist',
     name: 'the full system, the flat-bet tourist — dial 1 only',
     ruleset: BASE_TABLE,
     player: TOURIST,
     unitDollars: 25,
     heat: {},
+  },
+  {
+    id: 'heat-live-random',
+    name: 'the full system, the random persona — uniform play, uniform 1-12 wagers (E23, measured only)',
+    ruleset: BASE_TABLE,
+    player: {},
+    unitDollars: 25,
+    heat: {},
+    randomPlay: true,
   },
   {
     id: 'heat-live-camouflage-chip',

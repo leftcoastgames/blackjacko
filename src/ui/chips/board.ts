@@ -812,7 +812,7 @@ export class ChipBoard implements ChipMenuApi {
       stack.homeDenom = denom;
       return stack;
     }
-    const spot = this.findTraySpot();
+    const spot = this.findTraySpot(undefined, undefined, "column"); // founding reads column-major — the magazine fills down before it widens (ruled 2026-11-23)
     // a full rack lands its last stack mid-tray — the rails' clamp law takes it from there
     const p = spot ?? { x: t.x + t.w / 2, y: t.y + g.r };
     this.trayHomes.set(denom, p); // the founding cell is the home
@@ -1251,8 +1251,9 @@ export class ChipBoard implements ChipMenuApi {
     const tray = this.deps.layout().chipTray;
     const g = this.geom();
     drag.slot = -1;
-    const cx = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, px));
-    const cy = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, py));
+    const spot = this.findTraySpot(drag, { x: px, y: py }); // the held pile is a drag-zone stack — never its own reservation
+    const cx = Math.max(tray.x + g.r, Math.min(tray.x + tray.w - g.r, spot?.x ?? px));
+    const cy = Math.max(tray.y + g.r * 0.6, Math.min(tray.y + tray.h - g.r * 0.4, spot?.y ?? py));
     drag.setBase(cx, cy);
     drag.setZone("tray");
     drag.reseat(); // the zone adoption is a composition event — the pile re-seats
@@ -3188,6 +3189,17 @@ export class ChipBoard implements ChipMenuApi {
       ring.setDepth(-14); // felt furniture — under the cards and chips, over the felt (ruled 2c.4)
       this.spotFurniture.push({ obj: ring, id });
     }
+    const c = this.deps.layout().collection;
+    const cid = "collection bear";
+    const bear = kitImage(this.deps.scene, "bear-ca", c.x + c.w / 2, c.y + c.h / 2, {
+      id: cid,
+      sr: "The California bear. Under California Rules the house collects its table fee here — the ante hangs on the bear.",
+    });
+    bear.setDisplaySize(c.w * 1.5, c.w * 0.75); // the 2:1 silhouette rides wider than its cell — the spot reads at chip scale
+    bear.setDepth(-14); // felt furniture, the bet circles' law
+    bear.visible = this.collectionOn;
+    this.collectionBear = bear;
+    this.spotFurniture.push({ obj: bear, id: cid });
   }
 
   /** Repaint the rings from a fresh solve. */
@@ -3262,17 +3274,6 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
-    const c = this.deps.layout().collection;
-    const cid = "collection bear";
-    const bear = kitImage(this.deps.scene, "bear-ca", c.x + c.w / 2, c.y + c.h / 2, {
-      id: cid,
-      sr: "The California bear. Under California Rules the house collects its table fee here — the ante hangs on the bear.",
-    });
-    bear.setDisplaySize(c.w * 1.5, c.w * 0.75); // the 2:1 silhouette rides wider than its cell — the spot reads at chip scale
-    bear.setDepth(-14); // felt furniture, the bet circles' law
-    bear.visible = this.collectionOn;
-    this.collectionBear = bear;
-    this.spotFurniture.push({ obj: bear, id: cid });
   }
 
   /** True while chip interaction is switched on. */

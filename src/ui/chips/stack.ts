@@ -22,7 +22,7 @@ export interface Chip {
 }
 
 /** Where a stack lives — the drop rules branch on this. */
-export type StackZone = "tray" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "free" | "drag" | "shelf";
+export type StackZone = "tray" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "collection" | "free" | "drag" | "shelf";
 
 /** The stack's birth dependencies: the scene, the live geometry, the chip factory. */
 export interface StackDeps {

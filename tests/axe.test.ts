@@ -41,12 +41,19 @@ const fakeBoard: WagerBoardApi = {
   standingStake: () => ({ main: 0, mainPromos: [], sides: [0, 0] }),
 };
 
-/** Scan the current document and fail with the violations printed. */
+/** The scan queue — axe-core hard-errors on concurrent runs, so scans serialize behind each other (the load-cascade's guard). */
+let scanChain: Promise<unknown> = Promise.resolve();
+
+/** Scan the current document (serialized) and fail with the violations printed. */
 async function scan(): Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[]; testEngine: { name: string }; incomplete: unknown }> {
-  return (await axe.run(document.body, {
-    // canvas ink is untestable in jsdom — contrast.test.ts owns the palette law
-    rules: { "color-contrast": { enabled: false } },
-  })) as unknown as ReturnType<typeof scan>;
+  const run = scanChain.then(async () =>
+    axe.run(document.body, {
+      // canvas ink is untestable in jsdom — contrast.test.ts owns the palette law
+      rules: { "color-contrast": { enabled: false } },
+    }),
+  );
+  scanChain = run.catch(() => undefined); // a failed scan never poisons the queue
+  return run as unknown as ReturnType<typeof scan>;
 }
 
 /** Scan and fail with the violations printed. */
@@ -105,17 +112,17 @@ describe("axe over the mounted shells", () => {
     book.toggle();
     await expectClean();
     book.destroy();
-  });
+  }, 30_000);
 
   it("the shortcuts card, open: clean", async () => {
     const help = mountHelp();
     help.toggle();
     await expectClean();
     help.destroy();
-  });
+  }, 30_000);
 
   it("the engine itself is wired — a scan runs and reports axe-core", async () => {
     const results = await scan();
     expect(results.testEngine.name).toBe("axe-core"); // the engine ran
-  });
+  }, 30_000);
 });

@@ -12,6 +12,7 @@ import { CHIP_EFFECTS } from "./chips.ts";
 import { TENSION_EFFECTS } from "./tension.ts";
 import { PROMO_EFFECTS } from "./promo.ts";
 import { SIDEBET_EFFECTS } from "./sidebets.ts";
+import { HEAT_FX } from "./heat.ts";
 
 /** Every effect in the library, batches concatenated in menu order. */
 export const ALL_EFFECTS: FxDef[] = [
@@ -22,6 +23,7 @@ export const ALL_EFFECTS: FxDef[] = [
   ...TENSION_EFFECTS,
   ...PROMO_EFFECTS,
   ...SIDEBET_EFFECTS,
+  ...HEAT_FX,
 ];
 
 /** Register the whole library with the director — the felt scene's one call. */

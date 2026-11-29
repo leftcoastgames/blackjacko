@@ -28,6 +28,8 @@ export interface KitTextOptions {
   size?: number;
   /** multi-line alignment (Phaser defaults to left) */
   align?: "left" | "center" | "right";
+  /** the word-wrap width in px — long display text wraps instead of leaving the window (E24) */
+  wrap?: number;
   /** outline color — the universal table-text style is white fill with a black stroke (ruled 2c.4) */
   stroke?: string;
   /** outline thickness in px (default 0 — no stroke) */
@@ -70,6 +72,7 @@ export function text(
     align: opts.align ?? "left",
     stroke: opts.stroke,
     strokeThickness: opts.strokeWidth ?? 0,
+    wordWrap: opts.wrap ? { width: opts.wrap } : undefined,
   });
   if (opts.id && opts.sr) registerObject(opts.id, opts.debug ? "debug" : "text", opts.sr);
   return t;

@@ -11,6 +11,7 @@ import type { BlackjackSoundscape } from "../soundscape/manager.ts";
 import { localStoragePrefs } from "../soundscape/prefs.ts";
 import type { TableConfig, GameKind } from "../../ui/table/table.ts";
 import { SIDE_BETS, type SideBetId } from "../../core/sidebets.ts";
+import { HEAT_EFFECTS, type HeatEffectId } from "../../core/heat.ts";
 import { PROMOS, type PromoId } from "../../core/promos.ts";
 import type { TableLayout } from "../../layout/table.ts";
 import { describeTable } from "../../ui/table/table.ts";
@@ -28,7 +29,7 @@ export interface DebugMenuDeps {
   /** the testLevel door (local builds): the level-jump list */
   levels?: { list(): { id: string; label: string }[]; jump(id: string): void };
   /** the heat arm (E22): the watch arms at the threshold — the next settled round mounts the meter */
-  heatArm?: { arm(): boolean };
+  heatArm?: { arm(): boolean; hang?(id: HeatEffectId): boolean; clear?(): void };
   /** the count visualizer's persisted toggle (E9's practice aid) */
   viz?: { get(): boolean; set(on: boolean): void };
   /** the soundscape manager, when the felt is mounted — the Audio tab's dials drive it */
@@ -308,6 +309,39 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
       if (!armed) announce("Heat is off at this table — jump to a level first.", { important: true }); // the gate never mystifies (E22)
     });
     section.appendChild(arm);
+    if (deps.heatArm.hang) {
+      const pick = document.createElement("select");
+      pick.setAttribute("aria-label", "Pick the heat effect to hang");
+      pick.style.cssText = "display:block;width:100%;margin:4px 0;pointer-events:auto;opacity:1;";
+      for (const def of HEAT_EFFECTS) {
+        const opt = document.createElement("option");
+        opt.value = def.id;
+        opt.textContent = `${def.name} (tier ${def.tier})`;
+        pick.appendChild(opt);
+      }
+      section.appendChild(pick);
+      const hang = document.createElement("button");
+      hang.type = "button";
+      hang.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
+      hang.textContent = "Hang heat effect";
+      hang.setAttribute("aria-label", "Hang the picked heat effect now, through the real fire path");
+      hang.addEventListener("click", () => {
+        const hung = deps.heatArm?.hang?.(pick.value as HeatEffectId) ?? false;
+        panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
+        if (!hung) announce("Heat is off at this table, or the effect already hangs.", { important: true }); // the gate never mystifies (E22)
+      });
+      section.appendChild(hang);
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
+      clear.textContent = "Clear heat effects";
+      clear.setAttribute("aria-label", "Clear every hung heat effect — a fresh sitting");
+      clear.addEventListener("click", () => {
+        deps.heatArm?.clear?.();
+        panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
+      });
+      section.appendChild(clear);
+    }
     dbg.appendChild(section);
   }
   if (deps.viz) {

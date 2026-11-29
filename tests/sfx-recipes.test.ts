@@ -11,7 +11,7 @@ import type { SfxEngine } from "../src/ui/sfx/engine.ts";
 import type { SfxCategory } from "../src/ui/fx/types.ts";
 
 const VALID_CATS: SfxCategory[] = [
-  "cards", "chips", "actions", "dealer", "resolution", "tension", "spanish21", "sidebets", "promo", "ui",
+  "cards", "chips", "actions", "dealer", "resolution", "tension", "spanish21", "sidebets", "promo", "ui", "heat",
 ];
 
 /** A fake engine that records which primitives each recipe touches. */

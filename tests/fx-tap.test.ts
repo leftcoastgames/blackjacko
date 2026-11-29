@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { tapPort } from "../src/ui/fx/tap.ts";
 import type { FxEvent } from "../src/ui/fx/types.ts";
+import type { HeatEffectDef } from "../src/core/heat.ts";
 import type { RenderPort } from "../src/ui/round/driver.ts";
 
 /** A recording inner port: every forwarded call logged, every promise instant. */
@@ -99,5 +100,26 @@ describe("the wrapper's transparency", () => {
     tap.updateCounts(1, 2, 3, 39);
     tap.setBankroll(205);
     expect(calls).toEqual(["settle", "burn", "counts", "bankroll 205"]);
+  });
+
+  it("forwards heatPlacard and emits the heat-placard event with the def's payload (E24)", async () => {
+    const { calls } = recordingInner();
+    const { tap, events } = wire(200);
+    const def: HeatEffectDef = {
+      id: "california",
+      tier: 1,
+      name: "California Rules",
+      line: "For your convenience, a modest one-dollar table charge keeps this felt pristine for you.",
+      note: "A $1 collection per round.",
+      plain: "$1 per hand, every hand.",
+      attacks: "economy",
+      antidote: "Insurance Scam",
+    };
+    await tap.heatPlacard?.(def);
+    const heat = events.find((e): e is Extract<FxEvent, { type: "heat-placard" }> => e.type === "heat-placard");
+    expect(heat?.effect).toBe("california");
+    expect(heat?.name).toBe("California Rules");
+    expect(heat?.tier).toBe(1);
+    expect(calls).toEqual([]); // the recording inner has no heatPlacard — the forward is safely optional
   });
 });

@@ -39,7 +39,7 @@ import { SimPlayer } from "../core/player.ts";
 import { HeatTally } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
 import { ledgerLines } from "../ui/heat-ledger.ts";
-import { heatEffect } from "../core/heat.ts";
+import { heatEffect, type HeatEffectId } from "../core/heat.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
 import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
@@ -555,7 +555,7 @@ export class FeltScene extends Phaser.Scene {
           await this.render?.heatWatched?.(); // the meter mounts already filled — the silent accrual made visible (E22)
           registerObject("pit watch", "state", "The pit boss is watching the table — the meter is up."); // the spoken read's standing presence (E22)
         },
-        heatGauge: (gauge, watched) => this.render?.heatGauge?.(gauge, watched), // the fill tweens, filling and draining visibly (E22)
+        heatGauge: (gauge, watched, cooling) => this.render?.heatGauge?.(gauge, watched, cooling), // the fill tweens, filling and draining visibly (E22); the lock breathes (E24)
         heatReturned: async () => {
           await this.render?.heatReturned?.(); // the meter fades down with the pit's un-watch
           registerObject("pit watch", "state", "The pit boss has looked away — the meter is down."); // the state row follows the pit's gaze (E22)
@@ -645,6 +645,8 @@ export class FeltScene extends Phaser.Scene {
           : undefined,
         heatArm: {
           arm: () => this.driver?.armWatchDebug() ?? false, // the watch arms at the threshold — the next settle mounts the meter (E22)
+          hang: (id: HeatEffectId) => this.driver?.forcePlacardDebug(id) ?? false, // the debug hang door (E24)
+          clear: () => this.driver?.sessionEnd(), // the sitting boundary clears the placards (E22)
         },
         viz: {
           get: () => this.countViz,

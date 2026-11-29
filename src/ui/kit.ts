@@ -135,6 +135,14 @@ export function roundRect(
   registerObject(opts.id, opts.debug ? "debug" : "region", opts.sr);
   return g;
 }
+
+/** The ceremony's click curtain: an invisible full-area zone that swallows every object-level pointer while it stands — topOnly makes it the only receiver (ruled 2026-11-23). */
+export function curtain(scene: Phaser.Scene, r: Rect, id: string): Phaser.GameObjects.Zone {
+  const z = scene.add.zone(r.x, r.y, r.w, r.h).setOrigin(0, 0);
+  z.setInteractive(new Phaser.Geom.Rectangle(0, 0, r.w, r.h), Phaser.Geom.Rectangle.Contains);
+  registerObject(id, "debug", "The table is busy — the shoe ceremony owns the table.");
+  return z;
+}
 /** The bet circle as a real card: a baked stroked-circle texture in an Image — center-origin (the cut-card law). */
 export function circle(
   scene: Phaser.Scene,

@@ -13,7 +13,7 @@ import { AnimRunner, curveTo, delay, easeInOutSine, easeOutQuad, flash, flip, pl
 import type { Deck } from "../decks/deck.ts";
 import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
-import { cutCard, circle, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
+import { cutCard, circle, curtain, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
 import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
@@ -130,6 +130,8 @@ export class TableRenderer implements RenderPort {
   private pamphletCreaseL?: Phaser.GameObjects.Rectangle;
   private pamphletCreaseR?: Phaser.GameObjects.Rectangle;
   private pamphletText?: Phaser.GameObjects.Text;
+  /** the ceremony's click curtain: standing while a cut flow runs, it swallows every object-level pointer (ruled 2026-11-23) */
+  private ceremonyCurtain?: Phaser.GameObjects.Zone;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -148,6 +150,8 @@ export class TableRenderer implements RenderPort {
     private readonly resolve?: (hands: number) => void,
     /** true when a press lands on a chip — the cut never seats on a chip gesture */
     private readonly chipHit?: (x: number, y: number) => boolean,
+    /** the ceremony's edges: the felt locks chip input while a cut flow owns the table (ruled 2026-11-23) */
+    private readonly onCeremony?: (active: boolean) => void,
   ) {
     this.runner = new AnimRunner(() => performance.now());
     this.layout = layout;
@@ -1162,7 +1166,7 @@ export class TableRenderer implements RenderPort {
     const home = this.shoePoint();
     await Promise.all(
       this.discards.map((img, i) => {
-        img.setDepth(-9.5 - i * 0.02); // behind the live stack's band, above the felt
+        img.setDepth(CEREMONY.depth - 1 - i * 0.02); // the gather rides the ceremony's top band — over the felt, behind the pile (ruled 2026-11-23)
         return place(this.runner, img, { x: img.x, y: img.y }, home, ANIM.place).then(() => img.destroy());
       }),
     );
@@ -1294,6 +1298,13 @@ export class TableRenderer implements RenderPort {
     this.runner.skip();
   }
 
+  /** The ceremony's click curtain: an invisible full-window zone at the top band — no felt handler hears a click under the ritual (ruled 2026-11-23). */
+  private spawnCurtain(): Phaser.GameObjects.Zone {
+    const z = curtain(this.scene, { x: 0, y: 0, w: this.layout.width, h: this.layout.height }, "ceremony curtain");
+    z.setDepth(CEREMONY.curtainDepth);
+    return z;
+  }
+
   /** The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl). */
   setSpeed(v: number): void {
     this.runner.timeScale = v;
@@ -1317,6 +1328,9 @@ export class TableRenderer implements RenderPort {
   /** The end-of-shoe flow (spec E15): decks shuffle center-screen; shoes come out of the shuffler (ruled 2026-10-29). */
   async cutFlow(cards: number): Promise<number> {
     this.cutActive = true;
+    this.onCeremony?.(true); // the felt locks chip input — the ceremony owns the table (ruled 2026-11-23)
+    this.ceremonyCurtain?.destroy();
+    this.ceremonyCurtain = this.spawnCurtain(); // the curtain swallows every object-level click under the ritual (ruled 2026-11-23)
     try {
       if (isShoeStyle(this.decks)) return await this.asmFlow(cards);
       await this.mergeDiscards(); // the discards land behind the undealt pile — one deck again (E15)
@@ -1327,7 +1341,7 @@ export class TableRenderer implements RenderPort {
       this.backIdx = this.nextBack(); // the new shoe's back appears as the shuffle starts — casino two-deck practice
       this.ceremonyGroup = ceremonyGroup(this.cards, this.layout.metrics.cardH * CEREMONY.scale, this.layout.safe.h - CEREMONY.marginPx, CEREMONY.minStep, CEREMONY.runFrac);
       const deck = this.spawnCenterDeck(this.stackStanding); // the deck is born where a shoe stands — mid-session at the shoe, at boot at center, never a ghost at the top (ruled 2026-11-05)
-      deck.sprites.forEach((s, i) => s.setDepth(50 - i * 0.01)); // the ceremony rides the top band — above every hand and chip, under the mid-flip coin (ruled 2026-11-07)
+      deck.sprites.forEach((s, i) => s.setDepth(CEREMONY.depth - i * 0.01)); // the ceremony rides the top band — above every hand and chip, under the mid-flip coin (ruled 2026-11-23)
       await this.growToCenter(deck);
       await this.shuffleRitual(deck);
       if (this.cutSkipAll) {
@@ -1360,6 +1374,9 @@ export class TableRenderer implements RenderPort {
       this.dealt = 0;
       this.cutFloor?.destroy(); // the safety net: no exit path leaves the floor card behind (spec E15)
       this.cutFloor = undefined;
+      this.ceremonyCurtain?.destroy(); // the curtain stands down with the ceremony — the felt hears clicks again (ruled 2026-11-23)
+      this.ceremonyCurtain = undefined;
+      this.onCeremony?.(false);
       this.rebuildStack();
     }
   }
@@ -1498,7 +1515,7 @@ export class TableRenderer implements RenderPort {
         debug: false,
       });
       b.setPosition(g.x + g.w / 2, g.y + g.h / 2 + i * g.step + off); // P1: top card (highest Z) at the top, the tail below
-      b.setDepth(-1 - i * zStep(rows));
+      b.setDepth(CEREMONY.depth - i * zStep(rows)); // the top band — the shoe climbs over every chip and felt element (ruled 2026-11-23)
       sprites.push(b);
     }
     return { sprites, x: g.x, y: g.y, w: g.w, h: g.h, step: g.step, n: rows };
@@ -1539,6 +1556,7 @@ export class TableRenderer implements RenderPort {
   private async spentExitTop(): Promise<void> {
     const spent = this.stack?.sprites ?? [];
     const all = [...this.discards, ...spent];
+    for (const img of all) img.setDepth(CEREMONY.depth - 1); // the exit rides the ceremony's top band — over every felt element (ruled 2026-11-23)
     const jobs = all.map((img) =>
       place(this.runner, img, { x: img.x, y: img.y }, { x: img.x + 60, y: -this.layout.metrics.cardH * 2 }, ANIM.asm.in),
     );
@@ -1847,7 +1865,7 @@ export class TableRenderer implements RenderPort {
       sr: "The cut card — where the shoe stops.",
       pixelKey,
     });
-    f.setDepth(50);
+    f.setDepth(CEREMONY.depth); // the floater rides the ceremony's top band (ruled 2026-11-23)
     this.cutFloat = f;
     return f;
   }
@@ -1889,7 +1907,7 @@ export class TableRenderer implements RenderPort {
     if (!f) return;
     const row = this.atRows(at);
     const boundary = this.cutBoundaryY(deck, row);
-    f.setDepth(-1 - (row - 0.5) * zStep(deck.sprites.length)); // inside the deck's order from the first pixel — behind the back section, over the front
+    f.setDepth(CEREMONY.depth - (row - 0.5) * zStep(deck.sprites.length)); // inside the deck's order from the first pixel — behind the back section, over the front, in the top band (ruled 2026-11-23)
     const cx = deck.x + deck.w / 2;
     if (Math.abs(f.x - cx) > 0.5) await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: f.y }, ANIM.cutSeq.seat); // square over the gap
     await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down

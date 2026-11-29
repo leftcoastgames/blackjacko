@@ -1288,20 +1288,11 @@ export class FeltScene extends Phaser.Scene {
       id: "table rules",
       sr: `${plan.lines.join("; ")}${plan.erased > 0 ? `; and ${plan.erased} erased rule${plan.erased === 1 ? "" : "s"} still in effect` : ""}.`,
       color: FELT.readout,
-      size: l.metrics.textSize,
+      size: small,
       align: "center",
-      stroke: "#000000",
-      strokeWidth: 3,
     });
-    rules.setOrigin(0.5, 0); // top-anchored at the tray's top — the ledger grows downward (ruled 2026-11-21)
+    rules.setOrigin(0.5, 0); // top-anchored under the title — the ledger grows downward (ruled 2026-11-21)
     rules.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
-    // pulled toward the screen's center whenever the letters would bleed past the safe edge
-    rules.setX(
-      Math.min(
-        Math.max(l.discard.x + l.discard.w / 2, l.safe.x + rules.width / 2 + 4),
-        l.safe.x + l.safe.w - rules.width / 2 - 4,
-      ),
-    );
     interactive(rules);
     rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
     this.readouts.push({ obj: rules, id: "table rules" });

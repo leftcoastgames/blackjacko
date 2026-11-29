@@ -40,6 +40,7 @@ import { HeatTally } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
 import { ledgerLines } from "../ui/heat-ledger.ts";
 import { heatEffect, type HeatEffectId } from "../core/heat.ts";
+import { mountPamphlet, type PamphletHandle } from "../ui/pamphlet.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
 import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
@@ -150,6 +151,8 @@ export class FeltScene extends Phaser.Scene {
   private chips?: ChipBoard;
   private human?: HumanStrategy;
   private book?: ReturnType<typeof mountBook>;
+  /** the pamphlet window's handle (E22): the myths open from the felt's paper or the Guide button */
+  private pamphlet?: PamphletHandle;
   private help?: ReturnType<typeof mountHelp>;
   /** the wager builder — the money layer's no-drag door (WCAG 2.5.7) */
   private wager?: WagerHandle;
@@ -301,6 +304,9 @@ export class FeltScene extends Phaser.Scene {
       this.gameRules = mountGameRules(); // the game rules window — the rules print's click and the utility cluster's door (E22)
       this.gameRules.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []);
       this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
+      this.pamphlet = mountPamphlet(); // the house's myths window — the felt's paper opens it (E22)
+      this.render.onPamphletTap = () => this.pamphlet?.open(); // the pamphlet tap door — the myths open for the tapped paper (E22)
+      this.syncPamphlet(); // a sitting restored mid-heat re-parks the paper (E22)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
         this.tweens.timeScale = v;
@@ -467,7 +473,7 @@ export class FeltScene extends Phaser.Scene {
           accuracyView.flash(correct);
           accuracyView.layout(this.layout as TableLayout, accuracy.snapshot());
         },
-      });
+      }, () => (this.driver?.activeHeatEffects() ?? []).includes("pamphlet")); // the pamphlet's law (E22): the spoken prompts lose their count
       chips.onRackChange(() => this.human?.refreshMode());
       const creditsRegistry = new CreditRegistry();
       const creditsStore = localStorageStore();
@@ -560,7 +566,8 @@ export class FeltScene extends Phaser.Scene {
           await this.render?.heatReturned?.(); // the meter fades down with the pit's un-watch
           registerObject("pit watch", "state", "The pit boss has looked away — the meter is down."); // the state row follows the pit's gaze (E22)
         },
-        heatPlacard: async () => {
+        heatPlacard: async (def) => {
+          await moneyPort.heatPlacard?.(def); // the tap hears every fire — the title blooms and the tier sting plays (E24)
           this.refreshReadouts(); // the ledger grows — the placard's line joins the print (E22)
           this.gameRules?.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []); // the window recomposes live (E22)
         },
@@ -568,6 +575,7 @@ export class FeltScene extends Phaser.Scene {
           this.render?.heatSessionEnd?.(); // the sitting died — the meter hides instantly (E22)
           this.refreshReadouts(); // the ledger clears with the sitting
           this.gameRules?.setTable(this.table, this.tableRuleTags(), []); // the window drops its placards (E22)
+          this.syncPamphlet(); // the paper leaves with the sitting (E22)
         },
         sight: (what, card) => {
           if (what === "hole") this.render?.peekHole?.(card);
@@ -1294,6 +1302,16 @@ export class FeltScene extends Phaser.Scene {
       this.readouts.push({ obj: ladderBox, id: "spanish bonus box" });
       this.readouts.push({ obj: superBox, id: "spanish super bonus box" });
     }
+  }
+
+
+
+
+  /** The pamphlet's felt state (E22): the paper parks over the count HUD while its effect hangs, gone with the sitting. */
+  private syncPamphlet(): void {
+    const up = (this.driver?.activeHeatEffects() ?? []).includes("pamphlet");
+    this.render?.setPamphlet(up);
+    this.pamphlet?.setVisible(up);
   }
 
   /** The live rule tags for the felt's rules readout — derived from the ruleset, never a constant. */

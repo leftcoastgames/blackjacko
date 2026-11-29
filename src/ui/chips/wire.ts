@@ -38,6 +38,7 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
       inner.insuranceSettled(won, payout);
       return board.onInsurance(won, payout);
     },
+    heatPlacard: (def) => inner.heatPlacard?.(def),
     sideBetSettled: async (spot, bet, tier, won, net) => {
       await inner.sideBetSettled?.(spot, bet, tier, won, net);
       await board.onSideBetSettle(spot, won, won ? net : 0); // awaited — the round-end sweep may not race a loss flight home (the push, ruled 2026-11-06)

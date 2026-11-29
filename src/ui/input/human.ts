@@ -76,6 +76,7 @@ export class HumanStrategy implements Strategy {
     private readonly controls: ControlsHandle,
     private readonly funds?: FundsGate,
     private readonly adjudicate?: PlayAdjudicator,
+    private readonly countHidden?: () => boolean,
   ) {
     this.off = bus.on((c) => this.onCommand(c));
   }
@@ -96,7 +97,8 @@ export class HumanStrategy implements Strategy {
   /** Await the player's action for the active line (legality drives the bar — funds included, captioned when the gate bites). */
   play(view: PlayerView): Promise<Action> {
     this.playView = view;
-    announce(promptPhrase(view), { important: true });
+    const blind = this.countHidden?.() ?? false; // the pamphlet's law (E22): the spoken prompt loses its count clause
+    announce(promptPhrase(blind ? { ...view, tc: null, rawTc: null, runningCount: null, decksRemaining: null } : view), { important: true });
     const doubleBlocked = view.canDouble && !(this.funds?.double() ?? true);
     const splitBlocked = view.canSplit && !(this.funds?.split() ?? true);
     if (doubleBlocked) caption("Not enough chips to double — the rack and saved slots are short.");

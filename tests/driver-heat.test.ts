@@ -13,6 +13,8 @@ import type { Action, PlayerView } from "../src/core/strategy/view.ts";
 import { HEAT_TABLE, type HeatEffectDef } from "../src/core/heat.ts";
 import type { PromoChip } from "../src/core/promos.ts";
 import type { SideBetWager } from "../src/core/sidebets.ts";
+import type { FxEvent } from "../src/ui/fx/types.ts";
+import { tapPort } from "../src/ui/fx/tap.ts";
 
 // the ladder walks test draw order and table surgery, not spacing — the settle
 // law's lock gets its own describe at the real value (E24)
@@ -191,7 +193,7 @@ const WIN4 = [S(9), S(8), S(9), S(7)];
 const LOSE4 = [S(9), S(9), S(4), S(8)];
 
 /** Build the headless heat table: gate, judgement door, side-bets door, promo field, and a mode-recording bar. */
-function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; loudTells: number; blunders: number }; sideBets?: () => SideBetWager[]; field?: PromoChip[]; cards: number[] }) {
+function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; loudTells: number; blunders: number }; sideBets?: () => SideBetWager[]; field?: PromoChip[]; cards: number[]; portWrap?: (p: RenderPort) => RenderPort }) {
   const bus = new CommandBus();
   const port = heatPort();
   const spoken: string[] = [];
@@ -201,7 +203,7 @@ function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; l
   const driver = new RoundDriver({
     bus,
     strategy: new StandStrategy(),
-    port: port.port,
+    port: opts.portWrap ? opts.portWrap(port.port) : port.port,
     controls: { setMode: (mode) => modes.push(mode) },
     announce: (text) => spoken.push(text),
     ruleset,
@@ -315,7 +317,32 @@ describe("the settle law through the driver (E24)", () => {
   }, 30_000);
 });
 
+describe("the tap emission (E24)", () => {
+  it("the debug hang rides the tap — the FX event emits with the def's payload (E24)", async () => {
+    const events: FxEvent[] = [];
+    const t = build({ cards: [...WIN4, ...WIN4], portWrap: (p) => tapPort(p, (e) => events.push(e)) });
+    expect(t.driver.forcePlacardDebug("push-22")).toBe(true);
+    const heat = events.find((e): e is Extract<FxEvent, { type: "heat-placard" }> => e.type === "heat-placard");
+    expect(heat?.effect).toBe("push-22");
+    expect(heat?.name).toBe("Push 22");
+    expect(heat?.tier).toBe(2);
+  });
+});
 
+describe("the pamphlet's silence (E22)", () => {
+  it("the covered count never speaks — no count line at the settle", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4] });
+    expect(t.driver.forcePlacardDebug("pamphlet")).toBe(true);
+    await playRounds(t, 1);
+    expect(t.spoken.some((s) => s.startsWith("Count: running"))).toBe(false); // the paper is over the HUD — the count stays unspoken
+  });
+
+  it("without the pamphlet the count speaks as always", async () => {
+    const t = build({ cards: [...WIN4, ...WIN4] });
+    await playRounds(t, 1);
+    expect(t.spoken.some((s) => s.startsWith("Count: running"))).toBe(true); // the affirmative: the count line is the default
+  });
+});
 
 describe("the debug hang door (E24)", () => {
   it("hangs one effect through the real fire path — the ledger hears it and the ladder dedupes", async () => {

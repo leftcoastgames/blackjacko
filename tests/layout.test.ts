@@ -50,6 +50,26 @@ const SIZES: [number, number][] = [
   [100, 180],
 ];
 
+describe("layout: the collection seat (Addendum 163)", () => {
+  it("the fee spot sits right of the bet cluster, clamped into the player zone's width, at every aspect", () => {
+    for (const [w, h] of SIZES) {
+      for (const axisFlip of [false, true]) {
+        for (const hands of [1, 2, 4]) {
+          const l = solveTable(w, h, { axisFlip, hands });
+          const where = `${w}x${h} flip=${axisFlip} hands=${hands}`;
+          const c = l.collection;
+          const b = l.betSpots[0];
+          const clamped = Math.abs(c.x + c.w - (l.player.x + l.player.w - 2)) < 0.01; // flush right — the clamp law
+          if (!clamped) expect(c.x, where).toBeGreaterThan(b.x + b.w); // right of the bet circle's right edge when the zone has room
+          expect(c.x, where).toBeGreaterThanOrEqual(l.player.x); // the clamp's left law
+          expect(c.x + c.w, where).toBeLessThanOrEqual(l.player.x + l.player.w); // the clamp's right law — the bear rides the readout line like every circle (Y is the circles' law, not the clamp's)
+          expect(c.w, where).toBeCloseTo(b.w * 0.8, 5); // the spot's size law, unchanged (E22)
+        }
+      }
+    }
+  });
+});
+
 describe("layout: the ratio sweep", () => {
   for (const [w, h] of SIZES) {
     it(`holds the law at ${w}x${h}`, () => {

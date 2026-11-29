@@ -24,6 +24,7 @@ function populate(): CreditRegistry {
   for (const entry of rosterDecks()) reg.register(creditableFromDeck(deckOf(entry)));
   for (const c of soundscapeCreditables()) reg.register(c);
   reg.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" });
+  reg.register({ id: "asset:bear-of-california", kind: "asset", name: "Bear of California", author: "State of California (derivative: Fluffy89502)", license: "Public Domain", source: "https://commons.wikimedia.org/wiki/File:Bear_of_California.svg" });
   return reg;
 }
 

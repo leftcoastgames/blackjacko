@@ -7,7 +7,7 @@ import { breakdown, composeMultiset, sameMoney, sumChips } from "./defs.ts";
 import type { PromoId } from "../../core/promos.ts";
 
 /** The kinds of place a chip can stand — the board's zones, one for one. */
-export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "held" | "shelf";
+export type PlaceKind = "rack" | "slot" | "bet" | "winnings" | "insurance" | "sidebet" | "held" | "shelf" | "collection";
 
 /** Where a chip stands — a kind plus the line or slot it belongs to. */
 export interface Place {
@@ -43,6 +43,9 @@ export const RACK: Place = { kind: "rack" };
 export const HELD: Place = { kind: "held" };
 /** The insurance hedge's place. */
 export const INSURANCE: Place = { kind: "insurance" };
+
+/** The collection fee's place — the house's drafted dollar, waiting for the sweep (E22). */
+export const COLLECTION: Place = { kind: "collection" };
 
 /** A saved bet slot's place (1–6). */
 export function slotPlace(slot: number): Place {

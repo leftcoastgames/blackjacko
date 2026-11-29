@@ -85,6 +85,8 @@ export interface TableLayout {
   sideBetSpots: Rect[];
   /** the insurance line's band: the curved bar rides it, hedges stand on the curve (ruled 2026-10-30) */
   insuranceLine: Rect;
+  /** the collection circle's seat: the house drafts its California fee here (E22) */
+  collection: Rect;
   countHud: Rect;
   controls: Rect;
   chipTray: Rect;
@@ -269,6 +271,15 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     return { x, y: cy - bet0.w / 2, w: bet0.w, h: bet0.w };
   });
 
+  /** the collection circle (E22, California Rules): the house's fee spot, right of the bet cluster on the readout line (Addendum 163) */
+  const collection: Rect = (() => {
+    const d = bet0.w * 0.8;
+    const cx = bet0.x + bet0.w + d * 1.1;
+    const x = Math.min(Math.max(cx - d / 2, player.x + 2), player.x + player.w - d - 2);
+    return { x, y: bet0.y, w: d, h: d };
+  })();
+
+
   // the insurance line: the curved bar's band just under the dealer zone, across the player's width (ruled 2026-10-30)
   const insuranceLine: Rect = {
     x: player.x + player.w * 0.04,
@@ -293,6 +304,7 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
     lineSlots: slots,
     betSpots,
     sideBetSpots,
+    collection,
     insuranceLine,
     countHud,
     controls,

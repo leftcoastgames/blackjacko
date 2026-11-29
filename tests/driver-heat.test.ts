@@ -352,6 +352,7 @@ describe("the debug hang door (E24)", () => {
     expect(t.driver.forcePlacardDebug("california")).toBe(false); // the roster's dedupe
     await playRounds(t, 1);
     expect(t.port.placards).toEqual(["california"]); // the real ceremony ran — the announce and the ledger
+    expect(t.port.collections).toEqual([1]); // the surgery is live — the very next round pays the fee
   });
 
   it("answers false when heat is off at the table", () => {

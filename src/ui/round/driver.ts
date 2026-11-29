@@ -54,6 +54,8 @@ export interface RenderPort {
   /** A line settles: the flash, then the money's flight — net carries the swing; bonus names a Sp21 bonus win. */
   settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus, promo?: PromoLedger): Promise<void>;
   /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
+  /** California Rules (E22): the house's per-round collection fee, drafted at round start. */
+  collection?(amount: number): Promise<void> | void;
   sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
   /** Psychic/Peek's sight: the private knowledge arrives — the felt surfaces it, the count already quantified (E6b, optional). */
   sight?(what: "hole" | "top", card: number): void;

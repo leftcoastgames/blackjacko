@@ -140,7 +140,7 @@ describe("the director's collision law", () => {
 });
 
 describe("the credit laws (every creditable the game serves)", () => {
-  const CANONICAL = new Set(["CC0 1.0", "CC-BY 4.0", "CC-BY 3.0", "Pixabay Content License", "Mixkit Stock Music Free License"]);
+  const CANONICAL = new Set(["CC0 1.0", "CC-BY 4.0", "CC-BY 3.0", "Pixabay Content License", "Mixkit Stock Music Free License", "Public Domain"]);
   const DENIED = ["deleted_user", "deleted user", "unknown", "anonymous", "n/a"];
 
   /** The registry, populated exactly as the felt populates it at boot. */
@@ -149,6 +149,7 @@ describe("the credit laws (every creditable the game serves)", () => {
     for (const entry of rosterDecks()) reg.register(creditableFromDeck(deckOf(entry)));
     for (const c of soundscapeCreditables()) reg.register(c);
     reg.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" });
+    reg.register({ id: "asset:bear-of-california", kind: "asset", name: "Bear of California", author: "State of California (derivative: Fluffy89502)", license: "Public Domain", source: "https://commons.wikimedia.org/wiki/File:Bear_of_California.svg" });
     return reg.all();
   }
 

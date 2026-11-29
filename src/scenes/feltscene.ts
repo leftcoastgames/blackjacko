@@ -39,7 +39,7 @@ import { SimPlayer } from "../core/player.ts";
 import { HeatTally } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
 import { ledgerLines } from "../ui/heat-ledger.ts";
-import { heatEffect, type HeatEffectId } from "../core/heat.ts";
+import { applyHeatRules, heatEffect, type HeatEffectId } from "../core/heat.ts";
 import { mountPamphlet, type PamphletHandle } from "../ui/pamphlet.ts";
 import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } from "../ui/book/accuracy.ts";
 import { mountBook } from "../ui/book/book.ts";
@@ -226,6 +226,8 @@ export class FeltScene extends Phaser.Scene {
     for (const d of DENOMS) this.load.image(pxChipKey(d.value), `assets/chips/pixel/${d.value}.png`);
     this.load.image(pxHalfKey("heads"), "assets/chips/pixel/0.5-heads.png");
     this.load.image(pxHalfKey("tails"), "assets/chips/pixel/0.5-tails.png");
+    // the California bear (Addendum 163): the collection spot's icon — the first side-bet icon, public domain (Wikimedia)
+    this.load.svg("bear-ca", "assets/bear-of-california.svg", { width: 360, height: 180 });
     this.deck = deckOf(active);
   }
 
@@ -480,6 +482,7 @@ export class FeltScene extends Phaser.Scene {
       for (const entry of rosterDecks()) creditsRegistry.register(creditableFromDeck(deckOf(entry)));
       for (const c of soundscapeCreditables()) creditsRegistry.register(c);
       creditsRegistry.register({ id: "asset:kenney-fonts", kind: "asset", name: "Kenney Fonts", author: "Kenney", license: "CC0 1.0", source: "https://kenney.nl" });
+      creditsRegistry.register({ id: "asset:bear-of-california", kind: "asset", name: "Bear of California", author: "State of California (derivative: Fluffy89502)", license: "Public Domain", source: "https://commons.wikimedia.org/wiki/File:Bear_of_California.svg" });
       const lowerThird = new CreditLowerThird(this); // the credit as felt-native text — one line-slot above Last Mistake
       this.credits = new CreditsDirector(creditsRegistry, creditsStore, {
         show: (c) => {
@@ -570,8 +573,19 @@ export class FeltScene extends Phaser.Scene {
           await moneyPort.heatPlacard?.(def); // the tap hears every fire — the title blooms and the tier sting plays (E24)
           this.refreshReadouts(); // the ledger grows — the placard's line joins the print (E22)
           this.gameRules?.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []); // the window recomposes live (E22)
+          this.syncPamphlet(); // the pamphlet parks over the count HUD while its effect hangs (E22)
+          const fee = this.californiaFee();
+          if (fee > 0) {
+            chips?.draftCollection(fee); // the ante flies in at the hang — the idle's standing fee (Addendum 163)
+            chips?.setCollectionSpot(true); // the bear hangs with the placard (Addendum 163)
+          }
+        },
+        collection: () => {
+          chips?.sweepCollection(); // the standing ante flies to the pit as the hand opens — the fee is taken at Deal (Addendum 163)
         },
         heatSessionEnd: () => {
+          chips?.clearCollection(); // an un-swept ante is the player's again (Addendum 163)
+          chips?.setCollectionSpot(false); // the bear leaves with the sitting
           this.render?.heatSessionEnd?.(); // the sitting died — the meter hides instantly (E22)
           this.refreshReadouts(); // the ledger clears with the sitting
           this.gameRules?.setTable(this.table, this.tableRuleTags(), []); // the window drops its placards (E22)
@@ -596,6 +610,8 @@ export class FeltScene extends Phaser.Scene {
         endRound: async () => {
           this.hideMulliganButton(); // the offer dies with the hand (ruled 2026-11-10)
           await moneyPort.endRound();
+          const fee = this.californiaFee();
+          if (fee > 0) chips?.draftCollection(fee); // the fresh ante flies in at the idle — idempotent when it already stands (Addendum 163)
           this.render?.sideStakeSpoken?.(0, this.chips?.sideBetValue(0) ?? 0); // the sweep empties the ears — the speech follows
           this.render?.sideStakeSpoken?.(1, this.chips?.sideBetValue(1) ?? 0);
           this.render?.clearPsychic?.(); // Psychic's preview dies with the round (E6b)
@@ -748,6 +764,7 @@ export class FeltScene extends Phaser.Scene {
         accuracy: () => this.accuracy?.snapshot() ?? null,
         heatMeter: () => this.render?.heatMeterState?.() ?? null, // TEMP (probe-side): the meter's live truth — ditched at the arc's close
         tray: () => this.chips?.trayFootprints() ?? [],
+        collection: () => this.chips?.collectionCensus() ?? null, // TEMP (probe-side): the ante's census — ditched at the arc's close
         shelf: () => this.chips?.shelfPositions() ?? [], // TEMP (probe-side): the shelf chips' anchors — ditched at the arc's close
         deckCensus: () => ({
           stackSprites: this.render?.stackSpritesCensus() ?? [],
@@ -1305,6 +1322,12 @@ export class FeltScene extends Phaser.Scene {
   }
 
 
+  /** The California fee under the live effects — zero while the placard does not hang (Addendum 163). */
+  private californiaFee(): number {
+    const effects = this.driver?.activeHeatEffects() ?? [];
+    if (!effects.includes("california")) return 0;
+    return applyHeatRules(this.shoeRuleset ?? rulesetOf(this.table), effects).collectionPerHand ?? 0;
+  }
 
 
   /** The pamphlet's felt state (E22): the paper parks over the count HUD while its effect hangs, gone with the sitting. */

@@ -15,7 +15,7 @@ import { registerObject, hapticTick, anyModalOpen } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, safeShape, sameMoney, sumChips } from "./defs.ts";
-import { ChipInventory, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
+import { ChipInventory, COLLECTION, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { promoDef, DROP_RATES, fitScamRiders, mintGuaranteeFor, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
@@ -91,6 +91,11 @@ export class ChipBoard implements ChipMenuApi {
   private bayFurniture: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
   /** the betting circles' painted rings */
   private spotFurniture: { obj: Phaser.GameObjects.Image; id: string }[] = [];
+  /** the collection spot's bear icon — tracked apart so its visibility survives re-solves (Addendum 163) */
+  private collectionBear: Phaser.GameObjects.Image | undefined;
+  /** the bear's visibility latch — the icon hangs only while the California placard does */
+  private collectionOn = false;
+  /** the ceremony's input lock: true while a cut flow owns the table — chip gestures stand down (ruled 2026-11-23) */
   private dragger: ChipDragger | undefined;
 
   /** Build the board around its dependencies; nothing spawns until seed. */
@@ -361,6 +366,19 @@ export class ChipBoard implements ChipMenuApi {
     });
   }
 
+  /** TEMP (probe-side): the collection spot's census — stacks, ledger chips, and live chip sprites in the bear's neighborhood; the ghost law reads sprites ≡ chips. Ditched at the arc's close. */
+  collectionCensus(): { stacks: number; chips: number; sprites: number; value: number } {
+    const stacks = this.stacks.filter((s) => s.zone === "collection");
+    const c = this.deps.layout().collection;
+    const inZone = (img: Phaser.GameObjects.Image): boolean =>
+      img.active &&
+      (img.texture?.key ?? "").startsWith("bjchip") &&
+      Math.abs(img.x - (c.x + c.w / 2)) < c.w * 1.5 &&
+      Math.abs(img.y - (c.y + c.h / 2)) < c.h * 1.5;
+    const sprites = (this.deps.scene.children.list as Phaser.GameObjects.Image[]).filter(inZone).length;
+    return { stacks: stacks.length, chips: stacks.reduce((n, s) => n + s.chips.length, 0), sprites, value: stacks.reduce((n, s) => n + s.value, 0) };
+  }
+
   /** TEMP (probe-side): the inventory's census by place — the conservation's microscope; ditched at the arc's close. */
   invDump(): { place: string; chips: number; value: number; byDenom: Record<string, number> }[] {
     const groups = new Map<string, { chips: number; value: number; byDenom: Record<string, number> }>();
@@ -402,6 +420,11 @@ export class ChipBoard implements ChipMenuApi {
   /** The single stack parked on a line's betting spot, if one stands. */
   private betStack(line: number): ChipStack | undefined {
     return this.betStacks().find((s) => s.line === line);
+  }
+
+  /** The collection circle's stack, when a fee stands drafted (E22). */
+  private collectionStack(): ChipStack | undefined {
+    return this.stacks.find((s) => s.zone === "collection");
   }
 
   /** Every winnings stack waiting beside its line's bet. */
@@ -614,6 +637,7 @@ export class ChipBoard implements ChipMenuApi {
     if (stack.zone === "winnings") return winningsPlace(stack.line);
     if (stack.zone === "sidebet") return sideBetPlace(stack.line ?? 0);
     if (stack.zone === "insurance") return INSURANCE;
+    if (stack.zone === "collection") return COLLECTION;
     if (stack.zone === "shelf") return { kind: "shelf" }; // the promo shelf — counted money, hand-moved only (S4)
     return HELD;
   }
@@ -1568,8 +1592,9 @@ export class ChipBoard implements ChipMenuApi {
     this.restackTray(); // the tray lands consistent on the first tap (ruled 2026-10-30)
   }
 
-  /** The grab law's zone test: mid-hand only the fidget money moves; between hands everything does (the hover mirrors it). */
+  /** The grab law's zone test: the ante never moves by hand; mid-hand only the fidget money moves; between hands everything else does (the hover mirrors it). */
   private grabbableZone(zone: StackZone): boolean {
+    if (zone === "collection") return false; // the mandatory fee is the house's pending take — never fidget money (Addendum 163)
     if (!this.roundLocked) return true;
     return zone === "tray" || zone === "slot" || zone === "winnings" || zone === "free";
   }
@@ -2642,6 +2667,46 @@ export class ChipBoard implements ChipMenuApi {
     return pool;
   }
 
+  /** California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands (Addendum 163). */
+  draftCollection(fee: number): boolean {
+    const standing = this.collectionStack();
+    if (standing && !standing.empty) return true; // the ante already hangs — the house never double-drafts
+    const spot = this.deps.layout().collection;
+    const stack = standing ?? this.newStack("collection", spot.x + spot.w / 2, spot.y + spot.h / 2);
+    const pulled = this.withdraw(fee) ?? this.pullValueLoose(fee) ?? [];
+    const got = sumChips(pulled.map((c) => c.denom));
+    if (got + 1e-9 < fee) {
+      // the rack ran dry mid-fee — the house comps the remainder; the bust gate owns the deeper truth
+      this.absorbChipsIntoTray(pulled);
+      if (stack.empty) this.retire(stack); // a dry comp never leaves a ghost stack squatting on the bear
+      return false;
+    }
+    void this.absorbInto(stack, pulled, true, true);
+    return true;
+  }
+
+  /** California Rules (E22): the house takes the standing ante at Deal — the bet-loss machinery: the chips lerp to the pit, the burn clears ledger and sprites, the board forgets the stack (Addendum 163). */
+  sweepCollection(): void {
+    const stack = this.collectionStack();
+    if (!stack) return;
+    void this.flyOffTop(stack).then(() => this.retire(stack));
+  }
+
+  /** California Rules (E22): the bear's visibility — the icon hangs only while the placard does (Addendum 163). */
+  setCollectionSpot(on: boolean): void {
+    this.collectionOn = on;
+    this.collectionBear?.setVisible(on);
+  }
+
+  /** California Rules (E22): the sitting dies with an un-swept ante — it returns to the rack, the player's money again (Addendum 163). */
+  clearCollection(): void {
+    const stack = this.collectionStack();
+    if (!stack || stack.empty) return;
+    const chips = stack.takeAll();
+    this.retire(stack);
+    this.absorbChipsIntoTray(chips);
+  }
+
   /** One saved slot's standing value (0 when empty) — the builder's labels read it. */
   slotValue(n: number): number {
     return this.slotStack(n)?.value ?? 0;
@@ -3049,7 +3114,7 @@ export class ChipBoard implements ChipMenuApi {
     registerObject(`bet slot ${n}`, "status", this.baySr(n));
   }
 
-  /** Paint the betting circles: one outlined ring per line spot, part of the felt. */
+  /** Paint the betting circles and the collection bear: one ring per line spot, the bear as the fee spot's icon (Addendum 163). */
   private paintSpots(): void {
     for (const [i, s] of this.deps.layout().betSpots.entries()) {
       const id = `bet circle ${i + 1}`;
@@ -3068,11 +3133,17 @@ export class ChipBoard implements ChipMenuApi {
   private repaintSpots(): void {
     for (const f of this.spotFurniture) kitDestroy(this.deps.scene, f.obj, f.id);
     this.spotFurniture = [];
+    this.collectionBear = undefined;
     this.paintSpots();
   }
 
-  /** Seat a stack: the pile's midpoint sits at its circle's center — bets at the main circle, side stakes at their ear. */
+  /** Seat a stack: the pile's midpoint sits at its anchor — bets at the circle, side stakes at their ear, the ante on the bear. */
   private seatBet(stack: ChipStack): void {
+    if (stack.zone === "collection") {
+      const c = this.deps.layout().collection;
+      stack.setBase(c.x + c.w / 2, c.y + c.h / 2 + stack.height() / 2);
+      return;
+    }
     const a = stack.zone === "sidebet" ? this.sideBetAnchor(stack.line) : this.betAnchor(stack.line);
     stack.setBase(a.x, a.y + stack.height() / 2);
   }
@@ -3130,6 +3201,17 @@ export class ChipBoard implements ChipMenuApi {
       this.retire(stack);
       this.absorbChipsIntoTray(chips);
     }
+    const c = this.deps.layout().collection;
+    const cid = "collection bear";
+    const bear = kitImage(this.deps.scene, "bear-ca", c.x + c.w / 2, c.y + c.h / 2, {
+      id: cid,
+      sr: "The California bear. Under California Rules the house collects its table fee here — the ante hangs on the bear.",
+    });
+    bear.setDisplaySize(c.w * 1.5, c.w * 0.75); // the 2:1 silhouette rides wider than its cell — the spot reads at chip scale
+    bear.setDepth(-14); // felt furniture, the bet circles' law
+    bear.visible = this.collectionOn;
+    this.collectionBear = bear;
+    this.spotFurniture.push({ obj: bear, id: cid });
   }
 
   /** True while chip interaction is switched on. */
@@ -3160,6 +3242,7 @@ export class ChipBoard implements ChipMenuApi {
     this.bayFurniture = [];
     for (const f of this.spotFurniture) kitDestroy(this.deps.scene, f.obj, f.id);
     this.spotFurniture = [];
+    this.collectionBear = undefined;
     for (const stack of this.stacks) this.burnStack(stack);
     this.stacks = [];
   }

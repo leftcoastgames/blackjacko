@@ -22,9 +22,10 @@ exists to give baselines, never to set the table.)*
 - **Deep Pen** — cross-shoe accumulation; the math battery enumerates hands, not shoes.
 - **Martingale's Ghost** — cross-hand state (the post-loss trigger).
 - **The drop economy** — the meta (rates, the cap, minting); not a per-hand quantity.
-- **The heat pair (Camouflage / Tourist)** — table-longevity economics; **no heat model exists
-  in the sim at all**. When heat arrives, its effects reset at the session boundary too
-  (ruled 2026-11-12).
+- **The heat pair (Camouflage / Tourist)** — table-longevity economics. The heat model now
+  exists (E22, rebalanced by E23): the dials reset at the session boundary too
+  (ruled 2026-11-12), and the measured chip worth rides `results/heat-e23-balance.txt`
+  (Camouflage cut 2M-hand fires 24,807 → 11,538 — a feel call on its uncommon stamp).
 
 ## The mathematical battery (pinned, not built)
 

@@ -93,13 +93,14 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 
 ## src/core/heat.ts
 
-The two-dial heat system (E22): the Streak Watch (count-blind) reveals the meter,
+The two-dial heat system (E22, rebalanced E23): the Streak Watch (count-blind) reveals the meter,
 the Heat Gauge (count/bet-aware, opening at half) accrues toward the Decision —
 the accrual table, the thresholds, and the ruled 12-effect roster as pure data + arithmetic.
 
 - **class HeatSystem** — The two dials + the Decision: pure state machine over the accrual table, session-scoped.
   - `effects()` — The active effects (draw order) — the harness reads this each round to patch the table.
   - `has(id: HeatEffectId)` — True when the effect's placard hangs in the pit.
+  - `forceDebug(id: HeatEffectId)` — The debug door (E24): hang one placard by id — the felt's testing ladder (the roster's dedupe keeps the law).
   - `onRound(r: HeatRoundInput)` — Fold one settled round through both dials and the Decision; the report carries the announcements.
   - `onSessionEnd()` — The session boundary (ruled 2026-11-12): placards, watch, and gauge die with the sitting.
 - `heatEffect(id: HeatEffectId)` — The Def by id — total over the union.
@@ -326,6 +327,7 @@ bottom, and one calculated card size shared by buttons and every card.
 - `clamp(v: number, lo: number, hi: number)` — Clamp a value into [lo, hi].
 - `unionRects(a: Rect, b: Rect)` — The bounding rectangle of two rects — the stack bleed extents live here too.
 - `solveTable(width: number, height: number, opts: TableOptions = {})` — Solve the table for a viewport — pure: identical inputs, identical layout.
+- `bumpClearOf(base: Rect, obstacles: Rect[], gap = 6)` — Bump a rect straight down until it clears every obstacle (plus a small gap) — downward-only, x and size untouched (Addendum 163).
 
 ## src/levels/levels.ts
 
@@ -390,6 +392,10 @@ everything; the driver owns the game, the scene owns the table.
   - `tableLocked()` — The campaign's table lock: a level plays the house's rules — the sandbox's table menu lives in the sandbox (ruled 2026-11-06).
   - `reflow(w: number, h: number, hands?: number)` — Re-solve the table (hands-aware: a split re-solves at the live count), repaint the wood rail and every debug zone for the viewport.
   - `paintTableReadouts()` — The table's standing readouts: stakes on the pit's floor, rules on deck extra's floor (spec E14).
+  - `bumpRulesClearOfSideBets()` — The rules print's contextual bump: translate the print down past any overlapping side-bet pay table, only when they overlap (Addendum 163).
+  - `californiaFee()` — The California fee under the live effects — zero while the placard does not hang (Addendum 163).
+  - `sideBetsClosed()` — The Renaissance's shutter — the side wagers are suspended while the placard hangs; insurance is exempt (E22's roster).
+  - `syncPamphlet()` — The pamphlet's felt state (E22): the paper parks over the count HUD while its effect hangs, gone with the sitting.
   - `tableRuleTags()` — The live rule tags for the felt's rules readout — derived from the ruleset, never a constant.
   - `applyTable(cfg: TableConfig)` — The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round.
   - `prepareShoe(shoe: DriverShoe)` — The shoe's prepare hook: the studio's forced TC lands here.
@@ -418,7 +424,8 @@ e.g. `node src/sim/cli.ts --suite verify --scale quick` or `--suite heat --hands
 - `runGroup(name: string, scenarios: Scenario[], hands: number, seed: number)` — Run a scenario list in order, then the monotonic check when the group declares one.
 - `printHeatHeader()` — The forced-isolate table's header.
 - `printHeatRow(res: HeatScenarioResult, baseEv?: number)` — One forced-isolate row — ΔEV against the baseline (the Renaissance against its side-bet base).
-- `printHeatLiveRow(res: HeatScenarioResult)` — One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram.
+- `printHeatLiveRow(res: HeatScenarioResult)` — One live-dynamics row: EV plus the dial readouts — watch pressure, gauge shape, the placard histogram, the sitting split (E23).
+- `printOrdering(results: Map<string, HeatScenarioResult>)` — The ordering-law verdicts (E23): the balance gate restated over the live rows just printed.
 - `runHeatSuite(hands: number, seed: number, only?: string)` — Run the heat suite: the forced isolates (Δ table), then the live two-dial set; `only` scopes to one scenario id.
 - `main()` — CLI entry: parse args, dispatch to --list / --scenario / a named suite.
 
@@ -430,6 +437,8 @@ the ruleset and wager policy; forced scenarios pin one placard, live run the arm
 
 - `play(v: PlayerView)` — Strip the count fields before the inner strategy sees the view.
 - `insurance(v: InsuranceView)` — The insurance view loses its count too — a blind player never takes the index hedge.
+- `play(v: PlayerView)` — Pick uniformly among the actions the view declares legal.
+- `insurance()` — The hedge on a coin flip.
 - `play(v: PlayerView)` — Forward the play, then judge it: index play / loud tell / blunder / nothing (basic-safe).
 - `insurance(v: InsuranceView)` — Forward the hedge, then judge it: at-index takes are loud tells, off-index takes are blunders.
 - `reset()` — Zero the round's tallies.
@@ -439,9 +448,9 @@ the ruleset and wager policy; forced scenarios pin one placard, live run the arm
 
 ## src/sim/heat-scenarios.ts
 
-The heat suite's roster (E22): the no-heat baseline, twelve forced-placard isolates
-(the EV-damage table — placards pinned from round 0, dials inert), and the live set
-(pure counter / leaking counter / tourist / Camouflage ride) — dial dynamics as verdict.
+The heat suite's roster (E22/E23): the no-heat baseline, twelve forced-placard
+isolates (the EV-damage table — placards pinned from round 0, dials inert), and the
+live set: the ignoring counter, the tactical leaker, the tourist, the random persona.
 
 - `forcedIsolate(id: HeatEffectId, sideBets?: SideBetWager[])` — One forced isolate per roster entry.
 - `heatScenarioById(id: string)` — The heat scenario by id.
@@ -750,20 +759,23 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `boot(bankroll: number)` — The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The held promos for the builder's line: the chip's token, identity, tier, face, and law — shelf and parked, one entry per chip (E6, ruled 2026-11-10).
-  - `shelfSeat(i: number)` — The shelf's i-th seat — the placeShelf grid's own math, exposed for the promo's homecoming flight (ruled 2026-11-10).
-  - `placeShelf()` — Seat the shelf: the bay grid translated up by its own height + a gap — the promo zone mirrors the bay zone, always above, always separate (ruled 2026-11-07).
+  - `shelfSeats()` — The shelf band's seats — the pure band math fed the tray's real width, the bay grid's top, and the held promo count.
+  - `shelfSeat(i: number)` — The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10).
+  - `placeShelf()` — Seat the shelf: a centered promo row hugging the bays' top, wrapping upward — the promo zone rides directly above the bet slots, never inside the rack band (ruled 2026-11-23).
   - `crownPromos(stack: ChipStack)` — The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10).
   - `flyPromoHome(stack: ChipStack)` — A minted promo departs the crown for its open shelf seat — the flight is the highlight, the landing is the shelf (ruled 2026-11-10).
   - `homeDrag(drag: ChipStack)` — A drag comes home: the promos to the shelf, the plain to the rack — a refusal never strands money (ruled 2026-11-10).
   - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
   - `stakedPromos()` — Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5).
   - `shelfPositions()` — TEMP (probe-side): the shelf chips' anchors and names — the drag probe aims by them; ditched at the arc's close.
+  - `collectionCensus()` — TEMP (probe-side): the collection spot's census — stacks, ledger chips, and live chip sprites in the bear's neighborhood; the ghost law reads sprites ≡ chips. Ditched at the arc's close.
   - `invDump()` — TEMP (probe-side): the inventory's census by place — the conservation's microscope; ditched at the arc's close.
   - `invDumpRaw()` — TEMP (probe-side): the raw records for the census — the inventory is the truth, never the sprites.
   - `trayStacks()` — Every chip currently standing in the tray.
   - `trayFootprints()` — The tray stacks' base points — the e2e namespace's read-only view for layout assertions.
   - `betStacks()` — Every stack riding the betting circle (mains and double dups).
   - `betStack(line: number)` — The single stack parked on a line's betting spot, if one stands.
+  - `collectionStack()` — The collection circle's stack, when a fee stands drafted (E22).
   - `winningsStacks()` — Every winnings stack waiting beside its line's bet.
   - `trayTotal()` — The tray's total money.
   - `tableTotal()` — The money standing on the table — bets plus parked winnings.
@@ -785,9 +797,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled.
   - `absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false)` — Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final midpoint seat.
-  - `trayArea()` — The tray's solver inputs: its rect and the bay band's keep-out line.
+  - `trayArea()` — The tray's solver inputs: its rect and the keep-out line — the bay band's floor, or the promo shelf's top when promos are held (ruled 2026-11-23).
   - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. Placeholders hold their ground; `exclude`'s own cell stays taken so a re-solve never re-places onto it.
-  - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number })` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
+  - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number }, scan?: "row" | "column")` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
   - `trayTargetFor(denom: number)` — The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground.
   - `spawnTrayChip(denom: number, from: { x: number; y: number }, promo?: PromoDef | null)` — Spawn one fresh chip of a denomination, flying in from a point, auto-stacked; a promo def mints the gift chip.
@@ -795,6 +807,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `absorbChipIntoTray(chip: Chip)` — Fold one live chip into the tray: like denominations stack, others slot fresh.
   - `absorbChipsIntoTray(chips: Chip[])` — Fold many live chips back into the tray (sweeps, cancels, winnings home).
   - `restackTray()` — The stationary rack: clamp every stack inside the rails and move nothing else — chips move only when the player moves them (ruled 2026-11-03).
+  - `rehomeFree()` — The parked piles' rails: a free stack keeps its exact base — clamped into the safe rect only when a resize pushed it off the felt (ruled 2026-11-23).
   - `betAnchor(line: number)` — The betting circle's center for one line — the stack base anchor.
   - `payoutSlot(line: number)` — The left-side parking slot for the next payout: walk left from the anchor, skipping occupied ground.
   - `insuranceAnchor()` — The hedge's home: on the insurance line's curve, above the hand it insures.
@@ -807,7 +820,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `breakAt(px: number, py: number)` — Right-click: break the picked stack's top chip into its best smaller change.
   - `stakeTargetAt(px: number, py: number)` — The stake target under a point: the main circle or an ear, nearest-center wins — one law for the tap door, the drop, and the freeze (ruled 2026-11-07).
   - `dropDrag(handle: DragHandle, px: number, py: number)` — Resolve a drop: the click flips a piece, the zones own everything else.
-  - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: clamp a held pile to the nearest point inside the tray.
+  - `parkFree(drag: ChipStack, px: number, py: number)` — The felt's park: the pile stands exactly where it landed — free rack money, clamped only to stay on the felt (ruled 2026-11-23).
+  - `clampToTray(drag: ChipStack, px: number, py: number)` — The shortest move back: park a held pile in the tray, solver-aware — the nearest clear cell to the drop, the raw rail clamp as fallback (ruled 2026-11-23).
   - `flipPiece(stack: ChipStack, originX: number, originY: number)` — The flipped coin goes home: its origin bay if the grab started in one, the rack otherwise.
   - `cancelDrag(handle: DragHandle)` — The forced release: held chips fold back into the tray's like stacks — money goes home, never vanishes (captioned). Promos return to the shelf, never stacked with plain.
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
@@ -826,7 +840,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `beginRound()` — A round begins: the money locks as the cards start flying.
   - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly to the tray — beginRound's clear and the tap's reclaim share one law.
   - `reclaimFelt()` — The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30).
-  - `grabbableZone(zone: StackZone)` — The grab law's zone test: mid-hand only the fidget money moves; between hands everything does (the hover mirrors it).
+  - `grabbableZone(zone: StackZone)` — The grab law's zone test: the ante never moves by hand; mid-hand only the fidget money moves; between hands everything else does (the hover mirrors it).
   - `hover(px: number, py: number)` — The pointer's live report: the mouse plants the hover point, a touch clears it — touch never glows (ruled 2026-11-13). The highlight itself moves in the frame tick.
   - `hoverTick()` — The frame tick: highlight exactly what's under the mouse, live — flights, reseats, and relayouts are followed every frame (ruled 2026-11-13).
   - `followGlow()` — The glow follows: every copy re-places at its chip's live position, scale, and depth (ruled 2026-11-13).
@@ -873,6 +887,10 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `saveSlots()` — Persist the six saved slots' remembered **amounts** — the saved state is the value, never the composition (ruled 2026-11-07); safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
+  - `draftCollection(fee: number)` — California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands (Addendum 163).
+  - `sweepCollection()` — California Rules (E22): the house takes the standing ante at Deal — the bet-loss machinery: the chips lerp to the pit, the burn clears ledger and sprites, the board forgets the stack (Addendum 163).
+  - `setCollectionSpot(on: boolean)` — California Rules (E22): the bear's visibility — the icon hangs only while the placard does (Addendum 163).
+  - `clearCollection()` — California Rules (E22): the sitting dies with an un-swept ante — it returns to the rack, the player's money again (Addendum 163).
   - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
   - `placeWager(target: readonly number[], promoTokens?: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape. The ride-along tokens are the chips' inventory ids (ruled 2026-11-10).
   - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape.
@@ -894,9 +912,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `repaintBays()` — Repaint the bays from a fresh solve (boot, resize, re-flow).
   - `baySr(n: number)` — One bay's screen-reader description — the value speaks, it no longer prints.
   - `refreshBay(n: number)` — Refresh one bay's SR text after a mutation.
-  - `paintSpots()` — Paint the betting circles: one outlined ring per line spot, part of the felt.
+  - `paintSpots()` — Paint the betting circles and the collection bear: one ring per line spot, the bear as the fee spot's icon (Addendum 163).
   - `repaintSpots()` — Repaint the rings from a fresh solve.
-  - `seatBet(stack: ChipStack)` — Seat a stack: the pile's midpoint sits at its circle's center — bets at the main circle, side stakes at their ear.
+  - `seatBet(stack: ChipStack)` — Seat a stack: the pile's midpoint sits at its anchor — bets at the circle, side stakes at their ear, the ante on the bear.
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
   - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
   - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.
@@ -906,6 +924,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `sweepTable()` — Sweep every table stack back into the tray — the operator's broom.
   - `inputEnabled()` — True while chip interaction is switched on.
   - `setInputEnabled(v: boolean)` — Toggle chip interaction — the FX reviewer's silence mode.
+  - `setCeremonyLock(v: boolean)` — The ceremony's lock: while a cut flow runs, chip taps, grabs, hover, and the wheel all stand down (ruled 2026-11-23).
   - `setRiffleEnabled(v: boolean)` — Toggle the wheel-riffle fidget.
   - `riffleEnabled()` — True while the wheel-riffle fidget is switched on.
   - `dispose()` — Tear the whole board down (scene shutdown).
@@ -959,6 +978,7 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
   - `spawnMany(denoms: readonly number[], place: Place)` — Mint many chips into one place, in order.
   - `chipPromo(id: number)` — A chip's promo identity, or undefined for a plain chip.
   - `dumpRaw()` — TEMP (probe-side): every record's denom and place — the conservation's microscope; ditched at the arc's close.
+  - `promoCount()` — The promo-identity chips in existence, every place — the generation cap's own count; a staked or slotted promo still exists (Addendum 163).
   - `destroy(id: number)` — Burn one chip out of existence — the house takes it. Returns the record, or undefined for an unknown id.
   - `chipsAt(place: Place)` — Every chip standing at one place.
   - `move(id: number, to: Place)` — Move one chip to a place.
@@ -984,8 +1004,10 @@ The rack's placement solver: every stack's base reserves a circle the width of
 its footprint, and automatic placements claim the tightest free ground by
 first-fit scan — pure math, no engine, testable headless.
 
+- `trayCells(area: RackArea, r: number, opts: PlacementOpts = {})` — The rack's cell walk, shared by the scan and the capacity — columns centered in the area's usable width, rows riding high (ruled 2026-11-23).
 - `rackCapacity(area: RackArea, r: number, opts: PlacementOpts = {})` — The rack's cell count — how many stacks the solver could ever place here (the sort's overflow law, ruled 2026-11-10).
 - `findFreeSpot(…)` — The tightest free ground for one footprint of radius r, or null when the rack stands full.
+- `shelfBandSeats(…)` — The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23).
 
 ## src/ui/chips/riffle.ts
 
@@ -1232,6 +1254,15 @@ spot's swirl. Demo stacks materialize at the live bet spot for review.
 
 - `chipAt(ctx: FxContext, x: number, y: number, colorIndex: number, ttl: number)` — Spawn one chip image at a point, at a stack height, with a unique id — reaped at ttl (the sweep's backstop stands behind it).
 
+## src/ui/fx/effects/heat.ts
+
+The heat batch (E24) — the placard title: the effect's diegetic name bloomed
+center felt over a dark wash, its favor line beneath, and the tier's dread
+scaling the hold, the shake, and the sting. The favor ships loud now.
+
+- `tierLook(tier: HeatTier)` — The per-tier read: the title's ink and the hold's length — tier 4 arrives with the full dread.
+- `makeTitle()` — The placard title: the incoming effect announced the way the house announces a favor — loudly.
+
 ## src/ui/fx/effects/index.ts
 
 The effect library's front door — the six batches in menu order, one
@@ -1355,7 +1386,7 @@ surface — the table's rules and every hung placard with plain-language
 prose, opened from the rules print's click or the utility cluster.
 
 - `ruleBlock(tag: string)` — One rule tag's block: the tag as printed, then its plain language.
-- `effectBlock(id: HeatEffectId)` — One placard's block: the diegetic name, the favor it ships as, and the plain language of how it works.
+- `effectBlock(id: HeatEffectId)` — One hung effect's block: the diegetic name and the rulecard line (E24: the mechanic, plainly).
 - `mountGameRules()` — Mount the game rules window: the hidden panel, its modal law, and the named trigger.
 
 ## src/ui/heat-ledger.ts
@@ -1365,6 +1396,8 @@ through the discard tray — house rules first, then each fired placard;
 over budget the top erases and the rest ratchet up — erased rules stay in effect.
 
 - `ledgerLines(tableRules: readonly string[], effects: readonly string[], maxLines: number)` — Plan the ledger: the FIFO over the line budget — the top erases, the rest ratchet up (ruled 2026-11-21).
+- `wrapRuleLine(line: string, maxChars: number)` — Word-wrap one rule line at the character budget — words keep their spaces, a long word hard-breaks (Addendum 163).
+- `wrapRuleLines(lines: readonly string[], maxChars: number)` — Wrap every rule line — the box's own width is the law, the rows grow downward (Addendum 163).
 
 ## src/ui/heat-tally.ts
 
@@ -1431,6 +1464,7 @@ description and registers with the registry; undescribed objects cannot compile.
 - `text(…)` — Create a described text object: readouts, labels, zone tags.
 - `image(…)` — Create a described image (a card, a chip — anything textured).
 - `roundRect(…)` — Create a described rounded rectangle (the cut card, drawn chips).
+- `curtain(scene: Phaser.Scene, r: Rect, id: string)` — The ceremony's click curtain: an invisible full-area zone that swallows every object-level pointer while it stands — topOnly makes it the only receiver (ruled 2026-11-23).
 - `circle(…)` — The bet circle as a real card: a baked stroked-circle texture in an Image — center-origin (the cut-card law).
 - `cutCard(…)` — The cut card as a real card: a baked texture in an Image — center-origin, moved by the same place() as every sprite.
 - `graphics(…)` — Create a described graphics canvas — the sanctioned escape hatch for bespoke vector art (the wood rail).
@@ -1438,6 +1472,14 @@ description and registers with the registry; undescribed objects cannot compile.
 - `particles(…)` — Create a described particle emitter — the kit's one door to the particle system (effects branch).
 - `interactive(obj: Phaser.GameObjects.Text | Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle, useHandCursor = true)` — Make a kit-created object tappable — the one interactivity door.
 - `destroy(…)` — Destroy a kit-created object and drop its registry entries.
+
+## src/ui/pamphlet.ts
+
+The pamphlet window (E22) — the house's "orientation guide": the
+gambler's-fallacy tips the felt's paper opens, printed as the house's
+corporate slide deck — the gradients, shapes, and emoji bullets are the joke.
+
+- `mountPamphlet()` — Mount the pamphlet window: the hidden paper panel, its modal law, and the Guide button (hidden until the effect hangs).
 
 ## src/ui/round/driver.ts
 
@@ -1455,6 +1497,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `resetMachineRamp()` — A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types).
   - `sessionEnd()` — A sitting boundary (E22, ruled 2026-11-12): placards, watch, and gauge die — boot, refresh, level change, table change, bust re-buy.
   - `armWatchDebug()` — The debug door (E22): arm the watch — the dials read the threshold, so the very next settled round fires the watch. False when heat is off at this table.
+  - `forcePlacardDebug(id: HeatEffectId)` — The debug door (E24): hang one heat effect through the real fire path — the felt learns it mid-sitting. False when heat is off or it already hangs.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
   - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
   - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.)
@@ -1480,9 +1523,13 @@ engine, and every animation through the skippable runner.
   - `paintHeatMeter(gauge: number)` — The heat meter's paint (E22): the fill redraws at the live width — Shapes cache their geometry, so the bar draws through Graphics.
   - `heatMeterState()` — TEMP (probe-side, E22): the meter's live truth — the console reads it when a flash hunts; ditched at the arc's close.
   - `heatWatched()` — Heat (E22): the watch fires — the meter mounts already filled to the silent accrual.
-  - `heatGauge(gauge: number, watched: boolean)` — Heat (E22): the gauge's live value after each round — the fill tweens, filling and draining visibly.
+  - `heatGauge(gauge: number, watched: boolean, cooling = false)` — Heat (E22, E24): the gauge's live value after each round — the fill tweens, filling and draining visibly; the settle law's lock pins the fill full with a slow pulse.
   - `heatReturned()` — Heat (E22): the zero-hold completed — the meter fades down with the pit's un-watch.
   - `heatSessionEnd()` — Heat (E22): the session boundary — the meter hides instantly; the sitting died clean.
+  - `setPamphlet(up: boolean)` — The pamphlet (E22/E24): the folded packet parked over the count HUD while its effect hangs — tap the cover for the house's tips.
+  - `buildPamphlet(instant: boolean)` — Build the folded packet once: shadow, cover, the folds' wrap shading, and the cover's printed title.
+  - `placePamphlet()` — Re-seat the packet at the fresh solve — an instant rebuild, no tween, no flicker (E24).
+  - `destroyPamphlet()` — Tear the packet down — the count HUD's truth returns.
   - `paintInsuranceLine(frac = 1, letters = 9)` — The insurance line's paint: `frac` of the arc drawn, `letters` of the word typed in — white, no fill (ruled 2026-10-30).
   - `rebuildStack()` — The count-true stack: a deck under the shoe cell, or — past three decks — a shoe row in the pit (ruled 2026-10-29).
   - `shoeExtent()` — The shoe row's bleed extent: the shoe cell through the pit — it runs toward the pit, never the discard (ruled 2026-10-29).
@@ -1516,7 +1563,7 @@ engine, and every animation through the skippable runner.
   - `stackSpritesCensus()` — TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close.
   - `holeAlive()` — TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close.
   - `psychicCensus()` — TEMP (probe-side): the draw-top's live texture — the transform's evidence; ditched at the arc's close.
-  - `payTableRects()` — TEMP (probe-side): the pay-table boxes' centers and bets — the e2e click-through aims by them; ditched at the arc's close.
+  - `payTableRects()` — TEMP (probe-side): the pay-table boxes' bets and full rects (centers for the e2e aims, size for the rules bump); ditched at the arc's close.
   - `peekOffset()` — The peek's seat offset: the player's second-card law (playerPoint index 1) mirrored across the table — +dx across, one dy up.
   - `peekHole(card: number)` — Peek (E6): the hole shows its face under a gold ring, seated exactly where the player's second card sits, mirrored — knowledge, not the reveal.
   - `paintPeekRing()` — The peek ring: a fresh stroke around the hole's live seat — a rebuild, never a reposition (the geometry is baked).
@@ -1547,6 +1594,7 @@ engine, and every animation through the skippable runner.
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.
+  - `spawnCurtain()` — The ceremony's click curtain: an invisible full-window zone at the top band — no felt handler hears a click under the ritual (ruled 2026-11-23).
   - `setSpeed(v: number)` — The a11y speed dial: the runner's clock scales (1 is max, 0.01 the crawl).
   - `setCards(n: number, decks: number, build = true)` — The shoe's form and stack: build=false carries the data only (the boot fact) — the sprites paint at the ceremony's close (ruled 2026-11-05).
   - `reconstructFlow(cards: number)` — The mid-hand reconstruction ritual: the same ceremony, staged for the rebuilt count.

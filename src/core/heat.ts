@@ -158,6 +158,8 @@ export const HEAT_TABLE = {
   watchMinimumRounds: 20,
   /** the gauge re-arms here after an effect fires (E20's stacking language — E23 raised it: the arms race accelerates within a sitting) */
   rearmPercent: 60,
+  /** the settle law (E24): rounds the Decision is locked after a fire — the previous effect settles before the next stacks, the gauge holding at cap */
+  placardCooldownRounds: 20,
   /** dial 2's suspicion gains — the ledger (E23), count-matched raises, and accuracy, at the S8 lineage's magnitude */
   gains: {
     /** a raise made while the floored TC is at/above this counts as count-correlated */
@@ -232,6 +234,8 @@ export interface HeatRoundReport {
   firedEffects: readonly HeatEffectDef[];
   /** the gauge held zero long enough — the player returned to normal (unwatched) */
   returnedToNormal: boolean;
+  /** the settle law's lock remaining (E24) — the meter's acting state reads it */
+  cooldownLeft: number;
 }
 
 /** The watch's diegetic line — spoken once, when the meter appears. */
@@ -254,6 +258,8 @@ export class HeatSystem {
   zeroHold = 0;
   /** rounds since the watch mounted — the minimum run's ledger (ruled 2026-11-21) */
   watchRounds = 0;
+  /** the settle law's lock (E24): rounds remaining before the next placard may hang */
+  cooldown = 0;
   private readonly fired: HeatEffectId[] = [];
 
   /** The active effects (draw order) — the harness reads this each round to patch the table. */
@@ -264,6 +270,11 @@ export class HeatSystem {
   /** True when the effect's placard hangs in the pit. */
   has(id: HeatEffectId): boolean {
     return this.fired.includes(id);
+  }
+
+  /** The debug door (E24): hang one placard by id — the felt's testing ladder (the roster's dedupe keeps the law). */
+  forceDebug(id: HeatEffectId): void {
+    if (!this.fired.includes(id)) this.fired.push(id);
   }
 
   /** Fold one settled round through both dials and the Decision; the report carries the announcements. */
@@ -308,15 +319,18 @@ export class HeatSystem {
     if (r.touristLost) this.gauge = 0;
     this.gauge = Math.min(HEAT_TABLE.gaugeMax, Math.max(0, this.gauge + gained - cooled));
 
-    // the Decision — max: the next placard in ladder order (no repeats), the gauge re-arms at half
+    // the Decision — max: the next placard in ladder order (no repeats), the gauge re-arms at half.
+    // the settle law (E24): the lock holds while the previous effect settles — the gauge parks at cap, the fire waits
+    if (this.cooldown > 0) this.cooldown--;
     const firedEffects: HeatEffectDef[] = [];
-    if (this.gauge >= HEAT_TABLE.gaugeMax) {
+    if (this.gauge >= HEAT_TABLE.gaugeMax && this.cooldown === 0) {
       const next = HEAT_EFFECTS.find((e) => !this.fired.includes(e.id));
       if (next) {
         this.fired.push(next.id);
         firedEffects.push(next);
       }
       this.gauge = HEAT_TABLE.rearmPercent;
+      if (firedEffects.length > 0) this.cooldown = HEAT_TABLE.placardCooldownRounds;
     }
 
     // the Decision — zero: hold long enough while watched and the pit looks away; the file stays clean.
@@ -334,7 +348,7 @@ export class HeatSystem {
       this.zeroHold = 0;
     }
 
-    return { watched: this.watched, watchFired, gauge: this.gauge, gained, cooled, firedEffects, returnedToNormal };
+    return { watched: this.watched, watchFired, gauge: this.gauge, gained, cooled, firedEffects, returnedToNormal, cooldownLeft: this.cooldown };
   }
 
   /** The session boundary (ruled 2026-11-12): placards, watch, and gauge die with the sitting. */
@@ -345,6 +359,7 @@ export class HeatSystem {
     this.lossStreak = 0;
     this.zeroHold = 0;
     this.watchRounds = 0;
+    this.cooldown = 0;
     this.fired.length = 0;
   }
 }

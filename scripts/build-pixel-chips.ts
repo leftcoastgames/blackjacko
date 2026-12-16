@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DENOMS, formatMoney } from "../src/ui/chips/defs.ts";
 
-const FONT = join("card images", "kenney", "fonts", "Kenney Pixel.ttf");
+const FONT = join("card-images", "kenney", "fonts", "kenney_pixel.ttf");
 const OUT = join("public", "assets", "chips", "pixel");
 const W = 32;
 const H = 36;
@@ -59,7 +59,7 @@ function bakeChip(value: string, body: string, rim: string, ink: string, label: 
 }
 
 if (!existsSync(FONT)) fail(`the Kenney Pixel font is missing: ${FONT} — vendor it from the kenney fonts pack`);
-if (!existsSync("card images")) fail("run from the repo root — card images/ is missing");
+if (!existsSync("card-images")) fail("run from the repo root — card-images/ is missing");
 mkdirSync(OUT, { recursive: true });
 
 function fail(msg: string): never {

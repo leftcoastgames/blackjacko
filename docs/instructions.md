@@ -1,6 +1,14 @@
 # instructions.md — Agent Rules for blackjacko
 
+**mode: build**
+
 **blackjacko is a human-directed project. The human owner leads and reviews; the AI agent (Cline, in VS Code) implements. These rules are non-negotiable guardrails. Read this file before doing anything.**
+
+The universal law lives in `AGENTS.md` (the shared standards file this repo
+symlinks). This file adds blackjacko's specifics; on universal matters
+(boot order, comment law, the gate, the deploy ritual, secret law, memory
+duty), the universal file governs.
+
 
 ## 0. Prime directive: human-directed development, AI implementation
 

@@ -21,3 +21,6 @@ deploy.local.json
 # stray shell artifacts from backgrounded commands
 nohup.out
 
+# secrets never enter the repo (universal secret law)
+.env
+

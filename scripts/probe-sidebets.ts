@@ -5,7 +5,7 @@
  * plays one round with the stakes standing, and asserts the ledger never leaks
  * on a stake (the conservation law over side-bet money). Frames: /tmp/sidebet-probe/.
  */
-import pwtest from "/home/corey/blackjacko/node_modules/@playwright/test/index.js";
+import pwtest from "@playwright/test/index.js";
 const chromium = (pwtest as unknown as typeof import("@playwright/test")).chromium;
 
 const BASE = "http://localhost:5173";

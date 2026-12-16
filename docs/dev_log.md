@@ -5,7 +5,7 @@ provenance; the law lives in the spec and the roadmap.
 
 ## Entry #1 — 2026-10-22 · repo establishment
 
-- Repo founded at `/home/corey/blackjacko`. The stage 1–2 core (pure-logic
+- Repo founded in the home projects tree (now `~/projects/active/blackjacko`). The stage 1–2 core (pure-logic
   blackjack + Spanish 21 engine, sim harness, 20M-hand verification battery
   all PASS — see `results/`) was built as `blackjack-balatro/` and is now
   flattened to the repo root (single-root layout). The root-level copies of
@@ -2216,7 +2216,7 @@ description; repo/package stay blackjacko, per ruling). Export shape: one
 index.html + one 1.69 MB JS bundle + the English deck SVGs — 59 files,
 8.7 MB; no soundscape yet (P4's lazy-load payload stays out until it
 exists). The web-root dir came out of Portainer's creation root-owned;
-chown'd to corey (1000:1000) via a one-shot docker container
+chown'd to the owner user (1000:1000) via a one-shot docker container
 (`docker run --rm -v ~/opt/web:/web nginx:alpine chown 1000:1000 /web/bj21`)
 — no sudo round-trip needed. Verified through Cloudflare: 200 on the page
 (`<title>Numero</title>`), the bundle, and deck assets.

@@ -1,0 +1,41 @@
+# Blackjacko
+
+A card-counter blackjack campaign game — Balatro-shaped, accessibility-first.
+A pure-logic core (blackjack + Spanish 21) with a verification harness behind
+it, and a Phaser 4 front-end in front. Count cards, take the side bets,
+survive the heat, and climb the campaign.
+
+**Play:** <https://bj21.dunaway.io>
+
+## The gate
+
+```sh
+npm install
+npm run check      # typecheck + vitest + docstring audit + a11y lint + credits verify
+npm run dev        # the vite dev server
+npm run e2e        # the Playwright tier (a deliberate act, never a gate)
+```
+
+`npm run check` is the only court: nothing is done until it is green.
+
+## Layout
+
+- `src/core/`, `src/sim/` — the engine-free pure logic (Phaser never enters)
+- `src/scenes/`, `src/ui/` — the Phaser presentation
+- `docs/` — `instructions.md` (the rules), `current_plan.md`, `spec-0.2.md`
+  (design law), `dev_log.md`, and the generated `PROJECT_MAP.md`
+- `scripts/` — build, projectmap, deploy, probes
+
+## Deploy
+
+`scripts/deploy.ts` runs the ritual: gate → build → rsync → verify.
+Targets live in git-ignored config: `deploy.local.json` (see
+`deploy.local.example.json` for the schema), or the machine-shared
+`~/projects/shared/deploy.local.json`.
+
+## License
+
+- **Code**: GPL-3.0-or-later — see [`LICENSE`](LICENSE)
+- **Original art** (the chip set): CC-BY-SA-4.0 — see [`LICENSE.ASSETS`](LICENSE.ASSETS)
+- **Deck art**: Kenney (CC0) + Pixabay contributors (Pixabay license) —
+  attributions in [`LICENSE.ASSETS`](LICENSE.ASSETS)

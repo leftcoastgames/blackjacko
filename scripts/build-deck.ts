@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { CUT_CARD } from "../src/config.ts";
 
 function fail(msg: string): never {
@@ -242,7 +243,7 @@ function kenneyMain(packId: string): void {
 
 // --- the manual imports (ruled 2026-11-05): files arrive pre-split with explicit names — the name is the law, sources copied never consumed ---
 
-const SPLIT = "~/Downloads/split_playing_cards";
+const SPLIT = process.env.SPLIT_DIR ?? join(homedir(), "Downloads/split_playing_cards");
 
 /** One manually-split deck pack: explicit face names, natural backs, and the credit block. */
 interface ManualPack {

@@ -1,0 +1,265 @@
+{
+  "meta": {
+    "game": "blackjack",
+    "image": "chips-sheet.png",
+    "sheet_size": [
+      1536,
+      1536
+    ],
+    "frame_size": [
+      512,
+      512
+    ],
+    "scale": 1,
+    "denominations": {
+      "white": 1,
+      "red": 5,
+      "green": 25,
+      "black": 100,
+      "coin": 0.5
+    },
+    "blackjack_payout": "3:2 (paid with the half-dollar coin asset)",
+    "notes": [
+      "Two emblem variants exist per chip color; canonical_for_color marks the default one.",
+      "coin-half-dollar pays blackjack winnings at 3:2 (e.g. $1 bet -> $0.50)."
+    ]
+  },
+  "frames": [
+    {
+      "filename": "white-dprk.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "white-yugoslavia.png",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "red-china.png",
+      "frame": {
+        "x": 1024,
+        "y": 0,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "red-star-wreath.png",
+      "frame": {
+        "x": 0,
+        "y": 512,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "green-mongolia.png",
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "green-republic.png",
+      "frame": {
+        "x": 1024,
+        "y": 512,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "black-ddr.png",
+      "frame": {
+        "x": 0,
+        "y": 1024,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "black-ussr.png",
+      "frame": {
+        "x": 512,
+        "y": 1024,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "coin-half-dollar.png",
+      "frame": {
+        "x": 1024,
+        "y": 1024,
+        "w": 512,
+        "h": 512
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "white-dprk",
+      "file_512": "512/white-dprk.png",
+      "file_1024": "1024/white-dprk.png",
+      "spritesheet_frame": "white-dprk.png",
+      "kind": "chip",
+      "color": "white",
+      "accent_hex": "#dcd9d0",
+      "denomination": 1.0,
+      "currency": "USD",
+      "emblem": "North Korea (DPRK) state emblem",
+      "canonical_for_color": true
+    },
+    {
+      "id": "white-yugoslavia",
+      "file_512": "512/white-yugoslavia.png",
+      "file_1024": "1024/white-yugoslavia.png",
+      "spritesheet_frame": "white-yugoslavia.png",
+      "kind": "chip",
+      "color": "white",
+      "accent_hex": "#dcd9d0",
+      "denomination": 1.0,
+      "currency": "USD",
+      "emblem": "SFR Yugoslavia coat of arms (29.XI.1943)",
+      "canonical_for_color": false
+    },
+    {
+      "id": "red-china",
+      "file_512": "512/red-china.png",
+      "file_1024": "1024/red-china.png",
+      "spritesheet_frame": "red-china.png",
+      "kind": "chip",
+      "color": "red",
+      "accent_hex": "#c93a30",
+      "denomination": 5.0,
+      "currency": "USD",
+      "emblem": "People's Republic of China state emblem",
+      "canonical_for_color": true
+    },
+    {
+      "id": "red-star-wreath",
+      "file_512": "512/red-star-wreath.png",
+      "file_1024": "1024/red-star-wreath.png",
+      "spritesheet_frame": "red-star-wreath.png",
+      "kind": "chip",
+      "color": "red",
+      "accent_hex": "#c93a30",
+      "denomination": 5.0,
+      "currency": "USD",
+      "emblem": "Star & wheat-wreath emblem",
+      "canonical_for_color": false
+    },
+    {
+      "id": "green-mongolia",
+      "file_512": "512/green-mongolia.png",
+      "file_1024": "1024/green-mongolia.png",
+      "spritesheet_frame": "green-mongolia.png",
+      "kind": "chip",
+      "color": "green",
+      "accent_hex": "#218f5b",
+      "denomination": 25.0,
+      "currency": "USD",
+      "emblem": "Mongolian People's Republic emblem",
+      "canonical_for_color": true
+    },
+    {
+      "id": "green-republic",
+      "file_512": "512/green-republic.png",
+      "file_1024": "1024/green-republic.png",
+      "spritesheet_frame": "green-republic.png",
+      "kind": "chip",
+      "color": "green",
+      "accent_hex": "#218f5b",
+      "denomination": 25.0,
+      "currency": "USD",
+      "emblem": "Soviet republic emblem",
+      "canonical_for_color": false
+    },
+    {
+      "id": "black-ddr",
+      "file_512": "512/black-ddr.png",
+      "file_1024": "1024/black-ddr.png",
+      "spritesheet_frame": "black-ddr.png",
+      "kind": "chip",
+      "color": "black",
+      "accent_hex": "#2e2c30",
+      "denomination": 100.0,
+      "currency": "USD",
+      "emblem": "East Germany (DDR) emblem - hammer & compass",
+      "canonical_for_color": true
+    },
+    {
+      "id": "black-ussr",
+      "file_512": "512/black-ussr.png",
+      "file_1024": "1024/black-ussr.png",
+      "spritesheet_frame": "black-ussr.png",
+      "kind": "chip",
+      "color": "black",
+      "accent_hex": "#2e2c30",
+      "denomination": 100.0,
+      "currency": "USD",
+      "emblem": "USSR state emblem",
+      "canonical_for_color": false
+    },
+    {
+      "id": "coin-half-dollar",
+      "file_512": "512/coin-half-dollar.png",
+      "file_1024": "1024/coin-half-dollar.png",
+      "spritesheet_frame": "coin-half-dollar.png",
+      "kind": "coin",
+      "color": "coin",
+      "accent_hex": "#bfc1c6",
+      "denomination": 0.5,
+      "currency": "USD",
+      "emblem": "US Kennedy half dollar, 1964 obverse",
+      "canonical_for_color": true
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# LICENSE.ASSETS — blackjacko
+
+## Original assets by Corey Dunaway — CC BY-SA 4.0
+
+The chip set under `card images/coreys_poker_chips/` (the chips, coins,
+sheets, and `chips.json` manifest) is original work, licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International license.
+Full text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+## Third-party assets — their own licenses (NOT covered by the GPL or CC BY-SA)
+
+| Asset | Author | Source | License |
+|:---|:---|:---|:---|
+| Deck tilemaps + card fonts | Kenney | https://kenney.nl | CC0 |
+| `tjfree-card-7031432.svg` | TJ Free | Pixabay | Pixabay license |
+| `openclipartvectors/*` | OpenClipart-Vectors | Pixabay | Pixabay license |
+| `wikimediaimages/*` | WikimediaImages | Pixabay | Pixabay license |
+
+Verbatim attributions live in `card images/license reference.txt`.
+
+## Engine & libraries
+
+| Dependency | License |
+|:---|:---|
+| Phaser | MIT (npm dependency) |

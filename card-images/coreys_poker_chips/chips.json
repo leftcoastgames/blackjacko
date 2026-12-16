@@ -1,7 +1,7 @@
 {
   "meta": {
     "game": "blackjack",
-    "image": "chips-sheet.png",
+    "image": "chips_sheet.png",
     "sheet_size": [
       1536,
       1536
@@ -26,7 +26,7 @@
   },
   "frames": [
     {
-      "filename": "white-dprk.png",
+      "filename": "white_dprk.png",
       "frame": {
         "x": 0,
         "y": 0,
@@ -39,7 +39,7 @@
       }
     },
     {
-      "filename": "white-yugoslavia.png",
+      "filename": "white_yugoslavia.png",
       "frame": {
         "x": 512,
         "y": 0,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "filename": "red-china.png",
+      "filename": "red_china.png",
       "frame": {
         "x": 1024,
         "y": 0,
@@ -65,7 +65,7 @@
       }
     },
     {
-      "filename": "red-star-wreath.png",
+      "filename": "red_star_wreath.png",
       "frame": {
         "x": 0,
         "y": 512,
@@ -78,7 +78,7 @@
       }
     },
     {
-      "filename": "green-mongolia.png",
+      "filename": "green_mongolia.png",
       "frame": {
         "x": 512,
         "y": 512,
@@ -91,7 +91,7 @@
       }
     },
     {
-      "filename": "green-republic.png",
+      "filename": "green_republic.png",
       "frame": {
         "x": 1024,
         "y": 512,
@@ -104,7 +104,7 @@
       }
     },
     {
-      "filename": "black-ddr.png",
+      "filename": "black_ddr.png",
       "frame": {
         "x": 0,
         "y": 1024,
@@ -117,7 +117,7 @@
       }
     },
     {
-      "filename": "black-ussr.png",
+      "filename": "black_ussr.png",
       "frame": {
         "x": 512,
         "y": 1024,
@@ -130,7 +130,7 @@
       }
     },
     {
-      "filename": "coin-half-dollar.png",
+      "filename": "coin_half_dollar.png",
       "frame": {
         "x": 1024,
         "y": 1024,
@@ -146,9 +146,9 @@
   "assets": [
     {
       "id": "white-dprk",
-      "file_512": "512/white-dprk.png",
-      "file_1024": "1024/white-dprk.png",
-      "spritesheet_frame": "white-dprk.png",
+      "file_512": "512/white_dprk.png",
+      "file_1024": "1024/white_dprk.png",
+      "spritesheet_frame": "white_dprk.png",
       "kind": "chip",
       "color": "white",
       "accent_hex": "#dcd9d0",
@@ -159,9 +159,9 @@
     },
     {
       "id": "white-yugoslavia",
-      "file_512": "512/white-yugoslavia.png",
-      "file_1024": "1024/white-yugoslavia.png",
-      "spritesheet_frame": "white-yugoslavia.png",
+      "file_512": "512/white_yugoslavia.png",
+      "file_1024": "1024/white_yugoslavia.png",
+      "spritesheet_frame": "white_yugoslavia.png",
       "kind": "chip",
       "color": "white",
       "accent_hex": "#dcd9d0",
@@ -172,9 +172,9 @@
     },
     {
       "id": "red-china",
-      "file_512": "512/red-china.png",
-      "file_1024": "1024/red-china.png",
-      "spritesheet_frame": "red-china.png",
+      "file_512": "512/red_china.png",
+      "file_1024": "1024/red_china.png",
+      "spritesheet_frame": "red_china.png",
       "kind": "chip",
       "color": "red",
       "accent_hex": "#c93a30",
@@ -185,9 +185,9 @@
     },
     {
       "id": "red-star-wreath",
-      "file_512": "512/red-star-wreath.png",
-      "file_1024": "1024/red-star-wreath.png",
-      "spritesheet_frame": "red-star-wreath.png",
+      "file_512": "512/red_star_wreath.png",
+      "file_1024": "1024/red_star_wreath.png",
+      "spritesheet_frame": "red_star_wreath.png",
       "kind": "chip",
       "color": "red",
       "accent_hex": "#c93a30",
@@ -198,9 +198,9 @@
     },
     {
       "id": "green-mongolia",
-      "file_512": "512/green-mongolia.png",
-      "file_1024": "1024/green-mongolia.png",
-      "spritesheet_frame": "green-mongolia.png",
+      "file_512": "512/green_mongolia.png",
+      "file_1024": "1024/green_mongolia.png",
+      "spritesheet_frame": "green_mongolia.png",
       "kind": "chip",
       "color": "green",
       "accent_hex": "#218f5b",
@@ -211,9 +211,9 @@
     },
     {
       "id": "green-republic",
-      "file_512": "512/green-republic.png",
-      "file_1024": "1024/green-republic.png",
-      "spritesheet_frame": "green-republic.png",
+      "file_512": "512/green_republic.png",
+      "file_1024": "1024/green_republic.png",
+      "spritesheet_frame": "green_republic.png",
       "kind": "chip",
       "color": "green",
       "accent_hex": "#218f5b",
@@ -224,9 +224,9 @@
     },
     {
       "id": "black-ddr",
-      "file_512": "512/black-ddr.png",
-      "file_1024": "1024/black-ddr.png",
-      "spritesheet_frame": "black-ddr.png",
+      "file_512": "512/black_ddr.png",
+      "file_1024": "1024/black_ddr.png",
+      "spritesheet_frame": "black_ddr.png",
       "kind": "chip",
       "color": "black",
       "accent_hex": "#2e2c30",
@@ -237,9 +237,9 @@
     },
     {
       "id": "black-ussr",
-      "file_512": "512/black-ussr.png",
-      "file_1024": "1024/black-ussr.png",
-      "spritesheet_frame": "black-ussr.png",
+      "file_512": "512/black_ussr.png",
+      "file_1024": "1024/black_ussr.png",
+      "spritesheet_frame": "black_ussr.png",
       "kind": "chip",
       "color": "black",
       "accent_hex": "#2e2c30",
@@ -250,9 +250,9 @@
     },
     {
       "id": "coin-half-dollar",
-      "file_512": "512/coin-half-dollar.png",
-      "file_1024": "1024/coin-half-dollar.png",
-      "spritesheet_frame": "coin-half-dollar.png",
+      "file_512": "512/coin_half_dollar.png",
+      "file_1024": "1024/coin_half_dollar.png",
+      "spritesheet_frame": "coin_half_dollar.png",
       "kind": "coin",
       "color": "coin",
       "accent_hex": "#bfc1c6",

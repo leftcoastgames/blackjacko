@@ -2,7 +2,7 @@
 
 ## Original assets by Corey Dunaway — CC BY-SA 4.0
 
-The chip set under `card images/coreys_poker_chips/` (the chips, coins,
+The chip set under `card-images/coreys_poker_chips/` (the chips, coins,
 sheets, and `chips.json` manifest) is original work, licensed under the
 Creative Commons Attribution-ShareAlike 4.0 International license.
 Full text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
@@ -16,7 +16,7 @@ Full text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
 | `openclipartvectors/*` | OpenClipart-Vectors | Pixabay | Pixabay license |
 | `wikimediaimages/*` | WikimediaImages | Pixabay | Pixabay license |
 
-Verbatim attributions live in `card images/license reference.txt`.
+Verbatim attributions live in `card-images/license_reference.txt`.
 
 ## Engine & libraries
 

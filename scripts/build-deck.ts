@@ -51,7 +51,7 @@ interface KenneyPack {
 
 const KENNEY: Record<string, KenneyPack> = {
   "kenney-small": {
-    src: join("card images", "kenney", "cardsSmall_tilemap_packed.png"),
+    src: join("card-images", "kenney", "cards_small_tilemap_packed.png"),
     w: 224, h: 96, cell: 16, cols: 14, rows: 6,
     suitRow: [3, 0, 1, 2],
     stack: { dx: 1.0, dy: -2.5 },
@@ -61,7 +61,7 @@ const KENNEY: Record<string, KenneyPack> = {
     etr: true,
   },
   "kenney-medium": {
-    src: join("card images", "kenney", "cardsMedium_tilemap_packed.png"),
+    src: join("card-images", "kenney", "cards_medium_tilemap_packed.png"),
     w: 480, h: 320, cell: 32, cols: 15, rows: 10,
     suitRow: [3, 0, 1, 2],
     back: [1, 14],
@@ -72,7 +72,7 @@ const KENNEY: Record<string, KenneyPack> = {
     etr: false,
   },
   "kenney-large": {
-    src: join("card images", "kenney", "cardsLarge_tilemap_packed.png"),
+    src: join("card-images", "kenney", "cards_large_tilemap_packed.png"),
     w: 896, h: 256, cell: 64, cols: 14, rows: 4,
     suitRow: [3, 0, 1, 2],
     back: [1, 13],
@@ -358,7 +358,7 @@ if (mode in MANUAL) {
 
 // --- the english flow: validate, move, normalize backs, emit manifest + calibration ---
 
-const SRC = join("card images", "wikimediaimages", "english pattern individuals");
+const SRC = join("card-images", "wikimediaimages", "english pattern individuals");
 const OUT = join("public", "assets", "decks", "english");
 const MANIFEST = join("src", "ui", "decks", "english-manifest.json");
 

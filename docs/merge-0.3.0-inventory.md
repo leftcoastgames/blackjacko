@@ -119,9 +119,9 @@ replays green each time — this is exactly the UI–core desync class the
 replay tests exist for): shoe widening → resolver event line → driver
 hook → felt wiring + studio modules → dry-run script → the 36 tests.
 
-## 3. The deck roster — `card images/`
+## 3. The deck roster — `card-images/`
 
-**The packs** (license trail in `card images/license reference.txt`):
+**The packs** (license trail in `card-images/license_reference.txt`):
 
 | Pack | Contents | License | Port shape |
 |---|---|---|---|

@@ -4,6 +4,9 @@
   "description": "Blackjacko — a card-counter blackjack campaign game (Balatro-shaped): pure-logic core + verification harness behind it, the Phaser front-end through the accessibility overhaul (the merge era begins).",
   "type": "module",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.ts local",
@@ -16,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "map": "node scripts/projectmap.ts",
     "check": "npm run typecheck && npm test && npm run map && node scripts/a11y-lint.ts && node --experimental-strip-types scripts/verify-credits.ts",
-    "deploy": "node scripts/deploy.ts",
+    "deploy": "bash deploy.sh",
     "sim": "node src/sim/cli.ts",
     "verify": "node src/sim/cli.ts --suite verify"
   },

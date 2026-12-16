@@ -10,7 +10,7 @@ on:
 
 jobs:
   check:
-    name: check (typecheck, tests, map audit)
+    name: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

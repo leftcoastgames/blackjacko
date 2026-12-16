@@ -2,6 +2,8 @@
 
 **mode: build**
 
+class: game
+
 **blackjacko is a human-directed project. The human owner leads and reviews; the AI agent (Cline, in VS Code) implements. These rules are non-negotiable guardrails. Read this file before doing anything.**
 
 The universal law lives in `AGENTS.md` (the shared standards file this repo
@@ -16,7 +18,7 @@ The human decides what gets built, reviews every change, and owns every commit. 
 
 ## 1. Ask, don't assume
 
-The design documents are the canonical vision, subject to update by the human at any time. Read them at the start of every session (`.clinerules` fixes the boot order). The doc family has split responsibilities: `docs/ROADMAP.md` is the retained roadmap (a historical guide to the original ladder — no longer authoritative since 2026-11-02, see §1a), `docs/current_plan.md` is the active merge-cycle plan and the authoritative sequencing doc, `docs/spec-0.2.md` is design law (spec v0.2 + errata, kept verbatim until the TypeScript migration; its Godot-era engine references are superseded by the Phaser/TS ruling — everything else stands), and `docs/dev_log.md` is the development log (rulings, changelogs, supersessions — evidence, not law). If anything needed for the task at hand is ambiguous or under-specified, **ask, don't assume** — a wrong guess ships in the diff.
+The design documents are the canonical vision, subject to update by the human at any time. Read them at the start of every session (`.clinerules` fixes the boot order). The doc family has split responsibilities: `docs/ROADMAP.md` is the long-term roadmap (retained; a guide to the original ladder — superseded for sequencing since 2026-11-02, see §1a — the horizon, not the week), `docs/current_plan.md` is the active plan — what the agent is doing this turn and possibly the next — and the authoritative sequencing doc, `docs/spec-0.2.md` is design law (spec v0.2 + errata, kept verbatim until the TypeScript migration; its Godot-era engine references are superseded by the Phaser/TS ruling — everything else stands), and `docs/dev_log.md` is the development log (rulings, changelogs, supersessions — evidence, not law). If anything needed for the task at hand is ambiguous or under-specified, **ask, don't assume** — a wrong guess ships in the diff.
 
 ## 1a. The merge pattern (ruled 2026-11-02, post-0.1.0)
 

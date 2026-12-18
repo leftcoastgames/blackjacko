@@ -193,7 +193,7 @@ export const SP21_REDOUBLE: Sp21WooChart = {
   pairs: {},
 };
 
-/** The canonical pre-double chart for the dealer rule and the redouble flag. S17+RD plays plain S17 pre-double — the composed chart was sim-rejected (oracle FAIL 2026-10-30, results/sp21-s17rd-verdicts.txt). */
+/** The canonical pre-double chart for the dealer rule and the redouble flag. S17+RD plays plain S17 pre-double — the composed chart was sim-rejected (oracle FAIL 2026-10-30, docs/evidence/sp21-s17rd-verdicts.txt). */
 export function sp21WooChart(s17: boolean, redouble: boolean): Sp21WooChart {
   void redouble;
   if (s17) return SP21_S17;

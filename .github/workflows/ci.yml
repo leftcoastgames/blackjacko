@@ -1,5 +1,4 @@
-# ci/ci-ts.yml — TypeScript web-game CI template.
-# Copy to the repo as .github/workflows/ci.yml.
+# ci.yml — blackjacko's gate (started from standards ci/ci-ts.yml).
 
 name: CI
 
@@ -16,7 +15,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run check

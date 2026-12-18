@@ -1,6 +1,6 @@
 /**
  * The canonical Spanish 21 basic strategy — the Wizard of Odds transcription
- * (docs/spanish21_basic_strategy.md, 2026-10-30): S17, H17, H17+redouble,
+ * (docs/spanish21-basic-strategy.md, 2026-10-30): S17, H17, H17+redouble,
  * and the post-double decision; cells carry the charts' own count codes.
  */
 import type { Action, PlayerView } from './view.ts';

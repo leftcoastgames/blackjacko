@@ -1,8 +1,19 @@
+# OS cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
 # Installed dependencies — reproducible from the lockfile
 node_modules/
 
-# Build output (Vite arrives with the Phaser front-end)
+# Build output
 dist/
+.vite/
+*.tsbuildinfo
+
+# Machine-generated junk
+__pycache__/
 
 # Retired-tool artifacts (the pre-migration Aider era) — never recreate
 .aider*
@@ -15,12 +26,15 @@ test-results/
 playwright-report/
 axe-report/
 
-# the deploy target — server info stays on this machine, never in the repo
-deploy.local.json
-
 # stray shell artifacts from backgrounded commands
 nohup.out
 
+# machine settings — never committed
+.vscode/settings.json
+
 # secrets never enter the repo (universal secret law)
 .env
+
+# the deploy target — server info stays on this machine, never in the repo
+deploy.local.json
 

@@ -145,7 +145,7 @@ const anchors: Scenario[] = [
     ruleset: spanish21Ruleset({ decks: 6, s17: false, pen: 0.8, redoubleMax: 0 }),
     player: SP21_BASIC,
     unitDollars: 25,
-    note: 'canonical WoO chart (docs/spanish21_basic_strategy.md); redoubling off — the 0.76% comparison; basic play only, no I18',
+    note: 'canonical WoO chart (docs/spanish21-basic-strategy.md); redoubling off — the 0.76% comparison; basic play only, no I18',
     expected: { evPct: -0.0076, tolerance: 0.0015, source: WOO_SP21, kind: 'absolute' },
   },
   {

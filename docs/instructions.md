@@ -47,7 +47,7 @@ The agent runs builds, tests, audits, and git plumbing itself. Two hard gates:
 
 Standing commands:
 
-    npm run check          # typecheck + vitest + docstring audit — the done-gate
+    npm run check          # typecheck + tests + map + build + a11y + credits — the done-gate
     npm test               # vitest only
     npm run map            # docstring audit; writes docs/PROJECT_MAP.md on a clean pass
     npm run sim            # quick verification battery (~1M hands/scenario)

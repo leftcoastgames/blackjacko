@@ -11,7 +11,7 @@ survive the heat, and climb the campaign.
 
 ```sh
 npm install
-npm run check      # typecheck + vitest + docstring audit + a11y lint + credits verify
+npm run check      # typecheck + tests + map audit + build + a11y lint + credits verify
 npm run dev        # the vite dev server
 npm run e2e        # the Playwright tier (a deliberate act, never a gate)
 ```
@@ -28,10 +28,17 @@ npm run e2e        # the Playwright tier (a deliberate act, never a gate)
 
 ## Deploy
 
-`scripts/deploy.ts` runs the ritual: gate → build → rsync → verify.
-Targets live in git-ignored config: `deploy.local.json` (see
-`deploy.local.example.json` for the schema), or the machine-shared
-`~/projects/shared/deploy.local.json`.
+`deploy.sh` runs the ritual (sourcing `standards/deploy/deploy-lib.sh`):
+gate → build → rsync → verify. Targets live in git-ignored config:
+`deploy.local.json` (see `deploy.local.example.json` for the schema), or
+the machine-shared `~/projects/shared/deploy.local.json`.
+
+## Credits
+
+Blackjacko is built by Corey Dunaway (corey@dunaway.io). Asset
+attribution lives in [`LICENSE.ASSETS`](LICENSE.ASSETS) and
+`card-images/license_reference.txt`; the fleet conventions live in the
+[standards repo](https://github.com/leftcoastgames/standards).
 
 ## License
 

@@ -18,7 +18,7 @@
     "e2e:report": "playwright show-report",
     "typecheck": "tsc --noEmit",
     "map": "node scripts/projectmap.ts",
-    "check": "npm run typecheck && npm test && npm run map && node scripts/a11y-lint.ts && node --experimental-strip-types scripts/verify-credits.ts",
+    "check": "npm run typecheck && npm test && npm run map && npm run build && node scripts/a11y-lint.ts && node --experimental-strip-types scripts/verify-credits.ts",
     "deploy": "bash deploy.sh",
     "sim": "node src/sim/cli.ts",
     "verify": "node src/sim/cli.ts --suite verify"
@@ -30,9 +30,7 @@
     "card-counting",
     "hi-lo"
   ],
-  "dependencies": {
-    "phaser": "^4.2.1"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@guidepup/virtual-screen-reader": "^0.4.0",
@@ -40,6 +38,7 @@
     "@types/node": "^26.6.5",
     "axe-core": "^4.10.0",
     "jsdom": "^27.4.0",
+    "phaser": "^4.2.1",
     "typescript": "^7.0.2",
     "vite": "^8.2.2",
     "vitest": "^5.0.5"

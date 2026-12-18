@@ -1,12 +1,16 @@
-# Git internals (inspect history with git commands instead)
+# The universal .clineignore base — repos extend it for their stack.
+# (The agent reads this at session start; anything here is noise, not signal.)
+
+# Git internals — inspect history with git commands instead
 .git/
 
 # Installed dependencies — never useful as context
 node_modules/
 
-# Bulk simulation data — the verdicts and aggregate scripts tell the story;
-# the raw per-hand JSONL lines do not
-results/*.jsonl
+# Engine cache / generated artifacts
+.godot/
+__pycache__/
 
-# Lockfile churn — the package.json pins are the source of truth
-package-lock.json
+# Build output — the sources are the context
+dist/
+target/

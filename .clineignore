@@ -14,3 +14,5 @@ __pycache__/
 # Build output — the sources are the context
 dist/
 target/
+# Bulk evidence data — the verdicts tell the story
+docs/evidence/*.jsonl

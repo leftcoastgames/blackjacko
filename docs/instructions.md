@@ -36,7 +36,7 @@ The agent may read, create, edit, and delete files anywhere in the project as th
 
 - `docs/PROJECT_MAP.md` is **generated** by `scripts/projectmap.ts` (`npm run map`) — never hand-edit it; fix the docstrings in the `.ts` sources and re-run the audit.
 - **File edits go through the file-modification tool, never the command line.** No shell heredocs, `sed -i`, or redirection to patch files — read commands are fine, but any write to a project file uses the editor tool.
-- `results/` is simulation evidence (verdicts + raw battery output). Append; never rewrite history. The raw `*.jsonl` bulk is `.clineignore`d — the verdict files tell the story.
+- `docs/evidence/` is simulation evidence (verdicts + raw battery output). Append; never rewrite history. The raw `*.jsonl` bulk is `.clineignore`d — the verdict files tell the story.
 
 ## 3. Commands: the agent runs them
 

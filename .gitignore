@@ -38,3 +38,8 @@ nohup.out
 # the deploy target — server info stays on this machine, never in the repo
 deploy.local.json
 
+*.log
+*.pyc
+.coverage
+.coverage.*
+coverage.xml

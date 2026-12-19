@@ -1,17 +1,28 @@
 # docs/ROADMAP.md — blackjacko working roadmap
 
 **Project:** blackjacko · **Author:** corey · **Reviewer:** corey (deferred)
-**Status:** retained as a guide — **no longer authoritative** (ruled
-2026-11-02). The post-0.1.0 pattern is the external-automation merge ladder
-(`docs/instructions.md` §1a; `docs/current_plan.md` governs the ladder):
-agent-built payloads merge one update at a time, each major feature merge
-earning a version number — 0.2.0 the a11y overhaul, 0.3.0 the soundscape
-and studio, 0.4.0 the side bet roster and the levels finalization, 0.5.0
-the meta patch (promo chips + the E20 heat overhaul), then polish to 1.0.0
-targeted end of 2026. **Erratum E20 supersedes §5's heat/backoff
-milestones (v0.8.0 THE HEAT, v0.9.0 THE COUNTERMEASURES) — backoff is
-dropped; see the dev log.** The spec (`docs/spec-0.2.md`) stays design
-law; this file sequences history and intent, not the future.
+**Status:** authoritative — the dev-flow law (2026-12-18) returns the
+sequencing here: the merge ladder lives in this file's Now/Next/Later,
+the issues are the atoms. The post-0.1.0 pattern stands (ruled
+2026-11-02, `docs/instructions.md` §1a): agent-built payloads merge one
+update at a time, each major feature merge earning a version number and
+a tag. **Erratum E20 supersedes §5's heat/backoff milestones (v0.8.0
+THE HEAT, v0.9.0 THE COUNTERMEASURES) — backoff is dropped; see the dev
+log.** The spec (`docs/spec-0.2.md`) stays design law.
+
+## Now
+
+- [x] migrate to the tracker: this ROADMAP's skeleton, the stub, the flow gate (#10)
+- [ ] the 0.5.0 meta merge — the E20 heat overhaul + the promo chips; the complete-game gate (#11)
+
+## Next
+
+- [ ] the 1.0.0 polish ladder — target end of 2026 (#12)
+
+## Later
+
+- the open rulings: the studio's website exclusion, redouble indices,
+  save storage (#13)
 
 ## §1 How this document works
 

@@ -47,6 +47,10 @@ beforeEach(async () => {
   controls.setMode("idle");
   wager = mountWagerPanel(fakeBoard);
   registerObject("bankroll", "text", "Bankroll $200 units.");
+  // the state panel rebuilds on the next macrotask (domshell coalesces
+  // registrations) — flush it before the reader starts so traversal and
+  // heading navigation see the sections (guidepup 0.33 requirement)
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await virtual.start({ container: document.body });
 });
 
@@ -58,8 +62,8 @@ afterEach(async () => {
 
 describe("the virtual screen reader — the bar and the panels", () => {
   it("speaks every control bar button with its accessible name", async () => {
-    // walk the tree past the state panel and the utilities to the bar
-    for (let i = 0; i < 24; i++) await virtual.next();
+    // walk to the control bar: the panel + utilities read first under 0.33
+    for (let i = 0; i < 40; i++) await virtual.next();
     const log = await virtual.spokenPhraseLog();
     const spoken = log.join(" | ");
     expect(spoken).toMatch(/deal/i);
@@ -69,7 +73,9 @@ describe("the virtual screen reader — the bar and the panels", () => {
   });
 
   it("the state panel's headings navigate — Money and Controls are speakable sections", async () => {
-    for (let i = 0; i < 10; i++) await virtual.next();
+    // the state panel reads first under guidepup 0.33 — the Money heading
+    // arrives in the first steps of traversal
+    for (let i = 0; i < 5; i++) await virtual.next();
     const log = await virtual.spokenPhraseLog();
     const spoken = log.join(" | ");
     expect(spoken).toMatch(/heading, Money, level 2/i);

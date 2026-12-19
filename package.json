@@ -32,7 +32,7 @@
   ],
   "dependencies": {},
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@guidepup/virtual-screen-reader": "^0.4.0",
     "@playwright/test": "^1.50.0",
     "@types/node": "^26.6.5",

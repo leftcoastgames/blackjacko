@@ -273,7 +273,7 @@ The canonical Spanish 21 basic strategy — the Wizard of Odds transcription
 (docs/spanish21-basic-strategy.md, 2026-10-30): S17, H17, H17+redouble,
 and the post-double decision; cells carry the charts' own count codes.
 
-- `sp21WooChart(s17: boolean, redouble: boolean)` — The canonical pre-double chart for the dealer rule and the redouble flag. S17+RD plays plain S17 pre-double — the composed chart was sim-rejected (oracle FAIL 2026-10-30, results/sp21-s17rd-verdicts.txt).
+- `sp21WooChart(s17: boolean, redouble: boolean)` — The canonical pre-double chart for the dealer rule and the redouble flag. S17+RD plays plain S17 pre-double — the composed chart was sim-rejected (oracle FAIL 2026-10-30, docs/evidence/sp21-s17rd-verdicts.txt).
 - `redoubleDiffCells()` — Human-readable list of the cells the composer actually transplants onto S17 (verdict files, footnotes).
 - `composeS17Redouble()` — Compose the S17+RD chart: the H17 diff between ±redouble isolates the RD-driven cells — double-class deltas only (the sim-rejected composition, kept for the oracle's reproducibility).
 - `diffPositions(a: Sp21WooChart, b: Sp21WooChart)` — The positions where the two charts disagree — the RD delta (table:total:col keys).

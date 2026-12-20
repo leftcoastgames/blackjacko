@@ -848,7 +848,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       let ledger: PromoLedger | undefined;
       let outcome: LineOutcome;
       if (rules.push22 === true && dealerTotal === 22) {
-        // Push 22 (E22): the friendly push — Push Power converts it right back (the antidote law)
+        // Push 22 (E22): the friendly push — a staked Push Power converts it right back (the chip's own law)
         if (gm.pushWins) {
           line.net = wager;
           outcome = 'win';

@@ -1,7 +1,7 @@
 /**
  * The driver's heat wiring (E22): the dials drink each settled round — the
  * judge's tally door feeds the gauge, the watch mounts the meter at the fourth
- * win, the placard ladder fires in order with the marketing lines, the leak
+ * win, the placard draw hangs each fire with its marketing line, the leak
  * drains toward the zero-hold return, the chips ride the field, and the
  * session boundary kills the sitting.
  */
@@ -11,13 +11,14 @@ import { RoundDriver, type DriverShoe, type RenderPort } from "../src/ui/round/d
 import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
 import type { Action, PlayerView } from "../src/core/strategy/view.ts";
 import { HEAT_TABLE, type HeatEffectDef } from "../src/core/heat.ts";
+import { mulberry32 } from "../src/core/rng.ts";
 import type { PromoChip } from "../src/core/promos.ts";
 import type { SideBetWager } from "../src/core/sidebets.ts";
 import type { FxEvent } from "../src/ui/fx/types.ts";
 import { tapPort } from "../src/ui/fx/tap.ts";
 
-// the ladder walks test draw order and table surgery, not spacing — the settle
-// law's lock gets its own describe at the real value (E24)
+// the build's default heat rng is the zero stream — the draw reads the roster's
+// array order, so these tests walk order and surgery deterministically (the settle law's lock has its own describe, E24)
 const REAL_COOLDOWN = HEAT_TABLE.placardCooldownRounds;
 beforeAll(() => {
   (HEAT_TABLE as { placardCooldownRounds: number }).placardCooldownRounds = 0;
@@ -193,7 +194,7 @@ const WIN4 = [S(9), S(8), S(9), S(7)];
 const LOSE4 = [S(9), S(9), S(4), S(8)];
 
 /** Build the headless heat table: gate, judgement door, side-bets door, promo field, and a mode-recording bar. */
-function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; loudTells: number; blunders: number }; sideBets?: () => SideBetWager[]; field?: PromoChip[]; cards: number[]; portWrap?: (p: RenderPort) => RenderPort }) {
+function build(opts: { heatOn?: boolean; heatRng?: () => number; judgement?: () => { i18Plays: number; loudTells: number; blunders: number }; sideBets?: () => SideBetWager[]; field?: PromoChip[]; cards: number[]; portWrap?: (p: RenderPort) => RenderPort }) {
   const bus = new CommandBus();
   const port = heatPort();
   const spoken: string[] = [];
@@ -215,6 +216,7 @@ function build(opts: { heatOn?: boolean; judgement?: () => { i18Plays: number; l
     bankrollProvider: () => port.balance(),
     betUnits: 1,
     heat: () => opts.heatOn ?? true,
+    heatRng: opts.heatRng ?? (() => 0), // the zero stream draws the roster's array order — the deterministic walk
     heatReads: opts.judgement ?? (() => ({ i18Plays: 0, loudTells: 0, blunders: 0 })),
     sideBets: opts.sideBets,
     promos: field ? () => ({ lines: [[]], field, lostLastHand: false }) : undefined,
@@ -241,14 +243,25 @@ describe("the watch (E22)", () => {
   });
 });
 
-describe("the placard ladder (E22)", () => {
-  it("the judgement door feeds the gauge — the ladder fires in order, re-arming above the midline (E23)", async () => {
+describe("the placard draw (E22)", () => {
+  it("the judgement door feeds the gauge — the zero-rng draw follows the roster, re-arming above the midline (E23)", async () => {
     const t = build({ cards: [...WIN4, ...WIN4], judgement: () => ({ i18Plays: 20, loudTells: 5, blunders: 0 }) });
     await playRounds(t, 2);
-    expect(t.port.placards).toEqual(["pamphlet", "california"]); // the ruled draw order, no repeats
+    expect(t.port.placards).toEqual(["pamphlet", "california"]); // the zero-rng draw reads the roster's head, no repeats
     expect(t.port.gauges[1]?.gauge).toBe(60); // the re-arm above the midline (E23 raised it from 50)
     expect(t.spoken.some((line) => line.startsWith("New Player Orientation Pamphlet."))).toBe(true);
     expect(t.spoken.some((line) => line.startsWith("California Rules. For your convenience"))).toBe(true); // the marketing law: the favor ships spoken
+  });
+
+  it("the draw rides the injected stream — same seed, same placards, off the roster order", async () => {
+    const judge = (): { i18Plays: number; loudTells: number; blunders: number } => ({ i18Plays: 20, loudTells: 5, blunders: 0 });
+    const a = build({ cards: [...WIN4, ...WIN4], judgement: judge, heatRng: mulberry32(42) });
+    const b = build({ cards: [...WIN4, ...WIN4], judgement: judge, heatRng: mulberry32(42) });
+    await playRounds(a, 2);
+    await playRounds(b, 2);
+    expect(a.port.placards).toEqual(b.port.placards); // the seed's sequence, deterministic across builds
+    expect(a.port.placards).toHaveLength(2); // two max rounds, two fires
+    expect(a.port.placards).not.toEqual(["pamphlet", "california"]); // a real seed leaves the roster order (seed 42 opens on Fresh Setup)
   });
 });
 

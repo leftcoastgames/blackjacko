@@ -108,15 +108,6 @@ export const HEAT_SCENARIOS: HeatScenario[] = [
     heat: {},
     randomPlay: true,
   },
-  {
-    id: 'heat-live-camouflage-chip',
-    name: 'the full system, a staked Camouflage riding every round',
-    ruleset: BASE_TABLE,
-    player: COUNTER,
-    unitDollars: 25,
-    heat: {},
-    promo: { id: 'camouflage', denom: 25 },
-  },
 ];
 
 /** The heat scenario by id. */

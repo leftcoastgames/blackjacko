@@ -1,6 +1,6 @@
 /**
  * The heat table rules' mechanics (E22), pinned round-by-round on a scripted
- * shoe: Push 22's friendly push (and Push Power's antidote), ENHC's no-hole
+ * shoe: Push 22's friendly push (and Push Power's push-to-win), ENHC's no-hole
  * flow, the shill's pre-hit burn, the collection fee riding the round net,
  * and the redouble through the mulligan interrupt (the operator's repro).
  */

@@ -14,6 +14,7 @@ import type { Strategy, Action } from "../../core/strategy/view.ts";
 import { DEBUG } from "../../config.ts";
 import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "../announcements.ts";
 import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, applyHeatRules, heatEffect, type HeatEffectDef, type HeatEffectId } from "../../core/heat.ts";
+import type { RngFn } from "../../core/rng.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
@@ -227,10 +228,12 @@ export class RoundDriver {
       heat?: () => boolean;
       /** Heat (E22): the judge's round tally — the accuracy referee's three-way read, collected and zeroed at every round's settle */
       heatReads?: () => { i18Plays: number; loudTells: number; blunders: number };
+      /** Heat: the placard draw's stream (the random-draw law, ruled 2026-12-20) — the felt derives it from the session seed */
+      heatRng?: RngFn;
     },
   ) {
     this.ruleset = deps.ruleset;
-    this.heat = deps.heat?.() ? new HeatSystem() : undefined;
+    this.heat = deps.heat?.() ? new HeatSystem(deps.heatRng) : undefined;
     this.ruleset = this.recomputeRuleset();
     this.shoe = deps.makeShoe(this.ruleset);
     deps.bus.on((c) => {

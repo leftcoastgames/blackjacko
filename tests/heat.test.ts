@@ -1,11 +1,12 @@
 /**
  * The two dials' arithmetic (E22, rebalanced E23), folded round by round: the
  * watch's gate and one-time announcement, the gauge's ledger gains and coolers,
- * the Decision's ladder draw and zero-hold return, the chip laws, the session.
+ * the Decision's seeded draw and zero-hold return, the chip laws, the session.
  */
 import { describe, expect, it } from "vitest";
 import { blackjackRuleset } from "../src/core/rules.ts";
-import { HEAT_EFFECTS, HEAT_TABLE, HeatSystem, applyHeatRules, type HeatRoundInput } from "../src/core/heat.ts";
+import { HEAT_EFFECTS, HEAT_TABLE, HeatSystem, applyHeatRules, type HeatEffectId, type HeatRoundInput } from "../src/core/heat.ts";
+import { mulberry32 } from "../src/core/rng.ts";
 
 /** A neutral round; the test overrides what it measures. */
 const R = (over: Partial<HeatRoundInput> = {}): HeatRoundInput => ({
@@ -130,23 +131,51 @@ describe("dial 2 — the coolers", () => {
 });
 
 describe("the Decision", () => {
-  it("fires the ladder in order with no repeats, re-arming above the midline", () => {
-    const h = new HeatSystem();
+  it("draws the roster's array order under a zero rng — no repeats, re-arming above the midline", () => {
+    const h = new HeatSystem(() => 0);
     const max = R({ i18Plays: 20, loudTells: 5 }); // well past the ceiling in one round
     const first = h.onRound(max);
-    expect(first.firedEffects.map((e) => e.id)).toEqual(["pamphlet"]);
+    expect(first.firedEffects.map((e) => e.id)).toEqual(["pamphlet"]); // the unfired roster's head
     expect(h.gauge).toBe(HEAT_TABLE.rearmPercent);
     const gap = HEAT_TABLE.placardCooldownRounds; // the settle law: the lock runs its rounds between fires
-    for (let i = 0; i < gap; i++) h.onRound(max);
-    expect(h.effects()[1]).toBe("california");
-    expect(h.effects().length).toBe(2);
-    for (let k = 0; k < HEAT_EFFECTS.length - 2; k++) {
+    for (let k = 0; k < HEAT_EFFECTS.length - 1; k++) {
       for (let i = 0; i < gap; i++) h.onRound(max);
     }
-    expect(h.effects().length).toBe(HEAT_EFFECTS.length); // the whole ladder, then the well is dry
+    expect(h.effects().length).toBe(HEAT_EFFECTS.length); // every placard fired, none twice
+    expect(new Set(h.effects()).size).toBe(HEAT_EFFECTS.length); // the no-repeat law
+  });
+
+  it("the draw is the seed's — same seed walks the same sequence, off the array order", () => {
+    const max = R({ i18Plays: 20, loudTells: 5 });
+    const gap = HEAT_TABLE.placardCooldownRounds;
+    const walk = (seed: number): HeatEffectId[] => {
+      const h = new HeatSystem(mulberry32(seed));
+      for (let k = 0; k < HEAT_EFFECTS.length; k++) {
+        h.onRound(max);
+        for (let i = 0; i < gap; i++) h.onRound(max);
+      }
+      return [...h.effects()];
+    };
+    const a = walk(7);
+    const b = walk(7);
+    expect(a).toEqual(b); // deterministic on the seed
+    expect(new Set(a).size).toBe(HEAT_EFFECTS.length); // no repeats under a real stream either
+    expect(a).not.toEqual(HEAT_EFFECTS.map((e) => e.id)); // a real stream wanders off the array order (verified at seed 7)
+  });
+
+  it("the exhausted roster never re-arms — the dry well keeps the file full (E24)", () => {
+    const h = new HeatSystem(() => 0);
+    const max = R({ i18Plays: 20, loudTells: 5 });
+    const gap = HEAT_TABLE.placardCooldownRounds;
+    for (let k = 0; k < HEAT_EFFECTS.length; k++) {
+      h.onRound(max);
+      for (let i = 0; i < gap; i++) h.onRound(max);
+    }
+    expect(h.effects().length).toBe(HEAT_EFFECTS.length);
+    expect(h.cooldown).toBe(0); // the lock has fully expired — the well is genuinely dry
     const dry = h.onRound(max);
     expect(dry.firedEffects).toEqual([]);
-    expect(h.gauge).toBe(HEAT_TABLE.gaugeMax); // the well is dry — the file stays full (E24's cap semantics)
+    expect(h.gauge).toBe(HEAT_TABLE.gaugeMax); // the file stays full, honestly (E24's dry-well law)
   });
 
   it("returns the player to normal after the zero-hold — the minimum run served — and the watch can refire", () => {
@@ -183,7 +212,7 @@ describe("the Decision", () => {
 
 describe("the settle law (E24) — the placard cooldown", () => {
   it("no second fire during the lock — the gauge holds at cap, then fires on the expiry round", () => {
-    const h = new HeatSystem();
+    const h = new HeatSystem(() => 0);
     const max = R({ i18Plays: 20, loudTells: 5 });
     expect(h.onRound(max).firedEffects.map((e) => e.id)).toEqual(["pamphlet"]); // the first fire opens the lock
     expect(h.cooldown).toBe(HEAT_TABLE.placardCooldownRounds);
@@ -199,7 +228,7 @@ describe("the settle law (E24) — the placard cooldown", () => {
   });
 
   it("a drop below the cap during the lock is honest — the gauge sits where it fell", () => {
-    const h = new HeatSystem();
+    const h = new HeatSystem(() => 0);
     h.onRound(R({ i18Plays: 20, loudTells: 5 })); // pamphlet, the lock begins
     const cooled = h.onRound(R({ sideBetPlayed: true })); // the leak drains the full file mid-lock
     expect(cooled.gauge).toBeLessThan(HEAT_TABLE.gaugeMax); // the cap holds nothing — the drop is real
@@ -210,7 +239,7 @@ describe("the settle law (E24) — the placard cooldown", () => {
   });
 
   it("the session boundary clears the lock with everything else", () => {
-    const h = new HeatSystem();
+    const h = new HeatSystem(() => 0);
     h.onRound(R({ i18Plays: 20, loudTells: 5 }));
     expect(h.cooldown).toBe(HEAT_TABLE.placardCooldownRounds);
     h.onSessionEnd();

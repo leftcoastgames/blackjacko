@@ -3,7 +3,8 @@
  * judges plays against the basic chart and the I18/F4 oracle, the placards patch
  * the ruleset and wager policy; forced scenarios pin one placard, live run the arms race.
  */
-import { mulberry32 } from '../core/rng.ts';
+import { deriveStream, mulberry32 } from '../core/rng.ts';
+import { HEAT_SALT } from '../config.ts';
 import { Shoe } from '../core/shoe.ts';
 import { playRound, clampAction } from '../core/resolver.ts';
 import { HeatSystem, HEAT_TABLE, type HeatEffectId } from '../core/heat.ts';
@@ -204,7 +205,7 @@ export async function runHeatScenario(sc: HeatScenario, hands: number, seed: num
   const player = new SimPlayer(sc.player);
   const stats = new Stats();
   const live = sc.heat !== undefined && sc.heat.forced === undefined; // no heat block = the no-heat baseline
-  const heat = live ? new HeatSystem() : undefined;
+  const heat = live ? new HeatSystem(deriveStream(seed, HEAT_SALT)) : undefined; // the placard draw rides the scenario seed (the random-draw law)
   const base = sc.ruleset;
   const tableMin = sc.heat?.tableMinUnits ?? sc.player.baseUnits ?? 1;
   const sideLedger = sc.sideBets?.length ? new SideBetTally() : undefined;

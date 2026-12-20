@@ -23,6 +23,8 @@ export const DEBUG = {
 /** The shoe's child-stream salt: the shuffle derives from ?seed=, touching nothing else. */
 export const SHOE_SALT = 0x5bcd0e5;
 export const CUTSEQ_SALT = 0x0defa11;
+/** The heat draw's child-stream salt: the placard draw derives from ?seed=, touching nothing else. */
+export const HEAT_SALT = 0x4ea7d;
 /** The deck draw's child-stream salt: random mode's per-shoe deck pick derives from ?seed=, touching nothing else. */
 export const DECK_SALT = 0xdecafbad;
 

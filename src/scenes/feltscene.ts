@@ -6,7 +6,7 @@
 import Phaser from "phaser";
 import { bumpClearOf, solveTable, MARGIN_FRAC, type Rect, type TableLayout } from "../layout/table.ts";
 import { featureEnabled } from "../features.ts";
-import { COREYS, DEBUG, DECK_SALT, FELT, SHOE_SALT } from "../config.ts";
+import { COREYS, DEBUG, DECK_SALT, FELT, HEAT_SALT, SHOE_SALT } from "../config.ts";
 import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
@@ -733,6 +733,7 @@ export class FeltScene extends Phaser.Scene {
       /** Heat (E22): the activation law (ruled 2026-11-21) — the ladder levels and the demo play it; the Tutorial and the local sandbox never do */
       heat: () => (featureEnabled("ladder") ? this.progress.level !== "tutorial" && this.progress.level !== "sandbox" : true),
       heatReads: () => heatTally.readAndReset(), // the judge's round tally — collected and zeroed at the settle (E22)
+      heatRng: deriveStream(seed, HEAT_SALT), // the placard draw's stream — deterministic under ?seed (the random-draw law, ruled 2026-12-20)
       /** the mid-hand reconstruction: the felt's ritual over the rebuilt count */
       onExhaustion: async (live: readonly number[]) => {
         const rs = this.shoeRuleset ?? rulesetOf(this.table); // the effective table — Eight-Deck's +2 decks count here too (E22)

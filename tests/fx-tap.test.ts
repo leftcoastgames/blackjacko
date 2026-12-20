@@ -113,7 +113,6 @@ describe("the wrapper's transparency", () => {
       note: "A $1 collection per round.",
       plain: "$1 per hand, every hand.",
       attacks: "economy",
-      antidote: "Insurance Scam",
     };
     await tap.heatPlacard?.(def);
     const heat = events.find((e): e is Extract<FxEvent, { type: "heat-placard" }> => e.type === "heat-placard");

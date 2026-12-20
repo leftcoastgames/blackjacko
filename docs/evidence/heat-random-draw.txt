@@ -1,0 +1,48 @@
+BLACKJACK BALATRO — CORE VERIFICATION HARNESS v0.1.0
+scale=quick hands/scenario=2,000,000 seed=7
+count convention: floored TC · deck-keyed total-dependent charts · US hole-card
+ruling: the placard draw is the seed's — a uniform draw over the unfired roster
+(the random-draw law, ruled 2026-12-20, the 0.5.0 work). This battery is the
+2M deliberate evidence for that landing; the E23 isolate table is unchanged
+(the isolates pin their placard, the dials stay inert). The live set moves:
+the whole roster is reachable in play, the counter's placard tax roughly
+doubles, the tactical leaker's edge over the honest counter dissolves, and
+the E23 ordering laws hold 5/5 (re-pinned nothing — the gate passed as ruled).
+The camouflage-chip persona is gone from the suite (ruled unrealistic
+2026-12-20 — a chip lost on a lost hand, never a permanent stake).
+
+=== HEAT (E22) — FORCED ISOLATES: the placard EV-damage table ===
+SCENARIO                 PLACARD                            HANDS AVGBET       EV%      ±SE   U/100       ΔEV
+------------------------------------------------------------------------------------------------------------
+heat-baseline            (none — the baseline)            2000000   1.61   +0.703%   ±0.133    1.13         —
+heat-f-pamphlet          New Player Orientation Pamphl…   2000000   1.00   -0.396%   ±0.081   -0.40   -1.098%
+heat-f-california        California Rules                 2000000   1.61   -1.788%   ±0.133   -2.87   -2.491%
+heat-f-renaissance       The Side Bet Renaissance         2000000   1.61   +0.703%   ±0.133    1.13   +1.752%
+heat-f-push-22           Push 22                          2000000   1.61   -6.392%   ±0.128  -10.26   -7.094%
+heat-f-european          European Rules                   2000000   1.60   +0.692%   ±0.133    1.10   -0.011%
+heat-f-promotion         The Promotion                    2000000   5.24   -0.123%   ±0.083   -0.64   -0.825%
+heat-f-half-shoe         The Half-Shoe                    2000000   1.11   -0.258%   ±0.093   -0.29   -0.960%
+heat-f-fresh-setup       Fresh Setup                      2000000   1.00   -0.746%   ±0.081   -0.75   -1.449%
+heat-f-mandate           The Mandate                      2000000   1.06   -0.076%   ±0.094   -0.08   -0.779%
+heat-f-eight-deck        We're an Eight-Deck House        2000000   1.45   +0.428%   ±0.127    0.62   -0.274%
+heat-f-shill             Company at Third Base            2000000   1.47   +0.509%   ±0.127    0.75   -0.193%
+heat-f-machine           The Machine                      2000000   1.00   -0.330%   ±0.081   -0.33   -1.033%
+heat-sidebets            side bets, no placard            2000000   1.61   -1.050%   ±0.188   -1.69   -1.752%
+    (74.3s total)
+
+=== HEAT (E22/E23) — LIVE: the two-dial arms race (WATCH% GAUGE EFF = dial readouts; F/S F/U COV = the sitting split) ===
+SCENARIO                   AVGBET       EV%      ±SE   U/100  WATCH%  GAUGE   EFF   F/S   F/U  COV w=watch-fires z=zero-returns idx=tell-rate top-firings
+--------------------------------------------------------------------------------------------------------------------------------------------
+heat-live-counter            1.54   -0.437%   ±0.122   -0.68   62.8%   69.9 36558  1.83  2.07  96% w18440 z0 idx4.8% pamphlet×3217 machine×3193 fresh-se×3097
+heat-live-cooler             1.60   -1.104%   ±0.187   -1.77   23.5%    2.8  1060  0.05  0.09   8% w21351 z15909 idx5.5% mandate×101 fresh-se×99 european×96
+heat-live-leaker             1.50   -0.446%   ±0.127   -0.67   63.0%   71.4 24502  1.23  1.33  84% w18462 z0 idx4.8% machine×2198 pamphlet×2181 fresh-se×2114
+heat-live-tourist            1.04   -0.472%   ±0.086   -0.49   62.0%   62.2 10295  0.51  0.77  70% w18352 z0 idx0.0% californ×928 machine×897 fresh-se×896
+heat-live-random             6.51   -42.951%   ±0.097 -279.58   13.8%   10.0  3218  0.16  1.16  63% w5485 z236 idx1.4% machine×283 pamphlet×281 european×274
+    (35.7s total)
+
+=== HEAT (E23) — ORDERING: the balance law over the live set ===
+    PASS counter nailed while up — cover 96%, fires/up 2.07
+    PASS camouflage reduces the nails — leaker 1.33 vs counter 2.07
+    PASS tourist below both counters — fires/up 0.77
+    PASS tourist capable on the streaks — fires/up 0.77, cover 70%
+    PASS ordering chain — counter 2.07 > leaker 1.33 > tourist 0.77 (random measured, ungated)

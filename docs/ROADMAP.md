@@ -23,6 +23,11 @@ log.** The spec (`docs/spec-0.2.md`) stays design law.
 
 - the open rulings: the studio's website exclusion, redouble indices,
   save storage (#13)
+- the felt tour — the button tutorial: first-sit-down popups walking the
+  bet flow, skippable, repeatable from the menu (#17)
+- the promo roster ×100 — from 12 chips to a hundred (#19)
+- the heat roster ×100 — from 12 placards to a hundred, the effect
+  system goes parametric/data-driven (#18)
 
 ## §1 How this document works
 

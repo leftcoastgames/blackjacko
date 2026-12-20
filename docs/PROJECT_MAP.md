@@ -94,9 +94,9 @@ Bonus voiding after double/split is the caller's job (ruleset flags).
 
 The two-dial heat system (E22, rebalanced E23): the Streak Watch (count-blind) reveals the meter,
 the Heat Gauge (count/bet-aware, opening at half) accrues toward the Decision —
-the accrual table, the thresholds, and the ruled 12-effect roster as pure data + arithmetic.
+the ruled 12-effect roster as pure data + arithmetic; the Decision's placard draw is the seed's.
 
-- **class HeatSystem** — The two dials + the Decision: pure state machine over the accrual table, session-scoped.
+- **class HeatSystem** — The two dials + the Decision: pure state machine over the accrual table, session-scoped; the placard draw rides the seed.
   - `effects()` — The active effects (draw order) — the harness reads this each round to patch the table.
   - `has(id: HeatEffectId)` — True when the effect's placard hangs in the pit.
   - `forceDebug(id: HeatEffectId)` — The debug door (E24): hang one placard by id — the felt's testing ladder (the roster's dedupe keeps the law).

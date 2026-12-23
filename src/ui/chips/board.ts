@@ -1213,8 +1213,8 @@ export class ChipBoard implements ChipMenuApi {
         void this.absorbInto(target, chips);
         return;
       }
-      // a free drop: the held pile stands right where it lands, clamped inside — no slot law
-      this.clampToTray(drag, px, py);
+      // a free drop: the held pile stands right where it lands — the tray column is not a dead band above the bays (the park law, re-ruled 2026-12-22)
+      this.parkFree(drag, px, py);
       return;
     }
     // out of every zone: the felt's park law (ruled 2026-11-23) — a drop on a stack merges

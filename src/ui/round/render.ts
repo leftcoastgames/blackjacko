@@ -15,7 +15,7 @@ import { backSprite, cardSprite, fitIn } from "../cardart.ts";
 import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, shoeStack, zStep, type StackHandle } from "../cardstack.ts";
 import { cutCard, circle, curtain, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
 import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
-import { caption, registerObject, feltKeysMuted } from "../domshell.ts";
+import { caption, registerObject, feltKeysMuted, anyModalOpen } from "../domshell.ts";
 import { sparkTexture } from "../fx/textures.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -159,7 +159,10 @@ export class TableRenderer implements RenderPort {
     this.layout = layout;
     this.bankroll = bankroll;
     this.cutAt = Math.round(CARD_STACK.pen * cards); // the mount default — the driver's first tick brings the shoe's truth
-    scene.events.on(Phaser.Scenes.Events.UPDATE, () => this.runner.update());
+    scene.events.on(Phaser.Scenes.Events.UPDATE, () => {
+      this.runner.update();
+      this.processFeltHover(); // the felt's clickables wear the hover outline (nit 9, 2026-12-22)
+    });
     scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (this.chipHit?.(p.x, p.y)) return; // a chip gesture: neither seat the cut nor skip a beat
       if (this.cutPromptLive) return; // the prompt owns this press — the release seats it (WCAG 2.5.2)
@@ -1196,6 +1199,50 @@ export class TableRenderer implements RenderPort {
       this.cutOut = true;
       void this.cutCardOut();
     }
+  }
+
+  /** The frame's hover point, fed by the felt's update — the outlines' anchor. */
+  private feltHover?: { x: number; y: number };
+  /** the felt's static outline: one Graphics over the rules print or a pay table (nit 9, 2026-12-22) */
+  private feltOutline?: Phaser.GameObjects.Graphics;
+  private feltOutlineId?: string;
+
+  /** The felt's hover feed: the pointer's world position, forwarded from the scene's own update. */
+  hoverAt(x: number, y: number): void {
+    this.feltHover = { x, y };
+  }
+
+  /** The felt's clickable outlines: the table rules and the side-bet pay tables — outline only, aggressive cleanup (nit 9, 2026-12-22). */
+  private processFeltHover(): void {
+    const p = this.feltHover;
+    if (anyModalOpen() || !p) {
+      this.clearFeltOutline();
+      return;
+    }
+    const targets: { id: string; r: Rect }[] = [
+      { id: "rules", r: this.layout.rules },
+      ...this.payTableRects().map((b) => ({ id: `pay-${b.bet}`, r: { x: b.x, y: b.y, w: b.w, h: b.h } })),
+    ];
+    const hit = targets.find((t) => p.x >= t.r.x && p.x <= t.r.x + t.r.w && p.y >= t.r.y && p.y <= t.r.y + t.r.h);
+    if (!hit) {
+      this.clearFeltOutline();
+      return;
+    }
+    if (this.feltOutlineId !== hit.id || !this.feltOutline) {
+      this.feltOutline?.destroy();
+      this.feltOutline = graphics(this.scene, { id: `felt outline ${hit.id}`, sr: "A highlight around the clicked print.", debug: false });
+      this.feltOutlineId = hit.id;
+    }
+    this.feltOutline.clear();
+    this.feltOutline.lineStyle(2, 0xffd700, 0.9);
+    this.feltOutline.strokeRoundedRect(hit.r.x - 4, hit.r.y - 4, hit.r.w + 8, hit.r.h + 8, 6);
+  }
+
+  /** The outline's aggressive cleanup: gone the frame the pointer leaves, a modal opens, or the hover feed goes quiet. */
+  private clearFeltOutline(): void {
+    this.feltOutline?.destroy();
+    this.feltOutline = undefined;
+    this.feltOutlineId = undefined;
   }
 
   /** The insurance resolved: the line fades out (ruled 2026-10-30). */

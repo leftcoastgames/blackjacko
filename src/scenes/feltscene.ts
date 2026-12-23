@@ -233,8 +233,10 @@ export class FeltScene extends Phaser.Scene {
     this.deck = deckOf(active);
   }
 
-  /** The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13). */
+  /** The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13); the felt's outlines ride the same pointer. */
   override update(): void {
+    const p = this.input.activePointer;
+    this.render?.hoverAt?.(p.worldX, p.worldY);
     this.chips?.hoverTick();
   }
 

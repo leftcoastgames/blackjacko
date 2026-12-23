@@ -5,7 +5,7 @@
  */
 import type Phaser from "phaser";
 import { CHIPS } from "../../config.ts";
-import { insuranceLineY, type TableLayout } from "../../layout/table.ts";
+import { insuranceLineY, type Rect, type TableLayout } from "../../layout/table.ts";
 import type { LineOutcome, PromoLedger } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
@@ -950,6 +950,9 @@ export class ChipBoard implements ChipMenuApi {
   private glowCopies: Phaser.GameObjects.Image[] = [];
   /** the glow's current target: stack, mode (chip/pile), and chip count (ruled 2026-10-30) */
   private glowTarget?: { stack: ChipStack; mode: "chip" | "pile"; len: number };
+  /** the static hover outline: one Graphics, born on hover, destroyed on leave (nit 9, 2026-12-22) */
+  private staticOutline?: Phaser.GameObjects.Graphics;
+  private staticOutlineId?: string;
   /** the mouse's live position — the only hover source (touch never glows); the frame tick reads it (ruled 2026-11-13) */
   private hoverAt?: { x: number; y: number };
 
@@ -1679,10 +1682,12 @@ export class ChipBoard implements ChipMenuApi {
         this.clearGlow();
         this.deps.promoTip?.(undefined);
       }
+      this.updateStaticOutline(undefined);
       return;
     }
     if (this.hoverAt === undefined) {
       if (this.glowTarget !== undefined) this.clearGlow();
+      this.updateStaticOutline(undefined);
       return;
     }
     const { x, y } = this.hoverAt;
@@ -1699,8 +1704,10 @@ export class ChipBoard implements ChipMenuApi {
       this.glowTarget = target;
       this.followGlow(); // the live law — the copies re-place at their chips' positions, scale, and depth every frame
       this.deps.scene.input.setDefaultCursor("pointer");
+      this.updateStaticOutline(undefined); // a chip wears the glow — the static outline stands down
     } else {
       this.deps.scene.input.setDefaultCursor("default");
+      this.updateStaticOutline(this.staticTargetAt(x, y)); // no chip under the mouse — the felt's clickables wear the outline (nit 9, 2026-12-22)
     }
     // the promo tooltip rides the same tick — the hovered chip's law speaks (ruled 2026-11-07)
     const hoverTop = picked?.chips[picked.chips.length - 1];
@@ -1741,6 +1748,50 @@ export class ChipBoard implements ChipMenuApi {
       copy.setDepth(chip.img.depth - 0.001); // directly beneath its original — between it and whatever sits below (ruled 2026-10-30)
       this.glowCopies.push(copy);
     }
+  }
+
+  /** The pointer's static target: the stake circles and the saved-slot bays — the outline's geometry (nit 9, 2026-12-22). */
+  private staticTargetAt(x: number, y: number): { id: string; rect: Rect; round: boolean } | undefined {
+    const stake = this.stakeTargetAt(x, y);
+    if (stake !== undefined) {
+      const l = this.deps.layout();
+      const spot = stake === "bet" ? l.betSpots[0] : l.sideBetSpots[stake];
+      if (spot) return { id: `stake-${stake}`, rect: spot, round: true };
+    }
+    const bay = this.bayAt(x, y);
+    if (bay !== undefined) {
+      const rect = this.slotBays()[bay];
+      if (rect) return { id: `bay-${bay}`, rect, round: false };
+    }
+    return undefined;
+  }
+
+  /** The static outline: one kit Graphics, stroked at the target's rect — born on hover, destroyed the frame the pointer leaves (the aggressive cleanup, nit 9). */
+  private updateStaticOutline(t: { id: string; rect: Rect; round: boolean } | undefined): void {
+    if (!t) {
+      this.staticOutline?.destroy();
+      this.staticOutline = undefined;
+      this.staticOutlineId = undefined;
+      return;
+    }
+    if (this.staticOutlineId === t.id && this.staticOutline) {
+      this.staticOutline.clear();
+      this.strokeStatic(this.staticOutline, t);
+      return;
+    }
+    this.staticOutline?.destroy();
+    this.staticOutline = graphics(this.deps.scene, { id: `hover outline ${t.id}`, sr: t.round ? "A highlight around the bet spot." : "A highlight around the saved-bet slot." });
+    this.staticOutlineId = t.id;
+    this.strokeStatic(this.staticOutline, t);
+  }
+
+  /** The outline's stroke: gold, two pixels, ellipse for the circles and rounded rect for the bays. */
+  private strokeStatic(g: Phaser.GameObjects.Graphics, t: { id: string; rect: Rect; round: boolean }): void {
+    g.lineStyle(2, 0xffd700, 0.9);
+    const cx = t.rect.x + t.rect.w / 2;
+    const cy = t.rect.y + t.rect.h / 2;
+    if (t.round) g.strokeEllipse(cx, cy, t.rect.w + 10, t.rect.h + 10);
+    else g.strokeRoundedRect(t.rect.x - 4, t.rect.y - 4, t.rect.w + 8, t.rect.h + 8, 6);
   }
 
   /** The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30). */
@@ -2483,6 +2534,7 @@ export class ChipBoard implements ChipMenuApi {
     this.rehomeFree(); // parked piles keep their exact base — clamped only when a resize pushed them off the felt (ruled 2026-11-23)
     this.repaintBays();
     this.repaintSpots();
+    this.updateStaticOutline(undefined); // the aggressive cleanup: a relayout invalidates every outline — the next tick rebuilds it
     for (const stack of this.slotStacks()) {
       const a = this.slotAnchor(stack.slot);
       stack.setBase(a.x, a.y);

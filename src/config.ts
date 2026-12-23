@@ -126,7 +126,7 @@ export const CEREMONY = {
   minStep: 2,
   /** the vertical margin the ceremony column must clear, total (ruled 2026-10-29) */
   marginPx: 16,
-  /** the ceremony's depth band: above every chip (150) and FX wash (260), under the mid-flip coin (300) — the ritual plays over the felt (ruled 2026-11-23) */
+  /** the ceremony's depth band: above the cards, the chips, and every FX wash, under the curtain — the ritual plays over the felt (ruled 2026-11-23; the sitting law's comment, 2026-12-22) */
   depth: 280,
   /** the ceremony curtain's depth: an invisible click-swallower above everything, so no felt handler leaks under the ritual (ruled 2026-11-23) */
   curtainDepth: 320,
@@ -187,12 +187,12 @@ export const CHIPS = {
   /** the half-dollar piece: a slightly smaller radius and a slimmer band than any chip */
   halfRFrac: 0.17,
   halfBandFrac: 0.3,
-  /** the resting chip band: above every card, below the FX layer */
-  depth: 150,
-  /** the dragged stack rides here — above every resting chip, below FX stamps */
-  dragDepth: 192,
-  /** the flipping half-piece rides here — above resting chips (150), drags (192), and the FX band's stamps (240) and washes (260) — until it lands (ruled 2026-11-12) */
-  flipDepth: 300,
+  /** the resting chip band: under the cards, over the shoe deck and every felt print — the sitting law (re-ruled 2026-12-22: chips sit below the cards; the old above-cards band 150 superseded) */
+  depth: -6,
+  /** the dragged stack rides here — above every resting chip, still under the cards */
+  dragDepth: -3,
+  /** the flipping half-piece rides here — above drags, a chip under the cards: it lives in the tray where no card flies (the 2026-11-12 above-everything ruling superseded by the sitting law, 2026-12-22) */
+  flipDepth: -2,
   /** the payout mirror's clone ceiling per wager stack: a legitimate payout clones at most a doubled block — more means the stake degenerated, and the mirror clamps rather than mints forever (the push-22 freeze, 2026-12-22) */
   payoutCloneMax: 8,
   /** payout/loss flights (ms) — the top-center commute */

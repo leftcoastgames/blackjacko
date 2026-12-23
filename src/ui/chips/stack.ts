@@ -228,8 +228,8 @@ export class ChipStack {
     this.chips = [];
   }
 
-  /** The resting depth for this stack's zone — dragged stacks ride higher. */
+  /** The resting depth for this stack's zone — dragged stacks ride higher; chips step 0.1 per chip so a full 20-stack stays inside its band. */
   static depthFor(zone: StackZone, i: number): number {
-    return (zone === "drag" ? CHIPS.dragDepth : CHIPS.depth) + i;
+    return (zone === "drag" ? CHIPS.dragDepth : CHIPS.depth) + i * 0.1;
   }
 }

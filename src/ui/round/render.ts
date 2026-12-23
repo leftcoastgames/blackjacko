@@ -465,8 +465,8 @@ export class TableRenderer implements RenderPort {
           { x: this.layout.shoe.x, y: this.layout.shoe.y, w: this.layout.shoe.w, h: this.layout.shoe.h + this.layout.deckExtra.h },
           { ...base, id: "live deck stack", perCard: CARD_STACK.deckPx },
         );
-    // the depth band: the top card rides highest, the whole stack below the live cards (spec E14)
-    for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-1 - i * zStep(this.stack.sprites.length));
+    // the depth band: the top card rides highest, the whole stack under the chips' band (spec E14; the sitting law, 2026-12-22)
+    for (const [i, s] of this.stack.sprites.entries()) s.setDepth(-6.5 - i * zStep(this.stack.sprites.length));
     this.applyCutGate(this.dealt); // the gate rides the live dealt count — a rebuild matches the live stack (spec E15)
     this.applyPsychic(); // the rebuild's fresh sprites — the face re-asserts on the new mouth (ruled 2026-11-10)
   }
@@ -529,7 +529,7 @@ export class TableRenderer implements RenderPort {
         { x: cell.x + m.cardW / 2 + i * slot, y: cell.y + cell.h / 2, w: m.cardW, h: m.cardH },
         { id: `csm conveyor ${i + 1} of ${n}`, debug: false },
       );
-      b.setDepth(-5 - i * 0.01); // the band below every live hand, above the felt print — the left card rides highest (ruled 2026-11-10)
+      b.setDepth(-8 - i * 0.01); // the conveyor's furniture band — above the felt prints, under the chips (the sitting law, 2026-12-22)
       this.conveyor.push(b);
     }
     this.applyPsychic(); // the conveyor rebuilt — the face re-asserts on the take end (ruled 2026-11-10)
@@ -572,13 +572,13 @@ export class TableRenderer implements RenderPort {
       { x: edge, y: last.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH },
       { id: "csm conveyor feed", debug: false },
     );
-    fresh.setDepth(-5 - this.conveyor.length * 0.01); // the feed's slot at the trail's end — the left rides highest (ruled 2026-11-10)
+    fresh.setDepth(-8 - this.conveyor.length * 0.01); // the feed's slot at the trail's end — the left rides highest (the sitting law, 2026-12-22)
     this.conveyor.push(fresh);
     await Promise.all([
       ...moves.map(({ s, from }) => place(this.runner, s, { x: from, y: s.y }, { x: from - slot, y: s.y }, ANIM.cutSeq.ret)),
       place(this.runner, fresh, { x: edge, y: last.y }, { x: last.x, y: last.y }, ANIM.cutSeq.ret),
     ]);
-    this.conveyor.forEach((s, i) => s.setDepth(-5 - i * 0.01)); // the band renormalizes after the slide — the left card rides highest (ruled 2026-11-10)
+    this.conveyor.forEach((s, i) => s.setDepth(-8 - i * 0.01)); // the band renormalizes after the slide — the left rides highest (the sitting law, 2026-12-22)
     if (this.runner.skipCount > s0) fresh.setX(last.x);
     this.applyPsychic(); // the shift moved the take end — the face re-asserts on the new mouth (ruled 2026-11-10)
   }
@@ -1096,7 +1096,7 @@ export class TableRenderer implements RenderPort {
     const step = Math.min(CARD_STACK.deckPx, Math.max(0.5, (d.h - this.layout.metrics.cardH - 8) / Math.max(1, this.discards.length)));
     this.discards.forEach((img, k) => {
       img.setPosition(home.x, home.y - k * step);
-      img.setDepth(-0.5 + k * 0.002); // the newest in front — a real deck's law (ruled 2026-11-07)
+      img.setDepth(-8 + k * 0.002); // the newest in front — a real deck's law; the pile rides the conveyor's furniture band (2026-12-22)
     });
     registerObject("discard pile", "pile", `Discards: ${this.discardCount} cards.`);
   }
@@ -1117,7 +1117,7 @@ export class TableRenderer implements RenderPort {
       id: `burned card ${this.discards.length + 1}`,
       debug: false,
     });
-    back.setDepth(-0.45);
+    back.setDepth(-8.05);
     await place(this.runner, back, from, this.discardHome(), ANIM.place);
     this.arriveDiscard(back);
   }
@@ -1724,7 +1724,7 @@ export class TableRenderer implements RenderPort {
     const cx = deck.x + deck.w / 2;
     for (const [s, sprite] of order.entries()) {
       deck.sprites[sprite].setPosition(cx, deck.y + deck.h / 2 + (deck.n - 1 - s) * deck.step);
-      deck.sprites[sprite].setDepth(-1 - s * zStep(deck.n));
+      deck.sprites[sprite].setDepth(-6.5 - s * zStep(deck.n));
     }
     this.ceremonyOrder = order; // the row truth the cut must select by — sprite indices died in the waterfall
   }
@@ -1788,7 +1788,7 @@ export class TableRenderer implements RenderPort {
         const from = { x: deck.sprites[sprite].x, y: deck.sprites[sprite].y };
         const to = { x: cx, y: slotY(s) };
         const ctrl = { x: from.x + (cx - from.x) * 0.25, y: Math.min(from.y, to.y) - m.cardH * 0.5 };
-        deck.sprites[sprite].setDepth(-1 - s * zStep(deck.n)); // final z before the fall — it lands already stacked
+        deck.sprites[sprite].setDepth(-6.5 - s * zStep(deck.n)); // final z before the fall — it lands already stacked
         return delay(this.runner, s * ANIM.shuffle.stagger).then(() =>
           curveTo(this.runner, deck.sprites[sprite], from, ctrl, to, ANIM.shuffle.fall));
       }),
@@ -2070,8 +2070,8 @@ export class TableRenderer implements RenderPort {
     };
     if (this.runner.skipCount > s0 || this.cutSkipAll) exchanged();
     // the rotated deck re-bands by its new dealing order — the z IS the canonical band from here on
-    for (const [i, s] of front.entries()) s.setDepth(-1 - (deck.n - row + i) * zStep(deck.n));
-    for (const [j, s] of back.entries()) s.setDepth(-1 - j * zStep(deck.n));
+    for (const [i, s] of front.entries()) s.setDepth(-6.5 - (deck.n - row + i) * zStep(deck.n));
+    for (const [j, s] of back.entries()) s.setDepth(-6.5 - j * zStep(deck.n));
     if (f) {
       // (d) the cut card slides out to the side a bit — (e) aligns with the cut point — (f) slides in line
       const cutCardAt = Math.round(CARD_STACK.pen * this.cards);

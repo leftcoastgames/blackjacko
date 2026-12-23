@@ -11,7 +11,7 @@ import type { SideBetId } from "../../core/sidebets.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, graphics, image as kitImage, rect, text, circle } from "../kit.ts";
-import { findFreeSpot, rackCapacity, resolveLanding, shelfBandSeats, type RackArea, type Reservation, type ShelfSeat } from "./placement.ts";
+import { findFreeSpot, promoRailSeats, rackCapacity, resolveLanding, type RackArea, type Reservation, type ShelfSeat } from "./placement.ts";
 import { registerObject, hapticTick, anyModalOpen } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
@@ -70,6 +70,8 @@ export interface ChipMenuApi {
   colorUpNow(): void;
   riffleDemo(): void;
   sweepTable(): void;
+  /** the rack sorts to its canonical arrangement — the operator's button (the chips rewrite, 2026-12-22) */
+  sortRack(): void;
   clearSlots(): void;
   /** mint a $1 copy of a promo chip onto the shelf — the debug tab's testing tool (bypasses the held cap, ruled 2026-11-07) */
   spawnPromoCopy(id: PromoId): void;
@@ -256,15 +258,21 @@ export class ChipBoard implements ChipMenuApi {
     );
   }
 
-  /** The shelf band's seats — the pure band math fed the tray's real width, the bay grid's top, and the held promo count. */
+  /** The shelf band's seats — the promo rail's left-side magazine: the band between the count HUD and the credit roll's territory, seats filling top-down (the 2026-12-22 ruling; the bays' top band this supersedes lives in git). */
   private shelfSeats(): ShelfSeat[] {
-    const t = this.deps.layout().chipTray;
     const g = this.geom();
-    const bays = this.slotBays();
-    if (bays.length === 0) return [];
-    const bayTop = Math.min(...bays.map((b) => b.y));
+    const seats = promoRailSeats(this.promoRailBand(), g.r, this.shelfStacks().length);
+    return seats.map((s) => ({ x: s.x, y: s.y, top: s.y - g.r - g.band - g.h / 2 }));
+  }
+
+  /** The promo rail's band: the left rail between the count HUD's floor and the credit roll's topmost line — the transient credit overlap is accepted (the credits out-depth every chip). */
+  private promoRailBand(): { x: number; y: number; w: number; h: number } {
     const l = this.deps.layout();
-    return shelfBandSeats({ x: t.x, w: t.w }, g.r, g.h, g.band, bayTop, l.safe, l.safe.y, l.betSpots, this.shelfStacks().length);
+    const g = this.geom();
+    const size = l.metrics.textSize;
+    const top = l.countHud.y + l.countHud.h + g.r * 0.5;
+    const bottom = l.controls.y - size * 0.5 - 4 * size * 1.3 - g.r * 0.5;
+    return { x: l.safe.x, y: top, w: g.r * 6, h: Math.max(g.r * 2, bottom - top) };
   }
 
   /** The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */
@@ -272,7 +280,7 @@ export class ChipBoard implements ChipMenuApi {
     return this.shelfSeats()[i] ?? this.topCenter();
   }
 
-  /** Seat the shelf: a centered promo row hugging the bays' top, wrapping upward — the promo zone rides directly above the bet slots, never inside the rack band (ruled 2026-11-23). */
+  /** Seat the shelf: the promos ride the left rail's magazine, one chip per seat — never inside the rack band (the 2026-12-22 ruling). */
   private placeShelf(): void {
     const seats = this.shelfSeats();
     this.shelfStacks().forEach((stack, i) => {
@@ -281,11 +289,6 @@ export class ChipBoard implements ChipMenuApi {
       stack.setBase(seat.x, seat.y);
     });
     for (const stack of this.shelfStacks()) stack.sync();
-    const top = seats.length > 0 ? Math.min(...seats.map((s) => s.top)) : Number.POSITIVE_INFINITY;
-    if (Math.abs(top - this.shelfBandTop) > 0.5) {
-      this.shelfBandTop = top;
-      this.restackTray(); // the band's arrival or departure moved the rack's floor — the standing stacks re-solve
-    }
   }
 
   /** The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10). */
@@ -740,16 +743,14 @@ export class ChipBoard implements ChipMenuApi {
 
   // --- the tray's ground ---
 
-  /** The tray's solver inputs: its rect and the keep-out line — the bay band's floor, or the promo shelf's top when promos are held (ruled 2026-11-23). */
+  /** The tray's solver inputs: its rect and the keep-out line — the bay band's floor (the promo rail left the tray's ceiling: the 2026-12-22 ruling). */
   private trayArea(): { area: RackArea; keepOutBelow: number } {
     const t = this.deps.layout().chipTray;
     const bays = this.slotBays();
     const bayTop = bays.length > 0 ? Math.min(...bays.map((b) => b.y)) : t.y + t.h;
-    const seats = this.shelfSeats();
-    const shelfTop = seats.length > 0 ? Math.min(...seats.map((s) => s.top)) : Number.POSITIVE_INFINITY;
     return {
       area: { x: t.x, y: t.y, w: t.w, h: t.h },
-      keepOutBelow: Math.min(bayTop, shelfTop),
+      keepOutBelow: bayTop,
     };
   }
 
@@ -782,9 +783,6 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Where each denomination's stack stands — the homecoming law: chips return to their own ground, even after their stack retired (ruled 2026-11-03). */
   private trayHomes = new Map<number, { x: number; y: number }>();
-
-  /** The shelf band's last seen top line — its arrival or departure re-solves the rack's floor (ruled 2026-11-23). */
-  private shelfBandTop = Number.POSITIVE_INFINITY;
 
   /** The tray stack whose top chip matches the denomination and has room — a partial stack first, then the denomination's empty placeholder, then its remembered cell, then the tightest free ground. */
   private trayTargetFor(denom: number): ChipStack {

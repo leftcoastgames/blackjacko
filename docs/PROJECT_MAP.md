@@ -369,7 +369,7 @@ everything; the driver owns the game, the scene owns the table.
   - `sideWagers()` — The staked side wagers (erratum E21): the door reads what stands on the ears — the felt stakes the money (CTRL/ALT+digits), the table only names the bets (ruled 2026-11-06).
   - `ensureAudio(keys: string[])` — Runtime audio loader — the soundscape's lazy-load seam: queue the missing keys, await the loader's completion.
   - `preload()` — Load the boot deck's art before the scene boots — one deck, the resolved pick; the game starts while everything else loads lazily (ruled 2026-11-13).
-  - `update()` — The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13).
+  - `update()` — The frame tick: the chip board's hover follows the mouse live (ruled 2026-11-13); the felt's outlines ride the same pointer.
   - `create()` — Boot the felt: camera background, the readout, and the resize hook.
   - `resolveShoeDeck()` — The fresh shoe resolves its deck: the drawn deck — fixed or random — loads at its own ceremony (the staggered law, ruled 2026-11-10); a failed deck stands down and the resident deck deals.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
@@ -623,6 +623,7 @@ Builders compose: place, flip, flash, slide — mixed and matched anywhere.
   - `skip()` — Any player input: every active animation snaps to its end state.
   - `update()` — Drive from the scene's update loop; completes and resolves finished items.
   - `busy()` — True while anything is in flight.
+  - `whenIdle()` — Resolves once every in-flight animation has landed — the effects that anchor to a landing await it (the draw-to-21 timing law, 2026-12-22).
   - `finish(it: Item)` — Complete one item early: apply(1), resolve its promise, drop it.
 - `place(…)` — Fly a drawable from one point to another.
 - `flip(…)` — The ruled flip: the back squashes to a line, the face lerps out — relative to the sprite's own rest scale, one input skips both.
@@ -753,14 +754,15 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `tryRefillSlots()` — The quiet chore: a drained slot restages toward its remembered worth when the rack can cover it.
   - `restageDraftedBays()` — The double/split's own restage: a bay that funded the stake refills immediately — color-down the rack, color the bay to the saved shape — when the rack can cover it (ruled 2026-11-03).
   - `notifyRack()` — The rack moved — tell the play bar so its funds legality re-reads live. The rack's law: chaos accumulates; no rack change moves value on its own (ruled 2026-11-03).
-  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10).
+  - `seed(amount: number)` — The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10). The rain spawns in the sort's own denomination-descending order, so the founding lands the organized magazine (nit 13, 2026-12-22).
   - `rollDropDef()` — One forced promo def — the guaranteed mint's roll (the family and tier roll normally); null when drops are disabled at this table.
   - `boot(bankroll: number)` — The boot ceremony: the stale promo key dies (session state, never saved), the saved slots restage (the amounts' cage fill), then the buy-in rain — every buy-in is fresh (ruled 2026-11-07).
   - `shelfStacks()` — The shelf's one-chip stacks, in held order.
   - `heldPromos()` — The held promos for the builder's line: the chip's token, identity, tier, face, and law — shelf and parked, one entry per chip (E6, ruled 2026-11-10).
-  - `shelfSeats()` — The shelf band's seats — the pure band math fed the tray's real width, the bay grid's top, and the held promo count.
+  - `shelfSeats()` — The shelf band's seats — the promo rail's left-side magazine: the band between the count HUD and the credit roll's territory, seats filling top-down (the 2026-12-22 ruling; the bays' top band this supersedes lives in git).
+  - `promoRailBand()` — The promo rail's band: the left rail between the count HUD's floor and the credit roll's topmost line — the transient credit overlap is accepted (the credits out-depth every chip).
   - `shelfSeat(i: number)` — The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10).
-  - `placeShelf()` — Seat the shelf: a centered promo row hugging the bays' top, wrapping upward — the promo zone rides directly above the bet slots, never inside the rack band (ruled 2026-11-23).
+  - `placeShelf()` — Seat the shelf: the promos ride the left rail's magazine, one chip per seat — never inside the rack band (the 2026-12-22 ruling).
   - `crownPromos(stack: ChipStack)` — The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10).
   - `flyPromoHome(stack: ChipStack)` — A minted promo departs the crown for its open shelf seat — the flight is the highlight, the landing is the shelf (ruled 2026-11-10).
   - `homeDrag(drag: ChipStack)` — A drag comes home: the promos to the shelf, the plain to the rack — a refusal never strands money (ruled 2026-11-10).
@@ -795,8 +797,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `syncStack(stack: ChipStack)` — The glue law: after any stack mutation, the ledger's places follow the physical stacks.
   - `burnStack(stack: ChipStack)` — Burn every chip in a stack out of the ledger, then destroy the sprites.
   - `absorbChip(stack: ChipStack, chip: Chip, delay: number)` — Tween one chip's offsets home inside its stack; re-seats on landing; resolves when settled.
-  - `absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false)` — Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final midpoint seat.
-  - `trayArea()` — The tray's solver inputs: its rect and the keep-out line — the bay band's floor, or the promo shelf's top when promos are held (ruled 2026-11-23).
+  - `absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false)` — Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final seat.
+  - `trayArea()` — The tray's solver inputs: its rect and the keep-out line — the bay band's floor (the promo rail left the tray's ceiling: the 2026-12-22 ruling).
   - `trayReservations(exclude?: ChipStack)` — Every footprint standing in the tray — the solver's reservation set. Placeholders hold their ground; `exclude`'s own cell stays taken so a re-solve never re-places onto it.
   - `findTraySpot(exclude?: ChipStack, near?: { x: number; y: number }, scan?: "row" | "column")` — The tightest free ground in the tray, or the nearest free ground to `near`, or null when the rack stands full.
   - `freeSpotBeside(from: ChipStack)` — The first clear ground for a spill pile — the solver's tightest free spot, never overlapping.
@@ -845,12 +847,16 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `followGlow()` — The glow follows: every copy re-places at its chip's live position, scale, and depth (ruled 2026-11-13).
   - `clearGlow()` — Destroy every live glow copy — no glow survives a left target (ruled 2026-10-30).
   - `buildGlow(target: { stack: ChipStack; mode: "chip" | "pile"; len: number })` — The glow: white duplicates of the target's chips, each directly beneath its original, slightly larger (ruled 2026-10-30).
+  - `staticTargetAt(x: number, y: number)` — The pointer's static target: the stake circles and the saved-slot bays — the outline's geometry (nit 9, 2026-12-22). The ears gate to the painted (configured) spots — an unpainted ear never outlines (nit 11, 2026-12-22).
+  - `updateStaticOutline(t: { id: string; rect: Rect; round: boolean } | undefined)` — The static outline: one kit Graphics, stroked at the target's rect — born on hover, destroyed the frame the pointer leaves (the aggressive cleanup, nit 9).
+  - `strokeStatic(g: Phaser.GameObjects.Graphics, t: { id: string; rect: Rect; round: boolean })` — The outline's stroke: gold, two pixels, ellipse for the circles and rounded rect for the bays.
   - `whiteKeyFor(key: string)` — The chip texture's pure-white silhouette — baked once per texture, composited source-in (ruled 2026-10-30).
   - `fundStake(need: number)` — Fund a stake: the plain auto-draft first; then whole promos summing exactly; then one covering promo — with the destruction warning (ruled 2026-11-07).
   - `exactPromoSubset(chips: Chip[], need: number)` — The smallest whole-promo subset summing exactly to the need — the cap keeps the search tiny.
   - `takeShelfChips(chips: Chip[])` — Lift held promo chips off their seats: the emptied stacks retire, the chips move to the caller's hands (ruled 2026-11-10 — the held pool, shelf and parked).
   - `sacrificeShelfPromo(chip: Chip)` — The confirmed sacrifice: one shelf promo dies into plain change at its face — the change lands in the rack (ruled 2026-11-07).
-  - `onDouble(line: number)` — The player doubles: the added stake funds through the cage — the last resort is the shelf (ruled 2026-11-07).
+  - `onDouble(line: number)` — The double's chip ceremony: the clone mint joins the board's ceremony chain — the driver proceeds at the card's landing while the chips mint behind it (the double's ding law, 2026-12-22); the chain serializes against the stake paths, so no ceremony ever lands a stray chip on the next stake (the $300 law, ruled 2026-11-13).
+  - `runDoubleCeremony(line: number)` — The clone ceremony's body: the double's clones mint, the block re-lays, the bay restages, the echo plays.
   - `onSplit(line: number)` — The player splits: the new line's stake stands under its own hand, colored to the main's composition.
   - `buildSideStack(stake: number, anchor: { x: number; y: number }, line: number, seat: boolean, shape?: readonly number[])` — Withdraw a stake and stand it — `seat` re-seats the pile on its line's circle (splits); doubles keep the side anchor. `shape` colors the stake to the donor's composition (ruled 2026-11-05).
   - `mintClones(donor: ChipStack, added: number, line: number)` — Mint the double's clones: `added` worth of stake, each stack colored to the bet's exact composition — the cage's fill-then-color law (ruled 2026-10-30; the exchange landed 2026-11-05).
@@ -886,7 +892,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `saveSlots()` — Persist the six saved slots' remembered **amounts** — the saved state is the value, never the composition (ruled 2026-11-07); safe where storage is absent.
   - `sortRack()` — The bankroll button: count the slots, count the stacks, assign each stack to a slot — overlap impossible by construction.
   - `wagerPool()` — The spendable pool the builder stages against: the rack's chips plus the saved slots' — the funds gate's own pool, physical and current.
-  - `draftCollection(fee: number)` — California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands (Addendum 163).
+  - `draftCollection(fee: number)` — California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands, and the pile self-heals to exactly one fee chip: a stalled round once grew it into an unmovable tower (the collection's one-chip law, 2026-12-22).
   - `sweepCollection()` — California Rules (E22): the house takes the standing ante at Deal — the bet-loss machinery: the chips lerp to the pit, the burn clears ledger and sprites, the board forgets the stack (Addendum 163).
   - `setCollectionSpot(on: boolean)` — California Rules (E22): the bear's visibility — the icon hangs only while the placard does (Addendum 163).
   - `clearCollection()` — California Rules (E22): the sitting dies with an un-swept ante — it returns to the rack, the player's money again (Addendum 163).
@@ -913,7 +919,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `refreshBay(n: number)` — Refresh one bay's SR text after a mutation.
   - `paintSpots()` — Paint the betting circles and the collection bear: one ring per line spot, the bear as the fee spot's icon (Addendum 163).
   - `repaintSpots()` — Repaint the rings from a fresh solve.
-  - `seatBet(stack: ChipStack)` — Seat a stack: the pile's midpoint sits at its anchor — bets at the circle, side stakes at their ear, the ante on the bear.
+  - `seatBet(stack: ChipStack)` — Seat a stack: the bottom chip sits dead center at its anchor — bets at the circle, side stakes at their ear, the ante on the bear (the midpoint law re-ruled 2026-12-22: the pile grows upward from the spot, never centered over it).
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
   - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
   - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.
@@ -948,6 +954,7 @@ money formatting — no engine, no DOM, shared by felt and tests alike.
 - `splittable(total: number, lost: number)` — The splittable-loss solver: a breakdown of total whose top chips sum to exactly lost (surrender, rescue).
 - `tallyChips(values: readonly number[])` — Count each denomination in a chip list: a value→count map on the half grid.
 - `safeShape(shape: readonly number[] | undefined, value: number)` — The color-up shape guard: the requested shape only when its sum matches the value exactly — else the value's minimal breakdown. The shape is a request; the value is the law (ruled 2026-11-05).
+- `payoutClones(ratio: number, stackValue: number, max = 8)` — The payout mirror's clone count for one wager stack: ⌊ratio⌋ plus the rounded fraction of the stack's own value — clamped to a sane ceiling, because a degenerate ratio (a stake read as near-zero) must clamp, never mint forever (the push-22 freeze, 2026-12-22).
 - `composeMultiset(target: readonly number[], pool: readonly number[])` — Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it.
 - `fillDenom(denom: number, have: Map<number, number>, breaks: number[], picks: number[])` — Take one denomination from the working tally: break the smallest larger chip when the exact is missing, or compose the exact from smaller pool chips, largest first (the cage works both directions).
 
@@ -958,7 +965,7 @@ the whole pile, the top chip's face plucks just that chip; while a pile
 is held, the mouse wheel riffles it. One listener set, manual hit-tests.
 
 - **class ChipDragger** — Pointer gesture state: the live grab, the armed press, hover, and the riffle queue.
-  - `onDown(p: Phaser.Input.Pointer)` — A press: the left button arms the pending gesture, the right breaks the top chip into change.
+  - `onDown(p: Phaser.Input.Pointer)` — A press: the left button arms the pending gesture, the right breaks the top chip into change; a stale handle from a missed release re-homes its stack first (the stranded-drag heal, nit 7's class, 2026-12-22).
   - `onMove(p: Phaser.Input.Pointer)` — A move: the hovered chip wears the ring; past the tap threshold the grab materializes and the pile chases.
   - `onUp(p: Phaser.Input.Pointer)` — A release: a still-armed press is a tap (the host acts); a live grab resolves its drop.
   - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle per notch.
@@ -999,14 +1006,17 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
 
 ## src/ui/chips/placement.ts
 
-The rack's placement solver: every stack's base reserves a circle the width of
-its footprint, and automatic placements claim the tightest free ground by
-first-fit scan — pure math, no engine, testable headless.
+The rack's placement solver: reservations, the tight first-fit scan, the
+landing law, the sort's plan, and the promo rail's seats — pure math,
+no engine, testable headless.
 
 - `trayCells(area: RackArea, r: number, opts: PlacementOpts = {})` — The rack's cell walk, shared by the scan and the capacity — columns centered in the area's usable width, rows riding high (ruled 2026-11-23).
 - `rackCapacity(area: RackArea, r: number, opts: PlacementOpts = {})` — The rack's cell count — how many stacks the solver could ever place here (the sort's overflow law, ruled 2026-11-10).
 - `findFreeSpot(…)` — The tightest free ground for one footprint of radius r, or null when the rack stands full.
-- `shelfBandSeats(…)` — The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23).
+- `promoRailSeats(…)` — The promo rail's seats: a tight vertical magazine hugging the band's left edge, filling downward, wrapping to a second column rightward — the promos' left-side home (the 2026-12-22 ruling; the shelf-band law this supersedes lives in git). Seats clamp inside the band.
+- `resolveLanding(opts: LandingOpts<K>)` — Resolve a drop: the nearest candidate whose center sits within `heldR + r + snapFrac·heldR` merges (a generous "on top" — the pointer-in-silhouette case subsumes); nothing near parks exactly where it landed, clamped to the region.
+- `planSort(…)` — The sort's pure plan: the chips grouped by denomination (high first, chunked at the stack cap), near-rank groups co-mingling under capacity pressure until the groups fit the cells, and one cell per group in the walk's order — sortRack's body, headless (the chips rewrite, 2026-12-22).
+- `shelfBandSeats(…)` — The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). The climb caps at the safe rect's top and wraps to a second column toward the safe's center (re-ruled 2026-12-22 — the unbounded climb flew awards off the screen). Seats are absolute. The keep-outs (the bet circles) lift any seat that would squat on play furniture.
 
 ## src/ui/chips/riffle.ts
 
@@ -1047,7 +1057,7 @@ transient per-chip offsets, and the sync that glues sprites to the base.
   - `clearOffsets()` — Zero every chip's transient offset — the riffle's clean slate.
   - `height()` — The whole pile's height in pixels — the tray's clipping allowance.
   - `destroyAll()` — Destroy every sprite through the kit door and empty the model.
-  - `depthFor(zone: StackZone, i: number)` — The resting depth for this stack's zone — dragged stacks ride higher.
+  - `depthFor(zone: StackZone, i: number)` — The resting depth for this stack's zone — dragged stacks ride higher; chips step 0.1 per chip so a full 20-stack stays inside its band.
 - `slotRel(i: number, geom: ChipGeom)` — The face-center y of chip i, relative to the base — the stacking law.
 
 ## src/ui/chips/wire.ts
@@ -1205,6 +1215,8 @@ and the modal stack whose one law every dialog obeys (APG pattern, 2.1.4).
 - `renderState()` — Re-render the SR state panel from the registry: navigable sections instead of one run-on line (S8) — a browsed map, not live; the announcer owns the changes.
 - `showPromoTip(text: string, x: number, y: number)` — The promo tooltip popup — the shelf chip's law follows the pointer (ruled 2026-11-07).
 - `hidePromoTip()` — Hide the promo tooltip — the pointer left the chip.
+- `suppressFeltTaps(ms: number)` — Arm the suppression window — the drag's drop calls it on release.
+- `feltTapSuppressed()` — True while the window stands — the pointerup doors (the pay tables, the pamphlet) consult it.
 
 ## src/ui/fx/director.ts
 
@@ -1585,11 +1597,19 @@ engine, and every animation through the skippable runner.
   - `endRound()` — The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15).
   - `mergeDiscards()` — The pre-shuffle merge: the discards fly behind the undealt pile and join it — one deck again (E15).
   - `updateCounts(rc: number, tc: number, dealt: number, cutAt: number)` — Counts and shoe state after the latest event — the shoe's truth lands here (ruled 2c.9), the HUD never recounts.
+  - `hoverAt(x: number, y: number)` — The felt's hover feed: the pointer's world position, forwarded from the scene's own update.
+  - `processFeltHover()` — The felt's clickable outlines: the table rules and the side-bet pay tables — outline only, aggressive cleanup (nit 9, 2026-12-22).
+  - `clearFeltOutline()` — The outline's aggressive cleanup: gone the frame the pointer leaves, a modal opens, or the hover feed goes quiet.
+  - `bankrollTextBounds()` — The bankroll readout's bounds — the rack-sort button's hover target (nit 14, 2026-12-22).
   - `insuranceSettled(_won: boolean, _payout: number)` — The insurance resolved: the line fades out (ruled 2026-10-30).
+  - `insuranceDeclined()` — The hedge declined: the line dies at the answer — it lived only for the offer (the operator's law, 2026-12-22).
+  - `playerTwentyOne(_line: number)` — The draw-to-21 moment: resolves when the hit card's flight lands — the stars anchor to the landing (the timing law, 2026-12-22).
   - `dealerBlackjack(card?: number)` — The dealer turns a natural: the reveal lives here for every hand — the A slides aside and the hole flips before the money moves (ruled 2026-11-10).
   - `peek()` — The peek-read: both dealer cards rise to the reader glass, hold, and settle back — the peek's own choreography (ruled 2026-11-10).
+  - `peekClean()` — The peek is clean: the base felt stays quiet — the FX tap owns the exhale.
   - `insuranceOffered()` — The insurance question is up: the line snaps on fast, then INSURANCE arrives with a sparkle (ruled 2026-10-30).
   - `sparkleInsurance()` — The word's arrival: a quick scale-up and a run of gold sparks along its width (ruled 2026-10-30).
+  - `insuranceTaken(_amount: number)` — The insurance taken: the line lives exactly as long as the bet does (the operator's law, 2026-12-22).
   - `setBankroll(units: number)` — The bankroll readout, live at the chip column's floor.
   - `cutCardOut()` — The cut card, surfaced at its beat, slides sideways to the floor of deck extra — it waits there through the last hand (idempotent).
   - `requestCutSkip()` — D during the flow: skip everything remaining — the standard half cut applies.

@@ -685,6 +685,7 @@ function trayToolsSection(api: ChipMenuApi): HTMLDivElement {
   trigger("Grant $100 to tray", () => api.grant(100));
   trigger("Color-up now", () => api.colorUpNow());
   trigger("Sweep table to tray", () => api.sweepTable());
+  trigger("Sort rack", () => api.sortRack());
   trigger("Clear saved bet slots", () => api.clearSlots());
   section.appendChild(grid);
   return section;

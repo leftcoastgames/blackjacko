@@ -5,6 +5,7 @@
  */
 
 import Phaser from "phaser";
+import { CREDITS } from "../../config.ts";
 import { text } from "../kit.ts";
 import type { TableLayout } from "../../layout/table.ts";
 
@@ -33,7 +34,7 @@ export class CreditLowerThird {
       strokeWidth: 3,
     });
     this.t.setOrigin(0, 1);
-    this.t.setDepth(-15); // felt text — under the cards and chips, part of the table (ruled 2c.4)
+    this.t.setDepth(CREDITS.depth); // the credits read above the ritual — the old -15 buried them under the chips (2c.4 superseded, re-ruled 2026-12-22)
     this.t.setAlpha(0);
     this.tweens.push(
       this.scene.tweens.add({

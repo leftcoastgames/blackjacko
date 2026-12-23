@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEREMONY, CHIPS, FX } from "../src/config.ts";
+import { CEREMONY, CHIPS, CREDITS, FX } from "../src/config.ts";
 
 /**
  * The depth-band law, pinned: the flipping half-piece's top band must clear
@@ -24,5 +24,10 @@ describe('the depth bands (ruled 2026-11-12)', () => {
     expect(CEREMONY.depth).toBeGreaterThan(260); // the washes' band
     expect(CHIPS.flipDepth).toBeGreaterThan(CEREMONY.depth); // the coin stays the ceremony's ceiling
     expect(CEREMONY.curtainDepth).toBeGreaterThan(CHIPS.flipDepth); // the curtain swallows everything while it stands
+  });
+
+  it('the credits read above the ritual — the reading surface outlives it (re-ruled 2026-12-22)', () => {
+    expect(CREDITS.depth).toBeGreaterThan(CEREMONY.depth); // the old -15 buried them under the chips (2c.4 superseded)
+    expect(CREDITS.depth).toBeLessThan(CHIPS.flipDepth); // the coin stays the ceiling
   });
 });

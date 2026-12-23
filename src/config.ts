@@ -132,6 +132,9 @@ export const CEREMONY = {
   curtainDepth: 320,
 } as const;
 
+/** The credits lower-third's band: above the ceremony — the reading surface outlives the ritual — and under the mid-flip coin (re-ruled 2026-12-22; the old -15 buried it under the chips, ruling 2c.4 superseded). */
+export const CREDITS = { depth: 290 } as const;
+
 /** The action buttons (spec E12): card-shaped placeholders — paper and ink. */
 export const BUTTON = {
   paper: "#ffffff",

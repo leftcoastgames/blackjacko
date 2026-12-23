@@ -183,6 +183,9 @@ function fakePort() {
     insuranceOffered: () => {
       log.push("insurance offered");
     },
+    insuranceDeclined: () => {
+      log.push("insurance declined");
+    },
     decision: (action) => {
       log.push(`decision ${action}`);
     },

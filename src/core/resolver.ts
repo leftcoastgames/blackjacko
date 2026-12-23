@@ -119,6 +119,7 @@ export type RoundEvent =
   | { kind: 'peek-clean' }
   | { kind: 'insurance-offered' }
   | { kind: 'collection'; amount: number }
+  | { kind: 'insurance-declined' }
   | { kind: 'insurance-taken'; amount: number; evenMoney: boolean }
   | { kind: 'player-twenty-one'; line: number }
   | { kind: 'made-hand'; line: number; total: number }
@@ -374,6 +375,8 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       atRisk += insuranceBet;
       emit({ kind: 'insurance-taken', amount: insuranceBet, evenMoney: isNatural([p1, p2]) });
       if (tally) tally.insuranceTaken++;
+    } else {
+      emit({ kind: 'insurance-declined' }); // the line dies at the answer — it lives only for the bet's duration (the operator's law, 2026-12-22)
     }
   }
   // a winning hedge's pay — shared by the US peek and ENHC's dealer turn (E22): the scams on the felt raise the odds

@@ -32,6 +32,7 @@ function fakePort(balanceBox: { balance: number }): { port: RenderPort; log: str
     peek: () => { log.push("peek"); },
     peekClean: () => { log.push("peek-clean"); },
     insuranceOffered: () => { log.push("ins-offer"); },
+    insuranceDeclined: () => { log.push("ins-decline"); },
     decision: (action) => { log.push(`act:${action}`); },
     insuranceTaken: () => { log.push("ins-taken"); },
     sideBetSettled: async (spot, _bet, _tier, _won, net) => {

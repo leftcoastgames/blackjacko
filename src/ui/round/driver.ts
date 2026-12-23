@@ -66,6 +66,8 @@ export interface RenderPort {
   predictionSwap?(from: number, to: number): void;
   /** The insurance settles — the pump awaits the money flight (the sweep may not race it, ruled 2026-11-07). */
   insuranceSettled(won: boolean, payout: number): Promise<void> | void;
+  /** The hedge declined: the line dies at the answer (the operator's law, 2026-12-22). */
+  insuranceDeclined(): void;
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
   dealerBusted(total: number): void;
   /** The player draws to 21 (not a natural) — the felt may mark the moment. */
@@ -646,6 +648,9 @@ export class RoundDriver {
         break;
       case "decision":
         this.deps.port.decision(e.action);
+        break;
+      case "insurance-declined":
+        this.deps.port.insuranceDeclined();
         break;
       case "insurance-taken":
         await this.deps.port.insuranceTaken(e.amount, e.evenMoney);

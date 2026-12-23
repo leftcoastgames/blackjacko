@@ -36,6 +36,7 @@ function silentPort() {
     peek: () => {},
     peekClean: () => {},
     insuranceOffered: () => {},
+    insuranceDeclined: () => {},
     decision: () => {},
     insuranceTaken: () => {},
     endRound: () => Promise.resolve(),

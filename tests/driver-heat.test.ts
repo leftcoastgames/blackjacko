@@ -138,6 +138,7 @@ function heatPort() {
       return Promise.resolve();
     },
     insuranceSettled: () => {},
+    insuranceDeclined: () => {},
     dealerBusted: () => {},
     playerTwentyOne: () => {},
     dealerBlackjack: () => Promise.resolve(),

@@ -75,6 +75,7 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       await inner.dealerBlackjack(card);
       emit({ type: "dealer-bj" }); // the stamp lands after the flip — the cards move first, then the horror (ruled 2026-11-10)
     },
+    insuranceDeclined: () => inner.insuranceDeclined(),
     insuranceTaken: (amount, evenMoney) => {
       if (evenMoney) evenMoneyTaken = true;
       void inner.insuranceTaken(amount, evenMoney);

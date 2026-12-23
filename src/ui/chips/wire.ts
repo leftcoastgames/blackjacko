@@ -29,6 +29,7 @@ export function chipPort(inner: RenderPort, board: ChipBoard): RenderPort {
     peek: () => inner.peek(),
     peekClean: () => inner.peekClean(),
     insuranceOffered: () => inner.insuranceOffered(),
+    insuranceDeclined: () => inner.insuranceDeclined(),
     decision: (action) => inner.decision(action),
     insuranceTaken: async (amount, evenMoney) => {
       inner.insuranceTaken(amount, evenMoney);

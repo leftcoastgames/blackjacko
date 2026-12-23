@@ -101,6 +101,8 @@ export class TableRenderer implements RenderPort {
   private insuranceLineArt?: Phaser.GameObjects.Graphics;
   private insuranceLineText?: Phaser.GameObjects.Text;
   private insuranceLinePhase: "hidden" | "shown" = "hidden";
+  /** true once the hedge is taken — the line's lifetime rides the bet (the operator's law, 2026-12-22) */
+  private insuranceHeld = false;
   private cutDebugText?: Phaser.GameObjects.Text;
   /** the cut prompt is live — presses belong to it; the release seats (2.5.2) */
   private cutPromptLive = false;
@@ -1120,6 +1122,7 @@ export class TableRenderer implements RenderPort {
   /** The insurance line's backstop: hidden and reset (ruled 2026-10-30). */
   private hideInsuranceLine(): void {
     this.insuranceLinePhase = "hidden";
+    this.insuranceHeld = false;
     this.insuranceLineArt?.setVisible(false);
     this.insuranceLineText?.setVisible(false);
     this.insuranceLineArt?.setAlpha(1);
@@ -1207,6 +1210,12 @@ export class TableRenderer implements RenderPort {
     })();
   }
 
+  /** The hedge declined: the line dies at the answer — it lived only for the offer (the operator's law, 2026-12-22). */
+  insuranceDeclined(): void {
+    if (this.insuranceLinePhase !== "shown") return;
+    this.insuranceSettled(false, 0); // the same fade — a loss-shaped exit without the settle stamp
+  }
+
   /** The dealer breaks: recorded nowhere on the base felt — the settle stamps carry the exact bust. */
   dealerBusted(_total: number): void {}
 
@@ -1228,11 +1237,14 @@ export class TableRenderer implements RenderPort {
     if (cards.length === 0) return;
     await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y - 10 }, 140)));
     await delay(this.runner, 190); // the read beat — the dealer looks
+    if (this.insuranceLinePhase === "shown" && !this.insuranceHeld) this.insuranceDeclined(); // a declined line dies the moment the dealer peeks (the operator's law, 2026-12-22)
     await Promise.all(cards.map((img) => place(this.runner, img, { x: img.x, y: img.y }, { x: img.x, y: img.y + 10 }, 140)));
   }
 
   /** The peek is clean: the base felt stays quiet — the FX tap owns the exhale. */
-  peekClean(): void {}
+  peekClean(): void {
+    if (this.insuranceLinePhase === "shown" && !this.insuranceHeld) this.insuranceDeclined(); // the same death at the clean-peek exhale
+  }
 
   /** The insurance question is up: the line snaps on fast, then INSURANCE arrives with a sparkle (ruled 2026-10-30). */
   insuranceOffered(): void {
@@ -1275,8 +1287,10 @@ export class TableRenderer implements RenderPort {
   /** The player's decision: the base felt stays quiet — the FX tap owns the call. */
   decision(_action: Action): void {}
 
-  /** The hedge is taken: the base felt stays quiet — the chip board owns the pile. */
-  insuranceTaken(_amount: number): void {}
+  /** The insurance taken: the line lives exactly as long as the bet does (the operator's law, 2026-12-22). */
+  insuranceTaken(_amount: number): void {
+    this.insuranceHeld = true;
+  }
 
   /** The bankroll readout, live at the chip column's floor. */
   setBankroll(units: number): void {

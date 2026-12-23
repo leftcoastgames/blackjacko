@@ -105,6 +105,8 @@ export function phraseFor(e: RoundEvent): string {
       return "A Mulligan stirs — play it, or press Deal to continue.";
     case "insurance-offered":
       return "Insurance is offered.";
+    case "insurance-declined":
+      return "Insurance declined.";
     case "insurance-taken":
       return `Insurance taken for ${e.amount}.`;
     case "collection":

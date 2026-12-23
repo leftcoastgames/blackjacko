@@ -303,6 +303,10 @@ export class FeltScene extends Phaser.Scene {
           if (active) hidePromoTip(); // a DOM tooltip never rides over the ritual (the Z-review, 2026-12-22)
         },
       );
+      (this.render as TableRenderer).feltHoverTargets = () => {
+        const b = this.rulesText?.getBounds();
+        return b ? [{ id: "rules-print", r: { x: b.x, y: b.y, w: b.width, h: b.height } }] : [];
+      }; // wired once, after the render exists — the print mounts re-entrantly during construction, where this.render is still undefined (the boot hang, 2026-12-22); the provider reads the live rulesText, so one assignment serves every re-mount
       this.render.setLayout(this.layout);
       this.render.setCsm(!!this.table.csm);
       const machineCards = this.table.csm ? this.table.csm.decks * 52 : cardCountOf(this.table);
@@ -1309,13 +1313,9 @@ export class FeltScene extends Phaser.Scene {
     rules.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     interactive(rules);
     rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
-    this.rulesText = rules; // the print's own hover target: the interactive body, not the box (nit 12, 2026-12-22)
+    this.rulesText = rules; // the print's own hover target: the interactive body, not the box (nit 12, 2026-12-22); the provider wires once, after the render exists
     this.readouts.push({ obj: rules, id: "table rules" });
     this.rulesPrint = { box, title, body: rules }; // the bump translates these three as one (Addendum 163)
-    (this.render as TableRenderer).feltHoverTargets = () => {
-      const b = this.rulesText?.getBounds();
-      return b ? [{ id: "rules-print", r: { x: b.x, y: b.y, w: b.width, h: b.height } }] : [];
-    };
     // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
     // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)
     if (rulesetOf(this.table).spanish) {

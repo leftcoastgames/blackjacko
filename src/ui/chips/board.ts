@@ -698,7 +698,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The bays' in-flight restage ceremonies — a slot press on a mid-restage bay chains onto its settle instead of flying the half-colored fill (ruled 2026-11-13). */
   private baySettling = new Map<number, Promise<unknown>>();
 
-  /** Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final midpoint seat. */
+  /** Move live chips into a stack, animating each from its current sprite position; `seat` finalizes a bet-zone target's base first, so the flight lands at its final seat. */
   private absorbInto(target: ChipStack, chips: Chip[], clink = true, seat = false): Promise<void> {
     const posns = chips.map((c) => ({ x: c.img.x, y: c.img.y }));
     const room = Math.max(0, CHIPS.maxStack - target.count);
@@ -1968,7 +1968,7 @@ export class ChipBoard implements ChipMenuApi {
         chip.oy = pos.y - chip.img.y;
       }
       this.syncStack(stack);
-      this.layoutWagerBlock(line); // the real heights land — the midpoint law seats each pile before its flight
+      this.layoutWagerBlock(line); // the real heights land — the seat law places each pile before its flight
       stack.sync();
       // the clone's color ceremony joins the double's choreography — a fired-and-forgotten chain
       // interleaved the NEXT commit's stake window and landed a stray chip on the line (the $300 repro)
@@ -1987,7 +1987,7 @@ export class ChipBoard implements ChipMenuApi {
     const rows = mains.length > 2 ? 2 : 1;
     mains.forEach((s, i) => {
       s.baseX = a.x - Math.floor(i / rows) * pitch;
-      s.baseY = a.y - (i % rows) * pitch + s.height() / 2; // the midpoint law — the pile's center rides the spot (ruled 2026-10-30)
+      s.baseY = a.y - (i % rows) * pitch; // the bottom chip lands dead center — the pile grows upward from the spot (re-ruled 2026-12-22)
       s.sync();
     });
   }
@@ -2003,7 +2003,7 @@ export class ChipBoard implements ChipMenuApi {
     const rows = mains.length > 2 ? 2 : 1;
     const cols = Math.ceil(Math.max(1, mains.length) / rows);
     wins.forEach((s, i) => {
-      s.setBase(a.x - (cols + Math.floor(i / rows)) * pitch, a.y - (i % rows) * pitch + s.height() / 2); // the midpoint law
+      s.setBase(a.x - (cols + Math.floor(i / rows)) * pitch, a.y - (i % rows) * pitch); // the bottom chip dead center — the payout block grows upward from its row (re-ruled 2026-12-22)
       s.sync();
     });
   }
@@ -3300,15 +3300,15 @@ export class ChipBoard implements ChipMenuApi {
     this.paintSpots();
   }
 
-  /** Seat a stack: the pile's midpoint sits at its anchor — bets at the circle, side stakes at their ear, the ante on the bear. */
+  /** Seat a stack: the bottom chip sits dead center at its anchor — bets at the circle, side stakes at their ear, the ante on the bear (the midpoint law re-ruled 2026-12-22: the pile grows upward from the spot, never centered over it). */
   private seatBet(stack: ChipStack): void {
     if (stack.zone === "collection") {
       const c = this.deps.layout().collection;
-      stack.setBase(c.x + c.w / 2, c.y + c.h / 2 + stack.height() / 2);
+      stack.setBase(c.x + c.w / 2, c.y + c.h / 2);
       return;
     }
     const a = stack.zone === "sidebet" ? this.sideBetAnchor(stack.line) : this.betAnchor(stack.line);
-    stack.setBase(a.x, a.y + stack.height() / 2);
+    stack.setBase(a.x, a.y);
   }
 
   // --- the debug menu surface ---

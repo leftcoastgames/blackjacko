@@ -14,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1, // one dev server, one felt at a time — the journeys are chronological
-  retries: process.env.CI ? 1 : 0,
+  retries: 1, // one local retry: the machine's Wi-Fi + tailscale flaps abort in-flight module fetches (ERR_NETWORK_CHANGED) — a flapped page re-runs clean
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: "http://localhost:5173",

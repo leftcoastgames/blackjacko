@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { findFreeSpot, rackCapacity, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";
+import { findFreeSpot, planSort, promoRailSeats, rackCapacity, resolveLanding, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";
 
 const AREA = { x: 0, y: 0, w: 400, h: 300 };
 const R = 20;
@@ -168,5 +168,113 @@ describe("the promo shelf band (ruled 2026-11-23; the wrap re-ruled 2026-12-22)"
     const squatters = seats.filter((s) => s.x > circle.x - R && s.x < circle.x + circle.w + R && s.y > circle.y - R && s.y < circle.y + circle.h + R);
     expect(squatters).toHaveLength(0); // no seat squats inside the circle's neighborhood
     expect(seats.length).toBe(40); // and every seat still exists — the lift, not the loss
+  });
+});
+
+describe("the landing law (the chips rewrite, 2026-12-22)", () => {
+  const CLAMP = { x: 0, y: 0, w: 800, h: 600 };
+  const HELD = 20;
+
+  it("merges when the drop lands on a candidate — the generous on-top radius", () => {
+    const landing = resolveLanding({ point: { x: 100, y: 100 }, heldR: HELD, candidates: [{ key: "a", x: 120, y: 110, r: HELD }], clamp: CLAMP });
+    expect(landing).toEqual({ kind: "merge", target: "a" });
+  });
+
+  it("subsumes the old pointer-in-silhouette drop — a point inside the target's bounds merges", () => {
+    const landing = resolveLanding({ point: { x: 104, y: 96 }, heldR: HELD, candidates: [{ key: "a", x: 100, y: 100, r: HELD }], clamp: CLAMP });
+    expect(landing).toEqual({ kind: "merge", target: "a" });
+  });
+
+  it("parks exactly where it landed when nothing is near — clamped to the region", () => {
+    const landing = resolveLanding({ point: { x: 700, y: 550 }, heldR: HELD, candidates: [{ key: "a", x: 120, y: 110, r: HELD }], clamp: CLAMP });
+    expect(landing).toEqual({ kind: "park", x: 700, y: 550 });
+    const clamped = resolveLanding({ point: { x: -50, y: 900 }, heldR: HELD, candidates: [], clamp: CLAMP });
+    expect(clamped).toEqual({ kind: "park", x: HELD, y: CLAMP.h - HELD });
+  });
+
+  it("the nearest candidate wins when two sit in range", () => {
+    const landing = resolveLanding({
+      point: { x: 150, y: 150 },
+      heldR: HELD,
+      candidates: [
+        { key: "far", x: 100, y: 100, r: HELD },
+        { key: "near", x: 165, y: 158, r: HELD },
+      ],
+      clamp: CLAMP,
+    });
+    expect(landing).toEqual({ kind: "merge", target: "near" });
+  });
+
+  it("the snap dial governs the reach — zero means edge contact only, and a hair past it parks", () => {
+    const point = { x: 100, y: 100 + HELD * 2 + 2 }; // two pixels past edge contact
+    const zero = resolveLanding({ point, heldR: HELD, candidates: [{ key: "a", x: 100, y: 100, r: HELD }], clamp: CLAMP, snapFrac: 0 });
+    expect(zero).toEqual({ kind: "park", x: point.x, y: point.y });
+    const dial = resolveLanding({ point, heldR: HELD, candidates: [{ key: "a", x: 100, y: 100, r: HELD }], clamp: CLAMP, snapFrac: 0.35 });
+    expect(dial).toEqual({ kind: "merge", target: "a" });
+  });
+});
+
+describe("the sort's plan (the chips rewrite, 2026-12-22)", () => {
+  const CELLS = [
+    { x: 10, y: 10 },
+    { x: 10, y: 60 },
+    { x: 10, y: 110 },
+    { x: 60, y: 10 },
+  ];
+
+  it("groups by denomination, high first, chunked at the stack cap", () => {
+    const { groups } = planSort([5, 25, 5, 5, 100, 25, 5, 5, 5, 5, 5], CELLS, 4);
+    expect(groups).toEqual([[100], [25, 25], [5, 5, 5, 5], [5, 5, 5, 5]]);
+  });
+
+  it("co-mingles the nearest ladder ranks when the groups outnumber the cells", () => {
+    // three denominations, two cells: the $5 (rank-adjacent to the piece family, nearest to $2.5/$1 absent — nearest rank to $25 is $5) pair merges toward $25's group
+    const { groups, seats } = planSort([25, 25, 5, 5, 1], CELLS.slice(0, 2), 20);
+    expect(groups.length).toBe(2);
+    expect(seats.length).toBe(2);
+    const all = groups.flat().sort((a, b) => b - a);
+    expect(all).toEqual([25, 25, 5, 5, 1]); // the money never moves — only the grouping
+  });
+
+  it("an exact fit never co-mingles — every denomination keeps its own cell", () => {
+    const { groups, seats } = planSort([100, 25, 5], CELLS, 20);
+    expect(groups).toEqual([[100], [25], [5]]);
+    expect(seats[0]).toEqual(CELLS[0]);
+    expect(seats[1]).toEqual(CELLS[1]);
+    expect(seats[2]).toEqual(CELLS[2]);
+  });
+
+  it("the seats read the cells in walk order — column-major fills the magazine", () => {
+    const { seats } = planSort([5, 1], CELLS, 20);
+    expect(seats).toHaveLength(2);
+    expect(seats[0]).toEqual(CELLS[0]);
+    expect(seats[1]).toEqual(CELLS[1]);
+  });
+});
+
+describe("the promo rail's seats (the 2026-12-22 left-side ruling)", () => {
+  const BAND = { x: 12, y: 250, w: 120, h: 220 };
+
+  it("fills a tight vertical magazine hugging the band's left edge, top down", () => {
+    const seats = promoRailSeats(BAND, 20, 3);
+    expect(seats).toHaveLength(3);
+    expect(seats[0]!.x).toBe(12 + 20); // one radius in from the band's left
+    expect(seats[1]!.y).toBeGreaterThan(seats[0]!.y);
+    expect(seats[2]!.y).toBeGreaterThan(seats[1]!.y);
+    expect(seats[0]!.x).toBe(seats[2]!.x); // one column
+  });
+
+  it("wraps to a second column rightward when the band's height runs out", () => {
+    const seats = promoRailSeats(BAND, 20, 10); // five rows per column — ten seats open exactly two
+    const cols = new Set(seats.map((s) => s.x));
+    expect(cols.size).toBe(2); // two columns — the band held one and the wrap opened the next
+    for (const seat of seats) {
+      expect(seat.x).toBeLessThanOrEqual(BAND.x + BAND.w); // clamped inside the band
+      expect(seat.y).toBeLessThanOrEqual(BAND.y + BAND.h);
+    }
+  });
+
+  it("an empty rail opens no seats", () => {
+    expect(promoRailSeats(BAND, 20, 0)).toEqual([]);
   });
 });

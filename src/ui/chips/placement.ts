@@ -1,8 +1,10 @@
 /**
  * The rack's placement solver: every stack's base reserves a circle the width of
  * its footprint, and automatic placements claim the tightest free ground by
- * first-fit scan — pure math, no engine, testable headless.
+ * first-fit scan — pure math, no engine, testable headless. The landing law
+ * (drop resolution), the sort's plan, and the promo rail's seats live here too.
  */
+import { LADDER } from "./defs.ts";
 
 /** The rack region placements are solved against — the chip tray's rect. */
 export interface RackArea {
@@ -86,6 +88,109 @@ export function findFreeSpot(
   }
   for (const c of cells) if (clear(c.x, c.y)) return c;
   return null;
+}
+
+/** The promo rail's seats: a tight vertical magazine hugging the band's left edge, filling downward, wrapping to a second column rightward — the promos' left-side home (the 2026-12-22 ruling; the shelf-band law this supersedes lives in git). Seats clamp inside the band. */
+export function promoRailSeats(
+  band: { x: number; y: number; w: number; h: number },
+  r: number,
+  count: number,
+): { x: number; y: number }[] {
+  const gap = r * GAP_FRAC;
+  const pitch = r * 2 + gap;
+  const perCol = Math.max(1, Math.floor((band.h - r * 0.4) / pitch) + 1);
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < Math.max(0, count); i++) {
+    const col = Math.floor(i / perCol);
+    const row = i % perCol;
+    out.push({
+      x: Math.min(band.x + band.w - r, band.x + r + col * pitch),
+      y: Math.min(band.y + band.h - r, band.y + r * 1.1 + row * pitch),
+    });
+  }
+  return out;
+}
+
+/** One drop's resolution: merge into a nearby same-family stack, or park clamped to the region — the landing law (the chips rewrite, 2026-12-22). */
+export type Landing<K> = { kind: "merge"; target: K } | { kind: "park"; x: number; y: number };
+
+/** One merge candidate: the stack's identity, base, and footprint radius. */
+export interface LandingCandidate<K> {
+  key: K;
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** The landing law's inputs: the drop point, the held pile's radius, the merge candidates, the park clamp, and the snap dial. */
+export interface LandingOpts<K> {
+  point: { x: number; y: number };
+  heldR: number;
+  candidates: readonly LandingCandidate<K>[];
+  clamp: { x: number; y: number; w: number; h: number };
+  /** the merge radius's reach beyond edge contact, as a fraction of the held radius — 0.35 reads as "dropped on top" */
+  snapFrac?: number;
+}
+
+/** Resolve a drop: the nearest candidate whose center sits within `heldR + r + snapFrac·heldR` merges (a generous "on top" — the pointer-in-silhouette case subsumes); nothing near parks exactly where it landed, clamped to the region. */
+export function resolveLanding<K>(opts: LandingOpts<K>): Landing<K> {
+  const snap = opts.snapFrac ?? 0.35;
+  let best: { key: K; d: number } | undefined;
+  for (const c of opts.candidates) {
+    const d = Math.hypot(c.x - opts.point.x, c.y - opts.point.y);
+    if (d <= opts.heldR + c.r + snap * opts.heldR && d < (best?.d ?? Number.POSITIVE_INFINITY)) {
+      best = { key: c.key, d };
+    }
+  }
+  if (best) return { kind: "merge", target: best.key };
+  const x = Math.max(opts.clamp.x + opts.heldR, Math.min(opts.clamp.x + opts.clamp.w - opts.heldR, opts.point.x));
+  const y = Math.max(opts.clamp.y + opts.heldR, Math.min(opts.clamp.y + opts.clamp.h - opts.heldR, opts.point.y));
+  return { kind: "park", x, y };
+}
+
+/** The sort's pure plan: the chips grouped by denomination (high first, chunked at the stack cap), near-rank groups co-mingling under capacity pressure until the groups fit the cells, and one cell per group in the walk's order — sortRack's body, headless (the chips rewrite, 2026-12-22). */
+export function planSort(
+  values: readonly number[],
+  cells: readonly { x: number; y: number }[],
+  maxStack: number,
+): { groups: number[][]; seats: { x: number; y: number }[] } {
+  const sorted = [...values].sort((a, b) => b - a);
+  const groups: number[][] = [];
+  for (const v of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && (last as number[]).length < maxStack && (last[0] as number) === v) (last as number[]).push(v);
+    else groups.push([v]);
+  }
+  const rank = (d: number): number => {
+    const i = LADDER.indexOf(d);
+    return i < 0 ? LADDER.length : i;
+  };
+  while (groups.length > cells.length && groups.length > 1) {
+    let best = -1;
+    let bestOther = -1;
+    let bestStep = Number.POSITIVE_INFINITY;
+    let bestTotal = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = i + 1; j < groups.length; j++) {
+        const step = Math.abs(rank(groups[i]![0]!) - rank(groups[j]![0]!));
+        const total = groups[i]!.length + groups[j]!.length;
+        if (step < bestStep || (step === bestStep && total < bestTotal)) {
+          bestStep = step;
+          bestTotal = total;
+          best = groups[i]!.length <= groups[j]!.length ? i : j;
+          bestOther = best === i ? j : i;
+        }
+      }
+    }
+    if (best < 0 || bestOther < 0) break; // one group left — it fits by definition
+    const keep = groups[bestOther] as number[];
+    keep.push(...(groups[best] as number[]));
+    keep.sort((a, b) => b - a);
+    groups.splice(best, 1); // only the donor leaves — the keeper holds the merged group (the two-splice version orphaned it: a latent sortRack bug this law fixes)
+  }
+  const fallback = cells[cells.length - 1] ?? { x: 0, y: 0 };
+  const seats = groups.map((_, i) => cells[i] ?? fallback);
+  return { groups, seats };
 }
 
 /** One promo seat in the shelf band: the stack's base, and the chip's visual top — the keep-out line's input. */

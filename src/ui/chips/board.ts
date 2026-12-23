@@ -204,9 +204,9 @@ export class ChipBoard implements ChipMenuApi {
     if (this.exchangeDepth === 0) this.tryRefillSlots(); // the quiet chore: a recovered rack restages the drained bays — never mid-exchange (ruled 2026-11-05)
   }
 
-  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10). */
+  /** The boot rain: the buy-in denominates by the /40 law — the chip closest to a fortieth of the buy-in anchors it, remainder smaller (ruled 2026-11-07); **exactly four promo chips ride every buy-in** (ruled 2026-11-10). The rain spawns in the sort's own denomination-descending order, so the founding lands the organized magazine (nit 13, 2026-12-22). */
   seed(amount: number): void {
-    const comps = breakdown(amount, closestDenom(amount / 40) + 0.5);
+    const comps = breakdown(amount, closestDenom(amount / 40) + 0.5).sort((a, b) => b - a);
     let promos = Math.min(4, comps.length);
     for (const denom of comps) {
       const promo = promos > 0 ? this.rollDropDef() : null;
@@ -264,7 +264,7 @@ export class ChipBoard implements ChipMenuApi {
     if (bays.length === 0) return [];
     const bayTop = Math.min(...bays.map((b) => b.y));
     const l = this.deps.layout();
-    return shelfBandSeats({ x: t.x, w: t.w }, g.r, g.h, g.band, bayTop, l.safe, l.safe.y, this.shelfStacks().length);
+    return shelfBandSeats({ x: t.x, w: t.w }, g.r, g.h, g.band, bayTop, l.safe, l.safe.y, l.betSpots, this.shelfStacks().length);
   }
 
   /** The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */

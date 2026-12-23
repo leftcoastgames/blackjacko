@@ -114,12 +114,12 @@ describe("the promo shelf band (ruled 2026-11-23; the wrap re-ruled 2026-12-22)"
   const SAFE_TOP = 0; // no cap in the base tests — the rows fit
 
   it("the seats are absolute — the row centers across the tray column, not the screen's left edge", () => {
-    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, 1);
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [], 1);
     expect(seats[0]!.x).toBeGreaterThan(X); // the old column-relative seats rendered at the screen's left edge
   });
 
   it("the first seat hugs the bays — the chip's visible bottom clears the bay top by a fraction of r", () => {
-    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, 1);
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [], 1);
     expect(seats).toHaveLength(1);
     const seat = seats[0] as { x: number; y: number; top: number };
     const bottom = seat.y - R - BAND + CHIP_H / 2; // the chip's face center rides slotRel(0) above the base
@@ -128,7 +128,7 @@ describe("the promo shelf band (ruled 2026-11-23; the wrap re-ruled 2026-12-22)"
   });
 
   it("the row centers across the tray column and fills left-to-right at the rack's pitch", () => {
-    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, 3);
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [], 3);
     const pitch = R * 2 + R * 0.12;
     expect(seats[0]!.x).toBeCloseTo(X + W / 2 - pitch, 5);
     expect(seats[1]!.x).toBeCloseTo(X + W / 2, 5);
@@ -137,7 +137,7 @@ describe("the promo shelf band (ruled 2026-11-23; the wrap re-ruled 2026-12-22)"
   });
 
   it("the overflow wraps upward — the band's top rises, never downward into the bays", () => {
-    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, 7);
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [], 7);
     expect(seats).toHaveLength(7);
     expect(seats[6]!.y).toBeLessThan(seats[0]!.y); // the wrapped row sits above, never below
     for (const seat of seats) {
@@ -148,17 +148,25 @@ describe("the promo shelf band (ruled 2026-11-23; the wrap re-ruled 2026-12-22)"
   });
 
   it("an empty shelf opens no band — the rack's floor stays at the bays", () => {
-    expect(shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, 0)).toEqual([]);
+    expect(shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [], 0)).toEqual([]);
   });
 
   it("the climb caps at the safe top and wraps to a second column — a seat never leaves the felt (re-ruled 2026-12-22)", () => {
     const safeTop = BAY_TOP - R * 4; // a tight ceiling: roughly three rows fit
-    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, safeTop, 60);
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, safeTop, [], 60);
     for (const seat of seats) expect(seat.y).toBeGreaterThanOrEqual(safeTop + R); // no seat climbs past the safe top
     const firstCol = seats.filter((s) => s.x > X); // column one: inside the tray column
     const secondCol = seats.filter((s) => s.x <= X); // column two: the wrap leftward
     expect(firstCol.length).toBeGreaterThan(0);
     expect(secondCol.length).toBeGreaterThan(0); // the second column formed
     expect(secondCol.every((s) => s.x > 0)).toBe(true); // and it stays on the felt
+  });
+
+  it("the keep-outs lift column-two seats above the bet circle — the shelf never squats on play furniture (nit 16, 2026-12-22)", () => {
+    const circle = { x: X - R * 6, y: BAY_TOP - R * 6, w: R * 4, h: R * 5 }; // the bet circle: left of the tray column, at the band's height
+    const seats = shelfBandSeats({ x: X, w: W }, R, CHIP_H, BAND, BAY_TOP, SAFE, SAFE_TOP, [circle], 40);
+    const squatters = seats.filter((s) => s.x > circle.x - R && s.x < circle.x + circle.w + R && s.y > circle.y - R && s.y < circle.y + circle.h + R);
+    expect(squatters).toHaveLength(0); // no seat squats inside the circle's neighborhood
+    expect(seats.length).toBe(40); // and every seat still exists — the lift, not the loss
   });
 });

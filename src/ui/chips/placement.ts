@@ -98,7 +98,7 @@ export interface ShelfSeat {
   top: number;
 }
 
-/** The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). The climb caps at the safe rect's top and wraps to a second column toward the safe's center (re-ruled 2026-12-22 — the unbounded climb flew awards off the screen). Seats are absolute. */
+/** The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). The climb caps at the safe rect's top and wraps to a second column toward the safe's center (re-ruled 2026-12-22 — the unbounded climb flew awards off the screen). Seats are absolute. The keep-outs (the bet circles) lift any seat that would squat on play furniture. */
 export function shelfBandSeats(
   area: { x: number; w: number },
   r: number,
@@ -107,6 +107,7 @@ export function shelfBandSeats(
   bayTop: number,
   safe: { x: number; w: number },
   safeTop: number,
+  keepOut: { x: number; y: number; w: number; h: number }[],
   count: number,
 ): ShelfSeat[] {
   const gap = r * GAP_FRAC;
@@ -129,7 +130,13 @@ export function shelfBandSeats(
     const rowCount = Math.min(perRow, count - col * perCol - row * perRow);
     const x0 = area.x + col * colDir * colPitch;
     const left = x0 + (area.w - (rowCount * pitch - gap)) / 2 + r;
-    const y = Math.max(floorY, baseY - row * rowPitch);
+    let y = Math.max(floorY, baseY - row * rowPitch);
+    for (const ko of keepOut) {
+      if (Math.abs(left - (ko.x + ko.w / 2)) < ko.w / 2 + r && y > ko.y - r && y < ko.y + ko.h + r) {
+        y = ko.y - chipH / 2 - r * 0.5; // the seat lifts above the play furniture — the shelf never squats on a circle
+      }
+    }
+    y = Math.max(floorY, y);
     out.push({ x: left + (j % perRow) * pitch, y, top: y - r - band - chipH / 2 });
   }
   return out;

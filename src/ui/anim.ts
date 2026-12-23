@@ -31,6 +31,8 @@ export class AnimRunner {
   private lastReal: number | undefined;
   /** the a11y speed multiplier: 1 is max, 0.01 is the crawl */
   timeScale = 1;
+  /** the pending whenIdle resolvers — drained the moment the items empty */
+  private idleWaiters: (() => void)[] = [];
 
   constructor(private readonly now: () => number) {}
 
@@ -67,11 +69,22 @@ export class AnimRunner {
       it.apply(it.ease(k));
       if (k >= 1) this.finish(it);
     }
+    if (this.items.length === 0 && this.idleWaiters.length > 0) {
+      const waiters = this.idleWaiters;
+      this.idleWaiters = [];
+      for (const resolve of waiters) resolve();
+    }
   }
 
   /** True while anything is in flight. */
   get busy(): boolean {
     return this.items.length > 0;
+  }
+
+  /** Resolves once every in-flight animation has landed — the effects that anchor to a landing await it (the draw-to-21 timing law, 2026-12-22). */
+  whenIdle(): Promise<void> {
+    if (this.items.length === 0) return Promise.resolve();
+    return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
   /** Complete one item early: apply(1), resolve its promise, drop it. */

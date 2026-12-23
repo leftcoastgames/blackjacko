@@ -63,8 +63,8 @@ export function tapPort(inner: RenderPort, emit: FxEmit, initialBankroll = 0): R
       dealerBustFired = true;
       emit({ type: "dealer-busted", total });
     },
-    playerTwentyOne: (line) => {
-      inner.playerTwentyOne(line);
+    playerTwentyOne: async (line) => {
+      await inner.playerTwentyOne(line); // the stars fire the moment the drawn card lands (the timing law, 2026-12-22)
       emit({ type: "player-21", line });
     },
     madeHand: (line, total) => {

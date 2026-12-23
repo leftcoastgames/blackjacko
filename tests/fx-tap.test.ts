@@ -40,7 +40,9 @@ function recordingInner(): { port: RenderPort; calls: string[] } {
     peekClean: () => calls.push("peek clean"),
     insuranceOffered: () => calls.push("insurance offered"),
     decision: (action) => calls.push(`decision ${action}`),
-    playerTwentyOne: () => calls.push("21"),
+    playerTwentyOne: () => {
+      calls.push("21");
+    },
     dealerBlackjack: () => {
       calls.push("dealer bj");
     },

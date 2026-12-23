@@ -69,7 +69,8 @@ export interface RenderPort {
   /** The dealer breaks: exact, from the engine — the settle stamps carry the bust. */
   dealerBusted(total: number): void;
   /** The player draws to 21 (not a natural) — the felt may mark the moment. */
-  playerTwentyOne(line: number): void;
+  /** The draw-to-21 moment — the felt may await the hit card's landing before the stars fire (the timing law, 2026-12-22). */
+  playerTwentyOne(line: number): Promise<void> | void;
   /** A hit or double lands a hard 17-20 — the made-hand series' note (ruled 2026-11-10, optional). */
   madeHand?(line: number, total: number): void;
   /** The dealer's peek turns a natural — the felt reveals here, before the money moves (ruled 2026-11-10). */
@@ -626,7 +627,7 @@ export class RoundDriver {
         this.deps.port.dealerBusted(e.total);
         break;
       case "player-twenty-one":
-        this.deps.port.playerTwentyOne(e.line);
+        await this.deps.port.playerTwentyOne(e.line);
         break;
       case "made-hand":
         this.deps.port.madeHand?.(e.line, e.total);

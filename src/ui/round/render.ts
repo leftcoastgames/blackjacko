@@ -1211,7 +1211,10 @@ export class TableRenderer implements RenderPort {
   dealerBusted(_total: number): void {}
 
   /** A drawn 21: the base felt stays quiet — the FX tap owns the moment. */
-  playerTwentyOne(_line: number): void {}
+  /** The draw-to-21 moment: resolves when the hit card's flight lands — the stars anchor to the landing (the timing law, 2026-12-22). */
+  playerTwentyOne(_line: number): Promise<void> {
+    return this.runner.whenIdle();
+  }
 
   /** Dealer blackjack: the base felt stays quiet — the FX tap owns the consequence. */
   /** The dealer turns a natural: the reveal lives here for every hand — the A slides aside and the hole flips before the money moves (ruled 2026-11-10). */

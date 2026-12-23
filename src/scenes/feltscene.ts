@@ -12,7 +12,7 @@ import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
 import { destroy, interactive, rect, roundRect, text } from "../ui/kit.ts";
-import { announce, anyModalOpen, cardScale, chipScale, textScale, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
+import { announce, anyModalOpen, cardScale, chipScale, textScale, feltTapSuppressed, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
 import { CreditLowerThird } from "../ui/credits/lower-third.ts";
@@ -310,12 +310,17 @@ export class FeltScene extends Phaser.Scene {
       this.render.setSideBets(this.activeSideBets()); // the table's side-bet picks render their spots at boot (erratum E21)
       this.sideBetRules = mountSideBetRules();
       this.sideBetRules.setBets(this.activeSideBets());
-      this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
       this.gameRules = mountGameRules(); // the game rules window — the rules print's click and the utility cluster's door (E22)
       this.gameRules.setTable(this.table, this.tableRuleTags(), this.driver?.activeHeatEffects() ?? []);
-      this.render.onPayTableTap = (bet) => this.sideBetRules?.open(bet); // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
+      this.render.onPayTableTap = (bet) => {
+        if (feltTapSuppressed()) return; // a finished drag's release never opens the rules (nit 15, 2026-12-22)
+        this.sideBetRules?.open(bet);
+      }; // the pay-table tap door — the rules window opens for the tapped bet (ruled 2026-11-13)
       this.pamphlet = mountPamphlet(); // the house's myths window — the felt's paper opens it (E22)
-      this.render.onPamphletTap = () => this.pamphlet?.open(); // the pamphlet tap door — the myths open for the tapped paper (E22)
+      this.render.onPamphletTap = () => {
+        if (feltTapSuppressed()) return; // the same suppression — the myths never open under a finished drag
+        this.pamphlet?.open();
+      }; // the pamphlet tap door — the myths open for the tapped paper (E22)
       this.syncPamphlet(); // a sitting restored mid-heat re-parks the paper (E22)
       // the a11y speed dial: the felt's three clocks all scale (tweens, timers, the runner)
       const applySpeed = (v: number): void => {
@@ -414,6 +419,7 @@ export class FeltScene extends Phaser.Scene {
           this.promoRng ??= deriveStream(seed, PROMO_SALT); // the drops' own stream — deterministic under ?seed (the replay law)
           return resolveDrop(this.promoRng, rate, this.table.promoDrops !== false, held);
         },
+        activeSideBets: () => this.activeSideBets(),
         promoTip: (text, x, y) => {
           if (text && x !== undefined && y !== undefined) showPromoTip(text, x, y);
           else hidePromoTip();
@@ -797,6 +803,7 @@ export class FeltScene extends Phaser.Scene {
         studio: this.studio?.publicApi() ?? null, // the recording rig's console surface (?studio=1 only) — the teleprompter is the console and the dry-run transcript, never on-screen (ruled 2026-11-05: the recording looks like a regular game)
       };
       this.render.onBankrollTap(() => {
+        if (feltTapSuppressed()) return; // a finished drag's release never sorts (nit 15, 2026-12-22)
         chips.reclaimFelt(); // the tap returns the bet and the staged winnings to the rack (ruled 2026-10-30)
         chips.sortRack();
       });
@@ -923,6 +930,8 @@ export class FeltScene extends Phaser.Scene {
   /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
   /** the floating Mulligan button — the promo affordance by the active hand (ruled 2026-11-07) */
   private mulliganBtn?: HTMLButtonElement;
+  /** the rules print's body text — its bounds are the hover target (nit 12, 2026-12-22) */
+  private rulesText?: Phaser.GameObjects.Text;
   /** the key's liveness: true only while the acting line carries a staked Mulligan with a use left */
   private mulliganLive = false;
   private mulliganLine = 0;
@@ -1300,8 +1309,13 @@ export class FeltScene extends Phaser.Scene {
     rules.setDepth(-15); // felt text — under the cards, part of the table (ruled 2c.4)
     interactive(rules);
     rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
+    this.rulesText = rules; // the print's own hover target: the interactive body, not the box (nit 12, 2026-12-22)
     this.readouts.push({ obj: rules, id: "table rules" });
     this.rulesPrint = { box, title, body: rules }; // the bump translates these three as one (Addendum 163)
+    (this.render as TableRenderer).feltHoverTargets = () => {
+      const b = this.rulesText?.getBounds();
+      return b ? [{ id: "rules-print", r: { x: b.x, y: b.y, w: b.width, h: b.height } }] : [];
+    };
     // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
     // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)
     if (rulesetOf(this.table).spanish) {

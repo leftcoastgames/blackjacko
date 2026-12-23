@@ -811,3 +811,16 @@ export function showPromoTip(text: string, x: number, y: number): void {
 export function hidePromoTip(): void {
   if (promoTipEl) promoTipEl.style.display = "none";
 }
+
+/** The felt tap's suppression window: a finished drag never clicks what's beneath it (nit 15, 2026-12-22). */
+let tapSuppressUntil = 0;
+
+/** Arm the suppression window — the drag's drop calls it on release. */
+export function suppressFeltTaps(ms: number): void {
+  tapSuppressUntil = performance.now() + ms;
+}
+
+/** True while the window stands — the pointerup doors (the pay tables, the pamphlet) consult it. */
+export function feltTapSuppressed(): boolean {
+  return performance.now() < tapSuppressUntil;
+}

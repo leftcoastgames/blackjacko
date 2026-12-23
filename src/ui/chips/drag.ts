@@ -5,6 +5,7 @@
  */
 import type Phaser from "phaser";
 import type { ChipStack } from "./stack.ts";
+import { suppressFeltTaps } from "../domshell.ts";
 
 /** What the host (the board) must provide to the dragger. */
 export interface DragHost {
@@ -127,6 +128,7 @@ export class ChipDragger {
     this.riffleQueue = 0;
     this.scene.input.setDefaultCursor("grab");
     this.host.dropDrag(handle, p.worldX, p.worldY);
+    suppressFeltTaps(400); // the release's own pointer events die here — a finished drag never clicks what's beneath it (nit 15, 2026-12-22)
   }
 
   /** The wheel while holding a multi-chip pile: one riffle per notch. */

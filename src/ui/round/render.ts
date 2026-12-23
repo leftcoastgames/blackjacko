@@ -1206,6 +1206,8 @@ export class TableRenderer implements RenderPort {
   /** the felt's static outline: one Graphics over the rules print or a pay table (nit 9, 2026-12-22) */
   private feltOutline?: Phaser.GameObjects.Graphics;
   private feltOutlineId?: string;
+  /** the felt's own hover targets — the prints the feltscene owns (the rules text, nit 12, 2026-12-22) */
+  feltHoverTargets?: () => { id: string; r: Rect }[];
 
   /** The felt's hover feed: the pointer's world position, forwarded from the scene's own update. */
   hoverAt(x: number, y: number): void {
@@ -1220,6 +1222,8 @@ export class TableRenderer implements RenderPort {
       return;
     }
     const targets: { id: string; r: Rect }[] = [
+      ...this.feltHoverTargets?.() ?? [],
+      { id: "bankroll", r: this.bankrollTextBounds() },
       { id: "rules", r: this.layout.rules },
       ...this.payTableRects().map((b) => ({ id: `pay-${b.bet}`, r: { x: b.x, y: b.y, w: b.w, h: b.h } })),
     ];
@@ -1243,6 +1247,12 @@ export class TableRenderer implements RenderPort {
     this.feltOutline?.destroy();
     this.feltOutline = undefined;
     this.feltOutlineId = undefined;
+  }
+
+  /** The bankroll readout's bounds — the rack-sort button's hover target (nit 14, 2026-12-22). */
+  private bankrollTextBounds(): Rect {
+    const b = this.bankrollText?.getBounds();
+    return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : this.layout.bankrollPoint ? { x: this.layout.bankrollPoint.x - 60, y: this.layout.bankrollPoint.y - 14, w: 120, h: 28 } : { x: 0, y: 0, w: 0, h: 0 };
   }
 
   /** The insurance resolved: the line fades out (ruled 2026-10-30). */

@@ -7,6 +7,7 @@ import type Phaser from "phaser";
 import { CHIPS } from "../../config.ts";
 import { insuranceLineY, type Rect, type TableLayout } from "../../layout/table.ts";
 import type { LineOutcome, PromoLedger } from "../../core/resolver.ts";
+import type { SideBetId } from "../../core/sidebets.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, graphics, image as kitImage, rect, text, circle } from "../kit.ts";
@@ -42,6 +43,8 @@ export interface ChipBoardDeps {
   announce: (text: string) => void;
   /** the table's live stakes — the gate, the trim, and the captions read them at every use */
   stakes: () => { min: number; max: number; sideMin: number; sideMax: number };
+  /** the configured side bets, in ear order — the outline and the doors only speak for painted spots (nit 11, 2026-12-22) */
+  activeSideBets?: () => SideBetId[];
   /** the no-drag door: the felt opens the wager builder when the circle or an empty slot asks for it (WCAG 2.5.7) */
   onWagerPrompt?: (mode: WagerPrompt) => void;
   /** a promo lands on the circle — Hot Hand's burn and the felt's effects fire here (S4's (L), optional) */
@@ -1750,13 +1753,19 @@ export class ChipBoard implements ChipMenuApi {
     }
   }
 
-  /** The pointer's static target: the stake circles and the saved-slot bays — the outline's geometry (nit 9, 2026-12-22). */
+  /** The pointer's static target: the stake circles and the saved-slot bays — the outline's geometry (nit 9, 2026-12-22). The ears gate to the painted (configured) spots — an unpainted ear never outlines (nit 11, 2026-12-22). */
   private staticTargetAt(x: number, y: number): { id: string; rect: Rect; round: boolean } | undefined {
     const stake = this.stakeTargetAt(x, y);
     if (stake !== undefined) {
       const l = this.deps.layout();
-      const spot = stake === "bet" ? l.betSpots[0] : l.sideBetSpots[stake];
-      if (spot) return { id: `stake-${stake}`, rect: spot, round: true };
+      if (stake === "bet") {
+        const spot = l.betSpots[0];
+        if (spot) return { id: "stake-bet", rect: spot, round: true };
+      } else {
+        const painted = this.deps.activeSideBets?.().length ?? l.sideBetSpots.length;
+        const spot = stake < painted ? l.sideBetSpots[stake] : undefined;
+        if (spot) return { id: `stake-${stake}`, rect: spot, round: true };
+      }
     }
     const bay = this.bayAt(x, y);
     if (bay !== undefined) {

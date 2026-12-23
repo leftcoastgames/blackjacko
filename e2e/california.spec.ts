@@ -52,17 +52,23 @@ async function betFive(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: /Done/ }).click();
   await heard(page, "Your current main bet is $5.");
+  await expect(page.locator("#numero-wager")).toBeHidden(); // the modal's mute lapses before the next key lands — the swallowed-Deal race (2026-12-22)
 }
 
 test("california: the ante is drafted at the hang, taken at Deal, never stacks", async ({ page }) => {
   test.setTimeout(240_000);
+  const pageErrors: string[] = [];
+  const consoleTail: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(String(err))); // the felt's uncaught exceptions — the wedge diagnostic
+  page.on("console", (msg) => consoleTail.push(`[${msg.type()}] ${msg.text()}`));
   await page.addInitScript(() => {
+    document.addEventListener("visibilitychange", () => console.log(`[visibility] ${document.visibilityState}`)); // the loop-freeze diagnostic
     localStorage.setItem("numero.progress", JSON.stringify({ level: "one", unlocked: ["sandbox", "tutorial", "one"], shoes: 0 }));
     const stored = JSON.parse(localStorage.getItem("numero.table") ?? "{}");
     localStorage.setItem("numero.table", JSON.stringify({ ...stored, promoDrops: false }));
   });
   await page.goto("/?seed=46");
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot: compile + ceremony before the prompt speaks
   await page.keyboard.press("ArrowUp"); // level one is two decks — the generic cut, position spoken of the real count
   await heard(page, /Cut position \d+ of \d+\./);
   await page.keyboard.press("Enter");
@@ -93,6 +99,8 @@ test("california: the ante is drafted at the hang, taken at Deal, never stacks",
       expect(idle.value, `round ${round}: the fresh ante is one dollar`).toBe(1);
       expect(await bankroll(page), `round ${round}: the bankroll moves exactly the announced net`).toBe(before + net);
     } catch (err) {
+      console.log(`[beat ${round}] pageerrors:`, JSON.stringify(pageErrors));
+      console.log(`[beat ${round}] consoleTail:`, JSON.stringify(consoleTail.slice(-16)));
       console.log(`[beat ${round}] spoken:`, JSON.stringify((await transcript(page)).slice(betMark)));
       console.log(`[beat ${round}] census:`, JSON.stringify(await page.evaluate(() => (window as unknown as { __numero?: { collection(): Census } }).__numero?.collection())));
       console.log(`[beat ${round}] bankroll:`, await bankroll(page));
@@ -102,4 +110,5 @@ test("california: the ante is drafted at the hang, taken at Deal, never stacks",
 
   await beat(1, true); // the builder stages the $5 and the round rides the Deal press
   await beat(2, true); // a lost hand empties the circle — round two stages fresh through the builder
+  console.log("[end dump] heartbeat tail:", JSON.stringify(consoleTail.filter((m) => m.includes("runner diagnostic") || m.includes("visibility")).slice(-40)));
 });

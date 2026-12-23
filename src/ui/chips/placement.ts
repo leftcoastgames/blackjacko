@@ -1,8 +1,7 @@
 /**
- * The rack's placement solver: every stack's base reserves a circle the width of
- * its footprint, and automatic placements claim the tightest free ground by
- * first-fit scan — pure math, no engine, testable headless. The landing law
- * (drop resolution), the sort's plan, and the promo rail's seats live here too.
+ * The rack's placement solver: reservations, the tight first-fit scan, the
+ * landing law, the sort's plan, and the promo rail's seats — pure math,
+ * no engine, testable headless.
  */
 import { LADDER } from "./defs.ts";
 

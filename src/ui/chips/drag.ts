@@ -78,14 +78,18 @@ export class ChipDragger {
     ];
   }
 
-  /** A press: the left button arms the pending gesture, the right breaks the top chip into change. */
+  /** A press: the left button arms the pending gesture, the right breaks the top chip into change; a stale handle from a missed release re-homes its stack first (the stranded-drag heal, nit 7's class, 2026-12-22). */
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.host.locked()) return;
     if (p.rightButtonDown()) {
       this.host.breakAt(p.worldX, p.worldY);
       return;
     }
-    if (this.handle || this.pending) return;
+    if (this.handle) {
+      this.host.cancelDrag(this.handle); // the release was missed (an alt-tab, a lost pointerup) — the money goes home before the new gesture arms
+      this.handle = null;
+    }
+    if (this.pending) return;
     this.pending = { worldX: p.worldX, worldY: p.worldY };
   }
 

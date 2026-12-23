@@ -11,7 +11,7 @@ import type { SideBetId } from "../../core/sidebets.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import type { SfxDirectorLike } from "../fx/types.ts";
 import { destroy as kitDestroy, graphics, image as kitImage, rect, text, circle } from "../kit.ts";
-import { findFreeSpot, rackCapacity, shelfBandSeats, type RackArea, type Reservation, type ShelfSeat } from "./placement.ts";
+import { findFreeSpot, rackCapacity, resolveLanding, shelfBandSeats, type RackArea, type Reservation, type ShelfSeat } from "./placement.ts";
 import { registerObject, hapticTick, anyModalOpen } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
@@ -1206,35 +1206,18 @@ export class ChipBoard implements ChipMenuApi {
       this.rememberSlot(bay); // a player-authored staging — the memory becomes the bay's truth
       return;
     }
-    const tray = l.chipTray;
-    if (px >= tray.x - g.r && px <= tray.x + tray.w + g.r && py >= tray.y && py <= tray.y + tray.h) {
-      // the mixed-park law: a player-made merge is legal — promo chips stack by denomination like any other (ruled 2026-11-10)
-      let target: ChipStack | undefined;
-      for (const stack of this.trayStacks()) {
-        if (stack !== drag && stack.hitBody(px, py)) {
-          target = stack;
-          break;
-        }
-      }
-      if (target) {
-        const chips = drag.takeAll();
-        this.retire(drag);
-        void this.absorbInto(target, chips);
-        return;
-      }
-      // a free drop: the held pile stands right where it lands — the tray column is not a dead band above the bays (the park law, re-ruled 2026-12-22)
-      this.parkFree(drag, px, py);
-      return;
-    }
-    // out of every zone: the felt's park law (ruled 2026-11-23) — a drop on a stack merges
-    // (hand-stacking), a drop on bare felt parks exactly where it lands, never re-homed
-    const feltTarget = this.stacks.find(
-      (s) => s !== drag && (s.zone === "tray" || s.zone === "free") && !s.empty && s.hitBody(px, py),
-    );
-    if (feltTarget) {
+    // the landing law (the chips rewrite, 2026-12-22): one law for the tray column and the bare felt —
+    // a drop within reach of a same-family stack merges (the generous on-top radius), a drop on open
+    // ground parks exactly where it landed, clamped only to stay on the felt. The mixed-park law holds:
+    // a player-made merge is legal — promo chips stack by denomination like any other.
+    const family = this.stacks
+      .filter((s) => s !== drag && (s.zone === "tray" || s.zone === "free") && !s.empty)
+      .map((s) => ({ key: s, x: s.baseX, y: s.baseY, r: g.r }));
+    const landing = resolveLanding({ point: { x: px, y: py }, heldR: g.r, candidates: family, clamp: l.safe });
+    if (landing.kind === "merge") {
       const chips = drag.takeAll();
       this.retire(drag);
-      void this.absorbInto(feltTarget, chips);
+      void this.absorbInto(landing.target, chips);
       return;
     }
     this.parkFree(drag, px, py);

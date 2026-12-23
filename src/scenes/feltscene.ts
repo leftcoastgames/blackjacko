@@ -11,7 +11,7 @@ import { BlackjackSoundscape } from "../ui/soundscape/manager.ts";
 import { ESCALATION_LEVELS, levelAssetKeys } from "../ui/soundscape/levels.ts";
 import { audioPathFor } from "../ui/soundscape/assets.ts";
 import { localStoragePrefs } from "../ui/soundscape/prefs.ts";
-import { destroy, interactive, rect, roundRect, text } from "../ui/kit.ts";
+import { destroy, interactive, rect, text } from "../ui/kit.ts";
 import { announce, anyModalOpen, cardScale, chipScale, textScale, feltTapSuppressed, getGameSpeed, onGameSpeed, registerObject, setGameSpeed, showPromoTip, hidePromoTip, utilityCluster } from "../ui/domshell.ts";
 import { createStudio, type StudioDirector } from "../studio/director.ts";
 import { ScriptedShoe } from "../studio/scripted-shoe.ts";
@@ -90,7 +90,7 @@ export class FeltScene extends Phaser.Scene {
   private overlay: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text; id: string }[] = [];
   private readouts: { obj: Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Graphics; id: string }[] = [];
   /** the rules ledger's three print objects — the contextual bump translates them as one (Addendum 163) */
-  private rulesPrint: { box: Phaser.GameObjects.Graphics; title: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | null = null;
+  private rulesPrint: { title: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | null = null;
   /** the campaign's progression — the level the felt boots, the unlocks, the shoes played at this level (erratum E16) */
   private progress: ProgressState = load();
   /** the felt's count-visualizer toggle — every exposed card flashes its Hi-Lo tag (ruled 2026-11-06) */
@@ -1280,17 +1280,6 @@ export class FeltScene extends Phaser.Scene {
     const effectIds = this.driver?.activeHeatEffects() ?? [];
     const effectNames = effectIds.map((id) => heatEffect(id).name);
     const plan = ledgerLines(wrapRuleLines(this.tableRuleTags(), maxChars), wrapRuleLines(effectNames, maxChars), maxRows);
-    const box = roundRect(this, l.rules, {
-      id: "table rules box",
-      sr: "The table rules print — press the lines below for the full Game Rules window.",
-      radius: 8,
-      fill: false,
-      stroke: parseInt(FELT.readout.slice(1), 16),
-      strokeWidth: 1.5,
-      alpha: 0.55,
-    });
-    box.setDepth(-15); // felt print — under the cards, part of the table (ruled 2c.4)
-    this.readouts.push({ obj: box, id: "table rules box" });
     const cx = l.rules.x + l.rules.w / 2;
     const title = text(this, cx, l.rules.y + pad, "TABLE RULES", {
       id: "table rules title",
@@ -1315,7 +1304,7 @@ export class FeltScene extends Phaser.Scene {
     rules.on("pointerdown", () => this.gameRules?.open()); // the click door: the Game Rules window (ruled 2026-11-21)
     this.rulesText = rules; // the print's own hover target: the interactive body, not the box (nit 12, 2026-12-22); the provider wires once, after the render exists
     this.readouts.push({ obj: rules, id: "table rules" });
-    this.rulesPrint = { box, title, body: rules }; // the bump translates these three as one (Addendum 163)
+    this.rulesPrint = { title, body: rules }; // the pair moves as one on the contextual bump (Addendum 163; the box left the felt, 2026-12-22)
     // the Spanish bonus print: two bordered boxes on the left, directly above the Last Mistake line's band —
     // centered titles, two-column pay rows on the monospace grid, one shared width (ruled 2026-11-07)
     if (rulesetOf(this.table).spanish) {
@@ -1378,7 +1367,6 @@ export class FeltScene extends Phaser.Scene {
     const dy = bumpClearOf(this.layout.rules, rects).y - this.layout.rules.y;
     if (dy <= 0) return;
     const print = this.rulesPrint;
-    print.box.setY(print.box.y + dy);
     print.title.setY(print.title.y + dy);
     print.body.setY(print.body.y + dy);
   }

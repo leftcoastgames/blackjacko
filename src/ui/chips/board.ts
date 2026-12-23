@@ -1771,7 +1771,7 @@ export class ChipBoard implements ChipMenuApi {
     }
     const bay = this.bayAt(x, y);
     if (bay !== undefined) {
-      const rect = this.slotBays()[bay];
+      const rect = this.slotBays()[bay - 1]; // bayAt speaks the slots' one-based numbers — the array is zero-based (nit 16's off-by-one, 2026-12-22)
       if (rect) return { id: `bay-${bay}`, rect, round: false };
     }
     return undefined;

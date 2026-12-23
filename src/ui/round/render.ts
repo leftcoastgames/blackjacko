@@ -1224,8 +1224,7 @@ export class TableRenderer implements RenderPort {
     const targets: { id: string; r: Rect }[] = [
       ...this.feltHoverTargets?.() ?? [],
       { id: "bankroll", r: this.bankrollTextBounds() },
-      { id: "rules", r: this.layout.rules },
-      ...this.payTableRects().map((b) => ({ id: `pay-${b.bet}`, r: { x: b.x, y: b.y, w: b.w, h: b.h } })),
+      ...this.payTableRects().map((b) => ({ id: `pay-${b.bet}`, r: { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h } })),
     ];
     const hit = targets.find((t) => p.x >= t.r.x && p.x <= t.r.x + t.r.w && p.y >= t.r.y && p.y <= t.r.y + t.r.h);
     if (!hit) {

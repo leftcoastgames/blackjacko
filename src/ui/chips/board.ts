@@ -260,7 +260,8 @@ export class ChipBoard implements ChipMenuApi {
     const bays = this.slotBays();
     if (bays.length === 0) return [];
     const bayTop = Math.min(...bays.map((b) => b.y));
-    return shelfBandSeats(t.w, g.r, g.h, g.band, bayTop, this.shelfStacks().length);
+    const l = this.deps.layout();
+    return shelfBandSeats({ x: t.x, w: t.w }, g.r, g.h, g.band, bayTop, l.safe, l.safe.y, this.shelfStacks().length);
   }
 
   /** The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10). */

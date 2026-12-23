@@ -98,27 +98,39 @@ export interface ShelfSeat {
   top: number;
 }
 
-/** The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). */
+/** The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). The climb caps at the safe rect's top and wraps to a second column toward the safe's center (re-ruled 2026-12-22 — the unbounded climb flew awards off the screen). Seats are absolute. */
 export function shelfBandSeats(
-  areaW: number,
+  area: { x: number; w: number },
   r: number,
   chipH: number,
   band: number,
   bayTop: number,
+  safe: { x: number; w: number },
+  safeTop: number,
   count: number,
 ): ShelfSeat[] {
   const gap = r * GAP_FRAC;
   const pitch = r * 2 + gap;
-  const usableW = Math.max(pitch, areaW - r * 2);
+  const usableW = Math.max(pitch, area.w - r * 2);
   const perRow = Math.max(1, Math.floor((usableW + gap) / pitch));
   const baseY = bayTop - r * 0.4 + r + band - chipH / 2; // the chip's visible bottom clears the bay top by 0.4r
+  const floorY = safeTop + r; // a seat never climbs past the safe rect's top
+  const rowPitch = chipH + r * 0.5;
+  const rowsPerCol = Math.max(1, Math.floor((baseY - floorY) / rowPitch) + 1); // the rows that fit between the bays and the safe top
+  const colDir = safe.x + safe.w / 2 > area.x + area.w / 2 ? 1 : -1; // the second column opens toward the safe's center
+  const colPitch = area.w + gap;
+  const cols = 2;
+  const perCol = perRow * rowsPerCol;
   const out: ShelfSeat[] = [];
   for (let i = 0; i < Math.max(0, count); i++) {
-    const row = Math.floor(i / perRow);
-    const rowCount = Math.min(perRow, count - row * perRow);
-    const left = (areaW - (rowCount * pitch - gap)) / 2 + r;
-    const y = baseY - row * (chipH + r * 0.5);
-    out.push({ x: left + (i % perRow) * pitch, y, top: y - r - band - chipH / 2 });
+    const col = Math.min(cols - 1, Math.floor(i / perCol));
+    const j = i - col * perCol;
+    const row = Math.min(rowsPerCol - 1, Math.floor(j / perRow));
+    const rowCount = Math.min(perRow, count - col * perCol - row * perRow);
+    const x0 = area.x + col * colDir * colPitch;
+    const left = x0 + (area.w - (rowCount * pitch - gap)) / 2 + r;
+    const y = Math.max(floorY, baseY - row * rowPitch);
+    out.push({ x: left + (j % perRow) * pitch, y, top: y - r - band - chipH / 2 });
   }
   return out;
 }

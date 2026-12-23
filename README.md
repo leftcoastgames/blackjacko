@@ -5,7 +5,12 @@ A pure-logic core (blackjack + Spanish 21) with a verification harness behind
 it, and a Phaser 4 front-end in front. Count cards, take the side bets,
 survive the heat, and climb the campaign.
 
+![The blackjacko table](docs/assets/hero.png)
+
 **Play:** <https://bj21.dunaway.io>
+
+Status: live at bj21.dunaway.io · build · 0.4.0 shipped, 0.5.0 in flight
+[![Docs](https://img.shields.io/badge/docs-readthedocs-blue?logo=readthedocs&logoColor=white)](https://readthedocs.org/projects/blackjacko/)
 
 ## The gate
 

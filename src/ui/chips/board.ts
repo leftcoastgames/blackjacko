@@ -2730,10 +2730,24 @@ export class ChipBoard implements ChipMenuApi {
     return pool;
   }
 
-  /** California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands (Addendum 163). */
+  /** California Rules (E22): the mandatory fee drafts from the rack onto the bear — idempotent while an ante stands, and the pile self-heals to exactly one fee chip: a stalled round once grew it into an unmovable tower (the collection's one-chip law, 2026-12-22). */
   draftCollection(fee: number): boolean {
     const standing = this.collectionStack();
-    if (standing && !standing.empty) return true; // the ante already hangs — the house never double-drafts
+    if (standing && !standing.empty) {
+      if (standing.chips.length === 1 && Math.abs((standing.chips[0] as Chip).denom - fee) < 1e-9) return true; // the ante already hangs — the house never double-drafts
+      // the ghost law: the ante is exactly one fee chip — the excess walks home and the keep (if any) stays
+      const chips = standing.takeAll();
+      const keep = chips.find((c) => Math.abs(c.denom - fee) < 1e-9);
+      this.absorbChipsIntoTray(chips.filter((c) => c !== keep));
+      if (!keep) {
+        this.retire(standing); // nothing keepable — the stack dies and the draft re-pulls fresh below
+      } else {
+        standing.addChips([keep]);
+        this.syncStack(standing);
+        standing.sync();
+        return true;
+      }
+    }
     const spot = this.deps.layout().collection;
     const stack = standing ?? this.newStack("collection", spot.x + spot.w / 2, spot.y + spot.h / 2);
     const pulled = this.withdraw(fee) ?? this.pullValueLoose(fee) ?? [];

@@ -14,7 +14,7 @@ import { findFreeSpot, rackCapacity, shelfBandSeats, type RackArea, type Reserva
 import { registerObject, hapticTick, anyModalOpen } from "../domshell.ts";
 import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "../announcements.ts";
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
-import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, safeShape, sameMoney, sumChips } from "./defs.ts";
+import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, payoutClones, safeShape, sameMoney, sumChips } from "./defs.ts";
 import { ChipInventory, COLLECTION, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
 import { promoDef, DROP_RATES, fitScamRiders, mintGuaranteeFor, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
@@ -1949,10 +1949,10 @@ export class ChipBoard implements ChipMenuApi {
     const jobs: Promise<void>[] = [];
     mains.forEach((s, i) => {
       const full = Math.floor(ratio);
-      const frac = ratio - full;
-      const fracValue = s.value * frac;
-      const per = full + (fracValue >= 0.5 ? 1 : 0);
+      const fracValue = s.value * (ratio - full);
+      const per = payoutClones(ratio, s.value, CHIPS.payoutCloneMax);
       if (per <= 0) return; // sub-piece winnings are the house's dust
+      if (full > CHIPS.payoutCloneMax && i === 0) this.deps.announce("The payout clamps — the wager block read empty."); // the degenerate-stake tell (the push-22 freeze)
       const denoms = s.chips.map((c) => c.denom); // the wager block's composition — every clone copies it
       const top = this.topCenter();
       for (let k = 0; k < per; k++) {

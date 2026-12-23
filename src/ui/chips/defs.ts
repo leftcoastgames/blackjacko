@@ -144,6 +144,16 @@ export function safeShape(shape: readonly number[] | undefined, value: number): 
   return breakdown(value);
 }
 
+/** The payout mirror's clone count for one wager stack: ⌊ratio⌋ plus the rounded fraction of the stack's own value — clamped to a sane ceiling, because a degenerate ratio (a stake read as near-zero) must clamp, never mint forever (the push-22 freeze, 2026-12-22). */
+export function payoutClones(ratio: number, stackValue: number, max = 8): number {
+  const full = Math.floor(ratio);
+  const frac = ratio - full;
+  const fracValue = stackValue * frac;
+  const per = full + (fracValue >= 0.5 ? 1 : 0);
+  if (!Number.isFinite(per) || per <= 0) return 0;
+  return Math.min(max, per);
+}
+
 /** Plan an exact denomination-multiset pull from a pool: break larger chips or compose from smaller ones as needed — the cage works both directions; null when the pool genuinely cannot compose it. */
 export function composeMultiset(target: readonly number[], pool: readonly number[]): ComposePlan | null {
   const want = tallyChips(target);

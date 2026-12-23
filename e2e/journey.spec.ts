@@ -111,7 +111,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await page.getByRole("button", { name: /^Table —/ }).click();
     await page.getByLabel("Table minimum bet").fill("1000");
     await page.keyboard.press("Escape"); // closing commits the staged batch — the clean break: save and reload
-    await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new
+    await heard(page, "Cut the deck.", { timeout: 90_000 }); // the reload's boot ceremony — the fresh page's transcript is all new
     await key(page, "d");
     await heard(page, "Your bank is under the table minimum");
     // the defeat question — the same Yes/No bindings as insurance (ruled 2026-11-07)
@@ -291,7 +291,7 @@ test.describe("the golden journey — touch", () => {
     console.log("[touch-bust] timeOrigin@menu:", await page.evaluate(() => performance.timeOrigin));
     await page.getByLabel("Table minimum bet").fill("1000");
     await page.getByRole("button", { name: /Close the options menu/ }).tap(); // the Close is Escape's button path — closing commits the staged batch: the clean break, save and reload
-    await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new, the new minimum is live
+    await heard(page, "Cut the deck.", { timeout: 90_000 }); // the reload's boot ceremony — the fresh page's transcript is all new, the new minimum is live
     await page.getByRole("button", { name: /Standard Cut/ }).tap(); // the cut mode's own button — the standard cut deals straight into the bust gate
     await heard(page, "Cut set.");
     await heard(page, "Your bank is under the table minimum");

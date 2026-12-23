@@ -27,12 +27,15 @@ export async function mark(page: Page): Promise<number> {
 }
 
 /** Wait until the transcript contains a fragment — optionally only past a watermark
- *  (journeys that repeat a step must not match the first pass's stale lines). */
-export async function heard(page: Page, fragment: string | RegExp, opts: { since?: number } = {}): Promise<void> {
+ *  (journeys that repeat a step must not match the first pass's stale lines).
+ *  `timeout` raises the budget for the boot waits: a cold dev server compiles the
+ *  whole module graph before the ceremony speaks (the 30s default is a warm-boot budget). */
+export async function heard(page: Page, fragment: string | RegExp, opts: { since?: number; timeout?: number } = {}): Promise<void> {
   const since = opts.since ?? 0;
+  const timeout = opts.timeout ?? 30_000;
   if (typeof fragment === "string") {
     await expect
-      .poll(async () => (await transcript(page)).slice(since), { timeout: 30_000 })
+      .poll(async () => (await transcript(page)).slice(since), { timeout })
       .toContain(fragment);
     return;
   }
@@ -40,7 +43,7 @@ export async function heard(page: Page, fragment: string | RegExp, opts: { since
   await expect
     .poll(
       async () => (fragment.test((await transcript(page)).slice(since)) ? "heard" : "waiting"),
-      { timeout: 30_000 },
+      { timeout },
     )
     .toBe("heard");
 }
@@ -72,7 +75,7 @@ export async function bootToCut(page: Page, seed: number): Promise<void> {
     localStorage.setItem("numero.progress", JSON.stringify({ level: "sandbox", unlocked: ["sandbox", "tutorial"], shoes: 0 })),
   );
   await page.goto(`/?seed=${seed}`);
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot: compile + ceremony before the prompt speaks
 }
 
 /** Cut with the keyboard at the standard position — the deterministic deal. */

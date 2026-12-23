@@ -12,7 +12,7 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
@@ -60,7 +60,7 @@ test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
@@ -108,7 +108,7 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
@@ -152,7 +152,7 @@ test("the halves round: the cage composes a piece-bearing bet, and the win conse
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await page.goto("/?seed=46");
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");
@@ -180,7 +180,7 @@ test("the split round: two stakes, two settles, one ledger — the delta equals 
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);
   await page.goto("/?seed=40"); // pair of twos v seven: split, stand twice, the dealer busts, both win
-  await heard(page, "Cut the deck.");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await heard(page, "The shoe is fresh");

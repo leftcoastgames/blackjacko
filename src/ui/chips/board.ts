@@ -949,6 +949,8 @@ export class ChipBoard implements ChipMenuApi {
   private lastClick?: { x: number; y: number; t: number };
   /** doubles per line this round — the wager block's width driver (ruled 2026-10-30) */
   private lineDoubles = new Map<number, number>();
+  /** the chip ceremonies' serialization chain — the stake paths await it before they touch money (the $300 law) */
+  private ceremony: Promise<void> = Promise.resolve();
   /** the live white glow copies — one per chip of the hovered target, directly beneath its original (ruled 2026-10-30) */
   private glowCopies: Phaser.GameObjects.Image[] = [];
   /** the glow's current target: stack, mode (chip/pile), and chip count (ruled 2026-10-30) */
@@ -1889,7 +1891,17 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   /** The player doubles: the added stake funds through the cage — the last resort is the shelf (ruled 2026-11-07). */
-  async onDouble(line: number): Promise<void> {
+  /** The double's chip ceremony: the clone mint joins the board's ceremony chain — the driver proceeds at the card's landing while the chips mint behind it (the double's ding law, 2026-12-22); the chain serializes against the stake paths, so no ceremony ever lands a stray chip on the next stake (the $300 law, ruled 2026-11-13). */
+  onDouble(line: number): void {
+    void (this.ceremony = this.ceremony
+      .then(() => this.runDoubleCeremony(line))
+      .catch(() => {
+        /* a failed ceremony never poisons the chain — the next one proceeds */
+      }));
+  }
+
+  /** The clone ceremony's body: the double's clones mint, the block re-lays, the bay restages, the echo plays. */
+  private async runDoubleCeremony(line: number): Promise<void> {
     const main = this.betStack(line) ?? this.betStack(0);
     if (!main) return;
     const doubles = (this.lineDoubles.get(line) ?? 0) + 1;
@@ -2852,6 +2864,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape. The ride-along tokens are the chips' inventory ids (ruled 2026-11-10). */
   async placeWager(target: readonly number[], promoTokens?: readonly number[]): Promise<boolean> {
+    await this.ceremony; // the stake never races a pending ceremony (the $300 law)
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
     // the diff-staging law (ruled 2026-11-10): when the new stake contains the standing one —
@@ -2968,6 +2981,7 @@ export class ChipBoard implements ChipMenuApi {
 
   /** Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape. */
   async stageIntoSlot(n: number, target: readonly number[]): Promise<boolean> {
+    await this.ceremony; // the stake never races a pending ceremony (the $300 law)
     if (this.roundLocked) return false;
     const value = sumChips([...target]);
     if (value <= 0) return false;

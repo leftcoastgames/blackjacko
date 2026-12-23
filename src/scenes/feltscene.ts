@@ -938,11 +938,10 @@ export class FeltScene extends Phaser.Scene {
     }
     const cv = this.game.canvas.getBoundingClientRect();
     const fx = cv.width / this.scale.gameSize.width;
-    // the card sizes itself from the bar's live buttons — the same size as every other card button, at every scale (ruled 2026-11-10)
-    const peer = [...document.querySelectorAll<HTMLButtonElement>(".numero-btn")].find((b) => b.id !== "numero-btn-mulligan");
-    const rect = peer?.getBoundingClientRect();
-    const cssW = rect?.width ?? 64;
-    const cssH = rect?.height ?? 90;
+    // the button's box reads the layout's one-size law — every bar button IS a card, so the seat's offset never drifts with the bar's live contents (the one-seat law, 2026-12-22)
+    const m = (this.layout as TableLayout).metrics;
+    const cssW = m.cardW * fx;
+    const cssH = m.cardH * fx;
     const seat = this.render?.mulliganSeat?.(this.mulliganLine, cssW / fx);
     if (!seat) return;
     btn.style.display = "flex";

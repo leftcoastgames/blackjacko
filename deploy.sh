@@ -5,7 +5,7 @@
 # (git-ignored) first, the machine-shared file second. Never commit values.
 set -euo pipefail
 
-LIB="$(git rev-parse --show-toplevel)/../../standards/deploy/deploy-lib.sh"
+LIB="$(git rev-parse --show-toplevel)/../standards/deploy/deploy-lib.sh"
 if [ ! -f "$LIB" ]; then
 	echo "ERROR: the standards tree is not beside this repo ($LIB)." >&2
 	echo "       clone the projects tree, or vendor deploy-lib.sh here." >&2

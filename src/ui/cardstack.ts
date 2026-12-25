@@ -164,7 +164,7 @@ function buildStack(
   opts: StackOpts,
 ): BuiltStack {
   const plan = stackPlan(opts.pen, opts.max, CARD_STACK.group);
-  const hidden = hiddenSprites(dealtFrom(opts.pen, opts.max, opts.remaining), CARD_STACK.group);
+  const hidden = Math.min(hiddenSprites(dealtFrom(opts.pen, opts.max, opts.remaining), CARD_STACK.group), plan.total - 1); // minimum one back — the build never opens empty (2026-12-23)
   const run = (plan.total - 1) * perCard;
   const fit = fitFootprint(
     extent,
@@ -263,7 +263,7 @@ export function deckStack(
   return {
     sprites,
     setDealt(dealt: number): void {
-      const hidden = hiddenSprites(dealt, CARD_STACK.group);
+      const hidden = Math.min(hiddenSprites(dealt, CARD_STACK.group), plan.total - 1); // minimum one back while the shoe stands — the erosion never empties the deck (2026-12-23)
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder("down", plan.total, i) >= hidden);
     },
     topSprite(): Phaser.GameObjects.Image | null {
@@ -320,7 +320,7 @@ export function shoeStack(
   return {
     sprites,
     setDealt(dealt: number): void {
-      const hidden = hiddenSprites(dealt, CARD_STACK.group);
+      const hidden = Math.min(hiddenSprites(dealt, CARD_STACK.group), plan.total - 1); // minimum one back while the shoe stands — the erosion never empties the row (2026-12-23)
       for (const [i, s] of sprites.entries()) s.setVisible(dealtOrder(axis, plan.total, i) >= hidden);
     },
     topSprite(): Phaser.GameObjects.Image | null {

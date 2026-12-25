@@ -250,9 +250,11 @@ export function solveTable(width: number, height: number, opts: TableOptions = {
   const betSpots: Rect[] = slots.map((s, i) => {
     const chip = cardW * 2 * CHIPS.rFrac * SPOT_CHIP;
     const d = Math.max(chip, Math.min(s.w * SPOT_W, s.h * SPOT_H, cardW * SPOT_CARD));
-    if (i === 0) {
+    if (i === 0 && hands === 1) {
       // the ensemble's seat (ruled 2026-11-13): the cluster's right extent (the right ear's edge, 0.85d out + half
-      // a circle) sits a quarter of the player zone's width in from the zone's right edge — clear of the bankroll
+      // a circle) sits a quarter of the player zone's width in from the zone's right edge — clear of the bankroll.
+      // The ensemble is the ONE-hand composition — multi-hand lines sit at their own slot centers, evenly spaced
+      // (2026-12-23: the pinned seat crowded the right pair whenever the zone split)
       const cx = player.x + player.w - player.w * BET_CLUSTER_INSET_FRAC - d * 1.35;
       return { x: cx - d / 2, y: readoutY - d / 2, w: d, h: d };
     }

@@ -78,7 +78,7 @@ table surfaces so wiring later is one emit away.
 | `win-hop` | settle (wins) | staggered card hop |
 | `loss-droop` | settle (lose/surrender) | grey tint + droop angle |
 | `push-shrug` | settle (push) | synchronized left-right tilt |
-| `bust-scatter` | settle (bust) | slam + hand flings off the table |
+| `bust-scatter` | settle (bust) | slam + the red hand flings off the table in one beat |
 | `blackjack-cascade` | settle (blackjack) | backflips + gold ring burst + flash |
 | `win-coin-shower` | settle (wins) | coin eruption scaled by tier |
 | `confetti-burst` | settle (dealer bust / super) | shard rain from above |

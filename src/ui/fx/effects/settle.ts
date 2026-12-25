@@ -219,7 +219,7 @@ export const SETTLE_EFFECTS: FxDef[] = [
     id: "bust-scatter",
     label: "Bust scatter",
     category: "settle",
-    desc: "The breaking card slams, then the whole hand flings off the table.",
+    desc: "The busted hand stains red and flings off the table in one beat — the flash rides the fall.",
     defaultEnabled: true,
     events: ["settle"],
     play: (ctx, e) => {
@@ -234,6 +234,7 @@ export const SETTLE_EFFECTS: FxDef[] = [
       ctx.sfx.play("bust-slam");
       for (const c of cards) {
         const dx = Phaser.Math.Between(-260, 260);
+        c.setTint(0xff2222); // the fall is the flash — the hand drops already red, one beat from landing to gone (2026-12-23)
         ctx.scene.tweens.add({
           targets: c,
           x: c.x + dx,
@@ -241,7 +242,6 @@ export const SETTLE_EFFECTS: FxDef[] = [
           angle: Phaser.Math.Between(-160, 160),
           alpha: 0.15,
           duration: 620,
-          delay: 120,
           ease: "Quad.easeIn",
           // the fling ends gone — whatever arc the card took, nothing sits frozen at partial alpha (ruled 2026-11-05)
           onComplete: () => c.setVisible(false),

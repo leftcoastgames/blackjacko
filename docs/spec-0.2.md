@@ -78,7 +78,7 @@ Worked consequences: two Insurance Scam II on the field → insurance pays 2 + 2
 |---|---|---|---|---|---|
 | Hot Hand I / II / III | C/U/R | Shoe | pre-deal | G | Remove 3 / 5 / 8 lows from next 20; count updates |
 | Airbag | C | Money | on-lose | **L** | Line loses only this chip (all staked Airbags) |
-| Mulligan I / II | C/U | Action | action | **L** | Discard-and-rehit 1× / 2× per hand; discard is seen |
+| Mulligan I / II | C/U | Action | action | **L** | Rewind to your last decision 1× / 2× per hand — the table turns back, the discards seen |
 | Insurance Scam I / II / III | C/U/R | Money | settlement | G | Insurance odds +1 / +2 / +3 (stacks additively) |
 | Perfect Prediction | U | Shoe | deal | G | Dealer hole card → random 10-value card |
 | Five-Card Charlie | C | Rules | rule | G | 5 cards ≤ 21 auto-wins even money |
@@ -198,7 +198,8 @@ MODULE HandResolver
       if peek and dealer_BJ: settle_all(); return
       player_turn():                     # rule chips active while staked (Charlie, Double Anything,
           hit | stand | double | split | surrender   #  Surrender Anywhere)
-          on hit: if mulligan_staked(line): prompt keep | discard+redraw
+          mulligan window: checkpoint at every mulligan-enabled decision — a press rewinds
+          to it: the window's cards discard (seen and counted), the chips un-book, re-ask
       dealer_turn() per s17
       for line in lines: settle_line(line)
   settle_line(line):
@@ -487,7 +488,7 @@ Golden Chip, Room Service, Baker's Dozen, Bolt Cutter) are confirmed retired.
 |---|---|---|---|---|---|---|
 | 1 | Hot Hand | I/II/III (C/U/R) | Shoe | pre-deal | G | Remove 3 / 5 / 8 lows from next 20; count updates |
 | 2 | Airbag | C | Money | on-lose | L | Line loses only this chip (all staked Airbags) |
-| 3 | Mulligan | I/II (C/U) | Action | action | L | Discard-and-rehit 1× / 2× per hand; discard is seen |
+| 3 | Mulligan | I/II (C/U) | Action | action | L | Rewind to your last decision 1× / 2× per hand — the table turns back, the discards seen |
 | 4 | Insurance Scam | I/II/III (C/U/R) | Money | settlement | G | Insurance odds +1 / +2 / +3 (additive) |
 | 5 | Perfect Prediction | U | Shoe | deal | G | Dealer hole card → random 10-value card |
 | 6 | Martingale's Ghost | U | Money | settlement | G | If you lost your last hand and win this one, double your winnings |
@@ -528,6 +529,20 @@ and made unconditional.
 - **Battery methodology:** any chip that changes optimal play gets a bespoke
   chip-aware strategy before its measured EV is trusted — basic-strategy
   measurement can show *lost* EV for genuinely good chips.
+
+**E6c — the mulligan's standing window (ruled 2026-12-23, superseding the
+first-pause interrupt of 2026-11-10/12):** a staked Mulligan never pauses
+the game. A checkpoint cuts at every player decision where a use is
+available; the button lives on the felt while the window is open; a press
+**rewinds the round to that decision** — every card dealt since discards
+(seen and counted), every chip movement un-books, and play resumes at the
+re-asked decision with the choice changed if the player wills it. The
+window survives one non-enabled decision (the chip-loss survival — the
+player rewinds the very loss that ate the chip) and dies at the next
+hand's deal. The dealer's draws inside the window rewind with everything
+else; the count keeps their knowledge (the discard law). The shoe pointer
+never rewinds. Engineering and the drop-tape/resync laws:
+`docs/mulligan-rewind.md`.
 
 **E14 — the experiment grid: quarters, the one-size law, the Book (ruled
 2026-10-23, amends E11/E12/E13; marked EXPERIMENTAL pending eyeball):**

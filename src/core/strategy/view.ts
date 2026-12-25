@@ -32,10 +32,8 @@ export interface PlayerView {
   canSurrender: boolean;
   /** Spanish 21 double-down rescue available on this doubled hand */
   canRescue: boolean;
-  /** a staked Mulligan has a use left on this line — discard the last card and rehit (E6) */
+  /** the mulligan window is live — the press rewinds to the last mulligan-enabled decision (the standing-window rework) */
   canMulligan: boolean;
-  /** the resolution interrupt (ruled 2026-11-10): this prompt is the hand's last word — play the Mulligan, or press Deal to continue */
-  mulliganOffer: boolean;
   /** floored true count at the moment the hand is being played, null if count off */
   tc: number | null;
   /** raw (unfloored) true count */

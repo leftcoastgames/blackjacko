@@ -63,4 +63,14 @@ export class HeatTally {
     this.tally = { i18Plays: 0, loudTells: 0, blunders: 0 };
     return out;
   }
+
+  /** The judge's book at a moment — the window's open captures it (the standing-window rework). */
+  snapshot(): HeatJudgement {
+    return { ...this.tally };
+  }
+
+  /** Restore a snapshot — the rewind's stat book rewinds with the table (the standing-window rework). */
+  restore(s: HeatJudgement): void {
+    this.tally = { ...s };
+  }
 }

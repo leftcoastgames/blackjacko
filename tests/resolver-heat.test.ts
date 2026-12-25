@@ -136,21 +136,20 @@ describe("the scratch event log (debug)", () => {
       promos: { lines: [[chip]], field: [chip], lostLastHand: false },
       events: (e) => {
         events.push(e);
-        if (e.kind === "decision" || e.kind === "line-settled" || e.kind === "mulligan-offer") console.log("[scratch] event:", JSON.stringify(e));
+        if (e.kind === "decision" || e.kind === "line-settled") console.log("[scratch] event:", JSON.stringify(e));
       },
     });
     console.log("[scratch] net:", result.net, "| doubles:", events.filter((e) => e.kind === "card" && e.role === "double").length);
   });
 });
 
-describe("redouble through the mulligan interrupt (the operator's repro)", () => {
-  it("a doubled hand landing below 21 keeps its redouble after the mulligan offer", async () => {
-    // SP21: player 2+4 = 6 doubles (draws 6 → 12); the mulligan offer fires and declines;
-    // the post-double prompt answers REDOUBLE (draws 3 → 15), the second offer declines, the hand stands.
+describe("redouble through the doubled post-decision (the operator's repro, the rework's shape)", () => {
+  it("a doubled hand landing below 21 keeps its redouble", async () => {
+    // SP21: player 2+4 = 6 doubles (draws 6 → 12); the post-double prompt answers REDOUBLE (draws 3 → 15), the second post-decision stands.
     // dealer seven+nine draws a six into 22 — the doubled-twice line wins at four times the stake.
     const sp21 = spanish21Ruleset({ redoubleMax: 3, s17: true, rescue: true });
     const chip: PromoChip = { id: "mulligan-1", denom: 1 };
-    const script: Action[] = ["S", "D", "S", "REDOUBLE", "S", "S"]; // the pre-decision offer, the double, the landing offer, the redouble, the second offer, the stand
+    const script: Action[] = ["D", "REDOUBLE", "S"]; // the double, the post-double's redouble, the second post-decision's stand
     const strat: Strategy = {
       play: async (_v): Promise<Action> => script.shift() ?? "S",
       insurance: async () => false,

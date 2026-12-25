@@ -15,14 +15,14 @@ import {
 } from './hand.ts';
 import type { Sp21Bonus } from './hand.ts';
 import { cardFaceValue, cardValue, isAce, isTenValue } from './card.ts';
-import { SIDE_BETS, settleSideBet, type SideBetGroup, type SideBetId, type SideBetLedger, type SideBetWager } from './sidebets.ts';
+import { SIDE_BETS, settleSideBet, type SideBetGroup, type SideBetId, type SideBetLedger, type SideBetOutcome, type SideBetWager } from './sidebets.ts';
 import type { PromoBase, PromoChip } from './promos.ts';
 import { mulliganUsesFor, promoDef, settleModsFor, type SettleMods } from './promos.ts';
 import type { Action, InsuranceView, PlayerView, Strategy } from './strategy/view.ts';
 
 type Phase = 'play' | 'standing' | 'done';
 
-interface Line {
+export interface Line {
   cards: number[];
   stake: number; // original main-bet for this line, units
   doubled: boolean;
@@ -125,8 +125,8 @@ export type RoundEvent =
   | { kind: 'made-hand'; line: number; total: number }
   | { kind: 'dealer-blackjack'; card: number }
   | { kind: 'sight'; what: 'hole' | 'top'; card: number }
-  | { kind: 'mulligan'; line: number; discarded: number }
-  | { kind: 'mulligan-offer'; line: number }
+  | { kind: 'rewind'; line: number; cursor: number; stakes: { stake: number; doubled: boolean; promos: PromoChip[] }[]; insurance: number }
+  | { kind: 'mulligan-window'; open: boolean; line: number }
   | { kind: 'prediction-swap'; from: number; to: number }
   | { kind: 'round-end'; result: RoundResult };
 
@@ -162,6 +162,62 @@ export interface RoundEnv {
           }
         | undefined)
     | undefined;
+  /** the mulligan window's committed anchor — the driver stores it for the bet-door resume (the standing-window rework, 2026-12-23) */
+  checkpointSink?: (cp: RewindCheckpoint) => void;
+  /** the mulligan press outside a prompt — the gates poll it; true consumes the intent (the standing-window rework) */
+  takeRewind?: () => boolean;
+  /** the session's side-bet journal — the resolver appends every settled wager; a post-finish resume retracts the window's tail (the standing-window rework) */
+  ledgerJournal?: SideBetOutcome[];
+  /** the session's event log — the resolver appends every emitted event; the driver diffs the rewind's undo manifest from it (the standing-window rework) */
+  eventLog?: RoundEvent[];
+}
+
+/** Where a rewind checkpoint was cut — the resume's re-entry dispatch (the standing-window rework). */
+export type RewindSite = 'insurance' | 'main' | 'split-aces' | 'post-double';
+
+/** The round's full pre-answer state at a mulligan-enabled decision — the rewind's restore point (2026-12-23). */
+export interface RewindCheckpoint {
+  site: RewindSite;
+  idx: number;
+  usesAtCut: number;
+  net: number;
+  atRisk: number;
+  naturals: number;
+  deepPenWins: number;
+  mulligansUsed: number[];
+  lines: Line[];
+  dealerCards: number[];
+  roundCards: number[];
+  p1: number;
+  p2: number;
+  up: number;
+  hole: number;
+  holeByte: number;
+  holeExposed: boolean;
+  insuranceBet: number;
+  preSettled: boolean;
+  initialSettled: boolean;
+  eventCursor: number;
+  tallySnap: RoundTally | undefined;
+  ledgerCursor: number;
+  betUnits: number;
+  sideWagers: SideBetWager[];
+  promosSnap: PromoSnapshot | undefined;
+}
+
+/** The rewind's unwind — thrown from the gates and a prompt's M answer, caught by the play-out's wrap (the standing-window rework). */
+class RewindSignal extends Error {}
+
+/** A promo field's stake-time snapshot — the chip-loss survival reads its uses even after the felt swept the chip (the standing-window rework). */
+export interface PromoSnapshot {
+  readonly lines: readonly (readonly PromoChip[])[];
+  readonly field: readonly PromoChip[];
+  readonly lostLastHand: boolean;
+}
+
+/** A post-finish resume — the driver's bet-door press re-enters the finished round at its anchor (the standing-window rework). */
+export interface RoundResume {
+  checkpoint: RewindCheckpoint;
 }
 
 /** A fresh play-phase line carrying one stake. */
@@ -174,21 +230,26 @@ function wagerOf(line: Line): number {
   return line.stake * 2 ** line.doubles;
 }
 
-/** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. */
-export async function playRound(env: RoundEnv): Promise<RoundResult> {
-  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion, promos, freshPromos } = env;
+/** Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. A resume re-enters a finished round at its mulligan anchor (the standing-window rework). */
+export async function playRound(env: RoundEnv, resume?: RoundResume): Promise<RoundResult> {
+  const { ruleset: rules, shoe, strategy, betUnits, unitDollars, tally, events, onExhaustion, freshPromos } = env;
+  const promos = resume ? resume.checkpoint.promosSnap : env.promos; // the stake-time snapshot — the chip-loss survival reads its uses (the rework)
+  let emits = env.eventLog ? env.eventLog.length : 0; // the event cursor — the driver diffs its handled log for the rewind's undo manifest
   const emit = (e: RoundEvent): void => {
+    env.eventLog?.push(e); // the session log — the cursor and the driver's manifest diff share it (the rework)
+    emits = env.eventLog ? env.eventLog.length : emits + 1;
     events?.(e);
   };
-  emit({ kind: 'round-start' });
   if (!rules.peek && !rules.noHoleCard) throw new Error('stage 1 supports US hole-card (peek) rulesets only');
   if (rules.noHoleCard && rules.spanish) throw new Error('ENHC rides standard rulesets only (E22)');
-  if (tally) tally.rounds++;
-
-  // California Rules (E22): the per-round collection rides the net from the first chip — pushes become losses, the streak watch sees the fee
   let net = rules.collectionPerHand ? -rules.collectionPerHand / unitDollars : 0;
-  if (rules.collectionPerHand) emit({ kind: 'collection', amount: rules.collectionPerHand }); // the felt's money layer books the take (E22)
+  if (!resume) {
+    emit({ kind: 'round-start' }); // the resume is mid-hand — the driver announced its own turn
+    if (tally) tally.rounds++;
+    if (rules.collectionPerHand) emit({ kind: 'collection', amount: rules.collectionPerHand }); // the felt's money layer books the take (E22)
+  }
   let atRisk = 0;
+  let insuranceBet = 0; // the hedge's stake — declared with the rewind's snapshot fields (the checkpoint and the restore read it)
   let naturals = 0;
   let deepPenWins = 0;
   const mulligansUsed: number[] = [];
@@ -206,6 +267,98 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const mulliganUsesLeft = (idx: number): number =>
     promos ? mulliganUsesFor(promos.lines[idx] ?? []) - (mulligansUsed[idx] ?? 0) : 0;
 
+  // --- the mulligan window (the standing-window rework, 2026-12-23): checkpoints cut at every
+  // mulligan-enabled decision, before the answer; the anchor commits on the answer; the press
+  // rewinds to the committed anchor. Slice 1 is cutting only — the interrupt offers still stand. ---
+  const anchor: { cp: RewindCheckpoint | undefined; since: number } = { cp: undefined, since: 0 };
+  /** Snapshot the round's full pre-answer state at a mulligan-enabled decision — the rewind's restore point. */
+  const cutCheckpoint = (site: RewindSite, idx: number): RewindCheckpoint => ({
+    site,
+    idx,
+    usesAtCut: mulliganUsesLeft(idx),
+    net,
+    atRisk,
+    naturals,
+    deepPenWins,
+    mulligansUsed: [...mulligansUsed],
+    lines: structuredClone(lines),
+    dealerCards: [...dealerCards],
+    roundCards: [...roundCards],
+    p1,
+    p2,
+    up,
+    hole,
+    holeByte,
+    holeExposed,
+    insuranceBet,
+    preSettled,
+    initialSettled,
+    eventCursor: env.eventLog ? env.eventLog.length : emits,
+    tallySnap: tally ? structuredClone(tally) : undefined,
+    ledgerCursor: ledgerAdds.length,
+    betUnits,
+    sideWagers: [...sideWagers],
+    promosSnap: promos ? structuredClone(promos) : undefined,
+  });
+  /** Commit a pending cut as the window's anchor — the press rewinds here; the window opens. */
+  const commitAnchor = (cp: RewindCheckpoint): void => {
+    anchor.cp = cp;
+    anchor.since = 0;
+    env.checkpointSink?.(cp);
+    emit({ kind: 'mulligan-window', open: true, line: cp.idx });
+  };
+  /** A decision answered without a cut: the window's clock ticks — the second cardless decision kills the button (spec §3). */
+  const noteDecision = (): void => {
+    if (!anchor.cp) return;
+    anchor.since++;
+    if (anchor.since === 2) emit({ kind: 'mulligan-window', open: false, line: anchor.cp.idx });
+  };
+  const ledgerAdds: SideBetOutcome[] = env.ledgerJournal ?? []; // the ledger journal — the rewind retracts the window's adds; a session journal survives the resume (the standing-window rework)
+  /** The window's liveness: an anchor, within one cardless decision, with a use to spend. */
+  const windowOpen = (): boolean => anchor.cp !== undefined && anchor.since <= 1 && mulliganUsesLeft(anchor.cp.idx) > 0;
+  /** The rewind gates: a queued press unwinds to the anchor — thrown, never returned. The window is checked first: a closed window never consumes the press. */
+  const gate = (): void => {
+    if (windowOpen() && env.takeRewind?.()) throw new RewindSignal();
+  };
+  /** The rewind: spend the anchor's use, discard the window's cards (seen and counted — the knowledge stays), restore the round to the anchor's pre-answer state. */
+  const rewind = (): void => {
+    const cp = anchor.cp;
+    if (!cp) return; // unreachable — the gates only fire on an open window
+    mulligansUsed.length = 0;
+    mulligansUsed.push(...cp.mulligansUsed);
+    mulligansUsed[cp.idx] = (mulligansUsed[cp.idx] ?? 0) + 1; // the spend — the anchor's line pays
+    const window = roundCards.splice(cp.roundCards.length); // the cards dealt after the cut
+    for (const c of window) shoe.discard(c); // seen and counted — the tray takes them, the knowledge stays
+    net = cp.net;
+    atRisk = cp.atRisk;
+    naturals = cp.naturals;
+    deepPenWins = cp.deepPenWins;
+    lines.length = 0;
+    lines.push(...structuredClone(cp.lines)); // a fresh clone — a second rewind must see the anchor's original
+    dealerCards.length = 0;
+    dealerCards.push(...cp.dealerCards);
+    p2 = cp.p2;
+    holeExposed = cp.holeExposed; // the table un-reveals — holeCounted keeps the knowledge (the count law)
+    insuranceBet = cp.insuranceBet;
+    preSettled = cp.preSettled;
+    initialSettled = cp.initialSettled;
+    if (tally && cp.tallySnap) Object.assign(tally, cp.tallySnap); // the round's stat book rewinds with the table
+    if (env.sideLedger?.retract && ledgerAdds.length > cp.ledgerCursor) {
+      env.sideLedger.retract(ledgerAdds.slice(cp.ledgerCursor));
+      ledgerAdds.length = cp.ledgerCursor; // the journal truncates — a second rewind never double-retracts
+    }
+    idx = cp.idx;
+    anchor.since = 0;
+    emit({
+      kind: 'rewind',
+      line: cp.idx,
+      cursor: cp.eventCursor,
+      stakes: cp.lines.map((l) => ({ stake: l.stake, doubled: l.doubled, promos: (cp.promosSnap?.lines[cp.idx] ?? []) as PromoChip[] })),
+      insurance: cp.insuranceBet,
+    });
+    if (mulliganUsesLeft(cp.idx) <= 0) emit({ kind: 'mulligan-window', open: false, line: cp.idx }); // the last use spent — the button dies
+  };
+
   // --- the sights (E6b): Peek's hole at the deal, Psychic's top at every new top while staked ---
   const psychic = fieldCarries('psychic');
   const sightTop = (): void => {
@@ -221,6 +374,7 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
   const roundCards: number[] = [];
   let holeByte = -1;
   let holeExposed = false;
+  let holeCounted = false; // the count's knowledge — monotonic; the rewind never un-counts (the count law)
   const ensureCards = async (): Promise<void> => {
     if (shoe.remaining() > 0) return;
     const seen = holeExposed ? roundCards : roundCards.filter((c) => c !== holeByte);
@@ -244,84 +398,79 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     return drawOne();
   };
 
-  // --- the burns: face-down, uncounted — one at every fresh shoe's start, one before every hand (ruled 2026-10-30) ---
-  if (rules.burn) {
-    if (shoe.dealtCount() === 0) {
+  // --- deal: player, up, player, hole (ENHC: no hole — the dealer's second card waits for the turn, E22);
+  // a resume re-lives the anchor's cards from the checkpoint instead — the shoe pointer never rewinds (the rework) ---
+  let p1: number;
+  let up: number;
+  let p2: number;
+  let hole = -1;
+  if (resume) {
+    const cp = resume.checkpoint;
+    p1 = cp.p1;
+    up = cp.up;
+    p2 = cp.p2;
+    hole = cp.hole;
+    holeByte = cp.holeByte;
+    holeExposed = cp.holeExposed; // the table un-reveals — the replay re-reveals
+    holeCounted = true; // finish() always revealed — the count's knowledge persisted
+    roundCards.push(...cp.roundCards);
+    shoe.reclaim(cp.roundCards); // the anchor's cards re-live — the tray keeps only the window's discards
+  } else {
+    // --- the burns: face-down, uncounted — one at every fresh shoe's start, one before every hand (ruled 2026-10-30) ---
+    if (rules.burn) {
+      if (shoe.dealtCount() === 0) {
+        await ensureCards();
+        shoe.deal();
+        emit({ kind: 'burn' });
+      }
       await ensureCards();
       shoe.deal();
       emit({ kind: 'burn' });
     }
-    await ensureCards();
-    shoe.deal();
-    emit({ kind: 'burn' });
-  }
-
-  // --- deal: player, up, player, hole (ENHC: no hole — the dealer's second card waits for the turn, E22) ---
-  const p1 = await drawOne();
-  const up = await drawOne();
-  let p2 = await drawOne(false); // the shoe's next card is the hole — private, never sighted (ruled 2026-11-10)
-  let hole = -1;
-  if (!rules.noHoleCard) {
-    hole = await drawOne();
-    if (fieldCarries('perfect-prediction')) {
-      // Perfect Prediction (E6): the hole becomes a random live ten-value — the original returns unseen
-      const replacement = shoe.swapForPrediction(hole);
-      if (replacement !== hole) {
-        emit({ kind: 'prediction-swap', from: hole, to: replacement });
-        hole = replacement;
+    p1 = await drawOne();
+    up = await drawOne();
+    p2 = await drawOne(false); // the shoe's next card is the hole — private, never sighted (ruled 2026-11-10)
+    if (!rules.noHoleCard) {
+      hole = await drawOne();
+      if (fieldCarries('perfect-prediction')) {
+        // Perfect Prediction (E6): the hole becomes a random live ten-value — the original returns unseen
+        const replacement = shoe.swapForPrediction(hole);
+        if (replacement !== hole) {
+          emit({ kind: 'prediction-swap', from: hole, to: replacement });
+          hole = replacement;
+        }
       }
+      holeByte = hole;
     }
-    holeByte = hole;
   }
-  const dealerCards: number[] = rules.noHoleCard ? [up] : [up, hole];
+  const dealerCards: number[] = resume ? [...resume.checkpoint.dealerCards] : rules.noHoleCard ? [up] : [up, hole];
 
-  // exposure rides each emit: every card is counted as it becomes visible
-  shoe.count.expose(p1);
-  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p1 });
-  shoe.count.expose(up);
-  emit({ kind: 'card', to: 'dealer', line: 0, role: 'up', card: up });
-  shoe.count.expose(p2);
-  emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p2 });
-  if (!rules.noHoleCard) emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole' }); // the hole: uncounted until reveal — ENHC deals no hole slot (E22)
-  // Peek (E6a) sees the hole only when there is one — ENHC's no-hole-card law beats the hole-card chips (E22)
-  if (fieldCarries('peek') && !rules.noHoleCard) {
-    // Peek (E6a, unconditional): the hole is the player's knowledge now — quantified on sight, the reveal absorbs (E6b)
-    shoe.count.peekQuantify(hole);
-    emit({ kind: 'sight', what: 'hole', card: hole });
+  if (!resume) {
+    // exposure rides each emit: every card is counted as it becomes visible
+    shoe.count.expose(p1);
+    emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p1 });
+    shoe.count.expose(up);
+    emit({ kind: 'card', to: 'dealer', line: 0, role: 'up', card: up });
+    shoe.count.expose(p2);
+    emit({ kind: 'card', to: 'player', line: 0, role: 'initial', card: p2 });
+    if (!rules.noHoleCard) emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole' }); // the hole: uncounted until reveal — ENHC deals no hole slot (E22)
+    // Peek (E6a) sees the hole only when there is one — ENHC's no-hole-card law beats the hole-card chips (E22)
+    if (fieldCarries('peek') && !rules.noHoleCard) {
+      // Peek (E6a, unconditional): the hole is the player's knowledge now — quantified on sight, the reveal absorbs (E6b)
+      shoe.count.peekQuantify(hole);
+      emit({ kind: 'sight', what: 'hole', card: hole });
+    }
   }
 
   const upVal = cardFaceValue(up);
   const upIsAce = isAce(up);
   const dealerHasNatural = isNatural(dealerCards);
 
-  // --- side bets (erratum E21): resolved at their moments, net folded into the round ---
-  const sideWagers: SideBetWager[] = env.sideBets ? [...env.sideBets] : [];
+  // --- side bets (erratum E21): resolved at their moments, net folded into the round — a resume settles the ORIGINAL wagers, not the new hand's staged ones (the rework) ---
+  const sideWagers: SideBetWager[] = resume ? [...resume.checkpoint.sideWagers] : env.sideBets ? [...env.sideBets] : [];
   const dealerSideActive = sideWagers.some((w) => SIDE_BETS[w.bet].group === 'dealer');
-  /** One mulligan (E6): the line's last card discards — seen and counted — and a replacement draws; the new total returns. */
-  const doMulligan = async (idx: number, line: Line): Promise<number> => {
-    const discarded = line.cards.pop() as number;
-    shoe.discard(discarded); // already counted at exposure — the tray takes it, the knowledge stays
-    mulligansUsed[idx] = (mulligansUsed[idx] ?? 0) + 1;
-    emit({ kind: 'mulligan', line: idx, discarded });
-    const c = await playerDraw(); // the rehit is player-requested — the shill burns first (E22)
-    line.cards.push(c);
-    shoe.count.expose(c);
-    emit({ kind: 'card', to: 'player', line: idx, role: 'rehit', card: c });
-    return handTotal(line.cards).total;
-  };
-  /** The resolution interrupt (ruled 2026-11-10): the hand's last word — M plays the chip, anything else resolves. True when the hand lives. At a terminal site (ruled 2026-11-12) every landing re-offers while uses remain — a living rehit loops instead of stranding the rest of the chip. */
-  const offerMulligan = async (idx: number, line: Line, terminal = false): Promise<boolean> => {
-    while (mulliganUsesLeft(idx) > 0) {
-      emit({ kind: 'mulligan-offer', line: idx });
-      const view = buildView(line, lines, up, upVal, rules, shoe, true, true);
-      if ((await strategy.play(view)) !== 'M') return false; // Deal was pressed — the hand resolves
-      const tm = await doMulligan(idx, line);
-      if (tm > 21) continue; // the rehit can die too — the interrupt holds
-      if (!terminal) return true; // the hand lives — the game continues (the site still holds decisions)
-      if (tm === 21) return false; // a mulligan-made 21 resolves — nothing to improve (the doubled-21 precedent)
-    }
-    return false; // the uses ran dry with the hand still dead
-  };
+  // the interrupt pair (doMulligan/offerMulligan, E6 2026-11-10/12) is gone — the standing-window
+  // rework replaced the pauses with checkpoints, gates, and the rewind (2026-12-23).
   const settleSideBets = (group: SideBetGroup, dealerNatural: boolean, dealerBusted: boolean, playerPair?: number[]): void => {
     for (const [i, w] of sideWagers.entries()) {
       if (SIDE_BETS[w.bet].group !== group) continue;
@@ -330,7 +479,10 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
       net += o.net;
       atRisk += o.stake;
       emit({ kind: 'sidebet-settled', index: i, bet: o.bet, tier: o.tier, won: o.won, pays: o.pays, stake: o.stake, net: o.net });
-      env.sideLedger?.add(o);
+      if (env.sideLedger) {
+        env.sideLedger.add(o);
+        ledgerAdds.push(o); // journaled — the rewind retracts the window's adds
+      }
     }
   };
   // the dealer's draw-out to its standing rule — shared by the turn and the Buster's forced completion
@@ -346,9 +498,52 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     return handTotal(dealerCards).total;
   };
 
+  // --- the play-out's cursor state — declared before the resume's restore reads them (the rework) ---
+  let idx = 0;
+  let reenter: RewindSite | 'insurance' = resume ? resume.checkpoint.site : 'insurance';
+
+  // --- main line (declared before the insurance cut — the rewind's checkpoint snapshots it) ---
+  let main = newLine(betUnits);
+  main.cards.push(p1, p2);
+  main.natural = isNatural(main.cards);
+  const lines: Line[] = [main];
+
   // --- Spanish 21: every player 21 pays immediately, before insurance or the peek (ruled 2026-10-30) ---
   let preSettled = false;
-  if (rules.player21AlwaysWins && isNatural([p1, p2])) {
+  let initialSettled = false; // the initial side-bet settle's once-guard — declared with the rewind's snapshot fields (the insurance cut reads it)
+  if (resume) {
+    // --- the post-finish resume: the state returns from the anchor; the tray already re-lived the cards ---
+    const cp = resume.checkpoint;
+    lines.length = 0;
+    lines.push(...structuredClone(cp.lines)); // a fresh clone — the replay mutates its own
+    main = lines[0] as Line;
+    preSettled = cp.preSettled;
+    initialSettled = cp.initialSettled;
+    net = cp.net;
+    atRisk = cp.atRisk;
+    naturals = cp.naturals;
+    deepPenWins = cp.deepPenWins;
+    insuranceBet = cp.insuranceBet;
+    mulligansUsed.length = 0;
+    mulligansUsed.push(...cp.mulligansUsed);
+    mulligansUsed[cp.idx] = (mulligansUsed[cp.idx] ?? 0) + 1; // the spend — the anchor's line pays
+    if (tally && cp.tallySnap) Object.assign(tally, cp.tallySnap); // the stat book rewinds with the table
+    if (env.sideLedger?.retract && ledgerAdds.length > cp.ledgerCursor) {
+      env.sideLedger.retract(ledgerAdds.slice(cp.ledgerCursor));
+      ledgerAdds.length = cp.ledgerCursor; // the journal truncates — the replay's settles re-add fresh
+    }
+    anchor.cp = cp;
+    anchor.since = 0;
+    idx = cp.idx;
+    emit({
+      kind: 'rewind',
+      line: cp.idx,
+      cursor: cp.eventCursor,
+      stakes: cp.lines.map((l) => ({ stake: l.stake, doubled: l.doubled, promos: (cp.promosSnap?.lines[cp.idx] ?? []) as PromoChip[] })),
+      insurance: cp.insuranceBet,
+    });
+    if (mulliganUsesLeft(cp.idx) <= 0) emit({ kind: 'mulligan-window', open: false, line: cp.idx }); // the last use spent — the button dies
+  } else if (rules.player21AlwaysWins && isNatural([p1, p2])) {
     preSettled = true;
     const win = betUnits * rules.bjPayout;
     net += win;
@@ -358,553 +553,558 @@ export async function playRound(env: RoundEnv): Promise<RoundResult> {
     emit({ kind: 'line-settled', line: 0, net: win, outcome: 'blackjack' });
   }
 
-  // --- insurance (ace up; skipped when the player's 21 already paid), then peek ---
-  let insuranceBet = 0;
-  if (upIsAce && !preSettled) {
-    const insView: InsuranceView = {
-      ruleset: rules,
-      upcard: up,
-      betUnits,
-      tc: shoe.count.trueCount(),
-      rawTc: shoe.count.rawTrueCount(),
-      playerCards: [p1, p2],
-    };
-    emit({ kind: 'insurance-offered' });
-    if (await strategy.insurance(insView)) {
-      insuranceBet = betUnits / 2;
-      atRisk += insuranceBet;
-      emit({ kind: 'insurance-taken', amount: insuranceBet, evenMoney: isNatural([p1, p2]) });
-      if (tally) tally.insuranceTaken++;
-    } else {
-      emit({ kind: 'insurance-declined' }); // the line dies at the answer — it lives only for the bet's duration (the operator's law, 2026-12-22)
-    }
-  }
-  // a winning hedge's pay — shared by the US peek and ENHC's dealer turn (E22): the scams on the felt raise the odds
-  // additively (S5), and the odds read LIVE, mid-round — the rider joined the hedge after the round's snapshot (ruled 2026-11-10)
-  const settleInsuranceWon = (): void => {
-    const livePromos = freshPromos?.() ?? promos;
-    const odds = 2 + (livePromos ? settleModsFor(livePromos.lines[0] ?? [], livePromos.field, livePromos.lostLastHand).insuranceOddsBonus : 0);
-    const pay = insuranceBet * odds;
-    net += pay;
-    emit({ kind: 'insurance-settled', won: true, payout: pay, odds });
-  };
+  // --- the play-out: insurance through settle — the rewind's re-entrant region (the standing-window rework, 2026-12-23).
+  // A rewind throws from the gates or a prompt's M answer: the catch restores the anchor's pre-answer state and re-runs —
+  // the insurance site replays its block (the hedge re-asks, the peek re-reads); every later anchor re-enters the player
+  // loop, whose own state checks route the restored line (a doubled play-phase line is the post-double's resume signature). ---
+  for (;;) {
+    try {
+      // a winning hedge's pay — shared by the US peek and ENHC's dealer turn (E22): the scams on the felt raise the odds
+      // additively (S5), and the odds read LIVE, mid-round — the rider joined the hedge after the round's snapshot (ruled 2026-11-10)
+      const settleInsuranceWon = (): void => {
+        const livePromos = freshPromos?.() ?? promos;
+        const odds = 2 + (livePromos ? settleModsFor(livePromos.lines[0] ?? [], livePromos.field, livePromos.lostLastHand).insuranceOddsBonus : 0);
+        const pay = insuranceBet * odds;
+        net += pay;
+        emit({ kind: 'insurance-settled', won: true, payout: pay, odds });
+      };
 
-  const exposeHole = (): void => {
-    if (holeByte >= 0 && !holeExposed) {
-      shoe.count.expose(hole);
-      holeExposed = true;
-      emit({ kind: 'hole-revealed', card: hole });
-    }
-  };
-
-  const finish = (handsCount: number): RoundResult => {
-    exposeHole(); // the universal reveal: the hole always shows before the round's cards discard (ruled 2026-10-30)
-    for (const c of roundCards) shoe.discard(c);
-    const result: RoundResult = { net, initialWager: betUnits, totalAtRisk: atRisk, hands: handsCount, naturals, deepPenWins };
-    emit({ kind: 'round-end', result });
-    return result;
-  };
-
-  // --- peek (US hole card) — ENHC never peeks: there is no hole card to check (E22) ---
-  if ((isTenValue(up) || upIsAce) && !rules.noHoleCard) {
-    emit({ kind: 'peek' });
-    if (dealerHasNatural) {
-      // the money settles before the cards move — the flip is finish()'s reveal, after every bet (ruled 2026-11-10)
-      emit({ kind: 'dealer-blackjack', card: hole });
-      if (insuranceBet > 0) settleInsuranceWon();
-      if (!preSettled && !isNatural([p1, p2]) && mulliganUsesLeft(0) > 0) {
-        // the resolution interrupt (ruled 2026-11-10): chase the natural — a saved hand pushes instead of losing
-        // even money never offers the chase: the flat pay already ended the hand (ruled 2026-11-10)
-        // the chase loops while uses remain and the hand isn't yet a natural (ruled 2026-11-12) — a Mulligan II holder keeps chasing
-        const probe = newLine(betUnits);
-        probe.cards.push(p1, p2);
-        while (!isNatural([p1, p2]) && mulliganUsesLeft(0) > 0) {
-          emit({ kind: 'mulligan-offer', line: 0 });
-          const view = buildView(probe, [probe], up, upVal, rules, shoe, true, true);
-          if ((await strategy.play(view)) !== 'M') break; // Deal was pressed — the loss resolves
-          shoe.discard(p2); // already counted at exposure — the tray takes it, the knowledge stays
-          mulligansUsed[0] = (mulligansUsed[0] ?? 0) + 1;
-          emit({ kind: 'mulligan', line: 0, discarded: p2 });
-          const c = await playerDraw(); // the natural chase is player-requested — the shill burns first (E22)
-          p2 = c;
-          probe.cards[probe.cards.length - 1] = c;
-          shoe.count.expose(c);
-          emit({ kind: 'card', to: 'player', line: 0, role: 'rehit', card: c });
+      const exposeHole = (): void => {
+        if (holeByte >= 0 && !holeExposed) {
+          if (!holeCounted) {
+            shoe.count.expose(hole);
+            holeCounted = true;
+          }
+          holeExposed = true;
+          emit({ kind: 'hole-revealed', card: hole });
         }
-      }
-      if (tally) tally.dealerNaturals++;
-      if (tally && insuranceBet > 0) tally.insuranceWon++;
-      if (!preSettled) {
-        const gm = modsFor(0);
-        if (isNatural([p1, p2])) {
-          naturals++;
-          if (rules.playerBjBeatsDealerBj) {
-            net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
-            emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
-          } else if (gm.pushWins && insuranceBet === 0) {
-            // Push Power (E6a): the pushed natural converts — the natural pays its own rate
-            // the insurance umbrella (ruled 2026-11-10): even money overrides Push Power — the insured natural pushes flat
-            const won = betUnits * rules.bjPayout;
-            net += won;
-            emit({ kind: 'line-settled', line: 0, net: won, outcome: 'blackjack', promo: { ghostMult: 1, pushConverted: true, airbagTaken: [] } });
+      };
+
+      const finish = (handsCount: number): RoundResult => {
+        exposeHole(); // the universal reveal: the hole always shows before the round's cards discard (ruled 2026-10-30)
+        for (const c of roundCards) shoe.discard(c);
+        const result: RoundResult = { net, initialWager: betUnits, totalAtRisk: atRisk, hands: handsCount, naturals, deepPenWins };
+        emit({ kind: 'round-end', result });
+        return result;
+      };
+
+      if (reenter === 'insurance') {
+        // --- insurance (ace up; skipped when the player's 21 already paid), then peek ---
+        if (upIsAce && !preSettled) {
+          const insView: InsuranceView = {
+            ruleset: rules,
+            upcard: up,
+            betUnits,
+            tc: shoe.count.trueCount(),
+            rawTc: shoe.count.rawTrueCount(),
+            playerCards: [p1, p2],
+          };
+          const insPending = mulliganUsesLeft(0) > 0 ? cutCheckpoint('insurance', 0) : undefined; // the hedge's answer is a rewindable decision
+          emit({ kind: 'insurance-offered' });
+          const tookIns = await strategy.insurance(insView);
+          if (insPending) commitAnchor(insPending); else noteDecision();
+          if (tookIns) {
+            insuranceBet = betUnits / 2;
+            atRisk += insuranceBet;
+            emit({ kind: 'insurance-taken', amount: insuranceBet, evenMoney: isNatural([p1, p2]) });
+            if (tally) tally.insuranceTaken++;
           } else {
-            // standard: natural pushes against dealer natural
-            emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
-          }
-        } else {
-          // the insurance umbrella (ruled 2026-11-10): insurance overrides Airbag — the shield only guards when the hedge was declined
-          const taken = insuranceBet > 0 ? [] : airbagDenoms(0);
-          const loss = gm.airbags > 0 && taken.length > 0 ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -betUnits;
-          net += loss;
-          emit({ kind: 'line-settled', line: 0, net: loss, outcome: 'lose', promo: taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined });
-        }
-        atRisk += betUnits;
-      }
-      settleSideBets('initial', true, false);
-      settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster bets lose
-      return finish(1);
-    }
-    // no dealer natural: taken insurance is lost; the hole card stays unknown — the peek's cause speaks before the hedge falls (ruled 2026-11-10)
-    emit({ kind: 'peek-clean' });
-    if (insuranceBet > 0) {
-      net -= insuranceBet;
-      emit({ kind: 'insurance-settled', won: false, payout: 0 });
-    }
-  }
-  // the initial side-bet settle (ruled 2026-11-12): one beat, after the mulligan pause and before
-  // the first decision — the possibly re-made pair is what the wagers settle on
-  let initialSettled = false;
-  const settleInitialOnce = (): void => {
-    if (initialSettled) return;
-    initialSettled = true;
-    // the live pair: a first-pause mulligan re-made the second card in the line — the wager settles on what it became
-    const pair = lines[0]?.cards.length === 2 ? [lines[0]!.cards[0]!, lines[0]!.cards[1]!] : undefined;
-    settleSideBets('initial', false, false, pair);
-  };
-
-  // --- main line ---
-  const main = newLine(betUnits);
-  main.cards.push(p1, p2);
-  main.natural = isNatural(main.cards);
-  const lines: Line[] = [main];
-
-  // PROMO: dispatch(DEAL) — Perfect Prediction swaps the hole card in stage 3
-
-  if (preSettled) {
-    main.phase = 'done'; // already paid before the peek (ruled 2026-10-30)
-    settleInitialOnce(); // the window never opened — the dealt pair was final all along
-    // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
-    if (dealerSideActive) {
-      const dealerTotal = await completeDealer();
-      const dealerBust = dealerTotal > 21;
-      settleSideBets('dealer', false, dealerBust);
-    }
-    return finish(1);
-  }
-
-  // the pre-decision beat (ruled 2026-11-12): a staked mulligan gets its pause here — every landing
-  // re-offers while uses remain, the second card re-makes, and a re-made pair re-rates the natural —
-  // then the initial side bets settle. All of it lands BEFORE the player's first decision, so no
-  // settle ever sits between an action press and its card.
-  if (mulliganUsesLeft(0) > 0) {
-    await offerMulligan(0, main, true);
-    main.natural = isNatural(main.cards); // the re-made pair re-rates — a mulligan natural pays as one
-  }
-  settleInitialOnce();
-  if (rules.noHoleCard && main.natural) {
-    // ENHC (E22): the natural defers its moment — it settles at the dealer's second card
-    main.phase = 'standing';
-    atRisk += betUnits;
-    // falls through: the player-turn loop skips a standing line, and the dealer turn pays or pushes it
-  } else if (main.natural) {
-    main.phase = 'done';
-    main.net = main.stake * rules.bjPayout;
-    const gm = modsFor(0);
-    if (gm.lineWinBonus > 0) main.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the natural's settlement (E6b: 3:2 → 3:1)
-    if (lineCarries(0, 'deep-pen')) deepPenWins++;
-    if (tally) tally.naturals++;
-    net += main.net;
-    naturals++;
-    atRisk += betUnits;
-    emit({
-      kind: 'line-settled', line: 0, net: main.net, outcome: 'blackjack',
-      promo: gm.lineWinBonus > 0 ? { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] } : undefined,
-    });
-    exposeHole(); // dealer reveals the hole when paying
-    // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
-    if (dealerSideActive) {
-      const dealerTotal = await completeDealer();
-      const dealerBust = dealerTotal > 21;
-      settleSideBets('dealer', false, dealerBust);
-    }
-    return finish(1);
-  } else {
-    atRisk += betUnits;
-  }
-
-  // --- a line loss with a staked Airbag: the house takes the Airbag chips, the line's rest walks (E6) ---
-  const takeAirbagLoss = (line: Line, lineIdx: number): PromoLedger | undefined => {
-    const taken = airbagDenoms(lineIdx);
-    const gm = modsFor(lineIdx);
-    if (!(gm.airbags > 0 && taken.length > 0)) return undefined;
-    line.net = -(taken.reduce((a, b) => a + b, 0) / unitDollars);
-    return { ghostMult: 1, pushConverted: false, airbagTaken: taken };
-  };
-
-  // --- Spanish 21 21-win settlement (player 21 always wins) ---
-  const settleSp21Win = (line: Line, lineIdx: number): void => {
-    let outcome: LineOutcome = 'twenty-one';
-    let desc: Sp21Bonus | undefined;
-    const gm = modsFor(lineIdx);
-    let ledger: PromoLedger | undefined;
-    if (rules.superBonus && isSuitedTripleSeven(line.cards) && upVal === 7 && !line.doubled && !line.fromSplit) {
-      const betDollars = line.stake * unitDollars;
-      line.net = (betDollars >= 25 ? 5000 : 1000) / unitDollars;
-      outcome = 'super-bonus';
-      if (tally) tally.superBonus++;
-    } else {
-      let bonus = 0;
-      const eligible =
-        rules.bonus21 &&
-        !line.doubled &&
-        !(line.fromSplit && rules.voidBonusAfterSplit);
-      if (eligible) {
-        bonus = sp21BonusMultiplier(line.cards);
-        desc = sp21BonusOf(line.cards) ?? undefined; // the descriptor the felt's celebrations key on (Y1)
-      }
-      const mult = line.doubled ? 2 : bonus > 1 ? bonus : 1;
-      line.net = line.doubled ? wagerOf(line) : line.stake * mult; // even money on the full doubled wager — every double counts (X1: a redoubled win paid stake×2, not stake×2^doubles)
-      if (tally) {
-        if (bonus >= 3) tally.bonus21_3++;
-        else if (bonus >= 2) tally.bonus21_2++;
-        else if (bonus >= 1.5) tally.bonus21_15++;
-        else tally.plain21Wins++;
-      }
-    }
-    // Martingale's Ghost doubles the whole settlement — Sp21 bonus payouts included (E6b)
-    if (gm.lineWinBonus > 0) {
-      line.net *= 1 + gm.lineWinBonus;
-      ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] };
-    }
-    if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
-    line.phase = 'done';
-    net += line.net;
-    emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, bonus: desc, promo: ledger });
-  };
-
-  // --- player turn ---
-  let idx = 0;
-  while (idx < lines.length) {
-    const line = lines[idx]!;
-    if (line.phase !== 'play') {
-      idx++;
-      continue;
-    }
-
-    // split lines take their second card when played
-    if (line.cards.length === 1) {
-      const c = await drawOne();
-      line.cards.push(c);
-      shoe.count.expose(c);
-      emit({ kind: 'card', to: 'player', line: idx, role: 'initial', card: c });
-    }
-
-    const ht = handTotal(line.cards);
-
-    // Sp21: any 21 is an immediate win
-    if (rules.player21AlwaysWins && ht.total === 21) {
-      settleSp21Win(line, idx);
-      idx++;
-      continue;
-    }
-
-    // standard 21 after draws: auto-stand
-    if (!rules.player21AlwaysWins && ht.total >= 21) {
-      line.phase = 'standing';
-      idx++;
-      continue;
-    }
-
-    // split aces without draw: one card, done — except a possible resplit
-    if (line.splitAces && !rules.hitSplitAces && line.cards.length >= 2) {
-      if (isSplitPair(line.cards) && canSplit(line, lines, rules)) {
-        const v = buildView(line, lines, up, upVal, rules, shoe);
-        if ((await strategy.play(v)) === 'P') {
-          splitLine(line, lines, betUnits);
-          emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
-          atRisk += betUnits;
-          if (tally) tally.splits++;
-          continue;
-        }
-      }
-      await offerMulligan(idx, line, true); // the resolution interrupt — chase the natural even on the no-draw aces (ruled 2026-11-10); terminal: the landing is the hand's last word (ruled 2026-11-12)
-      if (handTotal(line.cards).total === 21) emit({ kind: 'player-twenty-one', line: idx }); // a mulligan-made 21 announces its moment
-      if (rules.player21AlwaysWins && handTotal(line.cards).total === 21) settleSp21Win(line, idx);
-      line.phase = 'standing';
-      idx++;
-      continue;
-    }
-
-    const view = buildView(line, lines, up, upVal, rules, shoe, mulliganUsesLeft(idx) > 0 && line.cards.length >= 2 && !line.doubled);
-    const action = clampAction(await strategy.play(view), view);
-    emit({ kind: 'decision', line: idx, action });
-
-    switch (action) {
-      case 'H': {
-        const c = await playerDraw(); // player-requested — the shill burns first (E22)
-        line.cards.push(c);
-        shoe.count.expose(c);
-        emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
-        if (handTotal(line.cards).total > 21) await offerMulligan(idx, line); // the resolution interrupt (ruled 2026-11-10) — a non-busting hit keeps decisions, no offer
-        const t2 = handTotal(line.cards);
-        if (t2.total > 21) {
-          const ledger = takeAirbagLoss(line, idx);
-          if (!ledger) line.net = -wagerOf(line);
-          line.phase = 'done';
-          net += line.net;
-          if (tally) tally.busts++;
-          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
-        } else if (t2.total === 21) {
-          emit({ kind: 'player-twenty-one', line: idx }); // every drawn 21 announces its moment — hit, double, redouble, both games (ruled 2026-10-30)
-          if (rules.player21AlwaysWins) settleSp21Win(line, idx);
-          else line.phase = 'standing';
-        } else if (!t2.soft && t2.total >= 17 && t2.total <= 20) {
-          emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: a hit into hard 17-20 sings its note (ruled 2026-11-10)
-        }
-        break;
-      }
-      case 'S':
-        line.phase = 'standing';
-        break;
-      case 'M': {
-        // Mulligan (E6): the line's last card discards — seen and counted — and a replacement draws; uses bound it
-        if (line.cards.length < 2 || mulliganUsesLeft(idx) <= 0) {
-          line.phase = 'standing'; // a refused mulligan stands (the clamp's law)
-          break;
-        }
-        if ((await doMulligan(idx, line)) > 21) await offerMulligan(idx, line); // the rehit can die too — the interrupt holds (ruled 2026-11-10)
-        const tm = handTotal(line.cards);
-        if (tm.total > 21) {
-          const ledger = takeAirbagLoss(line, idx);
-          if (!ledger) line.net = -wagerOf(line);
-          line.phase = 'done';
-          net += line.net;
-          if (tally) tally.busts++;
-          emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
-        } else if (tm.total === 21) {
-          if (line.cards.length === 2 && isNatural(line.cards)) {
-            // a mulligan-made two-card 21 IS a blackjack — the natural pays its own rate (ruled 2026-11-10)
-            naturals++;
-            if (tally) tally.naturals++;
-            line.net = wagerOf(line) * rules.bjPayout;
-            net += line.net;
-            line.phase = 'done';
-            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'blackjack' });
-          } else if (rules.player21AlwaysWins) {
-            settleSp21Win(line, idx);
-          } else {
-            emit({ kind: 'player-twenty-one', line: idx });
-            line.phase = 'standing';
+            emit({ kind: 'insurance-declined' }); // the line dies at the answer — it lives only for the bet's duration (the operator's law, 2026-12-22)
           }
         }
-        break;
-      }
-      case 'D': {
-        // the double, and any redoubles: one card per double, the post-double decision after each (ruled 2026-10-30)
-        for (;;) {
-          const c = await playerDraw(); // player-requested — the shill burns first (E22)
-          line.cards.push(c);
-          shoe.count.expose(c);
-          emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
-          const inc = wagerOf(line); // the standing wager doubles: this double's increment is its full current size (X1: a redouble added stake, not the standing wager)
-          line.doubles += 1;
-          line.doubled = true;
-          atRisk += inc;
-          if (tally) tally.doubles++;
-          if (handTotal(line.cards).total !== 21) await offerMulligan(idx, line, true); // every double-card landing is a resolution moment — the hand stands on the card, so busts and standing totals alike offer, and a living rehit re-offers while uses remain; a doubled 21 keeps its no-offer (ruled 2026-11-10, terminal 2026-11-12)
-          const t2 = handTotal(line.cards);
-          if (t2.total > 21) {
-            const ledger = takeAirbagLoss(line, idx);
-            if (!ledger) line.net = -wagerOf(line);
-            line.phase = 'done';
-            net += line.net;
-            if (tally) tally.busts++;
-            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
-            break;
-          }
-          if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
-          if (!t2.soft && t2.total >= 17 && t2.total <= 20) emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: hard 17-20 off a double (ruled 2026-11-10)
-          if (rules.player21AlwaysWins && t2.total === 21) {
-            settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
-            break;
-          }
-          if (rules.rescue || canRedouble(line, rules)) {
-            // the post-double decision: redouble again, rescue, or stand
-            const v = buildView(line, lines, up, upVal, rules, shoe);
-            const post = clampAction(await strategy.play(v), v);
-            emit({ kind: 'decision', line: idx, action: post }); // the re-prompt's answer is spoken like every other decision (E8)
-            if (post === 'REDOUBLE') continue; // another card at twice the wager
-            if (post === 'RESCUE') {
-              line.net = -line.stake; // forfeit the original bet, retrieve everything doubled past it
-              line.phase = 'done';
-              net += line.net;
-              if (tally) tally.rescues++;
-              emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'rescue' });
-              break;
+
+        // --- peek (US hole card) — ENHC never peeks: there is no hole card to check (E22) ---
+        if ((isTenValue(up) || upIsAce) && !rules.noHoleCard) {
+          emit({ kind: 'peek' });
+          if (dealerHasNatural) {
+            // the money settles before the cards move — the flip is finish()'s reveal, after every bet (ruled 2026-11-10)
+            emit({ kind: 'dealer-blackjack', card: hole });
+            if (insuranceBet > 0) settleInsuranceWon();
+            if (tally) tally.dealerNaturals++;
+            if (tally && insuranceBet > 0) tally.insuranceWon++;
+            if (!preSettled) {
+              const gm = modsFor(0);
+              if (isNatural([p1, p2])) {
+                naturals++;
+                if (rules.playerBjBeatsDealerBj) {
+                  net += betUnits * rules.bjPayout; // Sp21: player BJ beats dealer BJ
+                  emit({ kind: 'line-settled', line: 0, net: betUnits * rules.bjPayout, outcome: 'blackjack' });
+                } else if (gm.pushWins && insuranceBet === 0) {
+                  // Push Power (E6a): the pushed natural converts — the natural pays its own rate
+                  // the insurance umbrella (ruled 2026-11-10): even money overrides Push Power — the insured natural pushes flat
+                  const won = betUnits * rules.bjPayout;
+                  net += won;
+                  emit({ kind: 'line-settled', line: 0, net: won, outcome: 'blackjack', promo: { ghostMult: 1, pushConverted: true, airbagTaken: [] } });
+                } else {
+                  // standard: natural pushes against dealer natural
+                  emit({ kind: 'line-settled', line: 0, net: 0, outcome: 'push' });
+                }
+              } else {
+                // the insurance umbrella (ruled 2026-11-10): insurance overrides Airbag — the shield only guards when the hedge was declined
+                const taken = insuranceBet > 0 ? [] : airbagDenoms(0);
+                const loss = gm.airbags > 0 && taken.length > 0 ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -betUnits;
+                net += loss;
+                emit({ kind: 'line-settled', line: 0, net: loss, outcome: 'lose', promo: taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined });
+              }
+              atRisk += betUnits;
             }
+            settleSideBets('initial', true, false);
+            settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster bets lose
+            return finish(1);
           }
-          line.phase = 'standing';
-          break;
+          // no dealer natural: taken insurance is lost; the hole card stays unknown — the peek's cause speaks before the hedge falls (ruled 2026-11-10)
+          emit({ kind: 'peek-clean' });
+          if (insuranceBet > 0) {
+            net -= insuranceBet;
+            emit({ kind: 'insurance-settled', won: false, payout: 0 });
+          }
         }
-        break;
-      }
-      case 'P':
-        splitLine(line, lines, betUnits);
-        emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
-        atRisk += betUnits;
-        if (tally) tally.splits++;
-        break;
-      case 'R':
-        line.net = -line.stake / 2;
-        line.phase = 'done';
-        net += line.net;
-        if (tally) tally.surrenders++;
-        emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'surrender' });
-        break;
-      case 'RESCUE':
-        // unreachable (only queried on doubled hands via clampAction)
-        line.phase = 'standing';
-        break;
-    }
-  }
+        // the initial side-bet settle (ruled 2026-11-12): one beat, after the mulligan pause and before
+        // the first decision — the possibly re-made pair is what the wagers settle on
+        const settleInitialOnce = (): void => {
+          if (initialSettled) return;
+          initialSettled = true;
+          // the live pair: a first-pause mulligan re-made the second card in the line — the wager settles on what it became
+          const pair = lines[0]?.cards.length === 2 ? [lines[0]!.cards[0]!, lines[0]!.cards[1]!] : undefined;
+          settleSideBets('initial', false, false, pair);
+        };
 
-  // --- dealer turn ---
-  const anyStanding = lines.some((l) => l.phase === 'standing');
-  if (!rules.noHoleCard) exposeHole(); // knowledge rule: the hole card is revealed at round end — ENHC has none (E22)
-  let dealerBust = false;
-  let dealerTotal = 0;
-  if (rules.noHoleCard && (anyStanding || dealerSideActive || insuranceBet > 0)) {
-    // ENHC (E22): the dealer's second card arrives now, face up — a live hedge demands the reveal even on a dead table
-    const second = await drawOne();
-    dealerCards.push(second);
-    shoe.count.expose(second);
-    emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole', card: second });
-    if (isNatural(dealerCards)) {
-      // the European verdict: naturals push, every other standing line loses in full — doubled and split wagers included
-      if (tally) tally.dealerNaturals++;
-      if (insuranceBet > 0) {
-        settleInsuranceWon();
-        if (tally) tally.insuranceWon++;
-      }
-      for (const [lineIdx, line] of lines.entries()) {
-        if (line.phase !== 'standing') continue;
-        if (line.natural) {
-          line.net = 0;
-          naturals++;
-          if (tally) tally.naturals++;
-          emit({ kind: 'line-settled', line: lineIdx, net: 0, outcome: 'push' });
-        } else {
-          const gm = modsFor(lineIdx);
-          const taken = insuranceBet > 0 ? [] : airbagDenoms(lineIdx); // the umbrella (ruled 2026-11-10): insurance overrides Airbag
-          const ledger = gm.airbags > 0 && taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined;
-          line.net = ledger ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -wagerOf(line);
-          if (tally) tally.losses++;
-          emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome: 'lose', promo: ledger });
-        }
-        line.phase = 'done';
-        net += line.net;
-      }
-      settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster wagers lose
-      return finish(lines.length);
-    }
-    if (insuranceBet > 0) {
-      net -= insuranceBet;
-      emit({ kind: 'insurance-settled', won: false, payout: 0 });
-    }
-    for (const [lineIdx, line] of lines.entries()) {
-      if (line.phase !== 'standing' || !line.natural) continue;
-      // the deferred naturals pay now — the dealer has no natural of its own
-      const gm = modsFor(lineIdx);
-      line.net = line.stake * rules.bjPayout;
-      if (gm.lineWinBonus > 0) line.net *= 1 + gm.lineWinBonus; // Ghost doubles the natural's settlement (E6b)
-      if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
-      line.phase = 'done';
-      net += line.net;
-      naturals++;
-      if (tally) tally.naturals++;
-      emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome: 'blackjack', promo: gm.lineWinBonus > 0 ? { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] } : undefined });
-    }
-  }
-  if (anyStanding || dealerSideActive) {
-    // a staked Buster bet gives the dealer its moment even on a dead table (erratum E21)
-    dealerTotal = await completeDealer();
-    dealerBust = dealerTotal > 21;
-    if (dealerBust) {
-      if (tally) tally.dealerBusts++;
-      emit({ kind: 'dealer-busted', total: dealerTotal });
-    }
-    for (const [lineIdx, line] of lines.entries()) {
-      if (line.phase !== 'standing') continue;
-      const pt = handTotal(line.cards).total;
-      const wager = wagerOf(line);
-      const gm = modsFor(lineIdx);
-      let ledger: PromoLedger | undefined;
-      let outcome: LineOutcome;
-      if (rules.push22 === true && dealerTotal === 22) {
-        // Push 22 (E22): the friendly push — a staked Push Power converts it right back (the chip's own law)
-        if (gm.pushWins) {
-          line.net = wager;
-          outcome = 'win';
-          if (tally) tally.wins++;
-          ledger = { ghostMult: 1, pushConverted: true, airbagTaken: [] };
-          if (gm.lineWinBonus > 0) {
-            line.net *= 1 + gm.lineWinBonus;
-            ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: true, airbagTaken: [] };
+        // PROMO: dispatch(DEAL) — Perfect Prediction swaps the hole card in stage 3
+
+        if (preSettled) {
+          main.phase = 'done'; // already paid before the peek (ruled 2026-10-30)
+          settleInitialOnce(); // the window never opened — the dealt pair was final all along
+          // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
+          if (dealerSideActive) {
+            const dealerTotal = await completeDealer();
+            const dealerBust = dealerTotal > 21;
+            settleSideBets('dealer', false, dealerBust);
           }
-          if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
-        } else {
-          line.net = 0;
-          outcome = 'push';
-          if (tally) tally.pushes++;
+          return finish(1);
         }
-      } else if (dealerTotal > 21 || pt > dealerTotal) {
-        line.net = wager;
-        outcome = 'win';
-        if (tally) tally.wins++;
+
+        // the initial side bets settle here — one beat before the first decision, so no settle ever
+        // sits between an action press and its card (ruled 2026-11-12; the rework removed the beat's pause)
+        settleInitialOnce();
+        if (rules.noHoleCard && main.natural) {
+          // ENHC (E22): the natural defers its moment — it settles at the dealer's second card
+          main.phase = 'standing';
+          atRisk += betUnits;
+          // falls through: the player-turn loop skips a standing line, and the dealer turn pays or pushes it
+        } else if (main.natural) {
+          main.phase = 'done';
+          main.net = main.stake * rules.bjPayout;
+          const gm = modsFor(0);
+          if (gm.lineWinBonus > 0) main.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the natural's settlement (E6b: 3:2 → 3:1)
+          if (lineCarries(0, 'deep-pen')) deepPenWins++;
+          if (tally) tally.naturals++;
+          net += main.net;
+          naturals++;
+          atRisk += betUnits;
+          emit({
+            kind: 'line-settled', line: 0, net: main.net, outcome: 'blackjack',
+            promo: gm.lineWinBonus > 0 ? { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] } : undefined,
+          });
+          exposeHole(); // dealer reveals the hole when paying
+          // a staked Buster bet still gets its moment: the dealer plays the hand out (docs/sidebets.md)
+          if (dealerSideActive) {
+            const dealerTotal = await completeDealer();
+            const dealerBust = dealerTotal > 21;
+            settleSideBets('dealer', false, dealerBust);
+          }
+          return finish(1);
+        } else {
+          atRisk += betUnits;
+        }
+      }
+
+      // --- a line loss with a staked Airbag: the house takes the Airbag chips, the line's rest walks (E6) ---
+      const takeAirbagLoss = (line: Line, lineIdx: number): PromoLedger | undefined => {
+        const taken = airbagDenoms(lineIdx);
+        const gm = modsFor(lineIdx);
+        if (!(gm.airbags > 0 && taken.length > 0)) return undefined;
+        line.net = -(taken.reduce((a, b) => a + b, 0) / unitDollars);
+        return { ghostMult: 1, pushConverted: false, airbagTaken: taken };
+      };
+
+      // --- Spanish 21 21-win settlement (player 21 always wins) ---
+      const settleSp21Win = (line: Line, lineIdx: number): void => {
+        let outcome: LineOutcome = 'twenty-one';
+        let desc: Sp21Bonus | undefined;
+        const gm = modsFor(lineIdx);
+        let ledger: PromoLedger | undefined;
+        if (rules.superBonus && isSuitedTripleSeven(line.cards) && upVal === 7 && !line.doubled && !line.fromSplit) {
+          const betDollars = line.stake * unitDollars;
+          line.net = (betDollars >= 25 ? 5000 : 1000) / unitDollars;
+          outcome = 'super-bonus';
+          if (tally) tally.superBonus++;
+        } else {
+          let bonus = 0;
+          const eligible =
+            rules.bonus21 &&
+            !line.doubled &&
+            !(line.fromSplit && rules.voidBonusAfterSplit);
+          if (eligible) {
+            bonus = sp21BonusMultiplier(line.cards);
+            desc = sp21BonusOf(line.cards) ?? undefined; // the descriptor the felt's celebrations key on (Y1)
+          }
+          const mult = line.doubled ? 2 : bonus > 1 ? bonus : 1;
+          line.net = line.doubled ? wagerOf(line) : line.stake * mult; // even money on the full doubled wager — every double counts (X1: a redoubled win paid stake×2, not stake×2^doubles)
+          if (tally) {
+            if (bonus >= 3) tally.bonus21_3++;
+            else if (bonus >= 2) tally.bonus21_2++;
+            else if (bonus >= 1.5) tally.bonus21_15++;
+            else tally.plain21Wins++;
+          }
+        }
+        // Martingale's Ghost doubles the whole settlement — Sp21 bonus payouts included (E6b)
         if (gm.lineWinBonus > 0) {
-          line.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the line's settlement (E6b)
+          line.net *= 1 + gm.lineWinBonus;
           ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] };
         }
         if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
-      } else if (pt < dealerTotal) {
-        outcome = 'lose';
-        ledger = takeAirbagLoss(line, lineIdx);
-        if (!ledger) line.net = -wager;
-        if (tally) tally.losses++;
-      } else if (gm.pushWins) {
-        // Push Power (E6a): any push converts to a win (no per-shoe cap)
-        line.net = wager;
-        outcome = 'win';
-        if (tally) tally.wins++;
-        ledger = { ghostMult: 1, pushConverted: true, airbagTaken: [] };
-        if (gm.lineWinBonus > 0) {
-          line.net *= 1 + gm.lineWinBonus; // a converted win is a win — Ghost rides it too (S5: every staked promo triggers)
-          ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: true, airbagTaken: [] };
+        line.phase = 'done';
+        net += line.net;
+        emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, bonus: desc, promo: ledger });
+      };
+
+      /** The doubled line's post-decision (ruled 2026-10-30): redouble draws again, rescue forfeits, stand stands — re-entrant on a rewind's resume. */
+      const doubledPostDecision = async (idx: number, line: Line): Promise<void> => {
+        for (;;) {
+          const postPending = mulliganUsesLeft(idx) > 0 ? cutCheckpoint('post-double', idx) : undefined;
+          const v = buildView(line, lines, up, upVal, rules, shoe, windowOpen());
+          const post = clampAction(await strategy.play(v), v);
+          if (post === 'M') throw new RewindSignal(); // the press rewinds — the pending cut is discarded
+          if (postPending) commitAnchor(postPending); else noteDecision();
+          emit({ kind: 'decision', line: idx, action: post }); // the re-prompt's answer is spoken like every other decision (E8)
+          if (post === 'REDOUBLE') {
+            const c = await playerDraw(); // player-requested — the shill burns first (E22)
+            line.cards.push(c);
+            shoe.count.expose(c);
+            emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
+            const inc = wagerOf(line); // the standing wager doubles: this double's increment is its full current size (X1)
+            line.doubles += 1;
+            atRisk += inc;
+            if (tally) tally.doubles++;
+            const t2 = handTotal(line.cards);
+            if (t2.total > 21) {
+              const ledger = takeAirbagLoss(line, idx);
+              if (!ledger) line.net = -wagerOf(line);
+              line.phase = 'done';
+              net += line.net;
+              if (tally) tally.busts++;
+              emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
+              return;
+            }
+            if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
+            if (!t2.soft && t2.total >= 17 && t2.total <= 20) emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series (ruled 2026-11-10)
+            if (rules.player21AlwaysWins && t2.total === 21) {
+              settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
+              return;
+            }
+            if (!(rules.rescue || canRedouble(line, rules))) {
+              line.phase = 'standing';
+              return;
+            }
+            continue; // the next post-decision
+          }
+          if (post === 'RESCUE') {
+            line.net = -line.stake; // forfeit the original bet, retrieve everything doubled past it
+            line.phase = 'done';
+            net += line.net;
+            if (tally) tally.rescues++;
+            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'rescue' });
+            return;
+          }
+          line.phase = 'standing';
+          return;
         }
-        if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
-      } else {
-        line.net = 0;
-        outcome = 'push';
-        if (tally) tally.pushes++;
+      };
+
+      // --- player turn ---
+      while (idx < lines.length) {
+        const line = lines[idx]!;
+        if (line.phase !== 'play') {
+          idx++;
+          continue;
+        }
+        gate(); // a queued press unwinds here — before any prompt, never on a skipped line
+
+        // a doubled line in play phase exists only on a rewind's resume — its decision is the post-double one
+        if (line.doubled) {
+          await doubledPostDecision(idx, line);
+          idx++;
+          continue;
+        }
+
+        // split lines take their second card when played
+        if (line.cards.length === 1) {
+          const c = await drawOne();
+          line.cards.push(c);
+          shoe.count.expose(c);
+          emit({ kind: 'card', to: 'player', line: idx, role: 'initial', card: c });
+        }
+
+        const ht = handTotal(line.cards);
+
+        // Sp21: any 21 is an immediate win
+        if (rules.player21AlwaysWins && ht.total === 21) {
+          settleSp21Win(line, idx);
+          idx++;
+          continue;
+        }
+
+        // standard 21 after draws: auto-stand
+        if (!rules.player21AlwaysWins && ht.total >= 21) {
+          line.phase = 'standing';
+          idx++;
+          continue;
+        }
+
+        // split aces without draw: one card, done — except a possible resplit
+        if (line.splitAces && !rules.hitSplitAces && line.cards.length >= 2) {
+          if (isSplitPair(line.cards) && canSplit(line, lines, rules)) {
+            const splitPending = mulliganUsesLeft(idx) > 0 ? cutCheckpoint('split-aces', idx) : undefined;
+            const v = buildView(line, lines, up, upVal, rules, shoe, windowOpen());
+            const resplit = clampAction(await strategy.play(v), v);
+            if (resplit === 'M') throw new RewindSignal(); // the press rewinds — the pending cut is discarded
+            if (splitPending) commitAnchor(splitPending); else noteDecision();
+            if (resplit === 'P') {
+              splitLine(line, lines, betUnits);
+              emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
+              atRisk += betUnits;
+              if (tally) tally.splits++;
+              continue;
+            }
+          }
+          if (handTotal(line.cards).total === 21) emit({ kind: 'player-twenty-one', line: idx }); // a drawn 21 announces its moment
+          if (rules.player21AlwaysWins && handTotal(line.cards).total === 21) settleSp21Win(line, idx);
+          line.phase = 'standing';
+          idx++;
+          continue;
+        }
+
+        const pending = mulliganUsesLeft(idx) > 0 ? cutCheckpoint('main', idx) : undefined; // the answer commits the anchor — the press rewinds here
+        const view = buildView(line, lines, up, upVal, rules, shoe, windowOpen());
+        const action = clampAction(await strategy.play(view), view);
+        if (action === 'M') throw new RewindSignal(); // the press rewinds — the pending cut is discarded
+        if (pending) commitAnchor(pending); else noteDecision();
+        emit({ kind: 'decision', line: idx, action });
+
+        switch (action) {
+          case 'H': {
+            const c = await playerDraw(); // player-requested — the shill burns first (E22)
+            line.cards.push(c);
+            shoe.count.expose(c);
+            emit({ kind: 'card', to: 'player', line: idx, role: 'hit', card: c });
+            const t2 = handTotal(line.cards);
+            if (t2.total > 21) {
+              const ledger = takeAirbagLoss(line, idx);
+              if (!ledger) line.net = -wagerOf(line);
+              line.phase = 'done';
+              net += line.net;
+              if (tally) tally.busts++;
+              emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
+            } else if (t2.total === 21) {
+              emit({ kind: 'player-twenty-one', line: idx }); // every drawn 21 announces its moment — hit, double, redouble, both games (ruled 2026-10-30)
+              if (rules.player21AlwaysWins) settleSp21Win(line, idx);
+              else line.phase = 'standing';
+            } else if (!t2.soft && t2.total >= 17 && t2.total <= 20) {
+              emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: a hit into hard 17-20 sings its note (ruled 2026-11-10)
+            }
+            break;
+          }
+          case 'S':
+            line.phase = 'standing';
+            break;
+          case 'D': {
+            // the double: one card (ruled 2026-10-30), then the post-double decision when the game allows one —
+            // the landing no longer offers: the window's anchor at this decision covers the moment
+            const c = await playerDraw(); // player-requested — the shill burns first (E22)
+            line.cards.push(c);
+            shoe.count.expose(c);
+            emit({ kind: 'card', to: 'player', line: idx, role: 'double', card: c });
+            const inc = wagerOf(line); // the standing wager doubles: this double's increment is its full current size (X1: a redouble added stake, not the standing wager)
+            line.doubles += 1;
+            line.doubled = true;
+            atRisk += inc;
+            if (tally) tally.doubles++;
+            const t2 = handTotal(line.cards);
+            if (t2.total > 21) {
+              const ledger = takeAirbagLoss(line, idx);
+              if (!ledger) line.net = -wagerOf(line);
+              line.phase = 'done';
+              net += line.net;
+              if (tally) tally.busts++;
+              emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'bust', promo: ledger });
+              break;
+            }
+            if (t2.total === 21) emit({ kind: 'player-twenty-one', line: idx }); // the draw-to-21 moment — doubles and redoubles owe the stars too
+            if (!t2.soft && t2.total >= 17 && t2.total <= 20) emit({ kind: 'made-hand', line: idx, total: t2.total }); // the made-hand series: hard 17-20 off a double (ruled 2026-11-10)
+            if (rules.player21AlwaysWins && t2.total === 21) {
+              settleSp21Win(line, idx); // bonus void after double: even money on the doubled wager
+              break;
+            }
+            if (rules.rescue || canRedouble(line, rules)) await doubledPostDecision(idx, line);
+            else line.phase = 'standing';
+            break;
+          }
+          case 'P':
+            splitLine(line, lines, betUnits);
+            emit({ kind: 'line-created', line: lines.length - 1, from: lines.indexOf(line) });
+            atRisk += betUnits;
+            if (tally) tally.splits++;
+            break;
+          case 'R':
+            line.net = -line.stake / 2;
+            line.phase = 'done';
+            net += line.net;
+            if (tally) tally.surrenders++;
+            emit({ kind: 'line-settled', line: idx, net: line.net, outcome: 'surrender' });
+            break;
+          case 'RESCUE':
+            // unreachable (only queried on doubled hands via clampAction)
+            line.phase = 'standing';
+            break;
+        }
       }
-      line.phase = 'done';
-      net += line.net;
-      emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, promo: ledger });
+
+      // --- dealer turn ---
+      const anyStanding = lines.some((l) => l.phase === 'standing');
+      if (!rules.noHoleCard) exposeHole(); // knowledge rule: the hole card is revealed at round end — ENHC has none (E22)
+      let dealerBust = false;
+      let dealerTotal = 0;
+      if (rules.noHoleCard && (anyStanding || dealerSideActive || insuranceBet > 0)) {
+        // ENHC (E22): the dealer's second card arrives now, face up — a live hedge demands the reveal even on a dead table
+        gate(); // a queued press unwinds here — the hedge and the reveal re-run after the restore
+        const second = await drawOne();
+        dealerCards.push(second);
+        shoe.count.expose(second);
+        emit({ kind: 'card', to: 'dealer', line: 0, role: 'hole', card: second });
+        if (isNatural(dealerCards)) {
+          // the European verdict: naturals push, every other standing line loses in full — doubled and split wagers included
+          if (tally) tally.dealerNaturals++;
+          if (insuranceBet > 0) {
+            settleInsuranceWon();
+            if (tally) tally.insuranceWon++;
+          }
+          for (const [lineIdx, line] of lines.entries()) {
+            if (line.phase !== 'standing') continue;
+            if (line.natural) {
+              line.net = 0;
+              naturals++;
+              if (tally) tally.naturals++;
+              emit({ kind: 'line-settled', line: lineIdx, net: 0, outcome: 'push' });
+            } else {
+              const gm = modsFor(lineIdx);
+              const taken = insuranceBet > 0 ? [] : airbagDenoms(lineIdx); // the umbrella (ruled 2026-11-10): insurance overrides Airbag
+              const ledger = gm.airbags > 0 && taken.length > 0 ? { ghostMult: 1, pushConverted: false, airbagTaken: taken } : undefined;
+              line.net = ledger ? -(taken.reduce((a, b) => a + b, 0) / unitDollars) : -wagerOf(line);
+              if (tally) tally.losses++;
+              emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome: 'lose', promo: ledger });
+            }
+            line.phase = 'done';
+            net += line.net;
+          }
+          settleSideBets('dealer', true, false); // a dealer natural is no bust — Buster wagers lose
+          return finish(lines.length);
+        }
+        if (insuranceBet > 0) {
+          net -= insuranceBet;
+          emit({ kind: 'insurance-settled', won: false, payout: 0 });
+        }
+        for (const [lineIdx, line] of lines.entries()) {
+          if (line.phase !== 'standing' || !line.natural) continue;
+          // the deferred naturals pay now — the dealer has no natural of its own
+          const gm = modsFor(lineIdx);
+          line.net = line.stake * rules.bjPayout;
+          if (gm.lineWinBonus > 0) line.net *= 1 + gm.lineWinBonus; // Ghost doubles the natural's settlement (E6b)
+          if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
+          line.phase = 'done';
+          net += line.net;
+          naturals++;
+          if (tally) tally.naturals++;
+          emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome: 'blackjack', promo: gm.lineWinBonus > 0 ? { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] } : undefined });
+        }
+      }
+      if (anyStanding || dealerSideActive) {
+        // a staked Buster bet gives the dealer its moment even on a dead table (erratum E21)
+        gate(); // a queued press unwinds here — the settle re-runs after the restore
+        dealerTotal = await completeDealer();
+        dealerBust = dealerTotal > 21;
+        if (dealerBust) {
+          if (tally) tally.dealerBusts++;
+          emit({ kind: 'dealer-busted', total: dealerTotal });
+        }
+        for (const [lineIdx, line] of lines.entries()) {
+          if (line.phase !== 'standing') continue;
+          const pt = handTotal(line.cards).total;
+          const wager = wagerOf(line);
+          const gm = modsFor(lineIdx);
+          let ledger: PromoLedger | undefined;
+          let outcome: LineOutcome;
+          if (rules.push22 === true && dealerTotal === 22) {
+            // Push 22 (E22): the friendly push — a staked Push Power converts it right back (the chip's own law)
+            if (gm.pushWins) {
+              line.net = wager;
+              outcome = 'win';
+              if (tally) tally.wins++;
+              ledger = { ghostMult: 1, pushConverted: true, airbagTaken: [] };
+              if (gm.lineWinBonus > 0) {
+                line.net *= 1 + gm.lineWinBonus;
+                ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: true, airbagTaken: [] };
+              }
+              if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
+            } else {
+              line.net = 0;
+              outcome = 'push';
+              if (tally) tally.pushes++;
+            }
+          } else if (dealerTotal > 21 || pt > dealerTotal) {
+            line.net = wager;
+            outcome = 'win';
+            if (tally) tally.wins++;
+            if (gm.lineWinBonus > 0) {
+              line.net *= 1 + gm.lineWinBonus; // Martingale's Ghost doubles the line's settlement (E6b)
+              ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: false, airbagTaken: [] };
+            }
+            if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
+          } else if (pt < dealerTotal) {
+            outcome = 'lose';
+            ledger = takeAirbagLoss(line, lineIdx);
+            if (!ledger) line.net = -wager;
+            if (tally) tally.losses++;
+          } else if (gm.pushWins) {
+            // Push Power (E6a): any push converts to a win (no per-shoe cap)
+            line.net = wager;
+            outcome = 'win';
+            if (tally) tally.wins++;
+            ledger = { ghostMult: 1, pushConverted: true, airbagTaken: [] };
+            if (gm.lineWinBonus > 0) {
+              line.net *= 1 + gm.lineWinBonus; // a converted win is a win — Ghost rides it too (S5: every staked promo triggers)
+              ledger = { ghostMult: 1 + gm.lineWinBonus, pushConverted: true, airbagTaken: [] };
+            }
+            if (lineCarries(lineIdx, 'deep-pen')) deepPenWins++;
+          } else {
+            line.net = 0;
+            outcome = 'push';
+            if (tally) tally.pushes++;
+          }
+          line.phase = 'done';
+          net += line.net;
+          emit({ kind: 'line-settled', line: lineIdx, net: line.net, outcome, promo: ledger });
+        }
+      }
+      if (dealerSideActive) settleSideBets('dealer', false, dealerBust);
+      return finish(lines.length);
+      } catch (e) {
+        if (!(e instanceof RewindSignal)) throw e;
+        rewind(); // the restore — the anchor's pre-answer state, the window's cards in the tray, the knowledge kept
+        reenter = anchor.cp!.site;
+        idx = anchor.cp!.idx;
+      }
     }
   }
-  if (dealerSideActive) settleSideBets('dealer', false, dealerBust);
-  return finish(lines.length);
-}
 
 // ---------------------------------------------------------------------------
 
@@ -949,7 +1149,7 @@ function canRedouble(line: Line, rules: Ruleset): boolean {
 }
 
 /** Assemble the PlayerView for a line, computing every legality flag and the live count values. */
-function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false, mulliganOffer = false): PlayerView {
+function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false): PlayerView {
   const ht = handTotal(line.cards);
   const cardCount = line.cards.length;
   const canDbl =
@@ -976,8 +1176,7 @@ function buildView(line: Line, lines: Line[], up: number, upVal: number, rules: 
     canSplit: canSplit(line, lines, rules),
     canSurrender: rules.surrender && !line.fromSplit && cardCount === 2 && !line.doubled,
     canRescue: rules.rescue && line.doubled,
-    canMulligan: canMulligan || mulliganOffer,
-    mulliganOffer,
+    canMulligan,
     tc: shoe.count.trueCount(),
     rawTc: shoe.count.rawTrueCount(),
     runningCount: shoe.count.runningCount(),

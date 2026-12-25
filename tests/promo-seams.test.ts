@@ -270,7 +270,7 @@ describe("the sight law and Perfect Prediction", () => {
 });
 
 describe("Mulligan's action seam", () => {
-  it("the discard-and-rehit replaces the last card, exhausts its use, and counts the knowledge", async () => {
+  it("the rewind discards the window's card to the tray, spends its use, and keeps the count's knowledge", async () => {
     const seen: number[] = [];
     const shoe = new ScriptedShoe(base(), [c(9, S), c(4, S), c(1, H), c(3, H), c(0, S), c(10, S), c(8, S), c(9, H)]) as unknown as Shoe;
     const expose = shoe.count.expose.bind(shoe.count);
@@ -282,17 +282,18 @@ describe("Mulligan's action seam", () => {
     await playRound({
       ruleset: base(),
       shoe,
-      strategy: scripted(["M", "S"]),
+      strategy: scripted(["H", "M", "S"]), // the hit draws the ace, M rewinds to the hit's decision, the re-choice stands
       betUnits: 1,
       unitDollars: 1,
       promos: { lines: [[chip("mulligan-1", 5)]], field: [chip("mulligan-1", 5)], lostLastHand: false },
       events: (e) => events.push(e),
     });
-    const mulls = events.filter((e) => e.kind === "mulligan");
-    expect(mulls.length).toBe(1); // the use is spent — the second ask clamped to stand
-    expect((mulls[0] as { discarded: number }).discarded).toBe(c(1, H)); // the scripted deuce went to the discard
-    expect(seen).toContain(c(1, H)); // the discard is seen — the count knows
-    expect(seen).toContain(c(0, S)); // the rehit drew the scripted ace
+    const rewinds = events.filter((e) => e.kind === "rewind");
+    expect(rewinds.length).toBe(1); // the press rewound — one use spent
+    expect(seen.filter((x) => x === c(0, S)).length).toBe(1); // the discarded ace was exposed exactly once — the count knows, no double-count on the replay
+    const closes = events.filter((e) => e.kind === "mulligan-window" && !e.open);
+    expect(closes.length).toBe(1); // the last use spent — the button dies (spec §3)
+    expect(seen.filter((x) => x === c(0, S)).length).toBe(1); // the discarded ace exposed exactly once — no double-count on the replay
   });
 });
 

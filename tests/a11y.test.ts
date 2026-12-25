@@ -31,7 +31,7 @@ const EVENTS: RoundEvent[] = [
   { kind: "insurance-settled", won: true, payout: 6, odds: 6 },
   { kind: "sight", what: "hole", card: 9 },
   { kind: "sight", what: "top", card: 5 },
-  { kind: "mulligan", line: 0, discarded: 7 },
+  { kind: "rewind", line: 0, cursor: 0, stakes: [], insurance: 0 },
   { kind: "prediction-swap", from: 3, to: 25 },
   {
     kind: "round-end",
@@ -79,7 +79,7 @@ describe("announcement map (spec E8)", () => {
     // the sights and the mulligan name what happened
     expect(phraseFor({ kind: "sight", what: "hole", card: 9 })).toMatch(/hole/i);
     expect(phraseFor({ kind: "sight", what: "top", card: 5 })).toMatch(/next card/i);
-    expect(phraseFor({ kind: "mulligan", line: 0, discarded: 7 })).toMatch(/mulligan/i);
+    expect(phraseFor({ kind: "rewind", line: 0, cursor: 0, stakes: [], insurance: 0 })).toMatch(/mulligan/i);
     expect(phraseFor({ kind: "prediction-swap", from: 3, to: 25 })).toMatch(/hole/i);
   });
 

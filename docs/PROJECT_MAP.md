@@ -148,12 +148,12 @@ the ruleset: ENHC, Push 22, the collection fee, the shill's pre-hit burn.
 - `newTally()` — A zeroed RoundTally for optional diagnostics collection.
 - `newLine(stake: number)` — A fresh play-phase line carrying one stake.
 - `wagerOf(line: Line)` — The line's live wager: the stake doubled once per double/redouble.
-- `playRound(env: RoundEnv)` — Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point.
+- `playRound(env: RoundEnv, resume?: RoundResume)` — Play one full round to settlement; net/initialWager/atRisk are in units. Awaits promise-returning strategies at every decision point. A resume re-enters a finished round at its mulligan anchor (the standing-window rework).
 - `canSplit(line: Line, lines: Line[], rules: Ruleset)` — Split legality: pair, not doubled, under resplitMax, aces honor rsa on a resplit.
 - `splitLine(line: Line, lines: Line[], betUnits: number)` — Pop the pair's second card into a child line; both lines carry fromSplit/splitAces and the pair's value.
 - `doubleOnOk(rules: Ruleset, ht: { total: number; soft: boolean })` — Double-range legality ('any' | '9-11' | '10-11'; restricted ranges are hard totals only).
 - `canRedouble(line: Line, rules: Ruleset)` — Redouble legality: a Sp21 redoubling game, already doubled, under the 1 + redoubleMax doubles cap.
-- `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false, mulliganOffer = false)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
+- `buildView(line: Line, lines: Line[], up: number, upVal: number, rules: Ruleset, shoe: Shoe, canMulligan = false)` — Assemble the PlayerView for a line, computing every legality flag and the live count values.
 - `clampAction(action: Action, view: PlayerView)` — Force an illegal action to its standard fallback (D→H, P→S, R→H, M→S, doubled hands → RESCUE/REDOUBLE/S). Exported for the heat auditor: the pit reads the clamped act, not the wish (E22).
 
 ## src/core/rng.ts
@@ -197,6 +197,7 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `deepen(pct: number)` — Deep Pen's ramp — session-based (ruled 2026-11-12): the cut slides now and the ramp rides every shuffle of this sitting; only a session boundary resets it.
   - `resetSessionPen()` — A session boundary (boot, table change, level change, the bust re-buy — ruled 2026-11-12): the ramp dies with the sitting.
   - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
+  - `reclaim(cards: readonly number[])` — Re-live discarded cards — the post-finish resume's tray inversion (the standing-window rework): the anchor's cards leave the tray and rejoin the dealt prefix; the tray keeps only the window's discards. The prefix's internal order is not load-bearing — the count is the seen-set (pinned 2026-12-23).
   - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it.
   - `swapForPrediction(hole: number)` — Perfect Prediction (E6, ruled 2026-11-10): the forced-draw law — a random ten from the top 20, else the next ten at 21+, else the tray recycles and the search runs again; the hole swaps for it, composition conserved.
   - `nextCard()` — The queue's next card without dealing it (Psychic's sight); undefined past the live region.
@@ -210,6 +211,7 @@ paytables are the researched rulings, sources and fractions in docs/sidebets.md.
 
 - **class SideBetTally** — The headless accumulator: rounds, staked units, net, and net-squared per bet — the battery's truth.
   - `add(o: SideBetOutcome)` — Fold one settled wager into the per-bet tallies.
+  - `retract(outcomes: readonly SideBetOutcome[])` — Retract settled wagers — the rewind's journal drains backwards (the standing-window rework).
   - `ev(bet: SideBetId)` — The measured EV for one bet as a fraction of its stake (NaN when never staked).
   - `variance(bet: SideBetId)` — The payout variance per staked unit (population, floored at zero).
   - `seEv(bet: SideBetId)` — The standard error of ev() (NaN when never staked).
@@ -375,9 +377,8 @@ everything; the driver owns the game, the scene owns the table.
   - `queueDeck(entry: RosterEntry)` — Queue one deck's art files on the loader — reservation before queueing so concurrent calls never double-queue.
   - `ensureDeck(entry: RosterEntry)` — Make one deck's art resident — a runtime load hidden inside the ceremony the player is already watching.
   - `retrySession()` — The session-bust retry (C1): burn everything, rain the buy-in again, reset the accuracy accounting — the saved slots restage, the settings stand.
-  - `updateMulliganButton(view: { canMulligan?: boolean; line?: number })` — The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07).
+  - `updateMulliganButton(view: { canMulligan?: boolean; line?: number; cardCount?: number })` — The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07).
   - `mulliganButton()` — The floating button, born once: bar-styled, keyed, tooltip-teaching (ruled 2026-11-07).
-  - `hideMulliganButton()` — The floating button hides — the prompt closed or the mode moved on.
   - `attachMulliganKey()` — The M key: dead unless the floating button is live, and it defers to the bar whenever the bar claims M — one emit per press (ruled 2026-11-07).
   - `onPromosStaked(chips_: { denom: number; id: PromoId }[])` — A promo stakes: the teaching lines fire here at stake time — Hot Hand's burn lives at the Deal press (ruled 2026-11-10).
   - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
@@ -761,10 +762,10 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `heldPromos()` — The held promos for the builder's line: the chip's token, identity, tier, face, and law — shelf and parked, one entry per chip (E6, ruled 2026-11-10).
   - `shelfSeats()` — The shelf band's seats — the promo rail's left-side magazine: the band between the count HUD and the credit roll's territory, seats filling top-down (the 2026-12-22 ruling; the bays' top band this supersedes lives in git).
   - `promoRailBand()` — The promo rail's band: the left rail between the count HUD's floor and the credit roll's topmost line — the transient credit overlap is accepted (the credits out-depth every chip).
-  - `shelfSeat(i: number)` — The shelf's i-th seat — the placeShelf row's own math, exposed for the promo's homecoming flight (ruled 2026-11-10).
   - `placeShelf()` — Seat the shelf: the promos ride the left rail's magazine, one chip per seat — never inside the rack band (the 2026-12-22 ruling).
   - `crownPromos(stack: ChipStack)` — The crown law: a minted promo rides its payout stack's top seat, aura up, whatever its face (ruled 2026-11-10).
-  - `flyPromoHome(stack: ChipStack)` — A minted promo departs the crown for its open shelf seat — the flight is the highlight, the landing is the shelf (ruled 2026-11-10).
+  - `nextShelfSeat()` — The shelf's next open seat: the rail seats for the shelf's own count plus the arriving chip — parked promos never inflate the index, so a real arrival never falls back to top center (nit 24, 2026-12-22: the old held-count index overshot whenever a promo was parked and the flight aimed at the screen's top).
+  - `flyPromosHome(stack: ChipStack)` — The crown's promos fly home, one after another — spliced out whole so the sweep walks the plain remainder on the same beat (the flight is the highlight, ruled 2026-11-10; the beat is the sweep's, 2026-12-23).
   - `homeDrag(drag: ChipStack)` — A drag comes home: the promos to the shelf, the plain to the rack — a refusal never strands money (ruled 2026-11-10).
   - `addToShelf(chips: Chip[])` — Promos come home: one-chip shelf stacks, the place moves, the memory saves (S4).
   - `stakedPromos()` — Every staked promo, per line in stake order plus the table's field — the driver's door reads it at round start (S5).
@@ -783,6 +784,9 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `beginMint(rate: number, forcePromo = false)` — Arm the current mint's budget: one roll (or the guaranteed hit) — the first mint chip consumes it, the overflow declines with the house's line.
   - `factoryWithDrop(denom: number)` — The armed mint's chip factory: the budgeted promo def lands on the first chip, the rest plain.
   - `factory(denom: number, promo?: { id: PromoId })` — Create one registered chip sprite through the kit door; the ledger mints its twin; pieces bake silver; a pixel deck routes to the pixel pngs; a promo identity rides with its tier aura.
+  - `spriteChip(denom: number, promo: { id: PromoId } | undefined, invId: number)` — Rehydrate one chip sprite for an existing ledger record — the rewind's restore mints sprites, never records (the standing-window rework).
+  - `snapshotState()` — The felt's full chip state — the rewind's window-open captures it, the rewound restores it (the standing-window rework).
+  - `rewindTo(snap: BoardState)` — Rewind the felt to a snapshot — the window's spawns, burns, and moves all undo; the sprites rehydrate from the restored ledger (the standing-window rework).
   - `chipPromo(chip: Chip)` — The promo identity of a chip — the inventory record is the truth.
   - `applyTierAura(img: Phaser.GameObjects.Image, id: PromoId)` — The tier aura: a slowly rotating circle of spikes behind a promo chip — copper/silver/gold by rarity, unmistakably alive (ruled 2026-11-07).
   - `refreshChipArt()` — Re-skin every live chip to the active chip mode — the universal switch the deck adoption calls. The re-skin is a rebuild with the bake gate re-fired (a chip minted in the other mode has no baked texture yet), because setTexture glitched on staged chips (ruled 2026-11-05).
@@ -828,7 +832,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `releaseDrag()` — Force-release any live drag (the deal button or a lock demands the felt).
   - `prepareDeal()` — The driver's wager provider: the derived game-over gate, color up, and hand back the stake.
   - `colorUpSlots()` — The slots show what will end up in play: every staged slot morphs to its minimal form at the deal gate.
-  - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — popped chips fly home, change refills to the max.
+  - `trimBetTo(max: number)` — Over the table maximum: the house trims the bet — plain chips walk home first, every promo stays in play, and the change recomposes the table max around them (nit 25, 2026-12-22; the old top-pop ate the crowning promos first and sidelined them where the refill couldn't reach).
   - `withdraw(amount: number)` — Pull chips worth exactly the amount — the rack first, then the saved slots fund the shortfall (the auto-draft law).
   - `withdrawRack(amount: number)` — The rack-only solver — the first leg of the auto-draft.
   - `findSpendable(denom: number)` — A spendable chip of the denomination — tray, parked pile, or bay.
@@ -838,8 +842,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `colorUpStack(stack: ChipStack, saved?: readonly number[])` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
-  - `beginRound()` — A round begins: the money locks as the cards start flying.
-  - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly to the tray — beginRound's clear and the tap's reclaim share one law.
+  - `beginRound()` — A round begins: the money locks as the cards start flying — and the whole felt walks home at this beat: the paid money and the split bets hold through the bet door, never earlier (nit 23, 2026-12-22 — the round-end sweep that flew winnings home the instant a hand settled is gone; all winnings wait for the next hand's start).
+  - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly home — the winnings' promos to the shelf, the rest to the tray; beginRound's clear and the tap's reclaim share one law.
   - `reclaimFelt()` — The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30).
   - `grabbableZone(zone: StackZone)` — The grab law's zone test: the ante never moves by hand; mid-hand only the fidget money moves; between hands everything else does (the hover mirrors it).
   - `hover(px: number, py: number)` — The pointer's live report: the mouse plants the hover point, a touch clears it — touch never glows (ruled 2026-11-13). The highlight itself moves in the frame tick.
@@ -879,7 +883,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `flyOffTop(stack: ChipStack)` — The house takes it: the pile flies off toward top center, staggered from the top.
   - `pushPulse(stacks: ChipStack[])` — A push breathes: every line stack squishes once and settles.
   - `consolidateHalves(line: number)` — Halves pair up: one on the bet and one in the winnings become a dollar on the winnings.
-  - `onRoundEnd()` — The round ends: the felt reopens and the winnings fly home — the rack recovers and the drained bays restage (ruled 2026-11-05: the payout never parks past the hand).
+  - `onRoundEnd()` — The hand is over: the felt reopens — and the money STAYS where it stands: the winnings, the sides, and the bet blocks all wait for the next hand's start (nit 23, 2026-12-22; the round-end sweep that flew them home immediately is gone — a won double's pay sits beside its bet until the player deals again).
   - `relayout()` — Re-place every stack after a resize or a hands re-solve.
   - `slotBays()` — The six saved-slot bays: a 2×3 grid reserved at the chip tray's floor — fit-aware, always on the felt.
   - `slotBay(n: number)` — One bay's rect by slot number (1-based, row-major from the top).
@@ -904,7 +908,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
   - `exchangeIntoSlot(n: number, multiset: number[])` — Fill one saved slot by cage exchange: pull the delta loosely, fly it to the bay, color the bay to `shape` (the player's saved multiset when the chore calls). Holds the exchange lock — the chore may not interleave.
   - `loadSlots()` — Restore saved slots from storage: the **amounts** are the persisted truth (ruled 2026-11-07 — the composition never saves); each slot restages by the cage's minimal composition. The old multiset format migrates (an array sums).
-  - `moneyStacks()` — The rack's spendable stacks: the tray plus parked piles — mixed stacks included; the drafters skip the promo chips (ruled 2026-11-10).
+  - `moneyStacks()` — The rack's spendable stacks: the tray, parked piles, and the winnings waiting for the next hand — mixed stacks included; the drafters skip the promo chips (ruled 2026-11-10). The winnings joined when the sweep moved to the deal press (nit 23): between hands that money is spendable by the builder, not just by hand.
   - `plainValue(stack: ChipStack)` — The stack's spendable value — the promo faces stay out of the funds math (ruled 2026-11-10).
   - `stackHasPromo(stack: ChipStack)` — True when a stack carries any promo chip — the never-stacked, never-drafted law's one predicate.
   - `heldPromoStacks()` — Every held promo stack: the shelf plus promos parked in the tray — the cap's count, the persistence, and the builder's line all read this.
@@ -919,7 +923,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `refreshBay(n: number)` — Refresh one bay's SR text after a mutation.
   - `paintSpots()` — Paint the betting circles and the collection bear: one ring per line spot, the bear as the fee spot's icon (Addendum 163).
   - `repaintSpots()` — Repaint the rings from a fresh solve.
-  - `seatBet(stack: ChipStack)` — Seat a stack: the bottom chip sits dead center at its anchor — bets at the circle, side stakes at their ear, the ante on the bear (the midpoint law re-ruled 2026-12-22: the pile grows upward from the spot, never centered over it).
+  - `seatLift(count: number)` — The pile's visual midpoint rides its spot's center: the base sinks by the face's own rise plus half the pile's band stack — one chip lands its face dead center, a tall pile straddles (nit 22, 2026-12-22; the bottom-chip-at-center ruling superseded — the piles read high).
+  - `seatBet(stack: ChipStack)` — Seat a stack: the pile's visual midpoint sits at its anchor's center — bets at the circle, side stakes at their ear, the ante on the bear (nit 22, 2026-12-22).
   - `grant(amount: number)` — Grant fresh money: minimal chips rain into the tray from top center.
   - `payoutDemo(amount: number)` — Fire an isolated payout of any amount beside the circle.
   - `lossDemo()` — Fire an isolated loss: a demo pile sails off top center.
@@ -964,14 +969,25 @@ The chip drag controller — the felt's pointer law: a stack's body hefts
 the whole pile, the top chip's face plucks just that chip; while a pile
 is held, the mouse wheel riffles it. One listener set, manual hit-tests.
 
-- **class ChipDragger** — Pointer gesture state: the live grab, the armed press, hover, and the riffle queue.
+- **class ChipDragger** — Pointer gesture state: the live grab, the armed press, and the hover.
   - `onDown(p: Phaser.Input.Pointer)` — A press: the left button arms the pending gesture, the right breaks the top chip into change; a stale handle from a missed release re-homes its stack first (the stranded-drag heal, nit 7's class, 2026-12-22).
   - `onMove(p: Phaser.Input.Pointer)` — A move: the hovered chip wears the ring; past the tap threshold the grab materializes and the pile chases.
   - `onUp(p: Phaser.Input.Pointer)` — A release: a still-armed press is a tap (the host acts); a live grab resolves its drop.
-  - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle per notch.
-  - `playRiffle()` — Run one riffle now, draining the queue when it lands.
+  - `onWheel(_p: Phaser.Input.Pointer, dy: number)` — The wheel while holding a multi-chip pile: one riffle — the ear is deaf until the animation completes, so a scroll burst plays it once and continued scrolling loops it (nit 21, 2026-12-22).
+  - `playRiffle()` — Run one riffle now; the wheel's ear reopens when it lands.
   - `cancelActive()` — Force-release the live grab, if any (locks and deal demand the felt).
   - `dispose()` — Unwire every listener (scene shutdown).
+
+## src/ui/chips/droptune.ts
+
+The drop tape — the mint's rolls pinned per round and call (the standing-window rework).
+Produces: the recorded gates re-served on replay — a replayed mint never re-rolls (no scum).
+Consumes: the fresh gates from the caller's roll — the round moves only at beginRound.
+
+- **class DropTape** — The tape's owner: one sitting's recorded mint rolls — the window's open pins the cursor, the rewind restores it.
+  - `beginRound()` — A new round: the call counter resets and the two-back tape dies — the window died with the deal (the standing-window rework).
+  - `cursor()` — The anchor's call position — captured at the window's open.
+  - `restoreCursor(n: number)` — Rewind the call counter — the replay's mints re-serve from the anchor's tape (the standing-window rework).
 
 ## src/ui/chips/inventory.ts
 
@@ -989,6 +1005,8 @@ from this list alone; house pays spawn, house takes burn, all else preserves.
   - `chipsAt(place: Place)` — Every chip standing at one place.
   - `move(id: number, to: Place)` — Move one chip to a place.
   - `moveAll(ids: readonly number[], to: Place)` — Move many chips to one place.
+  - `snapshot()` — The ledger's full state — the rewind's window-open captures it (the standing-window rework).
+  - `restore(s: { chips: InvChip[]; seq: number })` — Restore a snapshot — the ledger rewinds with the table: the window's spawns, burns, and moves all undo (the standing-window rework).
   - `totalAt(place: Place)` — The money standing at one place.
   - `bankroll()` — The player's whole bankroll — every chip everywhere, money at risk included.
   - `gameOver(min: number)` — Derived game-over: the whole bank sits under the table minimum.
@@ -1016,6 +1034,7 @@ no engine, testable headless.
 - `promoRailSeats(…)` — The promo rail's seats: a tight vertical magazine hugging the band's left edge, filling downward, wrapping to a second column rightward — the promos' left-side home (the 2026-12-22 ruling; the shelf-band law this supersedes lives in git). Seats clamp inside the band.
 - `resolveLanding(opts: LandingOpts<K>)` — Resolve a drop: the nearest candidate whose center sits within `heldR + r + snapFrac·heldR` merges (a generous "on top" — the pointer-in-silhouette case subsumes); nothing near parks exactly where it landed, clamped to the region.
 - `planSort(…)` — The sort's pure plan: the chips grouped by denomination (high first, chunked at the stack cap), near-rank groups co-mingling under capacity pressure until the groups fit the cells, and one cell per group in the walk's order — sortRack's body, headless (the chips rewrite, 2026-12-22).
+- `planTrim(…)` — Plan the trim: promos are sacred — every plain chip clears out, the refill recomposes the table max around them; only promos alone over the max touch a promo, largest first until the rest fits, so a promo that fits the max survives (ruled 2026-12-23).
 - `shelfBandSeats(…)` — The promo shelf's seats: a centered row hugging a bay band's top, wrapping upward when the row overflows — promos never open ground downward into the bays (ruled 2026-11-23). The climb caps at the safe rect's top and wraps to a second column toward the safe's center (re-ruled 2026-12-22 — the unbounded climb flew awards off the screen). Seats are absolute. The keep-outs (the bet circles) lift any seat that would squat on play furniture.
 
 ## src/ui/chips/riffle.ts
@@ -1420,6 +1439,8 @@ gauge drinks — collected and zeroed at every round's settle.
   - `record(v: PlayerView, played: Action)` — Judge one play: index play / loud tell / blunder / nothing (basic-safe).
   - `recordInsurance(v: InsuranceView, took: boolean)` — Judge one hedge: at-index takes are loud tells, off-index takes are blunders.
   - `readAndReset()` — The round's read — collected at the settle, zeroed for the next.
+  - `snapshot()` — The judge's book at a moment — the window's open captures it (the standing-window rework).
+  - `restore(s: HeatJudgement)` — Restore a snapshot — the rewind's stat book rewinds with the table (the standing-window rework).
 
 ## src/ui/help.ts
 
@@ -1457,6 +1478,8 @@ each promise is awaited. Sync sims never touch this class.
 
 - **class HumanStrategy** — The human at the felt: bus commands in, core decisions out.
   - `insurance(view: InsuranceView)` — Await the player's insurance decision — a natural speaks even money (ruled 2c.6).
+  - `pendingPlay()` — A play prompt is open — the mulligan's press answers it directly instead of arming the driver's intent (the standing-window rework).
+  - `answerPlay(a: Action)` — Answer the open prompt directly — the mulligan's press at a live prompt is the rewind command (the standing-window rework).
   - `play(view: PlayerView)` — Await the player's action for the active line (legality drives the bar — funds included, captioned when the gate bites).
   - `refreshMode()` — Re-read the funds gate while a prompt is open — racking staged chips wakes the buttons live.
   - `dispose()` — Stop listening (teardown).
@@ -1510,7 +1533,8 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `armWatchDebug()` — The debug door (E22): arm the watch — the dials read the threshold, so the very next settled round fires the watch. False when heat is off at this table.
   - `forcePlacardDebug(id: HeatEffectId)` — The debug door (E24): hang one heat effect through the real fire path — the felt learns it mid-sitting. False when heat is off or it already hangs.
   - `promptGate(mode: ControlMode, legal?: ControlLegality)` — The strategy's prompt gate: light the bar only once the pump has landed.
-  - `startRound()` — One full round: shuffle beat if due, deal, play, settle — bankroll lands.
+  - `resumeRewind()` — The bet-door rewind: the staged bets return to the rack, the finished round re-enters at its anchor — nothing deals (the standing-window rework). The heat stays silent: the pit judged the original timeline; the felt's stat restore rides slice 4 (the spec's pin).
+  - `startRound()` — The deal press: the shoe's maintenance, the wager lock, the burns, the round, the dials — the bet door's engine (spec E14).
   - `runCutCeremony()` — The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.)
   - `requestTableChange()` — The felt changed the table: idle applies the new shoe now (the ceremony); mid-round stages it for the next idle.
   - `stageTableForBoot()` — Stage the boot shoe for its opening ceremony — the felt calls once at create (ruled 2026-10-30).
@@ -1518,7 +1542,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `refreshShoe()` — Idle table refresh: the ceremony stages the new shoe, then the felt sits idle again.
   - `drain()` — The event sink: every event phrases itself, paces, and updates the counts.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
-  - `apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
+  - `apply(e: RoundEvent, at: number, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
   - `resolveStake()` — The stake for this round: the wager door's answer, or the fixed unit bet.
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
@@ -1571,6 +1595,9 @@ engine, and every animation through the skippable runner.
   - `raiseHands(dest: "player" | "dealer")` — The acting hand rides top: the dealer's band lifts over the player's while the dealer deals, the player's lifts on their cards (ruled 2026-11-07).
   - `dealCard(…)` — Deal one card into its choreographed spot — the acting side's band rides top (ruled 2026-11-07).
   - `revealHole(card: number)` — The reveal, in the ruled order: the up card shifts left, then the hole flips in place — the dealer's band rides top through it (ruled 2026-11-07); once per round, the insured path's early call owns it (ruled 2026-11-10).
+  - `unrevealHole()` — The rewind's un-reveal: the hole flips back down — the count's knowledge stays, the table forgets (the standing-window rework).
+  - `rewindDiscard(events: readonly RoundEvent[])` — The rewind's discard flights: the window's cards return to the tray, newest first — the manifest reversed (the standing-window rework).
+  - `rewindFlyHome(img: Phaser.GameObjects.Image)` — One rewind flight: the card flips face-down and flies to the discard home, arriving like every sweep (the standing-window rework).
   - `stackSpritesCensus()` — TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close.
   - `holeAlive()` — TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close.
   - `psychicCensus()` — TEMP (probe-side): the draw-top's live texture — the transform's evidence; ditched at the arc's close.
@@ -1583,12 +1610,11 @@ engine, and every animation through the skippable runner.
   - `psychicPreview(card: number)` — Psychic (E6): the shoe's next card IS the draw-top — whatever sprite is being drawn from wears the face (ruled 2026-11-10).
   - `applyPsychic(force = false)` — The transform, re-asserted at every structural change — the host wears the face, the trade is remembered (ruled 2026-11-10); `force` repaints the live mouth on a fresh sight.
   - `clearPsychic()` — The preview clears — the back frame returns to the host (ruled 2026-11-10).
-  - `mulliganSeat(line: number, btnW: number)` — Mulligan's seat: left of the active hand's last card — or its right when the left exits the felt (ruled 2026-11-10).
-  - `mulliganDiscard(line: number)` — Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6).
+  - `mulliganSeat(line: number, btnW: number, cardCount?: number)` — Mulligan's seat: left of the hand's cardCount-th card — or its right when the left exits the felt (ruled 2026-11-10; the anchor reads the engine's count, 2026-12-23 — the live sprite list races the queue's drain and the button hopped).
   - `promoPulse(line: number, message: string)` — The promo settlement pulse: a floating line over the stack — the ledger's effects read at a glance (E6).
   - `burnCards(n: number)` — The burn's visible flight: n card backs leave the shoe for the tray — the composition change made flesh (E6).
   - `createLine(hands: number, line: number, from: number)` — A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place.
-  - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint.
+  - `settleLine(line: number, outcome: LineOutcome)` — A line settles: its cards pulse the outcome's tint — bust skips the pulse, stains red on the spot, and the fall carries the flash (the one-beat bust, 2026-12-23).
   - `discardHome()` — The discard tray's stack anchor: bottom-center of the tray, resting on the floor — the base card always fits onto the felt (ruled 2026-11-07).
   - `reseatDiscards()` — The tray's stack law: one sprite per four cards, the deck's own step — the bottom card on the floor, the newest in front (ruled 2026-11-07).
   - `arriveDiscard(img: Phaser.GameObjects.Image)` — A card's sprite arrives in the tray: every fourth joins the stack — the rest were the flight (ruled 2026-11-07).

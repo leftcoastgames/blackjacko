@@ -119,7 +119,7 @@ describe("the bar's law table — modes and refusals", () => {
 describe("the command contract — no command without a phrase (spec E8)", () => {
   /** The phrase every command's user-visible moment speaks. */
   const PHRASES: Record<CommandKind, () => string> = {
-    mulligan: () => phraseFor({ kind: "mulligan", line: 0, discarded: 2 } as RoundEvent),
+    mulligan: () => phraseFor({ kind: "rewind", line: 0 } as RoundEvent),
     deal: () => phraseFor({ kind: "round-start" } as RoundEvent),
     hit: () => phraseFor({ kind: "decision", line: 0, action: "H" } as RoundEvent),
     stand: () => phraseFor({ kind: "decision", line: 0, action: "S" } as RoundEvent),

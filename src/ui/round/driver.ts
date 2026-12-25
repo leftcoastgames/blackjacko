@@ -3,10 +3,10 @@
  * session seed, a fixed-unit bet, and the core's async resolver wired to the
  * human's bus strategy. Pure orchestration; the port and controls inject.
  */
-import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
+import type { LineOutcome, RoundEvent, RewindCheckpoint } from "../../core/resolver.ts";
 import type { Sp21Bonus } from "../../core/hand.ts";
 import { playRound, type PromoLedger } from "../../core/resolver.ts";
-import type { SideBetId, SideBetWager } from "../../core/sidebets.ts";
+import type { SideBetId, SideBetOutcome, SideBetWager } from "../../core/sidebets.ts";
 import { hotHandLows, type PromoChip } from "../../core/promos.ts";
 import type { Ruleset } from "../../core/rules.ts";
 import type { Shoe } from "../../core/shoe.ts";
@@ -29,6 +29,8 @@ export interface DriverShoe {
   cut(at: number): void;
   /** CSM only: stage a finished card into the machine's tray (compacted out of the dealt prefix) */
   discard(card: number): void;
+  /** Re-live discarded cards — the bet-door rewind's tray inversion (the standing-window rework, optional: only the resume path calls it) */
+  reclaim?(cards: readonly number[]): void;
   /** CSM only: the refill — everything rejoins unknown, the count resets */
   recycleDiscards(): void;
   /** Known removal (Hot Hand's burn, E6): lows out of the next window, seen and counted */
@@ -55,13 +57,22 @@ export interface RenderPort {
   /** A line settles: the flash, then the money's flight — net carries the swing; bonus names a Sp21 bonus win. */
   settleLine(line: number, outcome: LineOutcome, net: number, bonus?: Sp21Bonus, promo?: PromoLedger): Promise<void>;
   /** A staked side bet resolves: the felt's spots and money moves arrive with Phase 2's felt arc (optional — headless ports log it). */
+  /** The bet-door rewind: the staged bets return to the rack — nothing deals (the standing-window rework, optional). */
+  refundStagedBets?(): Promise<void> | void;
   /** California Rules (E22): the house's per-round collection fee, drafted at round start. */
   collection?(amount: number): Promise<void> | void;
   sideBetSettled?(spot: number, bet: SideBetId, tier: string, won: boolean, net: number): Promise<void> | void;
   /** Psychic/Peek's sight: the private knowledge arrives — the felt surfaces it, the count already quantified (E6b, optional). */
   sight?(what: "hole" | "top", card: number): void;
-  /** Mulligan's discard-and-rehit: the discarded card's flight precedes the rehit's deal (E6, optional). */
-  mulligan?(line: number, discarded: number): Promise<void> | void;
+  /** The mulligan window's life: the button shows and seats by the anchor line (the standing-window rework, optional). */
+  mulliganWindow?(open: boolean, line: number): void;
+  /** The rewind's felt work: the window's cards fly home, the hole un-reveals, the chips resync to the anchor's stakes (the standing-window rework, optional). */
+  rewound?(state: {
+    line: number;
+    manifest: readonly RoundEvent[];
+    stakes: readonly { stake: number; doubled: boolean; promos: PromoChip[] }[];
+    insurance: number;
+  }): Promise<void> | void;
   /** Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b, optional). */
   predictionSwap?(from: number, to: number): void;
   /** The insurance settles — the pump awaits the money flight (the sweep may not race it, ruled 2026-11-07). */
@@ -146,8 +157,8 @@ const IMPORTANT_EVENTS = new Set([
 /** The wager door: the board answers the deal with a stake, or null to refuse. */
 export type WagerProvider = () => number | null;
 
-/** One queued event with its count snapshot. */
-type QueueItem = { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number };
+/** One queued event with its count snapshot and its session-log index. */
+type QueueItem = { e: RoundEvent; at: number; dealt: number; rc: number; tc: number; cutAt: number };
 /** A queued line-settled event — the coalesced payout run's element. */
 type SettledItem = QueueItem & { e: Extract<RoundEvent, { kind: "line-settled" }> };
 
@@ -163,11 +174,21 @@ export class RoundDriver {
   private cutRunning = false;
   private dealQueued = false;
   private hands = 1;
-  private queue: { e: RoundEvent; dealt: number; rc: number; tc: number; cutAt: number }[] = [];
+  private queue: QueueItem[] = [];
   private draining = false;
   private idleResolvers: (() => void)[] = [];
   private cutAnnounced = false;
   private staked: SideBetWager[] = [];
+  /** the mulligan window's committed anchor — the bet-door press re-enters the finished round here; the next deal kills it (the standing-window rework) */
+  private anchor: RewindCheckpoint | undefined;
+  /** a queued mulligan press — the resolver's gates drain it mid-round (the standing-window rework) */
+  private rewindIntent = false;
+  /** the session's side-bet journal — the resume retracts the window's tail from it (the standing-window rework) */
+  private ledgerJournal: SideBetOutcome[] = [];
+  /** the session's event log — the engine appends through the env; the rewind's manifest diffs from it (the standing-window rework) */
+  private eventLog: RoundEvent[] = [];
+  /** the resume's restore already flew its manifest — the pump's rewind event skips the second flight (the standing-window rework) */
+  private resumePending = false;
   /** a fired placard changed the shoe's construction (the Machine, Eight-Deck) — the rebuild lands at the next idle ceremony (E22) */
   private placardRebuild = false;
 
@@ -243,6 +264,9 @@ export class RoundDriver {
       if (c.kind === "deal" && this.state === "idle") void this.startRound();
       // a Deal press during the cut ceremony: skip the ritual and deal the moment it lands
       else if (c.kind === "deal" && this.cutRunning) this.dealQueued = true;
+      // a mulligan press: mid-round it queues the intent for the gates; at the bet door it rewinds the finished round (the standing-window rework)
+      else if (c.kind === "mulligan" && this.state === "idle" && this.anchor) void this.resumeRewind();
+      else if (c.kind === "mulligan") this.rewindIntent = true;
     });
   }
 
@@ -319,9 +343,101 @@ export class RoundDriver {
   }
 
   /** One full round: shuffle beat if due, deal, play, settle — bankroll lands. */
+  /** The mid-hand reconstruction ritual — the Standard Cut lives through it; shared by the fresh deal and the rewind's resume. */
+  private readonly onExhaustionHook = async (live: readonly number[]): Promise<number> => {
+    const cards = this.shoe.cards.length - live.length;
+    this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
+    this.deps.controls.setMode("cut"); // the reconstruction is a real ceremony — the Standard Cut lives through it (ruled 2026-11-06)
+    const at = await this.deps.port.reconstructFlow(cards);
+    this.deps.controls.setMode("busy"); // the round continues — the next prompt repaints from here
+    this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex); // the recounted HUD lands NOW — the reconstruction's fresh truth (ruled 2026-11-10)
+    return at;
+  };
+
+  /** The render feed's enqueue — the HUD facts snapshot here; the resolver runs ahead. Shared by the fresh deal and the rewind's resume. */
+  private readonly eventHook = (e: RoundEvent): void => {
+    // snapshot at enqueue: the resolver runs ahead; the HUD must not — and `at` pins the event's log index for the rewind's manifest
+    const at = this.eventLog.length - 1;
+    this.queue.push({
+      e,
+      at,
+      dealt: this.shoe.dealtCount(),
+      rc: this.shoe.count.runningCount(),
+      tc: this.shoe.count.trueCount(),
+      cutAt: this.shoe.cutIndex,
+    });
+    if (e.kind === "line-settled" && e.line === 0) this.lineLost = e.outcome === "lose" || e.outcome === "bust"; // Tourist's trigger rides the live settle stream (E22)
+    if (DEBUG.replay && e.kind === "card") {
+      console.log("[replay] card", e.role, e.card ?? "(hidden)");
+    }
+    void this.drain();
+  };
+
+  /** The bet-door rewind: the staged bets return to the rack, the finished round re-enters at its anchor — nothing deals (the standing-window rework). The heat stays silent: the pit judged the original timeline; the felt's stat restore rides slice 4 (the spec's pin). */
+  private async resumeRewind(): Promise<void> {
+    const cp = this.anchor;
+    if (!cp || this.state !== "idle") return;
+    this.state = "busy";
+    this.deps.controls.setMode("busy");
+    await this.deps.port.refundStagedBets?.(); // the new hand's staged bets return — the resumed round settles the original wagers
+    // the manifest flies BEFORE the re-entry: the previous call's log is intact here, gone inside the new one
+    const manifest = this.eventLog.slice(cp.eventCursor).filter((x) => x.kind === "card" || x.kind === "hole-revealed");
+    await this.deps.port.rewound?.({
+      line: cp.idx,
+      manifest,
+      stakes: cp.lines.map((l) => ({ stake: l.stake, doubled: l.doubled, promos: (cp.promosSnap?.lines[cp.idx] ?? []) as PromoChip[] })),
+      insurance: cp.insuranceBet,
+    });
+    this.resumePending = true; // the resumed call's own rewind event skips the second flight
+    this.announceEvent({
+      kind: "rewind",
+      line: cp.idx,
+      cursor: cp.eventCursor,
+      stakes: cp.lines.map((l) => ({ stake: l.stake, doubled: l.doubled, promos: (cp.promosSnap?.lines[cp.idx] ?? []) as PromoChip[] })),
+      insurance: cp.insuranceBet,
+    });
+    const res = await playRound({
+      ruleset: this.ruleset,
+      shoe: this.shoe as unknown as Shoe,
+      strategy: this.deps.strategy,
+      betUnits: cp.betUnits,
+      unitDollars: 1,
+      sideBets: cp.sideWagers.length > 0 ? cp.sideWagers : undefined,
+      promos: cp.promosSnap, // the stake-time snapshot — the chip-loss survival reads its uses (the rework)
+      freshPromos: this.deps.promos,
+      onExhaustion: this.onExhaustionHook,
+      ledgerJournal: this.ledgerJournal,
+      eventLog: this.eventLog,
+      checkpointSink: (sink) => { this.anchor = sink; },
+      takeRewind: () => {
+        const v = this.rewindIntent;
+        this.rewindIntent = false;
+        return v;
+      },
+      events: this.eventHook,
+    });
+    await this.pumpIdle();
+    if (res.deepPenWins) {
+      // Deep Pen's consumed ramp (ruled 2026-11-10): the replay's wins ramp the shoe like any other
+      if (this.ruleset.csm) {
+        this.csmPenHands += res.deepPenWins;
+        this.deps.announce(`Deep Pen stacks the machine — ${this.csmPenHands} extra hand${this.csmPenHands === 1 ? "" : "s"} between returns.`);
+      } else {
+        this.shoe.deepen?.(res.deepPenWins / 100);
+        this.deps.announce(`Deep Pen deepens the session — the cut card slides ${res.deepPenWins}% deeper and stays.`);
+      }
+    }
+    this.deps.port.setBankroll(this.deps.bankrollProvider());
+    this.state = "idle";
+    this.deps.controls.setMode("idle");
+  }
+
+  /** The deal press: the shoe's maintenance, the wager lock, the burns, the round, the dials — the bet door's engine (spec E14). */
   private async startRound(): Promise<void> {
     this.state = "busy";
     this.deps.controls.setMode("busy");
+    if (this.anchor) this.deps.port.mulliganWindow?.(false, 0); // the commit point — the window (and the felt's button) die with the deal (the standing-window rework)
+    this.anchor = undefined;
     this.hands = 1;
     // the shoe's maintenance runs first when it's due — the wager is read fresh once the felt is truly open,
     // so the player can stage bets straight through the cut ceremony (ruled 2026-10-28)
@@ -368,30 +484,16 @@ export class RoundDriver {
       sideBets: this.staked.length > 0 ? this.staked : undefined,
       promos: this.deps.promos?.(),
       freshPromos: this.deps.promos,
-      onExhaustion: async (live: readonly number[]) => {
-        const cards = this.shoe.cards.length - live.length;
-        this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
-        this.deps.controls.setMode("cut"); // the reconstruction is a real ceremony — the Standard Cut lives through it (ruled 2026-11-06)
-        const at = await this.deps.port.reconstructFlow(cards);
-        this.deps.controls.setMode("busy"); // the round continues — the next prompt repaints from here
-        this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex); // the recounted HUD lands NOW — the reconstruction's fresh truth (ruled 2026-11-10)
-        return at;
+      onExhaustion: this.onExhaustionHook,
+      ledgerJournal: this.ledgerJournal,
+      eventLog: this.eventLog,
+      checkpointSink: (sink) => { this.anchor = sink; },
+      takeRewind: () => {
+        const v = this.rewindIntent;
+        this.rewindIntent = false;
+        return v;
       },
-      events: (e) => {
-        // snapshot at enqueue: the resolver runs ahead; the HUD must not
-        this.queue.push({
-          e,
-          dealt: this.shoe.dealtCount(),
-          rc: this.shoe.count.runningCount(),
-          tc: this.shoe.count.trueCount(),
-          cutAt: this.shoe.cutIndex,
-        });
-        if (e.kind === "line-settled" && e.line === 0) this.lineLost = e.outcome === "lose" || e.outcome === "bust"; // Tourist's trigger rides the live settle stream (E22)
-        if (DEBUG.replay && e.kind === "card") {
-          console.log("[replay] card", e.role, e.card ?? "(hidden)");
-        }
-        void this.drain();
-      },
+      events: this.eventHook,
     });
     await this.pumpIdle();
     // the dials drink the round (E22): the pit's read is the real count and the real wagers — the HUD's blindness is the player's
@@ -541,14 +643,14 @@ export class RoundDriver {
             run.push(this.queue.shift() as SettledItem);
           }
           if (run.length === 1) {
-            await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+            await this.apply(item.e, item.at, item.dealt, item.rc, item.tc, item.cutAt);
             continue;
           }
-          await Promise.all(run.map((r) => this.apply(r.e, r.dealt, r.rc, r.tc, r.cutAt)));
+          await Promise.all(run.map((r) => this.apply(r.e, r.at, r.dealt, r.rc, r.tc, r.cutAt)));
           continue;
         }
         if (item.e.kind !== "line-settled") {
-          await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+          await this.apply(item.e, item.at, item.dealt, item.rc, item.tc, item.cutAt);
           continue;
         }
         // a run of settlements pays in one beat: the split hands land together, narrated as one line (ruled 2026-10-29)
@@ -559,7 +661,7 @@ export class RoundDriver {
           run.push(this.queue.shift() as SettledItem);
         }
         if (run.length === 1) {
-          await this.apply(item.e, item.dealt, item.rc, item.tc, item.cutAt);
+          await this.apply(item.e, item.at, item.dealt, item.rc, item.tc, item.cutAt);
           continue;
         }
         this.deps.announce(splitSettlePhrase(run.map((r) => r.e)), { important: true });
@@ -580,7 +682,7 @@ export class RoundDriver {
   }
 
   /** Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant. */
-  private async apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number): Promise<void> {
+  private async apply(e: RoundEvent, at: number, dealt: number, rc: number, tc: number, cutAt: number): Promise<void> {
     if (!this.cutAnnounced && dealt >= cutAt) {
       this.cutAnnounced = true;
       this.deps.announce("The cut card is out — last hand of the shoe.", { important: true });
@@ -661,11 +763,24 @@ export class RoundDriver {
       case "sight":
         this.deps.port.sight?.(e.what, e.card); // the private knowledge surface — the count already quantified on sight (E6b)
         break;
-      case "mulligan":
-        await this.deps.port.mulligan?.(e.line, e.discarded); // awaited — the discard's flight precedes the rehit's card
+      case "rewind": {
+        if (this.resumePending) {
+          this.resumePending = false; // the resume's manifest already flew before the re-entry — the restore's own event skips
+          break;
+        }
+        // the manifest: the window's deals between the anchor's cursor and this rewind — the felt flies them home (the rework)
+        const manifest = this.eventLog.slice(e.cursor, at).filter((x) => x.kind === "card" || x.kind === "hole-revealed");
+        await this.deps.port.rewound?.({
+          line: e.line,
+          manifest,
+          stakes: e.stakes,
+          insurance: e.insurance,
+        });
         break;
-      case "mulligan-offer":
-        break; // the phrase speaks; the offer's bar and the floating card come from the strategy's prompt
+      }
+      case "mulligan-window":
+        this.deps.port.mulliganWindow?.(e.open, e.line); // the button lives and seats by the anchor line (the rework)
+        break;
       case "prediction-swap":
         this.deps.port.predictionSwap?.(e.from, e.to); // Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b)
         break;

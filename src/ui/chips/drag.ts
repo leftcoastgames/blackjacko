@@ -51,12 +51,11 @@ export interface DragHandle {
   originY: number;
 }
 
-/** Pointer gesture state: the live grab, the armed press, hover, and the riffle queue. */
+/** Pointer gesture state: the live grab, the armed press, and the hover. */
 export class ChipDragger {
   private handle: DragHandle | null = null;
   private pending: PendingPress | null = null;
   private riffling = false;
-  private riffleQueue = 0;
   private movers: (() => void)[] = [];
 
   /** Wire the scene-level listeners; the board mounts one dragger per scene. */
@@ -129,24 +128,20 @@ export class ChipDragger {
     if (!this.handle) return;
     const handle = this.handle;
     this.handle = null;
-    this.riffleQueue = 0;
     this.scene.input.setDefaultCursor("grab");
     this.host.dropDrag(handle, p.worldX, p.worldY);
     suppressFeltTaps(400); // the release's own pointer events die here — a finished drag never clicks what's beneath it (nit 15, 2026-12-22)
   }
 
-  /** The wheel while holding a multi-chip pile: one riffle per notch. */
+  /** The wheel while holding a multi-chip pile: one riffle — the ear is deaf until the animation completes, so a scroll burst plays it once and continued scrolling loops it (nit 21, 2026-12-22). */
   private onWheel(_p: Phaser.Input.Pointer, dy: number): void {
     if (!this.handle || Math.abs(dy) < 1) return;
     if (!this.host.riffleOnWheel() || this.handle.stack.count < 2) return;
-    if (this.riffling) {
-      this.riffleQueue = Math.min(2, this.riffleQueue + 1);
-      return;
-    }
+    if (this.riffling) return;
     this.playRiffle();
   }
 
-  /** Run one riffle now, draining the queue when it lands. */
+  /** Run one riffle now; the wheel's ear reopens when it lands. */
   private playRiffle(): void {
     const stack = this.handle?.stack;
     if (!stack) return;
@@ -154,10 +149,6 @@ export class ChipDragger {
     this.host.riffle(stack);
     this.scene.time.delayedCall(900, () => {
       this.riffling = false;
-      if (this.riffleQueue > 0 && this.handle) {
-        this.riffleQueue -= 1;
-        this.playRiffle();
-      }
     });
   }
 
@@ -166,7 +157,6 @@ export class ChipDragger {
     if (!this.handle) return;
     const handle = this.handle;
     this.handle = null;
-    this.riffleQueue = 0;
     this.scene.input.setDefaultCursor("grab");
     this.host.cancelDrag(handle);
   }

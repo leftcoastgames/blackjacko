@@ -68,3 +68,11 @@ were axed in favor of the shoe table + deck-based insurance. The plan of record:
 harness gaps (the mulligan/side-bet window, Ghost's outcome arming, Deep Pen + CSM in the
 runner, the Scam rider, the rate pins), write this doc, and let the big-sim phase — promo
 **play strategies** at scale — ride on top. Rarity by feel. Baselines by math.
+
+---
+
+**Rework note (2026-12-23):** the mulligan's transform above — the first-pause rehit with
+strategy deviations — is **superseded** by the standing-window rewind: the chip now rewinds
+the round to the last mulligan-enabled decision (full information erasure, the table and
+the chips turn back), not a card-rehit at a pause. The enumeration baseline re-measures
+under the rewind model when the battery next runs; rarity placement stays feel until then.

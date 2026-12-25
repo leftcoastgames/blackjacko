@@ -101,8 +101,10 @@ export function phraseFor(e: RoundEvent): string {
       return "The dealer peeks at the hole card.";
     case "peek-clean":
       return "The peek is clean — no blackjack.";
-    case "mulligan-offer":
-      return "A Mulligan stirs — play it, or press Deal to continue.";
+    case "mulligan-window":
+      return e.open ? "A Mulligan waits beside your hand." : "The Mulligan moment passes.";
+    case "rewind":
+      return "The Mulligan turns back the hand — your last decision stands again.";
     case "insurance-offered":
       return "Insurance is offered.";
     case "insurance-declined":
@@ -117,8 +119,6 @@ export function phraseFor(e: RoundEvent): string {
       return "The dealer turns over a natural.";
     case "sight":
       return e.what === "hole" ? `Peek — the dealer's hole card is the ${speakCard(e.card)}.` : `Psychic — the shoe's next card is the ${speakCard(e.card)}.`;
-    case "mulligan":
-      return `Mulligan — the ${speakCard(e.discarded)} goes to the discard, and a replacement draws.`;
     case "prediction-swap":
       return `Perfect Prediction — the dealer's hole card becomes the ${speakCard(e.to)}.`;
     case "sidebet-settled": {
@@ -241,6 +241,5 @@ export function promptPhrase(v: PlayerView): string {
         ? `soft ${v.total}`
         : `${v.total}`;
   const count = v.tc === null ? "" : `, true count ${signedCount(v.tc)}`;
-  if (v.mulliganOffer) return `Your hand: ${hand}, dealer shows ${UP_WORDS[v.up] ?? v.up}${count}. Play the Mulligan, or press Deal to continue.`;
   return `Your hand: ${hand}, dealer shows ${UP_WORDS[v.up] ?? v.up}${count}.`;
 }

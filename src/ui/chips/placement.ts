@@ -3,7 +3,7 @@
  * landing law, the sort's plan, and the promo rail's seats — pure math,
  * no engine, testable headless.
  */
-import { LADDER } from "./defs.ts";
+import { LADDER, sumChips } from "./defs.ts";
 
 /** The rack region placements are solved against — the chip tray's rect. */
 export interface RackArea {
@@ -190,6 +190,30 @@ export function planSort(
   const fallback = cells[cells.length - 1] ?? { x: 0, y: 0 };
   const seats = groups.map((_, i) => cells[i] ?? fallback);
   return { groups, seats };
+}
+
+/** The over-max bet's trim plan: plain chips walk home first, promos stay staked, and the deficit names the change to make — the promo-sparing law (nit 25, 2026-12-22). The plain walk reads smallest-first (the pile's top-down pop order); when the promos alone overrun the table max, the last resort pops promos largest-first until the rest fits — a promo that fits the max survives (ruled 2026-12-23). */
+export interface TrimPlan {
+  /** the denoms to pop off the bet, in pop order — plain to the rack, promos to the shelf */
+  walk: number[];
+  /** the change to stake after the walk — the table max minus what remained */
+  deficit: number;
+}
+
+/** Plan the trim: promos are sacred — every plain chip clears out, the refill recomposes the table max around them; only promos alone over the max touch a promo, largest first until the rest fits, so a promo that fits the max survives (ruled 2026-12-23). */
+export function planTrim(
+  entries: readonly { denom: number; promo: boolean }[],
+  max: number,
+): TrimPlan {
+  const plain = entries.filter((e) => !e.promo).map((e) => e.denom).sort((a, b) => a - b);
+  const promos = entries.filter((e) => e.promo).map((e) => e.denom).sort((a, b) => b - a); // largest first — the pop order that keeps a fitting promo alive
+  const promoValue = sumChips(promos);
+  if (promoValue <= max + 1e-9) {
+    return { walk: plain, deficit: Math.max(0, Math.round((max - promoValue) * 2) / 2) };
+  }
+  const walk = [...plain];
+  while (sumChips(promos) > max + 1e-9 && promos.length > 0) walk.push(promos.shift() as number);
+  return { walk, deficit: 0 };
 }
 
 /** One promo seat in the shelf band: the stack's base, and the chip's visual top — the keep-out line's input. */

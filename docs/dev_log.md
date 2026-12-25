@@ -5902,3 +5902,51 @@ the column before it widens); the free-felt drop laws ride the
 journeys (no board-level harness exists). **Gates**: `npm run check`
 green; the California journey re-run green.
 
+### Addendum 161 — the mulligan's standing window: the rework's five slices (2026-12-23)
+
+The operator's complaint: a staked Mulligan paused the game at every
+landing. The rework (ruled 2026-12-23, spec'd in `docs/mulligan-rewind.md`)
+replaced the interrupt with the **standing window** — **E6c** in the spec,
+**decisions.md** carries the ruling. The five slices, each gate-green:
+
+- **Slice 1 — the checkpoints:** cuts at every mulligan-enabled decision,
+  the pending/committed anchor, the distance law, the `mulligan-window`
+  events, `env.checkpointSink`.
+- **Slice 2 — the rewind core:** `RewindSignal` + `env.takeRewind` gates,
+  the play-out's catch-wrap, `restoreCheckpoint` (the window's cards to the
+  tray — seen and counted; the tally and the ledger restored; the hole's
+  counted/exposed split — the replay re-reveals without double-counting),
+  the `doubledPostDecision` hoist, the M interception at every prompt, and
+  the interrupt pair's retirement (the natural chase, the mulligan-made
+  natural, and the landing offers all die — the canon consequences are in
+  the spec doc's §7b).
+- **Slice 3 — the post-finish resume:** `playRound(env, resume?)`,
+  `shoe.reclaim` (the tray inversion), the session `ledgerJournal` (the
+  truncation fix — a second rewind never double-retracts), the driver's
+  anchor store, the intent, and `resumeRewind` (the bet-door press: the
+  staged bets refund, nothing deals).
+- **Slice 4a — the felt:** the window drives the button (`port.mulliganWindow`),
+  the press routing fork (the prompt's M vs the driver's intent — the
+  double-fire defused), the manifest flights (`port.rewound` — the driver
+  diffs its session event log from the rewind's cursor), `unrevealHole`,
+  the judge's book snapshot/restore. **Caught:** slice 3's no-op
+  `case "rewind"` stub preceded the new case in the pump's switch —
+  the first match won and the port never fired; the stub is gone.
+- **Slice 4b — the chips and the tape:** `inventory.snapshot/restore`
+  (the whole ledger rewinds — the chip-loss survival is ledger-backed),
+  `board.snapshotState/rewindTo` (the sprites rehydrate through the
+  extracted `spriteChip` — sprites minted, records never), and the
+  **DropTape** (`droptune.ts`): the mint's rolls pinned per round and call
+  — a replayed mint re-serves the recorded gate, never re-rolling.
+  `beginRound` ticks the tape (the window dies with the deal).
+
+**Canon updated:** spec E6c, the roster rows, the pseudocode; the promo
+describes; the ruminations' rework note; the feature-matrix rows. **The
+e2e rewritten:** the standing window (the no-pause law), the M-press
+rewind, and the bet-door rewind replace the chord test.
+
+**Held for the operator's live feel-check** — stake a Mulligan, play
+without pauses, press M at a prompt, press at the door after a loss,
+chain two with Mulligan II. The feature closes on the feel-check, not
+before: no version bump, no merge until then.
+

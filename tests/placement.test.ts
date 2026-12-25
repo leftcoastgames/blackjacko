@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { findFreeSpot, planSort, promoRailSeats, rackCapacity, resolveLanding, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";
+import { findFreeSpot, planSort, planTrim, promoRailSeats, rackCapacity, resolveLanding, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";
 
 const AREA = { x: 0, y: 0, w: 400, h: 300 };
 const R = 20;
@@ -276,5 +276,37 @@ describe("the promo rail's seats (the 2026-12-22 left-side ruling)", () => {
 
   it("an empty rail opens no seats", () => {
     expect(promoRailSeats(BAND, 20, 0)).toEqual([]);
+  });
+});
+
+describe("the trim's plan (nit 25, 2026-12-22)", () => {
+  it("spares the promos — plain walks home, the refill recomposes the max around them", () => {
+    const plan = planTrim([{ denom: 25, promo: false }, { denom: 5, promo: false }, { denom: 1, promo: true }], 25);
+    expect(plan.walk).toEqual([5, 25]); // plain clears, smallest first — the promo never moves
+    expect(plan.deficit).toBe(24); // the max minus the promo's own worth — the change to make
+  });
+
+  it("makes change when the whole bet is one big chip", () => {
+    const plan = planTrim([{ denom: 100, promo: false }], 50);
+    expect(plan.walk).toEqual([100]);
+    expect(plan.deficit).toBe(50);
+  });
+
+  it("a plain-only over-max bet clears out and names the full max as change", () => {
+    const plan = planTrim([{ denom: 25, promo: false }, { denom: 25, promo: false }], 25);
+    expect(plan.walk).toEqual([25, 25]);
+    expect(plan.deficit).toBe(25);
+  });
+
+  it("the promos alone over the max pop largest-first — a promo that fits the max survives", () => {
+    const plan = planTrim([{ denom: 50, promo: true }, { denom: 50, promo: true }, { denom: 25, promo: true }], 25);
+    expect(plan.walk).toEqual([50, 50]); // the $25 promo survives — the two $50s pop, largest first
+    expect(plan.deficit).toBe(0);
+  });
+
+  it("no promo fits the max — every promo pops, the bet empties", () => {
+    const plan = planTrim([{ denom: 100, promo: true }], 25);
+    expect(plan.walk).toEqual([100]);
+    expect(plan.deficit).toBe(0);
   });
 });

@@ -12,6 +12,7 @@ import { Shoe } from "../src/core/shoe.ts";
 import { mulberry32 } from "../src/core/rng.ts";
 import { SHOE_SALT } from "../src/config.ts";
 import type { Action, PlayerView } from "../src/core/strategy/view.ts";
+import type { RoundEvent } from "../src/core/resolver.ts";
 import type { PromoChip } from "../src/core/promos.ts";
 
 const ruleset: Ruleset = blackjackRuleset({ decks: 1 });
@@ -103,6 +104,11 @@ class FakeShoe implements DriverShoe {
   }
 
   discard(): void {}
+
+  /** The rewind's tray inversion — the fake has no tray law; the resume's flow is what the test reads (the standing-window rework). */
+  reclaim(cards: readonly number[]): void {
+    void cards;
+  }
   recycleDiscards(): void {}
 }
 
@@ -138,6 +144,7 @@ function fakePort() {
   const bankroll: number[] = [];
   const insurances: { won: boolean; payout: number }[] = [];
   const busts: number[] = [];
+  const rewinds: { line: number; manifest: RoundEvent[] }[] = [];
   // the harness plays the money layer: a running mirror the provider answers from
   let bal = 200;
   let insStake = 0;
@@ -189,6 +196,9 @@ function fakePort() {
     decision: (action) => {
       log.push(`decision ${action}`);
     },
+    refundStagedBets: () => {
+      log.push("refund staged");
+    },
     playerTwentyOne: (line) => {
       log.push(`twenty-one L${line}`);
     },
@@ -217,8 +227,16 @@ function fakePort() {
     },
     reconstructFlow: (cards: number) => Promise.resolve(Math.floor(cards / 2)),
     relayout: () => log.push("relayout"),
+    mulliganWindow: (open, line) => {
+      log.push(`mulligan-window ${open ? "open" : "close"} L${line}`);
+    },
+    rewound: (state) => {
+      log.push(`rewound L${state.line} cards ${state.manifest.length}`);
+      rewinds.push({ line: state.line, manifest: [...state.manifest] });
+      return Promise.resolve();
+    },
   };
-  return { port, log, settled, bankroll, insurances, busts, countCutAts, setCut: (n: number) => (cutAt = n), balance: () => bal };
+  return { port, log, settled, bankroll, insurances, busts, countCutAts, rewinds, setCut: (n: number) => (cutAt = n), balance: () => bal };
 }
 
 /** A recording control bar. */
@@ -232,8 +250,8 @@ function fakeControls() {
   };
 }
 
-/** Build the full headless table: bus, human, driver — script and shoe injected; the staked promos feed the Hot Hand's burn. */
-function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset, cutFrac?: number, promos: PromoChip[] = []) {
+/** Build the full headless table: bus, human, driver — script and shoe injected; the staked promos feed the Hot Hand's burn, the line-staked ones feed the mulligan's window. */
+function build(script: Action[], cards: number[], insuranceResponse = false, rs: Ruleset = ruleset, cutFrac?: number, promos: PromoChip[] = [], linePromos: PromoChip[] = []) {
   const bus = new CommandBus();
   const port = fakePort();
   const controls = fakeControls();
@@ -252,7 +270,7 @@ function build(script: Action[], cards: number[], insuranceResponse = false, rs:
     makeShoe: () => shoe,
     bankrollProvider: () => port.balance(),
     betUnits: 1,
-    promos: promos.length > 0 ? () => ({ lines: [], field: promos, lostLastHand: false }) : undefined,
+    promos: promos.length > 0 || linePromos.length > 0 ? () => ({ lines: linePromos.length > 0 ? [linePromos] : [], field: promos, lostLastHand: false }) : undefined,
   });
   strategy.onPrompt = (mode, view) =>
     driver.promptGate(mode, view ? { double: view.canDouble, split: view.canSplit, surrender: view.canSurrender, rescue: view.canRescue } : undefined);
@@ -683,5 +701,53 @@ describe("the money lock vs the Hot Hand burn (2026-11-23)", () => {
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log).toContain("burn");
     expect(t.port.log.indexOf("begin")).toBeLessThan(t.port.log.indexOf("burn")); // the lock lands first — the felt is dead money before the first discard
+  });
+});
+
+describe("the bet-door rewind (the standing-window rework, slice 3)", () => {
+  it("the mid-flow rewind flies the manifest — the replay's cards excluded", async () => {
+    // 5+3 v six: H draws the five (13), the armed press rewinds at the next gate, the re-hit draws the six (14), stand
+    const t = build(["H", "H", "S"], [S(4), S(5), S(2), S(6), S(4), S(5), S(2), S(6)], false, ruleset, undefined, [], [{ id: "mulligan-1" as const, denom: 25 }]);
+    t.bus.emit({ kind: "mulligan" }); // the press arms before the deal — the anchor commits at the first decision
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const r = t.port.rewinds.at(-1)!;
+    expect(r.line).toBe(0);
+    const cards = r.manifest.filter((e) => e.kind === "card");
+    expect(cards).toHaveLength(1); // the first hit's card — the window's only deal
+    expect(r.manifest.some((e) => e.kind === "mulligan-window")).toBe(false); // the window's own events never fly
+    expect(t.port.log.filter((l) => l.startsWith("decision")).length).toBeGreaterThanOrEqual(3); // H, the re-asked H, the stand
+  });
+
+  it("the idle mulligan press re-enters the finished round — nothing deals, the stand re-asks", async () => {
+    // deal order p1, up, p2, hole, draw — player T+9 stands on 19; dealer six+nine draws a three into 18 — the player wins
+    const t = build(["S"], [S(9), S(5), S(8), S(5), S(2), S(6), S(7), S(3), S(2), S(6)], false, ruleset, undefined, [], [{ id: "mulligan-1" as const, denom: 25 }]); // the mulligan staked on line 0 — the window lives; the tail cards feed the replay's draws
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const begins = t.port.log.filter((l) => l === "begin").length;
+    const settles1 = t.port.log.filter((l) => l.startsWith("settle")).length;
+    t.bus.emit({ kind: "mulligan" }); // the bet-door press — the anchor re-entered
+    await until(() => t.controls.modes.filter((m) => m === "busy").length >= 2);
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log).toContain("refund staged"); // the staged bets returned — nothing deals
+    expect(t.port.log.filter((l) => l === "begin").length).toBe(begins); // no begin — the resume re-entered mid-hand
+    expect(t.port.log.filter((l) => l.startsWith("settle")).length).toBe(settles1 + 1); // the replay re-settled once
+    expect(t.port.log.filter((l) => l.startsWith("decision")).length).toBeGreaterThanOrEqual(2); // the stand re-asked
+  });
+
+  it("the next deal kills the window — the idle press does nothing", async () => {
+    // round one stands; round two (the commit point) deals — the anchor is gone
+    const t = build(["S", "S"], [S(9), S(5), S(8), S(5), S(2), S(6), S(7), S(3), S(8), S(5), S(2), S(6)]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const settles1 = t.port.log.filter((l) => l.startsWith("settle")).length;
+    t.bus.emit({ kind: "deal" }); // the commit point — the window dies with the deal
+    await until(() => t.port.log.filter((l) => l.startsWith("settle")).length > settles1);
+    await until(() => t.controls.modes.at(-1) === "idle");
+    const settles2 = t.port.log.filter((l) => l.startsWith("settle")).length;
+    t.bus.emit({ kind: "mulligan" }); // the press with no anchor — nothing
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log.filter((l) => l.startsWith("settle")).length).toBe(settles2); // no resume — the window died with the deal
+    expect(t.port.log).not.toContain("refund staged");
   });
 });

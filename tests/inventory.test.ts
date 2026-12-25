@@ -214,3 +214,31 @@ describe("the promo generation cap's count (Addendum 163)", () => {
     expect(inv.promoCount()).toBe(3); // the burn frees the cap's room
   });
 });
+
+describe("the ledger's rewind snapshot (the standing-window rework)", () => {
+  it("the snapshot captures the ledger and the restore rewinds it — spawns, burns, and moves all undo", () => {
+    const inv = new ChipInventory();
+    const a = inv.spawn(25, RACK);
+    const b = inv.spawn(5, RACK);
+    const snap = inv.snapshot();
+    // the window: a payout spawns, a loss burns, a chip moves
+    inv.spawn(10, winningsPlace(0));
+    inv.move(b.id, betPlace(0));
+    inv.destroy(a.id);
+    inv.restore(snap);
+    expect(inv.totalAt(RACK)).toBe(30); // the burned and moved chips re-live at their anchor places
+    expect(inv.chipsAt(betPlace(0))).toHaveLength(0); // the move undid
+    expect(inv.chipsAt(winningsPlace(0))).toHaveLength(0); // the payout's spawn undid
+  });
+
+  it("the promo identities survive the round-trip — the chip-loss survival's ledger law", () => {
+    const inv = new ChipInventory();
+    inv.spawn(25, RACK);
+    const mull = inv.spawn(5, betPlace(0), { id: "mulligan-1" });
+    const snap = inv.snapshot();
+    inv.destroy(mull.id); // the loss burned the staked chip
+    inv.restore(snap);
+    expect(inv.chipPromo(mull.id)?.id).toBe("mulligan-1"); // the chip re-lives with its identity — the survival law
+    expect(inv.totalAt(betPlace(0))).toBe(5);
+  });
+});

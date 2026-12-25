@@ -4,7 +4,7 @@
  * engine, and every animation through the skippable runner.
  */
 import Phaser from "phaser";
-import type { LineOutcome } from "../../core/resolver.ts";
+import type { LineOutcome, RoundEvent } from "../../core/resolver.ts";
 import type { Action } from "../../core/strategy/view.ts";
 import { dealerPitch, insuranceLineY, type Rect, type TableLayout } from "../../layout/table.ts";
 import { ANIM, CARD, CARD_STACK, CEREMONY, DEBUG, FELT, HEAT_METER } from "../../config.ts";
@@ -824,6 +824,7 @@ export class TableRenderer implements RenderPort {
       // the hole wears the shoe's one back — never the deck's default index (spec E15)
       const back = backSprite(this.scene, this.deck, this.backIdx, box, { id: "dealer hole", debug: false });
       this.hole = back;
+      this.holeBackKey = back.texture.key; // the un-reveal's restore — the rewind flips the hole back down (the standing-window rework)
       this.raiseHands("dealer"); // the dealer is dealing — their band rides top
       await place(this.runner, back, from, to, ANIM.place);
       return;
@@ -884,6 +885,53 @@ export class TableRenderer implements RenderPort {
   private peekRing?: Phaser.GameObjects.Graphics;
   /** the hole's identity while Peek holds it — the reveal absorbs (E6b) */
   private holePeeked = false;
+  /** the hole's back frame — captured at the deal; the rewind's un-reveal restores it (the standing-window rework) */
+  private holeBackKey?: string;
+
+  /** The rewind's un-reveal: the hole flips back down — the count's knowledge stays, the table forgets (the standing-window rework). */
+  unrevealHole(): void {
+    if (!this.hole) return;
+    this.revealed = false;
+    if (this.holeBackKey) this.hole.setTexture(this.holeBackKey);
+  }
+
+  /** The rewind's discard flights: the window's cards return to the tray, newest first — the manifest reversed (the standing-window rework). */
+  async rewindDiscard(events: readonly RoundEvent[]): Promise<void> {
+    const cardEvents = events.filter((e): e is Extract<RoundEvent, { kind: "card" }> => e.kind === "card");
+    for (const e of [...cardEvents].reverse()) {
+      if (e.to === "player") {
+        const sprite = this.lines.get(e.line)?.pop();
+        if (sprite) await this.rewindFlyHome(sprite);
+      } else if (e.role === "hole" && e.card !== undefined) {
+        const sprite = this.hole;
+        this.hole = undefined;
+        if (sprite) await this.rewindFlyHome(sprite);
+      } else if (e.to === "dealer") {
+        const sprite = this.dealerHits.pop();
+        if (sprite) await this.rewindFlyHome(sprite);
+      }
+    }
+  }
+
+  /** One rewind flight: the card flips face-down and flies to the discard home, arriving like every sweep (the standing-window rework). */
+  private async rewindFlyHome(img: Phaser.GameObjects.Image): Promise<void> {
+    this.scene.tweens.killTweensOf(img);
+    img.setAlpha(1);
+    img.setAngle(0);
+    img.clearTint();
+    img.setVisible(true); // the settle effects end invisible — the flight restores them (ruled 2026-11-05)
+    const backKey = this.deck.backFor(this.backIdx).key;
+    const w = img.displayWidth;
+    const h = img.displayHeight;
+    await Promise.all([
+      place(this.runner, img, { x: img.x, y: img.y }, this.discardHome(), ANIM.place),
+      flip(this.runner, img, () => {
+        img.setTexture(backKey);
+        img.setDisplaySize(w, h);
+      }, ANIM.flip),
+    ]);
+    this.arriveDiscard(img);
+  }
   /** Psychic's preview card: the shoe's next card, live while staked (E6b) */
   /** the preview's face sprite: parked at the deck's mouth or the conveyor's left slot, destroyed on clear */
   /** Psychic's sighted card — the transform's state; the draw-top wears the face until the sight moves (ruled 2026-11-10). */
@@ -1005,11 +1053,11 @@ export class TableRenderer implements RenderPort {
     this.psychicBack = undefined;
   }
 
-  /** Mulligan's seat: left of the active hand's last card — or its right when the left exits the felt (ruled 2026-11-10). */
-  mulliganSeat(line: number, btnW: number): { x: number; y: number } | undefined {
-    const list = this.lines.get(line) ?? [];
-    const pts = this.linePoints(line, Math.max(1, list.length));
-    const last = pts[Math.max(0, list.length - 1)] as { x: number; y: number } | undefined;
+  /** Mulligan's seat: left of the hand's cardCount-th card — or its right when the left exits the felt (ruled 2026-11-10; the anchor reads the engine's count, 2026-12-23 — the live sprite list races the queue's drain and the button hopped). */
+  mulliganSeat(line: number, btnW: number, cardCount?: number): { x: number; y: number } | undefined {
+    const count = Math.max(1, cardCount ?? (this.lines.get(line) ?? []).length);
+    const pts = this.linePoints(line, count);
+    const last = pts[count - 1] as { x: number; y: number } | undefined;
     if (!last) return undefined;
     const box = { x: 0, y: 0, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     const r = fitIn(box, this.deck.aspect);
@@ -1019,19 +1067,6 @@ export class TableRenderer implements RenderPort {
   }
 
   /** Mulligan's discard: the line's last card flies face-up to the tray — seen and counted (E6). */
-  async mulliganDiscard(line: number): Promise<void> {
-    const list = this.lines.get(line) ?? [];
-    const img = list[list.length - 1] as Phaser.GameObjects.Image | undefined;
-    if (!img) return;
-    list.pop();
-    if (list.length > 0) {
-      const pts = this.linePoints(line, list.length);
-      list.forEach((sprite, i) => sprite.setPosition((pts[i] as { x: number; y: number }).x, (pts[i] as { x: number; y: number }).y));
-    }
-    await place(this.runner, img, { x: img.x, y: img.y }, this.discardHome(), ANIM.place);
-    img.destroy();
-  }
-
   /** The promo settlement pulse: a floating line over the stack — the ledger's effects read at a glance (E6). */
   promoPulse(line: number, message: string): void {
     const anchor = this.playerPoint(line, 0);
@@ -1072,10 +1107,14 @@ export class TableRenderer implements RenderPort {
     this.relayout();
   }
 
-  /** A line settles: its cards pulse the outcome's tint. */
+  /** A line settles: its cards pulse the outcome's tint — bust skips the pulse, stains red on the spot, and the fall carries the flash (the one-beat bust, 2026-12-23). */
   async settleLine(line: number, outcome: LineOutcome): Promise<void> {
     const tint = OUTCOME_TINT[outcome];
     const list = this.lines.get(line) ?? [];
+    if (outcome === "bust") {
+      for (const img of list) img.setTint(tint); // no awaited pulse — the scatter flings these same sprites, already red
+      return;
+    }
     await Promise.all(list.map((img) => flash(this.runner, img, tint, ANIM.flash)));
   }
 
@@ -1863,7 +1902,7 @@ export class TableRenderer implements RenderPort {
         debug: false,
       });
       b.setPosition(g.x + g.w / 2, g.y + (rows - 1 - i) * g.step + g.h / 2); // shoe orientation: card 0 — the next card — at the bottom, the pile stacked above it
-      b.setDepth(-1 - i * zStep(rows));
+      b.setDepth(-6.5 - i * zStep(rows)); // the ritual deck rides the furniture band from birth — the sitting law's missed spot, fixed 2026-12-23
       if (atHome) {
         // the merged pile starts at the shoe, at home footprint — it grows into the ceremony (E15);
         // the fit rides the deck's aspect like every card (ruled 2026-11-04)
@@ -1986,7 +2025,7 @@ export class TableRenderer implements RenderPort {
     if (!f) return;
     const row = this.atRows(at);
     const boundary = this.cutBoundaryY(deck, row);
-    f.setDepth(CEREMONY.depth - (row - 0.5) * zStep(deck.sprites.length)); // inside the deck's order from the first pixel — behind the back section, over the front, in the top band (ruled 2026-11-23)
+    f.setDepth(-6.5 - (row - 0.5) * zStep(deck.n)); // the drop enters the deck's depth order from the first pixel — between the clicked rows, the furniture band's interleave (the drag rode the top band, 2026-11-23; the seat is furniture — the sitting law's last missed spot, 2026-12-23)
     const cx = deck.x + deck.w / 2;
     if (Math.abs(f.x - cx) > 0.5) await place(this.runner, f, { x: f.x, y: f.y }, { x: cx, y: f.y }, ANIM.cutSeq.seat); // square over the gap
     await place(this.runner, f, { x: f.x, y: f.y }, { x: f.x, y: boundary }, ANIM.cutSeq.seat); // straight down
@@ -2077,7 +2116,7 @@ export class TableRenderer implements RenderPort {
       const cutCardAt = Math.round(CARD_STACK.pen * this.cards);
       const penRow = Math.floor(cutCardAt / this.ceremonyGroup); // the pen card's row, counted from the dealt end
       const penY = deck.y + (deck.n - 1 - penRow) * deck.step + deck.h / 2; // the pen row's center
-      f.setDepth(-1 - (penRow - 0.5) * zStep(deck.sprites.length)); // set before any movement — it rides at its final depth, no blip
+      f.setDepth(-6.5 - (penRow - 0.5) * zStep(deck.n)); // interleaves with the exchange's re-band — the cut slides in BETWEEN the rows again (the sitting law's missed spot, 2026-12-23)
       s0 = this.runner.skipCount;
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: f.y }, ANIM.cutSeq.insert);
       await place(this.runner, f, { x: f.x, y: f.y }, { x: cx + deck.w * 1.25, y: penY }, ANIM.cutSeq.insert);

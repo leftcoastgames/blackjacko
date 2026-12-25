@@ -34,7 +34,6 @@ function view(over: Partial<PlayerView> = {}): PlayerView {
     canSurrender: false,
     canRescue: false,
     canMulligan: false,
-    mulliganOffer: false,
     tc: 2,
     rawTc: 2.4,
     runningCount: 12,

@@ -213,6 +213,20 @@ export class Shoe {
     this.discards.push(card);
   }
 
+  /** Re-live discarded cards — the post-finish resume's tray inversion (the standing-window rework): the anchor's cards leave the tray and rejoin the dealt prefix; the tray keeps only the window's discards. The prefix's internal order is not load-bearing — the count is the seen-set (pinned 2026-12-23). */
+  reclaim(cards: readonly number[]): void {
+    for (const card of cards) {
+      const at = this.discards.indexOf(card);
+      if (at >= 0) this.discards.splice(at, 1);
+      if (this.ruleset.csm) {
+        // the staging's inverse: the card rejoins the dealt prefix at its end — pos grows back, the dead tail shrinks
+        this.cards.splice(this.pos, 0, card);
+        this.pos += 1;
+        this.deadCards -= 1;
+      }
+    }
+  }
+
   /** Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it. */
   removeKnown(n: number, klass: 'low' | 'high', windowSize = 20): number[] {
     const removed: number[] = [];

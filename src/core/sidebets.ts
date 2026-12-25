@@ -329,6 +329,8 @@ export function settleSideBet(wager: SideBetWager, ctx: SideBetContext): SideBet
 export interface SideBetLedger {
   /** fold one settled wager into the per-bet tallies */
   add(outcome: SideBetOutcome): void;
+  /** retract settled wagers — the rewind's journal drains backwards (the standing-window rework); ledgers that cannot unwind omit this */
+  retract?(outcomes: readonly SideBetOutcome[]): void;
 }
 
 /** The headless accumulator: rounds, staked units, net, and net-squared per bet — the battery's truth. */
@@ -343,6 +345,18 @@ export class SideBetTally implements SideBetLedger {
     row.net += o.net;
     row.net2 += o.net * o.net;
     this.rows.set(o.bet, row);
+  }
+
+  /** Retract settled wagers — the rewind's journal drains backwards (the standing-window rework). */
+  retract(outcomes: readonly SideBetOutcome[]): void {
+    for (const o of outcomes) {
+      const row = this.rows.get(o.bet);
+      if (!row) continue;
+      row.rounds--;
+      row.staked -= o.stake;
+      row.net -= o.net;
+      row.net2 -= o.net * o.net;
+    }
   }
 
   /** The measured EV for one bet as a fraction of its stake (NaN when never staked). */

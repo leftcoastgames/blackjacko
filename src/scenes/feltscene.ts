@@ -36,7 +36,7 @@ import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
 import { SimPlayer } from "../core/player.ts";
-import { HeatTally } from "../ui/heat-tally.ts";
+import { HeatTally, type HeatJudgement } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
 import { ledgerLines, wrapRuleLines } from "../ui/heat-ledger.ts";
 import { applyHeatRules, heatEffect, type HeatEffectId } from "../core/heat.ts";
@@ -45,7 +45,8 @@ import { AccuracyTally, AccuracyView, insuranceMistakePhrase, mistakePhrase } fr
 import { mountBook } from "../ui/book/book.ts";
 import { mountSideBetRules, type SideBetRulesHandle } from "../ui/sidebetrules.ts";
 import { TableRenderer } from "../ui/round/render.ts";
-import { ChipBoard } from "../ui/chips/board.ts";
+import { ChipBoard, type BoardState } from "../ui/chips/board.ts";
+import { DropTape } from "../ui/chips/droptune.ts";
 import { chipPort } from "../ui/chips/wire.ts";
 import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
@@ -337,8 +338,7 @@ export class FeltScene extends Phaser.Scene {
       let driver: RoundDriver | undefined;
       const gated: ControlsHandle = {
         setMode: (mode: ControlMode, legal?: ControlLegality) => {
-          if (mode !== "play" && mode !== "offer") this.hideMulliganButton(); // the floating promo button lives in its hand's prompt and the interrupt's offer
-          driver?.promptGate(mode, legal);
+          driver?.promptGate(mode, legal); // the button's life rides the window's events — no mode watcher hides it (the standing-window rework)
         },
         handles: (key: string) => this.controls?.handles(key) ?? false,
         layout: (l: TableLayout) => this.controls?.layout(l),
@@ -421,7 +421,7 @@ export class FeltScene extends Phaser.Scene {
         askConfirm: (q) => this.askConfirm(q), // the destruction warning's yes/no (ruled 2026-11-07)
         resolveDrop: (rate, held) => {
           this.promoRng ??= deriveStream(seed, PROMO_SALT); // the drops' own stream — deterministic under ?seed (the replay law)
-          return resolveDrop(this.promoRng, rate, this.table.promoDrops !== false, held);
+          return this.dropTape.serve(() => resolveDrop(this.promoRng!, rate, this.table.promoDrops !== false, held)); // the tape pins the rolls — a replayed mint never re-rolls (the rework)
         },
         activeSideBets: () => this.activeSideBets(),
         promoTip: (text, x, y) => {
@@ -534,6 +534,10 @@ export class FeltScene extends Phaser.Scene {
       // the shoe beat: the accuracy readout's "this shoe" freezes into "last" at every shuffle
       const bookPort: RenderPort = {
         ...moneyPort,
+        beginRound: () => {
+          this.dropTape.beginRound(); // the window died with the deal — the tape's round moves (the rework)
+          return moneyPort.beginRound();
+        },
         cutFlow: async (cards: number) => {
           if (this.shoesSeen) this.progress = playedShoe(this.progress); // the previous shoe completed — E16's one-shoe count; the boot's staging never counts
           this.shoesSeen = true;
@@ -618,8 +622,21 @@ export class FeltScene extends Phaser.Scene {
           if (what === "hole") this.render?.peekHole?.(card);
           else this.render?.psychicPreview?.(card);
         },
-        mulligan: async (line) => {
-          await this.render?.mulliganDiscard?.(line);
+        mulliganWindow: (open, line) => {
+          // the window's life drives the button — the prompt's card-count seat refresh still refines it (the standing-window rework)
+          if (open) {
+            this.heatSnapshot = heatTally.snapshot();
+            this.chipSnapshot = chips.snapshotState();
+            this.dropCursor = this.dropTape.cursor();
+          }
+          this.updateMulliganButton({ canMulligan: open, line });
+        },
+        rewound: async (state) => {
+          if (this.heatSnapshot) heatTally.restore(this.heatSnapshot); // the judge's book rewinds with the table (the rework)
+          await this.render?.rewindDiscard(state.manifest);
+          this.render?.unrevealHole();
+          this.dropTape.restoreCursor(this.dropCursor);
+          chips.rewindTo(this.chipSnapshot!); // the chips' full resync — the window's spawns, burns, and moves all undo (the rework)
         },
         predictionSwap: () => {
           // silent by design (E6b): only Peek teaches the hole — the swap's knowledge is PP's price
@@ -631,7 +648,7 @@ export class FeltScene extends Phaser.Scene {
           else if (promo?.airbagTaken.length) this.render?.promoPulse?.(line, "The Airbag takes the loss");
         },
         endRound: async () => {
-          this.hideMulliganButton(); // the offer dies with the hand (ruled 2026-11-10)
+          // the window survives the settle to the bet door — the next deal hides the button (the standing-window rework)
           await moneyPort.endRound();
           const fee = this.californiaFee();
           if (fee > 0) chips?.draftCollection(fee); // the fresh ante flies in at the idle — idempotent when it already stands (Addendum 163)
@@ -934,6 +951,14 @@ export class FeltScene extends Phaser.Scene {
   /** the CSM session's dealt cards — the machine's shoe equivalence and the pit's cooldown ride it (ruled 2026-11-07) */
   /** the floating Mulligan button — the promo affordance by the active hand (ruled 2026-11-07) */
   private mulliganBtn?: HTMLButtonElement;
+  /** the judge's book at the window's open — the rewind restores it (the standing-window rework) */
+  private heatSnapshot: HeatJudgement | undefined;
+  /** the drop tape — the mint's rolls pinned per round; a replayed mint never re-rolls (the standing-window rework) */
+  private dropTape = new DropTape();
+  /** the tape's call position at the window's open — the rewind restores it (the standing-window rework) */
+  private dropCursor = 0;
+  /** the felt's chip state at the window's open — the rewind restores it (the standing-window rework) */
+  private chipSnapshot: BoardState | undefined;
   /** the rules print's body text — its bounds are the hover target (nit 12, 2026-12-22) */
   private rulesText?: Phaser.GameObjects.Text;
   /** the key's liveness: true only while the acting line carries a staked Mulligan with a use left */
@@ -941,7 +966,7 @@ export class FeltScene extends Phaser.Scene {
   private mulliganLine = 0;
 
   /** The floating button's state: live exactly while the acting line's mulligan can act (ruled 2026-11-07). */
-  private updateMulliganButton(view: { canMulligan?: boolean; line?: number }): void {
+  private updateMulliganButton(view: { canMulligan?: boolean; line?: number; cardCount?: number }): void {
     const live = view.canMulligan === true;
     this.mulliganLive = live;
     this.mulliganLine = view.line ?? 0;
@@ -957,7 +982,7 @@ export class FeltScene extends Phaser.Scene {
     const m = (this.layout as TableLayout).metrics;
     const cssW = m.cardW * fx;
     const cssH = m.cardH * fx;
-    const seat = this.render?.mulliganSeat?.(this.mulliganLine, cssW / fx);
+    const seat = this.render?.mulliganSeat?.(this.mulliganLine, cssW / fx, view.cardCount); // the seat reads the engine's hand size — the queue's drain never moves the button (2026-12-23)
     if (!seat) return;
     btn.style.display = "flex";
     btn.style.left = `${cv.left + seat.x * fx - cssW / 2}px`;
@@ -984,7 +1009,11 @@ export class FeltScene extends Phaser.Scene {
     st.alignItems = "center";
     st.justifyContent = "center";
     btn.addEventListener("click", () => {
-      if (this.mulliganLive) this.bus.emit({ kind: "mulligan" });
+      if (this.human?.pendingPlay) {
+        this.human.answerPlay("M"); // the prompt's own M — the rewind command; the driver's intent never arms (the standing-window rework)
+      } else {
+        this.bus.emit({ kind: "mulligan" }); // outside a prompt: the driver's mid-round intent, or the bet-door resume
+      }
     });
     btn.addEventListener("mouseenter", (e) => {
       const promos = this.chips?.stakedPromos();
@@ -1003,13 +1032,6 @@ export class FeltScene extends Phaser.Scene {
     return btn;
   }
 
-  /** The floating button hides — the prompt closed or the mode moved on. */
-  private hideMulliganButton(): void {
-    this.mulliganLive = false;
-    if (this.mulliganBtn) this.mulliganBtn.style.display = "none";
-    hidePromoTip();
-  }
-
   /** The M key: dead unless the floating button is live, and it defers to the bar whenever the bar claims M — one emit per press (ruled 2026-11-07). */
   private attachMulliganKey(): void {
     document.addEventListener("keydown", (e) => {
@@ -1017,7 +1039,8 @@ export class FeltScene extends Phaser.Scene {
       if (this.controls?.handles("m")) return; // offer mode's bar binding owns M (ruled 2026-11-10) — the two emitters never double-fire
       if (!this.mulliganLive || anyModalOpen()) return;
       e.preventDefault();
-      this.bus.emit({ kind: "mulligan" });
+      if (this.human?.pendingPlay) this.human.answerPlay("M"); // the prompt's own M (the standing-window rework)
+      else this.bus.emit({ kind: "mulligan" }); // outside a prompt: the driver's intent, or the bet-door resume
     });
   }
 

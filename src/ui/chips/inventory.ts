@@ -134,6 +134,26 @@ export class ChipInventory {
     for (const id of ids) this.move(id, to);
   }
 
+  /** The ledger's full state — the rewind's window-open captures it (the standing-window rework). */
+  snapshot(): { chips: InvChip[]; seq: number } {
+    return {
+      seq: this.seq,
+      chips: [...this.chips.values()].map((c) => ({
+        ...c,
+        place: { ...c.place },
+        promo: c.promo ? { ...c.promo } : undefined,
+      })),
+    };
+  }
+
+  /** Restore a snapshot — the ledger rewinds with the table: the window's spawns, burns, and moves all undo (the standing-window rework). */
+  restore(s: { chips: InvChip[]; seq: number }): void {
+    this.chips = new Map(
+      s.chips.map((c) => [c.id, { ...c, place: { ...c.place }, promo: c.promo ? { ...c.promo } : undefined } as InvChip]),
+    );
+    this.seq = s.seq;
+  }
+
   /** The money standing at one place. */
   totalAt(place: Place): number {
     return sumChips(this.chipsAt(place).map((c) => c.denom));

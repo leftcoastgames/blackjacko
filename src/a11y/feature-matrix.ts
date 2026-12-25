@@ -125,7 +125,7 @@ export const FEATURE_MATRIX: readonly FeatureRow[] = [
       "A held promo chip is listed in the workflow's promo step with its name, tier, and law: it rides the main bet through a named toggle or the felt's drag, every drop and settlement is announced, and promo money obeys the conservation law.",
     wcag: ["2.1.1", "2.5.8", "4.1.3"],
     cells: {
-      keyboard: { tests: ["e2e: the promo journey — ride, settle, conserve", "e2e: the mulligan chord — one M press spends exactly one use"] },
+      keyboard: { tests: ["e2e: the promo journey — ride, settle, conserve", "e2e: the standing window — the mulligan never pauses", "e2e: the bet-door rewind — the finished round re-asks"] },
       touch: { tests: ["e2e: the promo journey — ride, settle, conserve"] },
       sr: {
         tests: [

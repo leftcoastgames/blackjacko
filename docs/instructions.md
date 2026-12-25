@@ -1,8 +1,6 @@
 # instructions.md — Agent Rules for blackjacko
 
-**mode: build**
-
-class: game
+class: shipped game
 
 gates: tests on, map on, comments on, a11y on, credits on
 

@@ -7,6 +7,12 @@ survive the heat, and climb the campaign.
 
 **Play:** <https://bj21.dunaway.io>
 
+![The blackjacko table](docs/assets/hero.png)
+
+[![Documentation Status](https://readthedocs.org/projects/blackjacko/badge/?version=latest)](https://blackjacko.readthedocs.io/en/latest/)
+
+Status: shipped · live at bj21.dunaway.io — 0.4.0 released, 0.5.0 in flight
+
 ## The gate
 
 ```sh

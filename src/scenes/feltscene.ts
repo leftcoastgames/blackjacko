@@ -433,7 +433,7 @@ export class FeltScene extends Phaser.Scene {
         standingStake: () => chips.standingStake(),
         stakeSide: (spot, target) => {
           if (this.sideBetsClosed()) {
-            announce("Side bets are closed while the Renaissance hangs. Insurance remains.", { important: true });
+            announce("Side bets are closed!", { important: true });
             return false;
           }
           const ok = this.chips?.onSideBetStake(spot, target.reduce((a, v) => a + v, 0)) ?? false;
@@ -558,7 +558,7 @@ export class FeltScene extends Phaser.Scene {
         },
         csmRefill: async () => {
           await this.render?.csmRefill?.();
-          announce("The machine swallows the discards.");
+          announce("Refilling the CSM.");
         },
         revealHole: async (card) => {
           await moneyPort.revealHole(card);
@@ -611,9 +611,8 @@ export class FeltScene extends Phaser.Scene {
         },
         settleLine: async (line, outcome, net, bonus, promo) => {
           await moneyPort.settleLine(line, outcome, net, bonus, promo);
-          if (promo?.ghostMult && promo.ghostMult > 1) this.render?.promoPulse?.(line, `×${promo.ghostMult} — the Ghost rides`);
-          else if (promo?.pushConverted) this.render?.promoPulse?.(line, "Push Power pays the push");
-          else if (promo?.airbagTaken.length) this.render?.promoPulse?.(line, "The Airbag takes the loss");
+          if (promo?.pushConverted) this.render?.promoPulse?.(line, "Push Power pays");
+          else if (promo?.airbagTaken.length) this.render?.promoPulse?.(line, "Airbag lost");
         },
         endRound: async () => {
           this.hideMulliganButton(); // the offer dies with the hand (ruled 2026-11-10)
@@ -737,7 +736,7 @@ export class FeltScene extends Phaser.Scene {
       onExhaustion: async (live: readonly number[]) => {
         const rs = this.shoeRuleset ?? rulesetOf(this.table); // the effective table — Eight-Deck's +2 decks count here too (E22)
         const cards = rs.decks * (rs.spanish ? 48 : 52) - live.length;
-        announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
+        announce("Out of cards, shuffling...", { important: true });
         return await this.render!.cutFlow(cards);
       },
     });
@@ -804,10 +803,10 @@ export class FeltScene extends Phaser.Scene {
       // the side-bet stakes (erratum E21): CTRL/ALT+digits press a saved slot's value onto an ear —
       // the ear's bet type must be picked in Table settings first; the board owns the empty bay (the builder door)
       if (c.kind === "sidebet-stake") {
-        if (this.sideBetsClosed()) announce("Side bets are closed while the Renaissance hangs. Insurance remains.", { important: true });
+        if (this.sideBetsClosed()) announce("Side bets are closed!", { important: true });
         else {
           const bet = c.spot === 0 ? this.table.sideA : this.table.sideB;
-          if (!bet) announce(`Slot ${c.slot} has no side bet picked — choose one in Table settings first.`);
+          if (!bet) announce(`Slot ${c.slot} has no side bet picked, add one in the table options.`);
           else {
             this.chips?.sideBetFromSlot(c.spot as 0 | 1, c.slot); // the saved-bet machinery: the bay drains to the ear, the bay restages (ruled 2026-11-07); an empty bay opens the slot builder (ruled 2026-11-13)
             this.render?.sideStakeSpoken?.(c.spot as 0 | 1, this.chips?.sideBetValue(c.spot as 0 | 1) ?? 0); // the ear's spoken stake follows (ruled 2026-11-06)
@@ -820,7 +819,7 @@ export class FeltScene extends Phaser.Scene {
           this.controls?.setMode("idle");
         } else {
           this.controls?.setMode("bust"); // No — the New Buy-In door stands as the manual path
-          announce("Staying down — the New Buy-In door stands.", { important: true });
+          announce("Game Over.", { important: true });
         }
       }
       if (c.kind === "confirm") {
@@ -828,11 +827,9 @@ export class FeltScene extends Phaser.Scene {
         this.confirmResolve = undefined;
       }
     });
-    const rules = rulesetOf(this.table);
     const level = LEVELS[this.progress.level];
-    const venue = level.id === "sandbox" ? "Corey's Backroom" : level.name;
-    const resplit = rules.rsa ? ", and you may resplit aces" : "";
-    announce(`Welcome to Numero. ${venue}: ${describeTable(this.table)}${resplit}. Build a bet with D, a tap on the circle, or the slot keys — then deal.`, { important: true });
+    const venue = level.name; // the sandbox's name IS the venue now — the old ternary is dead (piece 2 named the levels)
+    announce(`Welcome to Numero! ${venue}: ${describeTable(this.table)}.  Place your bet, and press D to Deal.`, { important: true });
     if (this.deck) {
       // the browsed-map entry registers at boot; the visual fires on the shoe's first card now (ruled 2026-11-04)
       registerObject("deck credit", "text", `Deck: ${creditLines(creditableFromDeck(this.deck)).join(", ")}.`);
@@ -887,7 +884,7 @@ export class FeltScene extends Phaser.Scene {
     const failed = await Promise.race([done.then(() => ""), bad]);
     if (failed) {
       this.loadedDecks.delete(entry.id); // the reservation releases — the fallback deck stays law
-      announce(`The ${entry.name} deck failed to load — the resident deck deals this shoe.`, { important: true });
+      console.error(`[felt] deck ${entry.name} failed to load — the resident deck deals this shoe`); // dev-facing: the fallback is an error log, not player copy (authored ruling)
       return false;
     }
     if (deckOf(entry).pixel) {
@@ -1040,7 +1037,6 @@ export class FeltScene extends Phaser.Scene {
 
   /** The terminus's call: the Bonus beaten — the victory panel resolves once and the campaign carries the win forever after. */
   private promptVictory(): Promise<void> {
-    const net = (this.chips?.bankroll() ?? 0) - LEVELS[this.progress.level].buyIn;
     return new Promise<void>((resolve) => {
       const panel = document.createElement("div");
       panel.id = "numero-victory";
@@ -1050,10 +1046,10 @@ export class FeltScene extends Phaser.Scene {
       panel.style.cssText =
         "position:fixed;z-index:82;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,14,12,0.96);color:#e8f5ee;border:1px solid #3a5a4a;border-radius:8px;font:13px/1.45 monospace;padding:14px 18px;max-width:min(92vw,480px);";
       const h = document.createElement("h2");
-      h.textContent = "YOU BEAT THE GAME";
+      h.textContent = "Game Over";
       panel.appendChild(h);
       const body = document.createElement("p");
-      body.textContent = `You're up ${formatMoney(net)} at the final table — every level cleared. The pit salutes you.`;
+      body.textContent = `You've officially beaten the house at their own game, congratulations!  The house will be removing all table games and firing all dealers at the end of the month.`;
       panel.appendChild(body);
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:8px;margin-top:10px;";
@@ -1062,12 +1058,12 @@ export class FeltScene extends Phaser.Scene {
         panel.remove();
         this.progress = beaten(this.progress);
         save(this.progress);
-        announce("You beat the game — every level cleared. The table is yours.", { important: true });
+        announce("Congratulations, you've officially beaten the house!", { important: true });
         resolve();
       };
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = "Play on";
+      b.textContent = "Enjoy it while it lasts.";
       b.setAttribute("aria-label", "Play on — keep sitting at the final table");
       b.style.cssText =
         "min-height:44px;font:600 13px monospace;color:#e8f5ee;background:#0b5d3b;border:1px solid #3a5a4a;border-radius:6px;cursor:pointer;padding:6px 10px;";
@@ -1086,7 +1082,7 @@ export class FeltScene extends Phaser.Scene {
     });
   }
 
-  /** E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer. */
+  /** E16's gate: the LEVEL COMPLETE dialog, the qualified player is offered the next level (Advance/Stay), resolving on the answer. */
   private promptAdvance(): Promise<void> {
     this.lastPitAsk = { level: this.progress.level, shoes: this.progress.shoes }; // the re-ask law: this table holds its peace until a full shuffle passes
     const next = LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(this.progress.level) + 1] ?? this.progress.level];
@@ -1100,10 +1096,10 @@ export class FeltScene extends Phaser.Scene {
       panel.style.cssText =
         "position:fixed;z-index:82;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,14,12,0.96);color:#e8f5ee;border:1px solid #3a5a4a;border-radius:8px;font:13px/1.45 monospace;padding:14px 18px;max-width:min(92vw,480px);";
       const h = document.createElement("h2");
-      h.textContent = "THE PIT CALLS";
+      h.textContent = "LEVEL COMPLETE";
       panel.appendChild(h);
       const body = document.createElement("p");
-      body.textContent = `You're up ${formatMoney(net)} at this table. ${next.name} — ${formatMoney(next.min)} to ${formatMoney(next.max)}, buy-in ${formatMoney(next.buyIn)}.`;
+      body.textContent = `You're up ${formatMoney(net)}, would you like to advance to the next level?  ${next.name}, ${describeTable(tableOf(next))}, buy in for ${formatMoney(next.buyIn)}.`;
       panel.appendChild(body);
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:8px;margin-top:10px;";
@@ -1114,11 +1110,10 @@ export class FeltScene extends Phaser.Scene {
         if (go) {
           this.progress = advance(this.progress);
           save(this.progress);
-          announce(`The ${next.name} table opens — buy-in ${formatMoney(next.buyIn)}.`, { important: true });
+          announce(`Welcome to ${next.name}, buy in for ${formatMoney(next.buyIn)}!`, { important: true });
           this.applyLevel();
-        } else {
-          announce("Staying at this table — the invitation stands at the next shuffle.", { important: true });
         }
+        // the player stays: silent by authored choice — the dialog's close is the answer
       };
       const mk = (label: string, aria: string, go: boolean): HTMLButtonElement => {
         const b = document.createElement("button");
@@ -1132,7 +1127,7 @@ export class FeltScene extends Phaser.Scene {
         return b;
       };
       const advanceBtn = mk(`Advance to ${next.name}`, `Advance to ${next.name} — buy-in ${formatMoney(next.buyIn)}`, true);
-      mk("Stay", "Stay at this table", false);
+      mk("Stay here", "Stay at this table", false);
       panel.appendChild(row);
       const onKey = (e: KeyboardEvent): void => {
         if (e.key === "y" || e.key === "Y" || e.key === "Enter") {
@@ -1397,10 +1392,7 @@ export class FeltScene extends Phaser.Scene {
 
   /** The options tab staged a table: persist it and hand the swap to the driver — the furniture commits at the ceremony, never mid-round. */
   private applyTable(cfg: TableConfig): void {
-    if (this.tableLocked()) {
-      announce("The house sets this table while you play a level — the LEVELS tab jumps tables.", { important: true });
-      return;
-    }
+    if (this.tableLocked()) return; // the campaign's table is the house's — authored ruling: no player-facing refusal (the owner may lock the options UI later)
     saveTable(cfg);
     this.cleanReload(); // the clean break: a table change starts the game over, exactly like a refresh — and a new game rolls a new seed (ruled 2026-11-07)
   }

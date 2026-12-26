@@ -383,7 +383,7 @@ everything; the driver owns the game, the scene owns the table.
   - `askConfirm(question: string)` — The destruction warning's ask: the yes/no machinery on the insurance bindings (ruled 2026-11-07).
   - `pitReAskBlocked()` — The re-ask law: the pit holds its peace until a full shuffle passes after its last call — shoe games count shoes; the CSM keeps its machine-pass cooldown.
   - `promptVictory()` — The terminus's call: the Bonus beaten — the victory panel resolves once and the campaign carries the win forever after.
-  - `promptAdvance()` — E16's gate: THE PIT CALLS — the qualified player is offered the next level (Advance/Stay), resolving on the answer.
+  - `promptAdvance()` — E16's gate: the LEVEL COMPLETE dialog, the qualified player is offered the next level (Advance/Stay), resolving on the answer.
   - `cleanReload()` — The clean break: the progression saved, the seed param stripped (a new game is a new session — the replay tool lives only in a manual refresh), then the reload.
   - `applyLevel()` — Commit the felt to the progression's current level — the table, the buy-in, the room; the door and the advance share it.
   - `flashTag(dest: string, line: number, card: number)` — The visualizer's tag: the exposed card flashes its Hi-Lo value above the card (E9's toggleable aid; ruled 2026-11-06).

@@ -51,7 +51,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   tutorial: {
     id: "tutorial",
-    name: "The Tutorial — one deck, dealt to completion",
+    name: "Learn to Count with the Blackjack Club",
     table: { decks: 1, pen: 1, s17: true, surrender: true }, // the learning table: late surrender practices the chart (ruled 2026-11-07)
     sideA: "over13",
     sideB: "under13",
@@ -65,7 +65,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   one: {
     id: "one",
-    name: "Level 1 — two decks, half the shoe",
+    name: "Two Decks in the Card Room",
     table: { decks: 2, pen: 0.5, s17: true },
     sideA: "perfect-pairs",
     sideB: "royal-match",
@@ -79,7 +79,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   two: {
     id: "two",
-    name: "Level 2 — six decks, H17",
+    name: "Six Decks in the Casino",
     table: { decks: 6, pen: 0.75, s17: false },
     sideA: "lucky-ladies",
     sideB: "buster",
@@ -93,7 +93,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   three: {
     id: "three",
-    name: "Level 3 — the machine",
+    name: "Continuous Shuffling Machine in Vegas",
     table: { decks: 6, pen: 0.75, s17: false, csm: { decks: 4, refillEvery: 3 }, bjPayout: 1.2 },
     sideA: "lucky-lucky",
     sideB: "twenty-one-plus-three",
@@ -107,7 +107,7 @@ export const LEVELS: Record<LevelId, LevelDef> = {
   },
   bonus: {
     id: "bonus",
-    name: "The Bonus — eight Spanish decks, redoubling",
+    name: "Bonus Level: Eight Deck Spanish 21",
     table: { game: "sp21", decks: 8, pen: 0.75, s17: false, sp21Redoubles: true },
     sideA: "match-the-dealer",
     sideB: "buster",

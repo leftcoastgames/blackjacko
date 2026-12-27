@@ -1261,7 +1261,7 @@ export class FeltScene extends Phaser.Scene {
     const plan = ledgerLines(wrapRuleLines(this.tableRuleTags(), maxChars), wrapRuleLines(effectNames, maxChars), maxRows);
     const box = roundRect(this, l.rules, {
       id: "table rules box",
-      sr: "The table rules print — press the lines below for the full Game Rules window.",
+      sr: "Table rules: click a line below for a full explanation.",
       radius: 8,
       fill: false,
       stroke: parseInt(FELT.readout.slice(1), 16),

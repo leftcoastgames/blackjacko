@@ -67,6 +67,7 @@ function scriptedShoe(script: number[]) {
     cards: real.cards,
     total: real.total,
     cutIndex: real.cutIndex,
+    penTotal: real.penTotal,
     count: real.count,
   };
 }

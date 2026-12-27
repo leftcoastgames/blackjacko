@@ -23,6 +23,7 @@ class FakeShoe implements DriverShoe {
   needsShuffleFlag = false;
   readonly total: number;
   cutIndex: number;
+  penTotal = 0;
   cuts: number[] = [];
   /** the current queue — the reconstruction law reads its length */
   get cards(): readonly number[] {
@@ -405,8 +406,8 @@ describe("the end-of-shoe flow (spec E15)", () => {
     // cutIndex 3: the dealt count crosses it mid-round
     const t = build(["S"], twelveTens(), false, ruleset, 0.25);
     t.bus.emit({ kind: "deal" });
-    await until(() => t.spoken.includes("The cut card is out — last hand of the shoe."));
-    expect(t.spoken).toContain("The cut card is out — last hand of the shoe.");
+    await until(() => t.spoken.includes("Last hand."));
+    expect(t.spoken).toContain("Last hand.");
   });
 });
 

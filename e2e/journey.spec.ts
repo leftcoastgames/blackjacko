@@ -146,10 +146,10 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await cutWithKeyboard(page);
     const since = await mark(page);
     await key(page, "z");
-    await heard(page, /shoe is fresh/, { since }); // the repeat carries the recent ring, freshly
+    await heard(page, /Ready to play/, { since }); // the repeat carries the recent ring, freshly
     const since2 = await mark(page);
     await page.getByRole("button", { name: /Repeat — re-speak/ }).click();
-    await heard(page, /shoe is fresh/, { since: since2 });
+    await heard(page, /Ready to play/, { since: since2 });
   });
 
   test("e2e: the shortcuts card opens by key and by button", async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe("the golden journey — touch", () => {
     const { width, height } = page.viewportSize() ?? { width: 390, height: 844 };
     await page.touchscreen.tap(width / 2, height / 2);
     await heard(page, "Cut set.");
-    await heard(page, "The shoe is fresh");
+    await heard(page, "Ready to play!");
     // the no-drag bet: tap the Deal button, then the workflow's buttons — one question per step
     await page.getByRole("button", { name: /^Deal \(key D\)$/ }).tap();
     await heard(page, "The bet workflow. Select your bet.");
@@ -283,7 +283,7 @@ test.describe("the golden journey — touch", () => {
       await page.waitForTimeout(1500);
     }
     await heard(page, "Cut set.");
-    await heard(page, "The shoe is fresh");
+    await heard(page, "Ready to play!");
     // raise the table minimum over the whole bank. The number field takes an OS keyboard —
     // standard touch fare — everything else on this journey is a tap.
     await page.getByRole("button", { name: /^Options — toggle/ }).tap();

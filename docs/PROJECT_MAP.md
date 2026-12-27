@@ -195,6 +195,7 @@ owns when cards become "seen" (the hole card stays uncounted until revealed).
   - `dealtCount()` — Cards dealt so far (penetration diagnostics).
   - `needsShuffle()` — True when a new round must trigger a shuffle first (cut card is out). The CSM never shuffles at a boundary — its refills ride the hand counter (ruled 2026-11-07).
   - `deepen(pct: number)` — Deep Pen's ramp — session-based (ruled 2026-11-12): the cut slides now and the ramp rides every shuffle of this sitting; only a session boundary resets it.
+  - `penTotal()` — The cut's standing total, base pen plus the session ramp, as a fraction of the shoe.
   - `resetSessionPen()` — A session boundary (boot, table change, level change, the bust re-buy — ruled 2026-11-12): the ramp dies with the sitting.
   - `discard(card: number)` — Stage a finished round's card for the CSM (already counted at exposure) — the card leaves the dealt prefix, so the machine's array never double-counts the tray (ruled 2026-11-07).
   - `removeKnown(n: number, klass: 'low' | 'high', windowSize = 20)` — Known removal (S12): pull `n` low/high cards, each at random within the next `windowSize` deals — the forced-removal law (ruled 2026-11-10); earliest-first retired with the harness that produced it.

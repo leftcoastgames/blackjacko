@@ -81,7 +81,7 @@ export async function cutWithKeyboard(page: Page): Promise<void> {
   await heard(page, /Cut position \d+ of 52\./);
   await key(page, "Enter");
   await heard(page, "Cut set.");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
 }
 
 /** Tab until the focused button's accessible name matches — the keyboard-pure navigation (no tab-counting brittleness). */

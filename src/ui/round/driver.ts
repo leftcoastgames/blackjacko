@@ -38,6 +38,8 @@ export interface DriverShoe {
   resetSessionPen?(): void;
   readonly total: number;
   readonly cutIndex: number;
+  /** The cut's standing total, base pen plus the session ramp, as a fraction of the shoe. */
+  readonly penTotal: number;
   readonly count: { runningCount(): number; trueCount(): number; decksRemaining(): number };
 }
 
@@ -345,7 +347,7 @@ export class RoundDriver {
     if (lows > 0) {
       const burned = this.shoe.removeKnown?.(lows, "low", 20) ?? [];
       if (burned.length > 0) {
-        this.deps.announce(`Hot Hand burns ${burned.length} low card${burned.length === 1 ? "" : "s"} from the next 20 — the count knows.`);
+        this.deps.announce(`${burned.length} low card${burned.length === 1 ? "" : "s"} burned from the top twenty of the shoe.`);
         for (const _card of burned) await this.deps.port.burnCard(); // the composition change made flesh — the tray takes them
       }
     }
@@ -364,7 +366,7 @@ export class RoundDriver {
       freshPromos: this.deps.promos,
       onExhaustion: async (live: readonly number[]) => {
         const cards = this.shoe.cards.length - live.length;
-        this.deps.announce("Out of cards — the dealer reconstructs the shoe.", { important: true });
+        this.deps.announce("Shuffling the discard pile.", { important: true });
         this.deps.controls.setMode("cut"); // the reconstruction is a real ceremony — the Standard Cut lives through it (ruled 2026-11-06)
         const at = await this.deps.port.reconstructFlow(cards);
         this.deps.controls.setMode("busy"); // the round continues — the next prompt repaints from here
@@ -428,10 +430,10 @@ export class RoundDriver {
       // Deep Pen's consumed ramp (ruled 2026-11-10): the shoe's cut slides live; the machine stacks hands between returns for the whole sitting
       if (this.ruleset.csm) {
         this.csmPenHands += res.deepPenWins;
-        this.deps.announce(`Deep Pen stacks the machine — ${this.csmPenHands} extra hand${this.csmPenHands === 1 ? "" : "s"} between returns.`);
+        this.deps.announce(`${this.ruleset.csm.refillEvery + this.csmPenHands} hands between CSM returns.`);
       } else {
         this.shoe.deepen?.(res.deepPenWins / 100);
-        this.deps.announce(`Deep Pen deepens the session — the cut card slides ${res.deepPenWins}% deeper and stays.`);
+        this.deps.announce(`The cut card is placed at ${Math.round(this.shoe.penTotal * 100)}% into the shoe.`);
       }
     }
     this.deps.port.setBankroll(this.deps.bankrollProvider());
@@ -511,7 +513,7 @@ export class RoundDriver {
     }
     this.state = "idle";
     this.deps.controls.setMode("idle");
-    this.deps.announce("The shoe is fresh — place your bet and deal.", { important: true });
+    this.deps.announce("Ready to play!", { important: true });
     if (this.dealQueued) {
       this.dealQueued = false; // a Deal pressed during the swap fires the moment it lands
       void this.startRound();
@@ -577,7 +579,7 @@ export class RoundDriver {
   private async apply(e: RoundEvent, dealt: number, rc: number, tc: number, cutAt: number): Promise<void> {
     if (!this.cutAnnounced && dealt >= cutAt) {
       this.cutAnnounced = true;
-      this.deps.announce("The cut card is out — last hand of the shoe.", { important: true });
+      this.deps.announce("Last hand.", { important: true });
     }
     this.announceEvent(e);
     if (e.kind === "round-end") {
@@ -669,7 +671,7 @@ export class RoundDriver {
             this.csmRounds = 0;
             this.shoe?.recycleDiscards(); // the operator's cadence — or the machine ran dry under a long Deep Pen window (ruled 2026-11-07)
             await this.deps.port.csmRefill?.();
-            this.deps.announce("The machine swallows the discards — the count starts fresh.", { important: true });
+            this.deps.announce("Discards go into the machine.", { important: true });
             this.deps.port.updateCounts(this.shoe.count.runningCount(), this.shoe.count.trueCount(), this.shoe.dealtCount(), this.shoe.cutIndex); // the fresh count lands NOW, not at the next hand (ruled 2026-11-10)
           }
         }

@@ -187,6 +187,11 @@ export class Shoe {
     this.cutIndex = Math.min(this.total, this.cutIndex + Math.floor(this.total * pct));
   }
 
+  /** The cut's standing total, base pen plus the session ramp, as a fraction of the shoe. */
+  get penTotal(): number {
+    return this.ruleset.pen + this.sessionPen;
+  }
+
   /** A session boundary (boot, table change, level change, the bust re-buy — ruled 2026-11-12): the ramp dies with the sitting. */
   resetSessionPen(): void {
     this.sessionPen = 0;

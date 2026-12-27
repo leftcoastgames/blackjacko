@@ -16,7 +16,7 @@ import { wagerPlacedPhrase, wagerSlotSavedPhrase, wagerMakeChangePhrase } from "
 import { bakeChip, bakeHalf, chipGeomOfR, chipKey, halfGeomOfR, halfKey, pxChipKey, pxHalfKey, type ChipGeom } from "./art.ts";
 import { breakdown, breaksEvenly, closestDenom, composeMultiset, formatMoney, isPiece, LADDER, safeShape, sameMoney, sumChips } from "./defs.ts";
 import { ChipInventory, COLLECTION, HELD, INSURANCE, RACK, betPlace, sideBetPlace, slotPlace, winningsPlace, type Place } from "./inventory.ts";
-import { promoDef, DROP_RATES, fitScamRiders, mintGuaranteeFor, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
+import { promoDef, promoDescribe, DROP_RATES, fitScamRiders, mintGuaranteeFor, OVERFLOW_LINE, FRAME_EM_LINE, type PromoChip, type PromoDef, type PromoId } from "../../core/promos.ts";
 import { riffleStack } from "./riffle.ts";
 import type { Chip, ChipStack, StackZone } from "./stack.ts";
 import { ChipStack as Stack, slotRel } from "./stack.ts";
@@ -58,6 +58,8 @@ export interface ChipBoardDeps {
   pixelChips?: () => boolean;
   /** the side bets' picked names — the ears' announcements speak the bet, not the spot (5c, optional) */
   sideNames?: () => (string | undefined)[];
+  /** the table's dealing mode — the chip's law reads CSM or shoe (5d, optional) */
+  csm?: () => boolean;
 }
 
 /** The debug menu's chip-system surface: triggers and operator dials. */
@@ -246,7 +248,7 @@ export class ChipBoard implements ChipMenuApi {
           name: def.name,
           tier: def.tier,
           denom: chip.denom,
-          describe: def.describe,
+          describe: promoDescribe(def, !!this.deps.csm?.()),
         })),
     );
   }
@@ -1700,7 +1702,7 @@ export class ChipBoard implements ChipMenuApi {
     // the promo tooltip rides the same tick — the hovered chip's law speaks (ruled 2026-11-07)
     const hoverTop = picked?.chips[picked.chips.length - 1];
     const hoverDef = hoverTop ? this.chipPromo(hoverTop) : undefined;
-    this.deps.promoTip?.(hoverDef ? `${hoverDef.name} (${hoverDef.tier}) — ${hoverDef.describe}` : undefined, x, y);
+    this.deps.promoTip?.(hoverDef ? `${hoverDef.name} (${hoverDef.tier}) — ${promoDescribe(hoverDef, !!this.deps.csm?.())}` : undefined, x, y);
   }
 
   /** The glow follows: every copy re-places at its chip's live position, scale, and depth (ruled 2026-11-13). */

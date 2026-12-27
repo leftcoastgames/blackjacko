@@ -102,7 +102,7 @@ export function phraseFor(e: RoundEvent): string {
     case "peek-clean":
       return "Safe!";
     case "mulligan-offer":
-      return "A Mulligan stirs — play it, or press Deal to continue.";
+      return "Take a mulligan?";
     case "insurance-offered":
       return "Would you like insurance?";
     case "insurance-taken":
@@ -114,11 +114,11 @@ export function phraseFor(e: RoundEvent): string {
     case "dealer-blackjack":
       return "Blackjack!";
     case "sight":
-      return e.what === "hole" ? `Peek — the dealer's hole card is the ${speakCard(e.card)}.` : `Psychic — the shoe's next card is the ${speakCard(e.card)}.`;
+      return e.what === "hole" ? `The hole card is a ${speakCard(e.card)}!` : `The next card in the shoe is ${speakCard(e.card)}.`;
     case "mulligan":
-      return `Mulligan — the ${speakCard(e.discarded)} goes to the discard, and a replacement draws.`;
+      return "Mulligan taken!";
     case "prediction-swap":
-      return `Perfect Prediction — the dealer's hole card becomes the ${speakCard(e.to)}.`;
+      return "The dealer's hole card is definitely a ten.";
     case "sidebet-settled": {
       const name = SIDE_BETS[e.bet].name;
       if (!e.won) return `${name} side bet loses.`;

@@ -150,6 +150,6 @@ describe("the command contract — no command without a phrase (spec E8)", () =>
     expect(wagerStagedPhrase(15, 185)).toMatch(/staged \$15/i);
     expect(wagerSlotSavedPhrase(3, 15)).toMatch(/slot 3/i);
     expect(wagerMakeChangePhrase(25)).toMatch(/\$25/);
-    expect(retryPhrase(200)).toMatch(/new buy-in/i);
+    expect(retryPhrase(200)).toMatch(/buying in with/i);
   });
 });

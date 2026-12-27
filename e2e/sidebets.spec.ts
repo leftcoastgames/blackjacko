@@ -53,12 +53,12 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   await page.getByRole("button", { name: "Close the bet slot builder" }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   await key(page, "Alt+3");
-  await heard(page, "$5 to the right side spot", { since: m0 });
+  await heard(page, "Side bet placed, $5", { since: m0 });
   await key(page, "Control+3");
-  await heard(page, "$5 to the left side spot", { since: m0 });
+  await heard(page, "Side bet placed, $5", { since: m0 });
   await page.waitForTimeout(900);
   await key(page, "Control+3"); // the same slot again — the replace law: one $5 stands, never two
-  await heard(page, "$5 to the left side spot", { since: m0 });
+  await heard(page, "Side bet placed, $5", { since: m0 });
   await page.waitForTimeout(900);
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it
   await expect(page.locator("#sr-state")).toContainText("$5 staked");

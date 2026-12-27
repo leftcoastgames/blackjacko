@@ -73,7 +73,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await page.getByRole("button", { name: "Close the bet slot builder" }).click();
     await expect(page.locator("#numero-wager")).toBeHidden();
     await key(page, "2");
-    await heard(page, "Slot 2 — $25 to the circle.", { since });
+    await heard(page, "Betting $25 from slot 2.", { since });
     await expect(await bankroll(page)).toBe(205);
   });
 
@@ -121,7 +121,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await heard(page, "Game Over.");
     await expect(page.getByRole("button", { name: /New Buy-In/ })).toBeVisible();
     await key(page, "d");
-    await heard(page, "New buy-in — $200 in red chips. The night continues.");
+    await heard(page, "Buying in with $200");
     await expect(await bankroll(page)).toBe(200);
     // the accuracy accounting reset with the buy-in
     const accuracy = await page.evaluate(() => (window as unknown as { __numero?: { accuracy(): unknown } }).__numero?.accuracy());
@@ -301,7 +301,7 @@ test.describe("the golden journey — touch", () => {
     await heard(page, "Game Over.");
     // the retry door is a named, tappable button — not a dead end (C1)
     await page.getByRole("button", { name: /New Buy-In/ }).tap();
-    await heard(page, "New buy-in — $200 in red chips. The night continues.");
+    await heard(page, "Buying in with $200");
     await expect(await bankroll(page)).toBe(200);
   });
 });

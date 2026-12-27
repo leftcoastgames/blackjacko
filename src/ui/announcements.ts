@@ -93,8 +93,8 @@ export function phraseFor(e: RoundEvent): string {
       return `Split hand ${e.line + 1} created.`;
     case "insurance-settled":
       return e.won
-        ? `Insurance pays ${e.payout} units${e.odds !== undefined && e.odds !== 2 ? ` at ${e.odds} to 1 — the Scam rides` : ""}.`
-        : "The insurance bet is lost.";
+        ? `Insurance pays ${e.payout}.`
+        : "Insurance lost."; // the scam's odds rider retired (5c authored ruling): the payout is the information
     case "dealer-busted":
       return `Dealer busts with ${e.total}!`;
     case "peek":
@@ -104,11 +104,11 @@ export function phraseFor(e: RoundEvent): string {
     case "mulligan-offer":
       return "A Mulligan stirs — play it, or press Deal to continue.";
     case "insurance-offered":
-      return "Insurance is offered.";
+      return "Would you like insurance?";
     case "insurance-taken":
       return `Insurance taken for ${e.amount}.`;
     case "collection":
-      return `The house collects its $${e.amount} table charge. Thank you for keeping this felt pristine.`;
+      return `Pay $${e.amount} ante for the hand.`;
     case "player-twenty-one":
       return "21!";
     case "dealer-blackjack":
@@ -206,7 +206,8 @@ export function wagerStagedPhrase(staged: number, available: number): string {
 
 /** The placed wager's line — the builder's commit beat. */
 export function wagerPlacedPhrase(value: number): string {
-  return `Bet placed — ${formatMoney(value)} on the circle. Deal when ready.`;
+  /** Bet placed (5c): the money, nothing else. */
+  return `Bet placed, ${formatMoney(value)}.`;
 }
 
 /** The slot-save's line — the builder's commit beat for a saved composition. */
@@ -221,12 +222,12 @@ export function wagerMakeChangePhrase(denom: number): string {
 
 /** The insurance refusal's line — an unaffordable hedge press is refused out loud, never a silent no-op (S7). */
 export function insuranceRefusalPhrase(): string {
-  return "The rack can't cover the hedge — insurance sits this one out.";
+  return "You can't afford insurance.";
 }
 
 /** The retry's line — the new buy-in, spoken as the night continues. */
 export function retryPhrase(bankroll: number): string {
-  return `New buy-in — ${formatMoney(bankroll)} in red chips. The night continues.`;
+  return `Buying in with ${formatMoney(bankroll)}.`;
 }
 
 /** The play prompt, spoken as the bar opens: the hand, the upcard, and the count that drives the indexes. */

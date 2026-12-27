@@ -56,6 +56,8 @@ export interface ChipBoardDeps {
   resolveDrop?: (rate: number, held: number) => { chip: PromoDef | null; declined: boolean };
   /** true while the active deck is pixel — the chips follow it (ruled 2026-11-04) */
   pixelChips?: () => boolean;
+  /** the side bets' picked names — the ears' announcements speak the bet, not the spot (5c, optional) */
+  sideNames?: () => (string | undefined)[];
 }
 
 /** The debug menu's chip-system surface: triggers and operator dials. */
@@ -151,10 +153,8 @@ export class ChipBoard implements ChipMenuApi {
         const have = this.slotStack(n)?.value ?? 0; // the bay's physical worth, not a lagging ledger
         if (have + 1e-9 >= want) continue;
         // the pull composes the delta; the color-up restores the player's saved shape, not the minimal one
-        if (this.exchangeIntoSlot(n, breakdown(want - have))) {
-          this.deps.announce(`Slot ${n} restages from the rack.`);
-          break; // one restage per rack change — the next change continues the chore
-        }
+        const staged = this.exchangeIntoSlot(n, breakdown(want - have));
+        if (staged) break; // one restage per rack change — the next change continues the chore; the restage speaks nothing (5c authored cut)
       }
     } finally {
       this.refilling = false;
@@ -181,9 +181,7 @@ export class ChipBoard implements ChipMenuApi {
       if (want <= 0) continue;
       const have = this.slotStack(n)?.value ?? 0;
       if (have + 1e-9 >= want) continue;
-      if (this.exchangeIntoSlot(n, breakdown(want - have))) {
-        this.deps.announce(`Slot ${n} restages from the rack.`);
-      }
+      this.exchangeIntoSlot(n, breakdown(want - have)); // the restage stays silent — the action is implicit (5c authored cut)
     }
   }
 
@@ -1044,7 +1042,7 @@ export class ChipBoard implements ChipMenuApi {
     if (tapped !== undefined) {
       // the no-drag door: a clean tap builds with buttons — the circle and the ears share it (WCAG 2.5.7)
       if (tapped === "bet") this.deps.announce("The betting circle — opening the bet builder.");
-      else this.deps.announce(`The ${tapped === 0 ? "left" : "right"} side spot — opening the bet builder.`);
+      else this.deps.announce(`Betting on ${this.deps.sideNames?.()[tapped] ?? "the side bet"}.`);
       this.deps.onWagerPrompt?.(tapped === "bet" ? { kind: "bet" } : { kind: "side", spot: tapped });
     }
   }
@@ -1145,7 +1143,6 @@ export class ChipBoard implements ChipMenuApi {
     const target = this.stakeTargetAt(px, py);
     if (target !== undefined) {
       if (target !== "bet" && dragHasPromo) {
-        this.deps.announce("Promos stake the main circle — the side spots take plain chips.");
         this.homeDrag(drag);
         return;
       }
@@ -1175,7 +1172,7 @@ export class ChipBoard implements ChipMenuApi {
       const staked = chips.filter((c) => this.chipPromo(c)).map((c) => ({ denom: c.denom, id: this.chipPromo(c)!.id }));
       if (staked.length > 0) this.deps.onPromoStaked?.(staked); // S4's (L): the trigger fires the moment the stake lands
       void this.colorUpStack(stack); // the color-up still rides after the snap (no-op when the shape is already minimal)
-      if (target !== "bet") this.deps.announce(`${formatMoney(stack.value)} to the ${target === 0 ? "left" : "right"} side spot.`);
+      if (target !== "bet") this.deps.announce(`Side bet placed, ${formatMoney(stack.value)}.`);
       return;
     }
     const bay = this.bayAt(px, py);
@@ -1183,7 +1180,6 @@ export class ChipBoard implements ChipMenuApi {
     if (bay !== undefined) {
       if (dragHasPromo) {
         // promos never ride saved slots — the shelf (or a park) is their seat (ruled 2026-11-07)
-        this.deps.announce("Promos never ride saved slots — drag a promo onto the circle to stake it.");
         this.clampToTray(drag, px, py);
         return;
       }
@@ -1353,7 +1349,7 @@ export class ChipBoard implements ChipMenuApi {
     }
     if (!main || main.empty) {
       // the no-drag door: the bet builds with buttons, never a drag requirement (WCAG 2.5.7)
-      this.deps.announce("The circle is empty — opening the bet builder.");
+      this.deps.announce("Betting.");
       this.deps.onWagerPrompt?.({ kind: "bet" });
       return null;
     }
@@ -2237,7 +2233,7 @@ export class ChipBoard implements ChipMenuApi {
     const stack = this.sideBetStacks().find((s) => s.line === i) ?? this.newStack("sidebet", anchor.x, anchor.y);
     stack.line = i;
     if (stack.count === 0) stack.setBase(anchor.x, anchor.y);
-    this.deps.announce(`${formatMoney(amount)} to the ${i === 0 ? "left" : "right"} side spot.`);
+    this.deps.announce(`Side bet placed, ${formatMoney(amount)}.`);
     this.deps.sfx.play("chip-stack-ladder");
     void this.absorbInto(stack, pulled, true, true).then(() => this.colorUpStack(stack)); // the flight lands seated — fly in, color (the seat-before-flight law, ruled 2026-11-13)
     return true;
@@ -2558,7 +2554,7 @@ export class ChipBoard implements ChipMenuApi {
     const slot = this.slotStack(n);
     if (!slot || slot.empty) {
       // the empty bay's no-drag door: the slot builds with buttons, never a drag requirement (WCAG 2.5.7)
-      this.deps.announce(`Bet slot ${n} is empty — opening the bet builder.`);
+      this.deps.announce("Build a repeatable bet.");
       this.deps.onWagerPrompt?.({ kind: "slot", slot: n });
       return;
     }
@@ -2586,10 +2582,8 @@ export class ChipBoard implements ChipMenuApi {
     // the refill is a cage exchange: the rack lends the value loosely and the bay
     // colors it up to the saved shape — and if the rack can't cover it now, the
     // memory remembers and the quiet chore restages when the rack recovers
-    if (!this.exchangeIntoSlot(n, multiset)) {
-      this.deps.announce(`Slot ${n} will restage when the rack can cover it.`);
-    }
-    this.deps.announce(`Slot ${n} — ${formatMoney(value)} to the circle.`);
+    this.exchangeIntoSlot(n, multiset); // the deferred restage stays silent — the action is implicit (5c authored cut, the B15 family)
+    this.deps.announce(`Betting ${formatMoney(value)} from slot ${n}.`);
     this.deps.sfx.play("chip-stack-ladder");
   }
 
@@ -2599,7 +2593,7 @@ export class ChipBoard implements ChipMenuApi {
     const slot = this.slotStack(n);
     if (!slot || slot.empty) {
       // the empty bay's no-drag door — the ear chord opens the slot builder like the circle's does (ruled 2026-11-13)
-      this.deps.announce(`Bet slot ${n} is empty — opening the bet builder.`);
+      this.deps.announce("Build a repeatable bet.");
       this.deps.onWagerPrompt?.({ kind: "slot", slot: n });
       return;
     }

@@ -35,6 +35,7 @@ class FakeShoe implements DriverShoe {
   needsShuffleFlag = false;
   readonly total: number;
   cutIndex: number;
+  penTotal = 0;
   get cards(): readonly number[] {
     return this.queue;
   }
@@ -235,7 +236,7 @@ describe("the watch (E22)", () => {
     const t = build({ cards: [...WIN4, ...WIN4, ...WIN4, ...WIN4] });
     await playRounds(t, 4);
     expect(t.port.watched).toHaveLength(1); // once — the meter is already on the table
-    expect(t.spoken.filter((line) => line === "The Pit Boss is Watching.")).toHaveLength(1);
+    expect(t.spoken.filter((line) => line === "The pit boss is watching.")).toHaveLength(1);
     expect(t.port.gauges[0]).toEqual({ gauge: 50, watched: false }); // the silent accrual holds the start
     expect(t.port.gauges[3]).toEqual({ gauge: 52, watched: true }); // the watch rides the fourth settle — and the fourth win's ledger pays at full rate (E23)
   });
@@ -281,7 +282,7 @@ describe("the gate (E22)", () => {
     await playRounds(t, 5);
     expect(t.port.gauges).toEqual([]);
     expect(t.port.watched).toEqual([]);
-    expect(t.spoken.some((line) => line.includes("Pit Boss"))).toBe(false);
+    expect(t.spoken.some((line) => line.includes("pit boss is watching"))).toBe(false);
   });
 });
 
@@ -376,7 +377,7 @@ describe("the arm door (the debug law, E22)", () => {
     expect(t.driver.armWatchDebug()).toBe(true); // armed: the dials read the threshold
     await playRounds(t, 1);
     expect(t.port.watched).toHaveLength(1); // the very next settle mounts the meter
-    expect(t.spoken.some((line) => line === "The Pit Boss is Watching.")).toBe(true);
+    expect(t.spoken.some((line) => line === "The pit boss is watching.")).toBe(true);
   });
 
   it("answers false when heat is off at the table", () => {

@@ -15,7 +15,7 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
 
   // hand 1: a $100 bet, deal, double
   await page.keyboard.press("d");
@@ -63,7 +63,7 @@ test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
 
   // save $2 to slot 1 through the workflow's slot builder
   await page.keyboard.press("d");
@@ -111,7 +111,7 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
   expect(await bankroll(page)).toBe(200);
 
   // the double-tap color-up on two tray stacks (the manual cage)
@@ -155,7 +155,7 @@ test("the halves round: the cage composes a piece-bearing bet, and the win conse
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
 
   // the workflow composes the piece-bearing bet automatically — no make-change ritual (ruled 2026-11-12)
   await page.keyboard.press("d");
@@ -183,7 +183,7 @@ test("the split round: two stakes, two settles, one ledger — the delta equals 
   await heard(page, "Cut the deck.");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
   await betWithKeyboard(page);
   await playRound(page, ["p", "s", "s"]);
   expect(await bankroll(page)).toBe(210); // $5 staked twice, both lines won: plus 10

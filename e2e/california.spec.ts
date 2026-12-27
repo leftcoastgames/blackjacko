@@ -67,7 +67,7 @@ test("california: the ante is drafted at the hang, taken at Deal, never stacks",
   await heard(page, /Cut position \d+ of \d+\./);
   await page.keyboard.press("Enter");
   await heard(page, "Cut set.");
-  await heard(page, "The shoe is fresh");
+  await heard(page, "Ready to play!");
 
   // hang California through the real fire path (the debug door — the fire path is live at level one)
   await page.getByRole("button", { name: /Options/ }).click();

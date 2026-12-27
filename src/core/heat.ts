@@ -254,10 +254,10 @@ export interface HeatRoundReport {
 }
 
 /** The watch's diegetic line — spoken once, when the meter appears. */
-export const HEAT_WATCH_LINE = 'The Pit Boss is Watching.';
+export const HEAT_WATCH_LINE = 'The pit boss is watching.';
 
 /** The zero-hold's diegetic line — spoken when the pit looks away. */
-export const HEAT_NORMAL_LINE = 'The pit boss loses interest and drifts away.';
+export const HEAT_NORMAL_LINE = 'The pit boss leaves.';
 
 /** The two dials + the Decision: pure state machine over the accrual table, session-scoped. */
 export class HeatSystem {

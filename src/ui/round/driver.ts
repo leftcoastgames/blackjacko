@@ -686,6 +686,7 @@ export class RoundDriver {
 
   /** Phrase one event through the a11y map — speech and captions, one string. */
   private announceEvent(e: RoundEvent): void {
-    this.deps.announce(phraseFor(e), { important: IMPORTANT_EVENTS.has(e.kind) });
+    const phrase = phraseFor(e);
+    if (phrase) this.deps.announce(phrase, { important: IMPORTANT_EVENTS.has(e.kind) }); // retired kinds phrase empty (5a ruling) — silence is the authored voice
   }
 }

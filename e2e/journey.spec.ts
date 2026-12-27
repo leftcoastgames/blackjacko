@@ -113,9 +113,9 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await page.keyboard.press("Escape"); // closing commits the staged batch — the clean break: save and reload
     await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new
     await key(page, "d");
-    await heard(page, "Your bank is under the table minimum");
+    await heard(page, "Busted!");
     // the defeat question — the same Yes/No bindings as insurance (ruled 2026-11-07)
-    await heard(page, "you have busted. Retry level? Yes or No.");
+    await heard(page, "Retry?");
     await expect(page.getByRole("button", { name: /^No/ })).toBeEnabled();
     await key(page, "n"); // No first — the manual door stands beneath the question (C1)
     await heard(page, "Game Over.");
@@ -132,7 +132,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await bootToCut(page, SEED_PLAIN);
     await cutWithKeyboard(page);
     await key(page, "b");
-    await heard(page, "Strategy card open");
+    await heard(page, "Strategy book open");
     const lines = (await transcript(page)).split("\n").length;
     await key(page, "h"); // a play key under the open card — nothing happens
     await page.waitForTimeout(300);
@@ -242,7 +242,7 @@ test.describe("the golden journey — touch", () => {
     await heard(page, /Your current main bet is \$5\./); // the repeat re-speaks the recent ring — the recap is the last word
     // the Book — a named dialog with a named close —
     await page.getByRole("button", { name: /^Book / }).tap();
-    await heard(page, "Strategy card open");
+    await heard(page, "Strategy book open");
     await page.getByRole("button", { name: /Close the strategy card/ }).tap();
     await expect(page.locator("#numero-book")).toBeHidden();
     // the shortcuts card —
@@ -294,9 +294,9 @@ test.describe("the golden journey — touch", () => {
     await heard(page, "Cut the deck."); // the reload's boot ceremony — the fresh page's transcript is all new, the new minimum is live
     await page.getByRole("button", { name: /Standard Cut/ }).tap(); // the cut mode's own button — the standard cut deals straight into the bust gate
     await heard(page, "Cut set.");
-    await heard(page, "Your bank is under the table minimum");
+    await heard(page, "Busted!");
     // the defeat question — answered No: the manual retry door stands beneath it (C1)
-    await heard(page, "you have busted. Retry level? Yes or No.");
+    await heard(page, "Retry?");
     await page.getByRole("button", { name: /^No/ }).tap();
     await heard(page, "Game Over.");
     // the retry door is a named, tappable button — not a dead end (C1)

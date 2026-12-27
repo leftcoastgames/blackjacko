@@ -129,11 +129,11 @@ describe("the command contract — no command without a phrase (spec E8)", () =>
     rescue: () => phraseFor({ kind: "line-settled", line: 0, net: -0.5, outcome: "rescue" } as RoundEvent),
     redouble: () => phraseFor({ kind: "decision", line: 0, action: "REDOUBLE" } as RoundEvent),
     insurance: () => phraseFor({ kind: "insurance-offered" } as RoundEvent),
-    book: () => "Strategy card open — basic strategy, Illustrious 18, and Fab 4. Escape closes.",
+    book: () => "Strategy book open, escape to return to the game.",
     retry: () => retryPhrase(200),
     bet: () => wagerSlotSavedPhrase(3, 15),
     "sidebet-stake": () => "CTRL or ALT plus a slot digit presses that slot's value onto a side bet ear.",
-    defeat: () => "You have busted. Retry level? Yes or No.",
+    defeat: () => "Busted!  Retry?",
     confirm: () => "Continue?",
   };
 

@@ -109,7 +109,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
       // the modal law: trap, restore, and stand the felt's keys down — H can never resolve a prompt under the card (S4, A3)
       openModal(panel, { onClose: () => toggle() });
       close.focus(); // the SR player learns the card opened — focus moves, nothing auto-dumps
-      announce("Strategy card open — basic strategy, Illustrious 18, and Fab 4. Escape closes.", { important: true });
+      announce("Strategy book open, escape to return to the game.", { important: true });
     } else {
       closeModal(panel);
     }

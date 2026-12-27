@@ -1340,7 +1340,7 @@ export class ChipBoard implements ChipMenuApi {
   /** The driver's wager provider: the derived game-over gate, color up, and hand back the stake. */
   prepareDeal(): number | null {
     if (this.inv.gameOver(this.stakes().min)) {
-      this.deps.announce("Your bank is under the table minimum — you have busted. Retry level? Yes or No.");
+      this.deps.announce("Busted!  Retry?");
       return null;
     }
     this.releaseDrag();

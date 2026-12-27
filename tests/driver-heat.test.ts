@@ -249,7 +249,7 @@ describe("the placard ladder (E22)", () => {
     expect(t.port.placards).toEqual(["pamphlet", "california"]); // the ruled draw order, no repeats
     expect(t.port.gauges[1]?.gauge).toBe(60); // the re-arm above the midline (E23 raised it from 50)
     expect(t.spoken.some((line) => line.startsWith("New Player Orientation Pamphlet."))).toBe(true);
-    expect(t.spoken.some((line) => line.startsWith("California Rules. For your convenience"))).toBe(true); // the marketing law: the favor ships spoken
+    expect(t.spoken.some((line) => line.startsWith("California Rules. To cover rising costs"))).toBe(true); // the marketing law: the favor ships spoken
   });
 });
 

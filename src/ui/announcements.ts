@@ -139,8 +139,7 @@ export function phraseFor(e: RoundEvent): string {
       return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.${promo}`;
     }
     case "round-end": {
-      const pen = e.result.deepPenWins ? ` Deep Pen deepens ${e.result.deepPenWins} ${e.result.deepPenWins === 1 ? "hand" : "hands"}.` : "";
-      return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.${pen}`;
+      return `Round over, ${e.result.net >= 0 ? "plus" : "minus"} ${Math.abs(e.result.net)} units.`;
     }
   }
 }

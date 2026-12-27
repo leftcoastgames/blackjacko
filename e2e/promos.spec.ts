@@ -33,7 +33,7 @@ test("e2e: the promo journey — ride, settle, conserve", async ({ page }) => {
   await ride.click(); // the toggle: the chip rides the next commit
   await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
-  await heard(page, /Martingale's Ghost rides the bet/); // the felt's ride line appends the chip's law
+  await heard(page, /Martingale's Ghost is in play/); // the felt's teaching line speaks the promo in play
 
   // the hand plays out; whatever the net, the ledger closes on it exactly — promo money is money
   const before = await bankroll(page);
@@ -76,7 +76,7 @@ test("e2e: the mulligan chord — one M press spends exactly one use", async ({ 
   await ride.click();
   await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
-  await heard(page, /Mulligan II rides the bet/);
+  await heard(page, /Mulligan II is in play/);
 
   // deal — the resolution interrupt offers the mulligan at the hand's pause
   const wmDeal = await mark(page);
@@ -91,7 +91,7 @@ test("e2e: the mulligan chord — one M press spends exactly one use", async ({ 
   await page.waitForTimeout(800); // outlive the double-fire window before counting
   const fresh = (await transcript(page)).slice(wm1);
   expect((fresh.match(/You receive/g) ?? []).length).toBe(1); // one discard+draw, not two
-  await heard(page, "A Mulligan stirs", { since: wm1 }); // the re-offer — a use remains
+  await heard(page, "Take a mulligan?", { since: wm1 }); // the re-offer — a use remains
 
   // the second press spends the last use; the offer closes and the hand resumes to its decision
   const wm2 = await mark(page);

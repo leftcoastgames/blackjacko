@@ -42,6 +42,8 @@ export interface PromoDef {
   params: { lows?: number; uses?: number; oddsBonus?: number; penDelta?: number };
   /** The tooltip / SR line — what the chip does while staked. */
   describe: string;
+  /** The CSM table's variant — replaces `describe` where the mechanic differs (Deep Pen's pen-vs-extra-hand law, 5d). */
+  describeCsm?: string;
 }
 
 /** The settlement adjustments S5 combines for one line: numerics add across the field, states are any-wins. */
@@ -65,26 +67,29 @@ export const PROMOS: PromoDef[] = [
   // climbed a tier each, Airbag climbed for its insurance-umbrella interplay. The Addendum-140 battery stamp is
   // RETRACTED: its harness measured a spammable stake-time burn, earliest-lows removal, a fresh shoe every
   // hand, and 3000×2 underpowered samples — the HH1-over-HH3 ordering it produced was noise.
-  { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "common", params: { lows: 3 }, describe: "Staked: burns 3 low cards out of the next 20 — the count knows." },
-  { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "uncommon", params: { lows: 5 }, describe: "Staked: burns 5 low cards out of the next 20 — the count knows." },
-  { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "rare", params: { lows: 8 }, describe: "Staked: burns 8 low cards out of the next 20 — the count knows." },
-  { id: "airbag", base: "airbag", name: "Airbag", tier: "uncommon", params: {}, describe: "Staked on a line: on a loss the house takes only this chip — the rest of the line walks." },
-  { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "uncommon", params: { uses: 1 }, describe: "Staked on a line: discard and rehit once per hand — the discard is seen and counted." },
-  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "rare", params: { uses: 2 }, describe: "Staked on a line: discard and rehit twice per hand — the discard is seen and counted." },
-  { id: "insurance-scam-1", base: "insurance-scam", name: "Insurance Scam I", tier: "common", params: { oddsBonus: 1 }, describe: "Held on the rack: your insurance bets automatically incorporate this chip — insurance odds +1 while it rides." },
-  { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "uncommon", params: { oddsBonus: 2 }, describe: "Held on the rack: your insurance bets automatically incorporate this chip — insurance odds +2 while it rides." },
-  { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "rare", params: { oddsBonus: 3 }, describe: "Held on the rack: your insurance bets automatically incorporate this chip — insurance odds +3 while it rides." },
-  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "Staked: the dealer's hole card becomes a random ten value from within the top 20 cards of the deck/shoe/csm." },
-  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "common", params: {}, describe: "Staked on a line: after a lost hand, this line's next win pays double." },
-  { id: "push-power", base: "push-power", name: "Push Power", tier: "common", params: {}, describe: "Staked anywhere: a push on this hand pays as a win." },
-  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Won hands while staked deepen the session's cut (+1% each, riding every shuffle until the sitting ends) — or add a hand between CSM returns." },
-  { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "Staked: the dealer's hole card is visible while it rides." },
-  { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "uncommon", params: {}, describe: "Staked: heat gains half while it rides. (The pit isn't watching yet.)" },
-  { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "Staked: the shoe's next card is visible — and counted on sight." },
-  { id: "tourist", base: "tourist", name: "Tourist", tier: "common", params: {}, describe: "Staked: losing this chip resets the heat. (The pit isn't watching yet.)" },
+  { id: "hot-hand-1", base: "hot-hand", name: "Hot Hand I", tier: "common", params: { lows: 3 }, describe: "Burns 3 low cards from the next twenty cards in the shoe." },
+  { id: "hot-hand-2", base: "hot-hand", name: "Hot Hand II", tier: "uncommon", params: { lows: 5 }, describe: "Burns 5 low cards from the next twenty cards in the shoe." },
+  { id: "hot-hand-3", base: "hot-hand", name: "Hot Hand III", tier: "rare", params: { lows: 8 }, describe: "Burns 8 low cards from the next twenty cards in the shoe." },
+  { id: "airbag", base: "airbag", name: "Airbag", tier: "uncommon", params: {}, describe: "If you lose a hand with this chip in play, you will only lose this chip." },
+  { id: "mulligan-1", base: "mulligan", name: "Mulligan I", tier: "uncommon", params: { uses: 1 }, describe: "While this chip is in play, you can retry any decision you made up to 1 time per hand." },
+  { id: "mulligan-2", base: "mulligan", name: "Mulligan II", tier: "rare", params: { uses: 2 }, describe: "While this chip is in play, you can retry any decision you made up to 2 times per hand." },
+  { id: "insurance-scam-1", base: "insurance-scam", name: "Insurance Scam I", tier: "common", params: { oddsBonus: 1 }, describe: "When this chip is part of an insurance bet, your insurance payout is increased by 1 bet size." },
+  { id: "insurance-scam-2", base: "insurance-scam", name: "Insurance Scam II", tier: "uncommon", params: { oddsBonus: 2 }, describe: "When this chip is part of an insurance bet, your insurance payout is increased by 2 bet sizes." },
+  { id: "insurance-scam-3", base: "insurance-scam", name: "Insurance Scam III", tier: "rare", params: { oddsBonus: 3 }, describe: "When this chip is part of an insurance bet, your insurance payout is increased by 3 bet sizes." },
+  { id: "perfect-prediction", base: "perfect-prediction", name: "Perfect Prediction", tier: "uncommon", params: {}, describe: "While this chip is in play, the dealer's hole card is always a ten." },
+  { id: "martingales-ghost", base: "martingales-ghost", name: "Martingale's Ghost", tier: "common", params: {}, describe: "If you play this chip after losing a hand and win, your payout is doubled." },
+  { id: "push-power", base: "push-power", name: "Push Power", tier: "common", params: {}, describe: "While this chip is in play, pushes pay as a win." },
+  { id: "deep-pen", base: "deep-pen", name: "Deep Pen", tier: "rare", params: { penDelta: 1 }, describe: "Every hand won with this chip increases shoe penetration by 1%.", describeCsm: "Every hand won with this chip adds one more hand of play in between CSM reshuffles." },
+  { id: "peek", base: "peek", name: "Peek", tier: "rare", params: {}, describe: "While this chip is in play, you can see the hole card." },
+  { id: "camouflage", base: "camouflage", name: "Camouflage", tier: "uncommon", params: {}, describe: "While this chip is in play, heat gains are halved." },
+  { id: "psychic", base: "psychic", name: "Psychic", tier: "rare", params: {}, describe: "While this chip is in play, you can see the next card in the shoe." },
+  { id: "tourist", base: "tourist", name: "Tourist", tier: "common", params: {}, describe: "If you lose this chip, your heat is reset." },
 ];
 
 const BY_ID = new Map<string, PromoDef>(PROMOS.map((d) => [d.id, d]));
+
+/** The chip's law in the player's voice — the CSM variant replaces the shoe's where one exists (5d). */
+export const promoDescribe = (def: PromoDef, csm: boolean): string => (csm && def.describeCsm ? def.describeCsm : def.describe);
 
 /** Each family's rank cap — a Rare roll on a two-rank family lands its top rank. */
 const RANK_CAP: Partial<Record<PromoBase, number>> = { "hot-hand": 3, mulligan: 2, "insurance-scam": 3 };

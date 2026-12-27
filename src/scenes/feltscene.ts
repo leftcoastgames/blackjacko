@@ -51,7 +51,7 @@ import { EffectDirector } from "../ui/fx/director.ts";
 import { registerAllEffects } from "../ui/fx/effects/index.ts";
 import { tapPort } from "../ui/fx/tap.ts";
 import { SfxDirector } from "../ui/sfx/director.ts";
-import { promoDef, resolveDrop, type PromoId } from "../core/promos.ts";
+import { promoDef, promoDescribe, resolveDrop, type PromoId } from "../core/promos.ts";
 import { loadTable, rulesetOf, saveTable, describeTable, cardCountOf, payoutTag, SPANISH_BONUS, type TableConfig } from "../ui/table/table.ts";
 import type { Ruleset } from "../core/rules.ts";
 import type { SideBetId, SideBetWager } from "../core/sidebets.ts";
@@ -419,6 +419,7 @@ export class FeltScene extends Phaser.Scene {
         },
         pixelChips: () => this.deck?.pixel ?? false,
         sideNames: () => [this.table.sideA ? SIDE_BETS[this.table.sideA].name : undefined, this.table.sideB ? SIDE_BETS[this.table.sideB].name : undefined],
+        csm: () => !!this.table.csm,
       });
       chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain (the /40 law) and the saved-slot fill fly in the same wave (the level's buy-in, E16)
       this.chips = chips;
@@ -971,7 +972,7 @@ export class FeltScene extends Phaser.Scene {
       const mull = promos?.lines[this.mulliganLine]?.find((c) => c.id.startsWith("mulligan"));
       if (!mull) return;
       const def = promoDef(mull.id);
-      showPromoTip(`${def.name} (${def.tier}) — ${def.describe} Key M.`, e.clientX, e.clientY);
+      showPromoTip(`${def.name} (${def.tier}) — ${promoDescribe(def, !!this.table.csm)} Key M.`, e.clientX, e.clientY);
     });
     btn.addEventListener("mouseleave", () => hidePromoTip());
     document.body.appendChild(btn);
@@ -1015,7 +1016,7 @@ export class FeltScene extends Phaser.Scene {
   private onPromosStaked(chips_: { denom: number; id: PromoId }[]): void {
     for (const chip of chips_) {
       const def = promoDef(chip.id);
-      announce(`${def.name} rides the bet — ${def.describe}`);
+      announce(`The promo ${def.name} is in play. ${promoDescribe(def, !!this.table.csm)}`);
     }
   }
 

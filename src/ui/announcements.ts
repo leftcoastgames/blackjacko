@@ -71,7 +71,7 @@ const BONUS_WORDS: Record<string, string> = {
 export function phraseFor(e: RoundEvent): string {
   switch (e.kind) {
     case "made-hand":
-      return `A hard ${e.total} — made.`;
+      return ""; // retired (5a authored ruling): the card line speaks the draw, the next prompt speaks the total — the fx note stays visual
     case "round-start":
       return "New hand.";
     case "burn":
@@ -82,7 +82,7 @@ export function phraseFor(e: RoundEvent): string {
       if (e.to === "dealer") {
         return e.role === "hit" ? `Dealer draws ${name}.` : `Dealer shows ${name}.`;
       }
-      if (e.role === "double") return `Doubled — ${name}.`;
+      if (e.role === "double") return `Double draws ${name}.`;
       return `You receive ${name}.`;
     }
     case "hole-revealed":
@@ -98,9 +98,9 @@ export function phraseFor(e: RoundEvent): string {
     case "dealer-busted":
       return `Dealer busts with ${e.total}!`;
     case "peek":
-      return "The dealer peeks at the hole card.";
+      return "Dealer peeks...";
     case "peek-clean":
-      return "The peek is clean — no blackjack.";
+      return "Safe!";
     case "mulligan-offer":
       return "A Mulligan stirs — play it, or press Deal to continue.";
     case "insurance-offered":
@@ -110,9 +110,9 @@ export function phraseFor(e: RoundEvent): string {
     case "collection":
       return `The house collects its $${e.amount} table charge. Thank you for keeping this felt pristine.`;
     case "player-twenty-one":
-      return `You draw to twenty-one on hand ${e.line + 1}.`;
+      return "21!";
     case "dealer-blackjack":
-      return "The dealer turns over a natural.";
+      return "Blackjack!";
     case "sight":
       return e.what === "hole" ? `Peek — the dealer's hole card is the ${speakCard(e.card)}.` : `Psychic — the shoe's next card is the ${speakCard(e.card)}.`;
     case "mulligan":

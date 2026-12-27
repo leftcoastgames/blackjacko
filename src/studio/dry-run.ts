@@ -124,7 +124,7 @@ export async function runTake(take: Take): Promise<TakeReport> {
     hands.push({
       index: plan.index,
       label: plan.label,
-      transcript: events.map((e) => phraseFor(e)),
+      transcript: events.map((e) => phraseFor(e)).filter(Boolean),
       decisionTc,
       rc: shoe.count.runningCount(),
       tc: shoe.count.trueCount(),

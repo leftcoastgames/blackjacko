@@ -18,7 +18,7 @@ describe("the demo takes, dry-run through the real resolver", () => {
     for (const hand of report.hands) {
       expect(hand.outcome).toBe("win");
       expect(hand.net).toBeGreaterThan(0); // a doubled $5 lands $10
-      expect(hand.transcript.some((l) => l.includes("twenty-one"))).toBe(true); // "You draw to twenty-one on hand 1."
+      expect(hand.transcript.some((l) => l.includes("21!"))).toBe(true); // "21!" — the player-twenty-one line (5a voice)
       expect(hand.transcript.some((l) => l.includes("double down"))).toBe(true);
     }
     // the compiler planned every dealer finish at exactly 20

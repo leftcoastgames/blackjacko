@@ -48,7 +48,7 @@ describe("announcement map (spec E8)", () => {
   });
 
   it("phrases promo settlements and drops for speech and captions, never empty", () => {
-    // the ledger's modifiers name themselves: Ghost's multiplier, the converted push, the Airbag's walk
+    // the ledger's modifiers name themselves: the Airbag's fall, the converted push, Martingale's multiply
     const ghost = phraseFor({
       kind: "line-settled",
       line: 0,
@@ -56,7 +56,7 @@ describe("announcement map (spec E8)", () => {
       outcome: "win",
       promo: { ghostMult: 2, pushConverted: false, airbagTaken: [] },
     });
-    expect(ghost).toMatch(/Ghost multiplies it 2-fold/);
+    expect(ghost).toMatch(/Martingale multiplies your winnings by 2/);
     const push = phraseFor({
       kind: "line-settled",
       line: 0,

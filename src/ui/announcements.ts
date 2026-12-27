@@ -129,11 +129,11 @@ export function phraseFor(e: RoundEvent): string {
       const bonus = e.bonus ? `, ${BONUS_WORDS[`${e.bonus.id}-${e.bonus.suits}`]}` : "";
       const promo = e.promo
         ? e.promo.airbagTaken.length > 0
-          ? " — the Airbag takes the loss, the rest of the line walks."
+          ? " Airbag chip lost."
           : e.promo.pushConverted
-            ? " — Push Power pays the push as a win."
+            ? " Push power pays!"
             : e.promo.ghostMult > 1
-              ? ` — Martingale's Ghost multiplies it ${e.promo.ghostMult}-fold.`
+              ? ` Martingale multiplies your winnings by ${e.promo.ghostMult}!`
               : ""
         : "";
       return `Hand ${e.line + 1}: ${OUTCOME_WORDS[e.outcome]}${bonus}${net}.${promo}`;

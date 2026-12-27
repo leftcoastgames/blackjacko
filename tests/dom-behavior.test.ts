@@ -259,10 +259,9 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     input.dispatchEvent(new Event("input"));
     ([...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement).click();
     const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
-      b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
+      b.getAttribute("aria-label")?.startsWith("Ride Martingale's Ghost"),
     ) as HTMLButtonElement;
     expect(ride).toBeDefined();
-    expect(ride.getAttribute("aria-label")).toMatch(/rare/); // the tier
     expect(document.querySelector("#numero-wager .promo .law")?.textContent).toMatch(/after a lost hand/i); // the law
     wager.destroy();
   });
@@ -278,12 +277,11 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
     input.dispatchEvent(new Event("input"));
     ([...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Continue") as HTMLButtonElement).click();
     const ride = [...document.querySelectorAll("#numero-wager button")].find((b) =>
-      b.getAttribute("aria-label")?.startsWith("Add Martingale's Ghost"),
+      b.getAttribute("aria-label")?.startsWith("Ride Martingale's Ghost"),
     ) as HTMLButtonElement;
-    const rideLabel = ride.getAttribute("aria-label");
     ride.click();
     const ridden = [...document.querySelectorAll("#numero-wager button")].find(
-      (b) => b.getAttribute("aria-label") === rideLabel?.replace("Add", "Remove"),
+      (b) => b.getAttribute("aria-label")?.startsWith("Riding: Martingale's Ghost"),
     ) as HTMLButtonElement;
     expect(ridden.getAttribute("aria-pressed")).toBe("true");
     const done = [...document.querySelectorAll("#numero-wager button")].find((b) => b.textContent === "Done") as HTMLButtonElement;
@@ -473,7 +471,7 @@ describe("the repeat ring (Z and its button)", () => {
     const cluster = mountUtilityButtons();
     const repeatBtn = document.getElementById("numero-repeat-btn") as HTMLButtonElement;
     expect(cluster.contains(repeatBtn)).toBe(true);
-    expect(repeatBtn.getAttribute("aria-label")).toMatch(/repeat — re-speak the last announcements/i);
+    expect(repeatBtn.getAttribute("aria-label")).toMatch(/repeat the last announcements/i);
     announce("Something worth hearing.");
     vi.advanceTimersByTime(700);
     repeatBtn.click();

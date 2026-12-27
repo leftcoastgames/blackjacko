@@ -106,7 +106,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   closeBtn.type = "button";
   closeBtn.className = "close";
   closeBtn.textContent = "Close"; // capitalized to match the accessible name — Label in Name (2.5.3); CSS keeps the lowercase look
-  closeBtn.setAttribute("aria-label", "Close — cancel the bet, nothing is staked");
+  closeBtn.setAttribute("aria-label", "Close: cancel the bet and close the builder.");
   panel.appendChild(closeBtn);
 
   const title = document.createElement("h2");
@@ -264,7 +264,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
         });
       } else {
         b.textContent = `${n}`;
-        b.setAttribute("aria-label", `Slot ${n} is empty — open the bet slot builder`);
+        b.setAttribute("aria-label", `Open the bet builder for bet slot ${n}.`);
         b.addEventListener("click", () => {
           slotAt = n;
           saveNote = "";
@@ -350,7 +350,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       const picked = leg.promos.includes(p.token);
       stake.textContent = picked ? `Riding: ${p.name}` : `Ride ${p.name}`;
       stake.setAttribute("aria-pressed", picked ? "true" : "false");
-      stake.setAttribute("aria-label", `${picked ? "Remove" : "Add"} ${p.name} — ${p.tier}, ${formatMoney(p.denom)}`);
+      stake.setAttribute("aria-label", `${picked ? `Riding: ${p.name}` : `Ride ${p.name}`}: ${picked ? "remove" : "add"} ${formatMoney(p.denom)}.`);
       stake.addEventListener("click", () => {
         if (picked) leg.promos = leg.promos.filter((t) => t !== p.token);
         else leg.promos.push(p.token);
@@ -376,7 +376,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       const add = document.createElement("button");
       add.type = "button";
       add.textContent = "Add another bet";
-      add.setAttribute("aria-label", "Add another bet — return to the bet selection");
+      add.setAttribute("aria-label", "Add another bet to the table.");
       add.addEventListener("click", () => {
         bankLeg();
         goStep("target", "Select your bet.");
@@ -386,7 +386,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     const done = document.createElement("button");
     done.type = "button";
     done.textContent = "Done";
-    done.setAttribute("aria-label", "Done — stake every configured bet; nothing moves until now");
+    done.setAttribute("aria-label", "Done: stake your bet and close the builder.");
     done.addEventListener("click", () => void commit());
     beat.appendChild(done);
     body.appendChild(beat);
@@ -524,7 +524,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   const sweep = document.createElement("button");
   sweep.type = "button";
   sweep.textContent = "Sweep the felt";
-  sweep.setAttribute("aria-label", "Sweep the felt — the bet and any payouts return to the rack");
+  sweep.setAttribute("aria-label", "Sweep the felt: clear all of your currently-staked bets.");
   sweep.addEventListener("click", () => {
     api.reclaimFelt();
     announce("The felt sweeps — everything returns to the rack.");

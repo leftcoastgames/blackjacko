@@ -59,7 +59,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     // The Bet corner button is the door that works with a bet still standing on the
     // circle (K4: the bankroll tap's hidden gesture could never serve a keyboard).
     const since = await mark(page);
-    await page.getByRole("button", { name: /^Bet — open the bet builder/ }).click();
+    await page.getByRole("button", { name: /^Bet: open the bet builder/ }).click();
     await heard(page, "The bet workflow. Select your bet.", { since });
     await tabTo(page, /Bet the main bet/);
     await key(page, "Enter");
@@ -148,7 +148,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await key(page, "z");
     await heard(page, /Ready to play/, { since }); // the repeat carries the recent ring, freshly
     const since2 = await mark(page);
-    await page.getByRole("button", { name: /Repeat — re-speak/ }).click();
+    await page.getByRole("button", { name: /Repeat the last announcements/ }).click();
     await heard(page, /Ready to play/, { since: since2 });
   });
 
@@ -194,7 +194,7 @@ test.describe("the golden journey — touch", () => {
     await page.getByLabel(/Custom amount for the main bet/).fill("25");
     await page.getByRole("button", { name: "Continue" }).tap();
     await heard(page, /Use any promo chips\?|Add another bet, or press Done\./);
-    await page.getByRole("button", { name: /Done — stake every configured bet/ }).tap();
+    await page.getByRole("button", { name: /Done: stake your bet and close the builder/ }).tap();
     await heard(page, "Your current main bet is $25.");
     await expect(page.locator("#numero-wager")).toBeHidden();
     await page.getByRole("button", { name: /^Deal \(key D\)$/ }).tap();
@@ -220,7 +220,7 @@ test.describe("the golden journey — touch", () => {
     await heard(page, "Round over");
     // the saved slots by touch: build one through the corner Bet door's slot builder (the circle may
     // still hold the settled bet — the Deal button would deal), bet it through the workflow's quick pick
-    await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
+    await page.getByRole("button", { name: /^Bet: open the bet builder/ }).tap();
     await heard(page, "The bet workflow. Select your bet.");
     await page.getByRole("button", { name: "Bet the main bet" }).tap();
     await heard(page, "Select your amount.");
@@ -231,14 +231,14 @@ test.describe("the golden journey — touch", () => {
     await heard(page, "Saved $5 to slot 2.");
     await page.getByRole("button", { name: "Close the bet slot builder" }).tap();
     await expect(page.locator("#numero-wager")).toBeHidden();
-    await page.getByRole("button", { name: /^Bet — open the bet builder/ }).tap();
+    await page.getByRole("button", { name: /^Bet: open the bet builder/ }).tap();
     await page.getByRole("button", { name: "Bet the main bet" }).tap();
     await page.getByRole("button", { name: /Bet \$5 from saved slot 2/ }).tap();
-    await page.getByRole("button", { name: /Done — stake every configured bet/ }).tap();
+    await page.getByRole("button", { name: /Done: stake your bet and close the builder/ }).tap();
     await heard(page, "Your current main bet is $5.");
     // the touch tail: every remaining corner-and-dialog act, by tap alone —
     // the builder's rack tools are gone by ruling (make change and sort are the cage's automatic laws) —
-    await page.getByRole("button", { name: /Repeat — re-speak/ }).tap();
+    await page.getByRole("button", { name: /Repeat the last announcements/ }).tap();
     await heard(page, /Your current main bet is \$5\./); // the repeat re-speaks the recent ring — the recap is the last word
     // the Book — a named dialog with a named close —
     await page.getByRole("button", { name: /^Book / }).tap();

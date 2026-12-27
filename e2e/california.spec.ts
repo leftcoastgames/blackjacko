@@ -44,7 +44,7 @@ async function heardNet(page: Page, since: number): Promise<number> {
 
 /** Stage a $5 main bet through the builder — the boot's Perfect Prediction gift rides nothing (Done alone). */
 async function betFive(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Bet — open the bet builder" }).click();
+  await page.getByRole("button", { name: "Bet: open the bet builder" }).click();
   if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
     await page.getByRole("button", { name: "Bet the main bet" }).click();
   }

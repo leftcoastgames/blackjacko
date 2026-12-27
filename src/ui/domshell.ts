@@ -481,7 +481,7 @@ export function mountUtilityButtons(): HTMLElement {
   repeatBtn.type = "button";
   repeatBtn.id = "numero-repeat-btn";
   repeatBtn.textContent = "Repeat";
-  repeatBtn.setAttribute("aria-label", "Repeat — re-speak the last announcements (Z)");
+  repeatBtn.setAttribute("aria-label", "Repeat the last announcements.");
   repeatBtn.addEventListener("click", () => repeatAnnouncements());
   cluster.appendChild(repeatBtn);
   appRoot().appendChild(cluster);

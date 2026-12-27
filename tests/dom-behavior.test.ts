@@ -381,7 +381,7 @@ describe("the refused press (S7, 3.3.1)", () => {
     expect(resolveButtons("insurance", { afford: false }).find((b) => b.id === "hit-take")?.enabled).toBe(false);
     // the Y press: refused out loud, the prompt stands
     press("y");
-    expect(spoken()).toMatch(/can't cover the hedge/i);
+    expect(spoken()).toMatch(/can't afford insurance/i);
     vi.advanceTimersByTime(10);
     // No resolves it
     press("n");

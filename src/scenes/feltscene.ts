@@ -418,6 +418,7 @@ export class FeltScene extends Phaser.Scene {
           else fx.play("bet-too-low-fx"); // the circle's def — the menu's Fire button and toggle live here
         },
         pixelChips: () => this.deck?.pixel ?? false,
+        sideNames: () => [this.table.sideA ? SIDE_BETS[this.table.sideA].name : undefined, this.table.sideB ? SIDE_BETS[this.table.sideB].name : undefined],
       });
       chips.boot(LEVELS[this.progress.level].buyIn); // the seed rain (the /40 law) and the saved-slot fill fly in the same wave (the level's buy-in, E16)
       this.chips = chips;

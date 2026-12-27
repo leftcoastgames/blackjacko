@@ -312,7 +312,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       sb.addEventListener("click", () => {
         const v = Number.parseFloat(input.value);
         void api.stageIntoSlot(n, breakdown(v)).then((ok) => {
-          announce(ok ? `Saved ${formatMoney(v)} to slot ${n}.` : `Slot ${n} refused the save.`);
+          announce(ok ? `Saved ${formatMoney(v)} to slot ${n}.` : `Save to slot ${n} failed.`);
         });
       });
       saveBtns.push(sb);

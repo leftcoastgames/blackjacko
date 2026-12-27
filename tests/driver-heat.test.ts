@@ -405,7 +405,7 @@ describe("the placards bend the live table (E22, landing 2)", () => {
     expect(t.port.placards[1]).toBe("california"); // the ladder's second draw
     expect(t.port.settledNets[1]).toBe(1); // the firing round played under the old table — the placard hangs at its settle
     expect(t.port.collections).toEqual([1]); // round 3 heard the house's take once — the money layer books it (the core's net already rides the fee, resolver-heat's own pin)
-    expect(t.spoken.some((line) => line.includes("The house collects its $1 table charge"))).toBe(true); // the collection speaks
+    expect(t.spoken.some((line) => line.includes("Pay $1 ante for the hand"))).toBe(true); // the collection speaks
   });
 
   it("Push 22 fires — a dealer 22 pushes the standing line it would have busted", async () => {

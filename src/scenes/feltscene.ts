@@ -572,12 +572,12 @@ export class FeltScene extends Phaser.Scene {
         },
         heatWatched: async () => {
           await this.render?.heatWatched?.(); // the meter mounts already filled — the silent accrual made visible (E22)
-          registerObject("pit watch", "state", "The pit boss is watching the table — the meter is up."); // the spoken read's standing presence (E22)
+          registerObject("pit watch", "state", "The pit boss is watching."); // the spoken read's standing presence (E22)
         },
         heatGauge: (gauge, watched, cooling) => this.render?.heatGauge?.(gauge, watched, cooling), // the fill tweens, filling and draining visibly (E22); the lock breathes (E24)
         heatReturned: async () => {
           await this.render?.heatReturned?.(); // the meter fades down with the pit's un-watch
-          registerObject("pit watch", "state", "The pit boss has looked away — the meter is down."); // the state row follows the pit's gaze (E22)
+          registerObject("pit watch", "state", "The pit boss is gone."); // the state row follows the pit's gaze (E22)
         },
         heatPlacard: async (def) => {
           await moneyPort.heatPlacard?.(def); // the tap hears every fire — the title blooms and the tier sting plays (E24)
@@ -760,7 +760,7 @@ export class FeltScene extends Phaser.Scene {
         betBtn.type = "button";
         betBtn.id = "numero-bet-btn";
         betBtn.textContent = "Bet";
-        betBtn.setAttribute("aria-label", "Bet — open the bet builder");
+        betBtn.setAttribute("aria-label", "Bet: open the bet builder.");
         betBtn.addEventListener("click", () => this.wager?.open({ kind: "bet" }));
         cluster.insertBefore(betBtn, cluster.firstChild); // Bet first — it is the table's front door
       }
@@ -957,7 +957,7 @@ export class FeltScene extends Phaser.Scene {
     const span = document.createElement("span");
     span.textContent = "Mulligan";
     btn.append(kbd, span); // the bar's own card structure — the shortcut reads on the face (ruled 2026-11-10)
-    btn.setAttribute("aria-label", "Mulligan — discard the last card and draw a replacement (key M)");
+    btn.setAttribute("aria-label", "Mulligan: take a mulligan.");
     const st = btn.style;
     st.position = "fixed";
     st.display = "none";
@@ -1066,7 +1066,7 @@ export class FeltScene extends Phaser.Scene {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = "Enjoy it while it lasts.";
-      b.setAttribute("aria-label", "Play on — keep sitting at the final table");
+      b.setAttribute("aria-label", "Enjoy it while it lasts: keep playing at this table.");
       b.style.cssText =
         "min-height:44px;font:600 13px monospace;color:#e8f5ee;background:#0b5d3b;border:1px solid #3a5a4a;border-radius:6px;cursor:pointer;padding:6px 10px;";
       b.addEventListener("click", () => done());
@@ -1128,7 +1128,7 @@ export class FeltScene extends Phaser.Scene {
         row.appendChild(b);
         return b;
       };
-      const advanceBtn = mk(`Advance to ${next.name}`, `Advance to ${next.name} — buy-in ${formatMoney(next.buyIn)}`, true);
+      const advanceBtn = mk(`Advance to ${next.name}`, `Advance to ${next.name}: the next table.`, true);
       mk("Stay here", "Stay at this table", false);
       panel.appendChild(row);
       const onKey = (e: KeyboardEvent): void => {

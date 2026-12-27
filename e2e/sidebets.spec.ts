@@ -40,7 +40,7 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   }
   await page.getByLabel(/Custom amount for the main bet/).fill("5");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await page.getByRole("button", { name: /Done: stake your bet and close the builder/ }).click();
   await heard(page, "Your current main bet is $5.");
   await page.waitForTimeout(400);
 
@@ -86,7 +86,7 @@ test("e2e: the side-bet journey — stake, settle, conserve", async ({ page }) =
   }
   await page.getByLabel(/Custom amount for the main bet/).fill("5");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await page.getByRole("button", { name: /Done: stake your bet and close the builder/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   await expect(page.locator("#sr-state")).not.toContainText("$5 staked"); // the door heard no side stakes
   await playRound(page, ["s"], { since: m2 });
@@ -111,7 +111,7 @@ test("e2e: the side bet stakes through the builder's buttons", async ({ page }) 
   await page.getByRole("button", { name: "Bet the Demolition side bet" }).click();
   await page.getByLabel(/Custom amount for the Demolition side bet/).fill("5");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+  await page.getByRole("button", { name: /Done: stake your bet and close the builder/ }).click();
   await expect(page.locator("#numero-wager")).toBeHidden();
   await heard(page, "Your side bet stake is $5."); // the workflow's ear stake speaks the recap, not the digit seam's spot line
   expect(await bankroll(page)).toBe(before); // staking moves money, never makes it

@@ -97,7 +97,7 @@ describe("the virtual screen reader — the bar and the panels", () => {
     const log = await virtual.spokenPhraseLog();
     const spoken = log.join(" | ");
     expect(spoken).toMatch(/select your amount for the main bet/i);
-    expect(spoken).toMatch(/slot 1 is empty — open the bet slot builder/i);
+    expect(spoken).toMatch(/open the bet builder for bet slot 1/i);
     expect(spoken).toMatch(/custom amount for the main bet, in dollars/i);
     expect(spoken).toMatch(/sweep the felt/i);
   });

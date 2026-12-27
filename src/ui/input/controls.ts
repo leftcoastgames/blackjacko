@@ -283,7 +283,7 @@ export function mountControls(bus: CommandBus): ControlsHandle {
   bookKbd.textContent = BOOK.key;
   bookSpan.textContent = BOOK.label;
   book.append(bookKbd, bookSpan);
-  book.setAttribute("aria-label", `${BOOK.label} — the strategy card (key ${BOOK.key})`);
+  book.setAttribute("aria-label", `${BOOK.label}: view the strategy card with key ${BOOK.key}.`);
   book.addEventListener("click", () => {
     uiPlay?.("ui-press");
     bus.emit({ kind: BOOK.kind });

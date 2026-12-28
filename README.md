@@ -24,14 +24,19 @@ npm run e2e        # run the full Playwright test
 
 ## Credits
 
-| Asset | Author | Source | License |
-|:---|:---|:---|:---|
-| Deck tilemaps + card fonts | Kenney | https://kenney.nl | CC0 |
-| `tjfree-card-7031432.svg` | TJ Free | Pixabay | Pixabay license |
-| `openclipartvectors/*` | OpenClipart-Vectors | Pixabay | Pixabay license |
-| `wikimediaimages/*` | WikimediaImages | Pixabay | Pixabay license |
+- **Kenney**, CC0: the deck tilemaps and the card fonts (multiple assets; the full list lives in LICENSE.ASSETS).
+- **TJ Free**, Pixabay license: `tjfree-card-7031432.svg` ([Pixabay](https://pixabay.com)).
+- **OpenClipart-Vectors**, Pixabay license: the `openclipartvectors/*` set ([Pixabay](https://pixabay.com)).
+- **WikimediaImages**, Pixabay license: the `wikimediaimages/*` set ([Pixabay](https://pixabay.com)).
 
-## License
+AI tooling: [GLM](https://z.ai) by z-ai: code and tooling assistance throughout.
 
-All code is GPL-3.0-or-later. All creative work made by LCG is CC-BY-SA-4.0.
+Special thanks to the card-counting literature; variants of their tables are this game's canonical correct strategy:
+
+- Stanford Wong: *Professional Blackjack*
+- Katarina Walker: *The Pro's Guide to Spanish 21 and Australian Pontoon*
+
+## Licenses
+
+All code is GPL-3.0-or-later.  All creative work made by LCG is CC-BY-SA-4.0.
 

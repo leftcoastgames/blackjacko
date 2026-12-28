@@ -223,7 +223,7 @@ export class TableRenderer implements RenderPort {
     // already filled to the silent accrual (the reveal's horror, rendered); the number never shows.
     // the fill draws through Graphics — Shapes cache their geometry, so width tweens are silent no-ops
     const mt = { x: l.pit.x + 4, y: l.pit.y + 2, w: Math.max(40, l.pit.w - 8), h: HEAT_METER.height };
-    this.heatTrack = rect(this.scene, mt, { id: "heat meter", sr: "The pit's heat meter — it fills while the pit boss watches.", color: HEAT_METER.track, alpha: HEAT_METER.trackAlpha });
+    this.heatTrack = rect(this.scene, mt, { id: "heat meter", sr: "Heat meter", color: HEAT_METER.track, alpha: HEAT_METER.trackAlpha });
     this.heatTrack.setDepth(100).setVisible(false);
     this.heatFillGfx = graphics(this.scene, { id: "heat meter fill", sr: "" }); // TEMP (probe-side): the live truth reads through __numero.heatMeter — ditched at the arc's close
     this.heatFillGfx.setDepth(101).setVisible(false);
@@ -390,7 +390,7 @@ export class TableRenderer implements RenderPort {
     if (!this.insuranceLineArt) {
       this.insuranceLineArt = graphics(this.scene, {
         id: "insurance line",
-        sr: "The insurance line — hedges stand on the curve above the hand they insure.",
+        sr: "Insurance line",
       });
       this.insuranceLineArt.setDepth(-16);
       this.insuranceLineText = text(this.scene, 0, 0, "", {
@@ -720,7 +720,7 @@ export class TableRenderer implements RenderPort {
       const gap = l.metrics.textSize * 0.4;
       const left = i === 0;
       const colW = Math.max(...table.map((r) => r.short.length));
-      const bodyStr = table.map((r) => `${r.short.padEnd(colW, " ")} — ${ratio(r.pays)}`).join("\n");
+      const bodyStr = table.map((r) => `${r.short.padEnd(colW, " ")} · ${ratio(r.pays)}`).join("\n");
       const body = text(this.scene, 0, 0, bodyStr, {
         id: `side bet pay table ${i + 1}`,
         sr: `${def.name} pay table: ${table.map((r) => `${r.tier} pays ${ratio(r.pays)}`).join(", ")}.`,
@@ -1868,7 +1868,7 @@ export class TableRenderer implements RenderPort {
     const fit = fitIn({ x: 0, y: 0, w: deck.w, h: deck.h }, this.deck.aspect); // the same fit law as the ceremony backs — the floater always matches the deck's card size (ruled 2026-11-05)
     const f = cutCard(this.scene, deck.x, deck.y, fit.w, fit.h, {
       id: "the player's cut card",
-      sr: "The cut card — where the shoe stops.",
+      sr: "Cut card",
       pixelKey,
     });
     f.setDepth(CEREMONY.depth); // the floater rides the ceremony's top band (ruled 2026-11-23)

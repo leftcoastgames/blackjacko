@@ -305,7 +305,7 @@ describe("the modal law (A3 — trap, restore, and stand the felt down)", () => 
       (b) => b.textContent === "Bet the peek side bet",
     ) as HTMLButtonElement;
     side.click();
-    expect(document.getElementById("numero-wager-title")?.textContent).toMatch(/select your amount/i);
+    expect(document.getElementById("numero-wager-title")?.textContent).toMatch(/set your side bet amount/i);
     expect(
       [...document.querySelectorAll("#numero-wager button")].some((b) => b.getAttribute("aria-label")?.includes("Add Peek")),
     ).toBe(false);

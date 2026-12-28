@@ -16,7 +16,7 @@ const ACTION_WORDS: Record<Action, string> = {
   D: "double down",
   P: "split",
   R: "surrender",
-  M: "mulligan — the last card goes to the discard and a replacement draws",
+  M: "Mulligan: revert to the last player decision and try again.",
   RESCUE: "rescue the doubled hand",
   REDOUBLE: "redouble",
 };
@@ -88,7 +88,7 @@ export function phraseFor(e: RoundEvent): string {
     case "hole-revealed":
       return `Dealer's hole card: ${speakCard(e.card)}.`;
     case "decision":
-      return `You ${ACTION_WORDS[e.action]}.`;
+      return e.action === "M" ? ACTION_WORDS[e.action] : `You ${ACTION_WORDS[e.action]}.`;
     case "line-created":
       return `Split hand ${e.line + 1} created.`;
     case "insurance-settled":

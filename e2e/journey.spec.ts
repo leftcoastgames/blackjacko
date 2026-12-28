@@ -66,7 +66,7 @@ test.describe("the golden journey — keyboard (the switch/OS-voice proxy)", () 
     await heard(page, "Select your amount.", { since });
     await tabTo(page, /Slot 2 is empty/); // the slot quick picks — an empty one opens the slot builder
     await key(page, "Enter");
-    await heard(page, "The bet slot builder — enter an amount for slot 2.", { since });
+    await heard(page, "Enter a bet for slot 2", { since });
     await page.getByLabel(/Amount to save, in dollars, for slot 2/).fill("25");
     await page.getByRole("button", { name: "Save to slot 2", exact: true }).click(); // exact: the slot pickers' aria ("Save to slot 2 (empty)") substring-matches the same words
     await heard(page, "Saved $25 to slot 2.", { since });
@@ -225,7 +225,7 @@ test.describe("the golden journey — touch", () => {
     await page.getByRole("button", { name: "Bet the main bet" }).tap();
     await heard(page, "Select your amount.");
     await page.getByRole("button", { name: /Slot 2 is empty/ }).tap();
-    await heard(page, "The bet slot builder — enter an amount for slot 2.");
+    await heard(page, "Enter a bet for slot 2");
     await page.getByLabel(/Amount to save, in dollars, for slot 2/).fill("5");
     await page.getByRole("button", { name: "Save to slot 2", exact: true }).tap();
     await heard(page, "Saved $5 to slot 2.");

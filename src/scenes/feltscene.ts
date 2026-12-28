@@ -661,7 +661,7 @@ export class FeltScene extends Phaser.Scene {
         credits: {
           reset: () => {
             creditsStore.clear();
-            announce("Credits reset — every credit will show again.");
+            announce("Credits reset");
           },
         },
         chips,
@@ -905,7 +905,7 @@ export class FeltScene extends Phaser.Scene {
     this.accuracy?.reset();
     this.accuracyView?.layout(
       this.layout as TableLayout,
-      this.accuracy?.snapshot() ?? { mistake: "—", shoe: "—", last: "—", session: "—" },
+      this.accuracy?.snapshot() ?? { mistake: "-", shoe: "-", last: "-", session: "-" },
     );
     this.render?.setBankroll(this.chips.bankroll());
     this.controls?.setMode("idle");
@@ -1221,7 +1221,7 @@ export class FeltScene extends Phaser.Scene {
       this.driver?.relayout();
       this.chips?.relayout();
     }
-    this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { mistake: "—", shoe: "—", last: "—", session: "—" });
+    this.accuracyView?.layout(this.layout, this.accuracy?.snapshot() ?? { mistake: "-", shoe: "-", last: "-", session: "-" });
     this.book?.layout(this.layout);
     // the dialogs ride the felt's frame too — the safe rect, exactly (ruled 2026-11-03)
     this.wager?.layout(this.layout);
@@ -1301,7 +1301,7 @@ export class FeltScene extends Phaser.Scene {
       const pad = 6;
       const boxBottom = l.controls.y - l.metrics.textSize * 5.6; // the mistake line's top band, one small gap above it
       const col = (tier: string, pays: string, width: number): string =>
-        `${tier.padEnd(width, " ")} — ${pays}`;
+        `${tier.padEnd(width, " ")} · ${pays}`;
       const ladderCol = Math.max(...SPANISH_BONUS.ladder.singles.map((r) => r.tier.length), ...SPANISH_BONUS.ladder.tiers.map((t) => t.tier.length));
       const ladderBody = [
         ...SPANISH_BONUS.ladder.singles.map((r) => col(r.tier, r.pays, ladderCol)),

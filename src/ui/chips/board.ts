@@ -1043,7 +1043,7 @@ export class ChipBoard implements ChipMenuApi {
     const tapped = this.stakeTargetAt(px, py);
     if (tapped !== undefined) {
       // the no-drag door: a clean tap builds with buttons — the circle and the ears share it (WCAG 2.5.7)
-      if (tapped === "bet") this.deps.announce("The betting circle — opening the bet builder.");
+      if (tapped === "bet") this.deps.announce("Betting circle");
       else this.deps.announce(`Betting on ${this.deps.sideNames?.()[tapped] ?? "the side bet"}.`);
       this.deps.onWagerPrompt?.(tapped === "bet" ? { kind: "bet" } : { kind: "side", spot: tapped });
     }
@@ -1325,7 +1325,7 @@ export class ChipBoard implements ChipMenuApi {
     const plain = chips.filter((c) => !this.chipPromo(c));
     if (promos.length > 0) this.addToShelf(promos);
     this.absorbChipsIntoTray(plain);
-    this.deps.announce(promos.length > 0 ? "Held chips went home — the promos to their shelf, the rest to the rack." : "Held chips went home to the rack.");
+    this.deps.announce("Chips returned");
   }
 
   /** Force-release any live drag (the deal button or a lock demands the felt). */
@@ -2081,7 +2081,7 @@ export class ChipBoard implements ChipMenuApi {
       stack.sync();
       await Promise.all(jobs);
       await this.flyPromoHome(stack);
-      this.deps.announce("Even money — paid one to one.");
+      this.deps.announce("Even money paid");
       return;
     }
     const drafted = this.inv.totalAt(RACK) + 1e-9 < amount;
@@ -2228,7 +2228,7 @@ export class ChipBoard implements ChipMenuApi {
     }
     const pulled = this.withdraw(amount);
     if (!pulled) {
-      this.deps.announce("The rack can't compose that side bet — restage around the change.");
+      this.deps.announce("You can't afford that side bet");
       return false;
     }
     const anchor = this.sideBetAnchor(i);

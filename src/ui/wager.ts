@@ -248,7 +248,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     const leg = flow!.leg!;
     // the side legs run the ruled side line; the main leg runs the table's (ruled 2026-11-13)
     const eff = leg.target === "main" ? stakes : { min: stakes.sideMin ?? stakes.min, max: stakes.sideMax ?? stakes.max };
-    title.textContent = `Select your amount for ${targetName(leg.target)} — ${leg.target === "main" ? "table" : "side bets"} ${formatMoney(eff.min)} to ${formatMoney(eff.max)}`;
+    title.textContent = `Set your ${leg.target === "main" ? "main" : "side"} bet amount, between ${formatMoney(eff.min)} and ${formatMoney(eff.max)}`;
     const grid = document.createElement("div");
     grid.className = "slots";
     for (let n = 1; n <= 6; n++) {
@@ -270,7 +270,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
           saveNote = "";
           flow!.step = "slot";
           render();
-          say(`The bet slot builder — enter an amount for slot ${n}.`);
+          say(`Enter a bet for slot ${n}`);
         });
       }
       grid.appendChild(b);
@@ -329,7 +329,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       hint.textContent = raw === ""
         ? ""
         : !onHalfGrid(v)
-          ? "Half-dollar units — the smallest chip is fifty cents."
+          ? "The smallest chip is fifty cents."
           : !good
             ? `${leg.target === "main" ? "The table" : "The side bets"} takes ${formatMoney(eff.min)} to ${formatMoney(eff.max)}.`
             : "";
@@ -359,7 +359,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       item.appendChild(stake);
       const law = document.createElement("p");
       law.className = "law";
-      law.textContent = `${p.name} — ${p.tier}, ${formatMoney(p.denom)}. ${p.describe}`;
+      law.textContent = `${formatMoney(p.denom)} ${p.name}: ${p.describe}`;
       item.appendChild(law);
       list.appendChild(item);
     }
@@ -399,14 +399,14 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     const stakes = api.stakes();
     const offLimits = legs.find((l) => l.amount < stakes.min || l.amount > stakes.max);
     if (offLimits) {
-      const msg = `${targetName(offLimits.target)} at ${formatMoney(offLimits.amount)} — the table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}.`;
+      const msg = `The table takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}`;
       guard.textContent = msg;
       say(msg);
       return;
     }
     const budget = budgetCheck();
     if (!budget.ok) {
-      const msg = `That's ${formatMoney(budget.need)} total — ${formatMoney(budget.have)} is available.`;
+      const msg = `You only have ${formatMoney(budget.have)}, you can't bet ${formatMoney(budget.need)}`;
       guard.textContent = msg;
       say(msg);
       return;
@@ -421,7 +421,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       }
     }
     if (failed.length > 0) {
-      const msg = `Refused: ${failed.join(", ")} — those stakes stand unchanged.`;
+      const msg = `Bet failed: ${failed.join(", ")}.`;
       guard.textContent = msg;
       say(msg);
       return;
@@ -438,7 +438,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
     // table's stakes AND the ears at the side stakes — whichever is lower opens, and each door gates its own press
     const sMin = Math.min(stakes.min, stakes.sideMin ?? stakes.min);
     const sMax = Math.max(stakes.max, stakes.sideMax ?? stakes.max);
-    title.textContent = `Bet slot builder — saving to slot ${slotAt}`;
+    title.textContent = `Saving bet to slot ${slotAt}`;
     const input = document.createElement("input");
     input.type = "text";
     input.setAttribute("inputmode", "decimal");
@@ -504,9 +504,9 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       hint.textContent = raw === ""
         ? ""
         : !onHalfGrid(v)
-          ? "Half-dollar units — the smallest chip is fifty cents."
+          ? "The smallest chip is fifty cents."
           : !good
-            ? `The save window is ${formatMoney(sMin)} to ${formatMoney(sMax)} — the circle takes ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}, the side bets ${formatMoney(stakes.sideMin ?? stakes.min)} to ${formatMoney(stakes.sideMax ?? stakes.max)}.`
+            ? `The save slot takes ${formatMoney(sMin)} to ${formatMoney(sMax)}, table stakes are ${formatMoney(stakes.min)} to ${formatMoney(stakes.max)}, side bets take ${formatMoney(stakes.sideMin ?? stakes.min)} to ${formatMoney(stakes.sideMax ?? stakes.max)}`
             : "";
     };
     input.addEventListener("input", sync);
@@ -527,7 +527,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
   sweep.setAttribute("aria-label", "Sweep the felt: clear all of your currently-staked bets.");
   sweep.addEventListener("click", () => {
     api.reclaimFelt();
-    announce("The felt sweeps — everything returns to the rack.");
+    announce("All bets have been removed from the table");
   });
   foot.appendChild(sweep);
 
@@ -555,7 +555,7 @@ export function mountWagerPanel(api: WagerBoardApi): WagerHandle {
       openModal(panel, { onClose: () => close() });
       render();
       say(m.kind === "slot"
-        ? `The bet slot builder — enter an amount for slot ${m.slot}, or close.`
+        ? `Enter a bet for slot ${m.slot}`
         : m.kind === "side"
           ? `Staking ${targetName(m.spot)}. Select your amount — side bets run ${formatMoney(stakes.sideMin ?? stakes.min)} to ${formatMoney(stakes.sideMax ?? stakes.max)}.`
           : hasSidePicks(api)

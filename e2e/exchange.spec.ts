@@ -139,7 +139,7 @@ test("the manual-exchange blitz: color-ups, make-change, and the sort are net-ze
   await page.click("#numero-bet-btn");
   await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
   await page.getByRole("button", { name: /Sweep the felt/ }).click();
-  await heard(page, "The felt sweeps — everything returns to the rack.");
+  await heard(page, "All bets have been removed from the table");
   await page.waitForTimeout(600);
   expect(await bankroll(page)).toBe(200);
   await page.keyboard.press("Escape");

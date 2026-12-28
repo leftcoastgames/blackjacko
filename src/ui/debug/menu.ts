@@ -95,7 +95,7 @@ export function mountDebugMenu(deps: DebugMenuDeps): { layout(l: TableLayout): v
   btn.id = "numero-fx-btn";
   btn.type = "button";
   btn.textContent = "Options";
-  btn.setAttribute("aria-label", "Options — toggle the options menu (backquote)");
+  btn.setAttribute("aria-label", "Options: toggle the options menu (backquote)");
   // the utility cluster beside Options: Repeat (domshell's own) gets its button path here, and
   // Options joins it — always-addressable DOM buttons for voice and switch users (2.1.4's law)
   const cluster = mountUtilityButtons();
@@ -183,17 +183,17 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   tableBtn.type = "button";
   tableBtn.className = "numero-fx-tab";
   tableBtn.textContent = "Table";
-  tableBtn.setAttribute("aria-label", "Table — game, decks, dealer rule, and stakes");
+  tableBtn.setAttribute("aria-label", "Table: game, decks, dealer rule, and stakes");
   const accBtn = document.createElement("button");
   accBtn.type = "button";
   accBtn.className = "numero-fx-tab";
   accBtn.textContent = "Accessibility";
-  accBtn.setAttribute("aria-label", "Accessibility — captions, speech, speed, shortcuts");
+  accBtn.setAttribute("aria-label", "Accessibility: captions, speech, speed, shortcuts");
   const audioBtn = document.createElement("button");
   audioBtn.type = "button";
   audioBtn.className = "numero-fx-tab";
   audioBtn.textContent = "Audio";
-  audioBtn.setAttribute("aria-label", "Audio — game sounds, music, and ambience volumes");
+  audioBtn.setAttribute("aria-label", "Audio: game sounds, music, and ambience volumes");
   // the Debug tab: a local-build door — the website's profile stands it down (ruled 2026-11-12)
   const debug = featureEnabled("debugTab");
   const debugBtn = debug ? document.createElement("button") : null;
@@ -201,7 +201,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
     debugBtn.type = "button";
     debugBtn.className = "numero-fx-tab";
     debugBtn.textContent = "Debug";
-    debugBtn.setAttribute("aria-label", "Debug — the LEVELS door and local tools");
+    debugBtn.setAttribute("aria-label", "Debug: the LEVELS door and local tools");
   }
   const fxBtn = document.createElement("button");
   fxBtn.type = "button";
@@ -302,7 +302,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
     arm.type = "button";
     arm.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
     arm.textContent = "Activate heat";
-    arm.setAttribute("aria-label", "Activate heat — arm the watch, the next settled round mounts the meter");
+    arm.setAttribute("aria-label", "Activate heat: arm the watch, the next settled round mounts the meter");
     arm.addEventListener("click", () => {
       const armed = deps.heatArm?.arm() ?? false;
       panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
@@ -335,7 +335,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
       clear.type = "button";
       clear.style.cssText = "display:block;width:100%;margin:4px 0;text-align:left;";
       clear.textContent = "Clear heat effects";
-      clear.setAttribute("aria-label", "Clear every hung heat effect — a fresh sitting");
+      clear.setAttribute("aria-label", "Clear every hung heat effect: a fresh sitting");
       clear.addEventListener("click", () => {
         deps.heatArm?.clear?.();
         panel.querySelector<HTMLElement>("#numero-fx-close")?.click();
@@ -373,7 +373,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
     resetBtn.type = "button";
     resetBtn.id = "numero-fx-reset-credits";
     resetBtn.textContent = "Reset credits";
-    resetBtn.setAttribute("aria-label", "Reset credits — every credit will show again from now on");
+    resetBtn.setAttribute("aria-label", "Reset credits: every credit will show again from now on");
     resetBtn.addEventListener("click", () => deps.credits?.reset());
     resetRow.append(resetBtn);
     tbl.appendChild(resetRow);
@@ -534,7 +534,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const keysLabel = document.createElement("label");
   keysLabel.htmlFor = "numero-fx-single-keys";
   keysLabel.textContent = "single-key shortcuts";
-  keys.setAttribute("aria-label", "Single-key shortcuts — off leaves buttons as the only commands");
+  keys.setAttribute("aria-label", "Single-key shortcuts: off leaves buttons as the only commands");
   keys.addEventListener("change", () => setSingleKeysEnabled(keys.checked));
   keysRow.append(keys, keysLabel);
   acc.appendChild(keysRow);
@@ -549,7 +549,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const hapLabel = document.createElement("label");
   hapLabel.htmlFor = "numero-fx-haptics";
   hapLabel.textContent = "haptic ticks (vibrate on chip moves)";
-  hap.setAttribute("aria-label", "Haptic ticks — vibrate on chip grabs and drops");
+  hap.setAttribute("aria-label", "Haptic ticks: vibrate on chip grabs and drops");
   hap.addEventListener("change", () => setHapticsEnabled(hap.checked));
   hapticsRow.append(hap, hapLabel);
   acc.appendChild(hapticsRow);
@@ -565,7 +565,7 @@ function buildPanel(panel: HTMLDivElement, deps: DebugMenuDeps): { commit: () =>
   const barLabel = document.createElement("label");
   barLabel.htmlFor = bar.id;
   barLabel.textContent = "show accessibility bar";
-  bar.setAttribute("aria-label", "Show accessibility bar — Bet, Repeat, Options, and Shortcuts");
+  bar.setAttribute("aria-label", "Show accessibility bar: Bet, Repeat, Options, and Shortcuts");
   bar.addEventListener("change", () => setUtilityBarEnabled(bar.checked));
   barRow.append(bar, barLabel);
   acc.appendChild(barRow);
@@ -821,7 +821,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
 
   const decks = document.createElement("select");
   decks.id = "numero-fx-decks";
-  decks.setAttribute("aria-label", "Deck count — applies at the next shoe");
+  decks.setAttribute("aria-label", "Deck count: applies at the next shoe");
   for (const d of [1, 2, 6, 8]) {
     const o = document.createElement("option");
     o.value = String(d);
@@ -835,7 +835,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   // the card deck: the roster, or random-per-shoe — Easy to Read on lists only the sublist (ruled 2026-11-04)
   const deck = document.createElement("select");
   deck.id = "numero-fx-deck";
-  deck.setAttribute("aria-label", "Card deck — applies at the next shoe");
+  deck.setAttribute("aria-label", "Card deck: applies at the next shoe");
   /** Rebuild the deck options: Easy to Read on narrows the list and rewrites a non-sublist pick, visibly. */
   const syncDeckOptions = (): void => {
     deck.innerHTML = "";
@@ -873,7 +873,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   etr.type = "checkbox";
   etr.id = "numero-fx-etr";
   etr.checked = draft.easyToRead;
-  etr.setAttribute("aria-label", "Easy to Read Cards — only large-number decks, applies at the next shoe");
+  etr.setAttribute("aria-label", "Easy to Read Cards: only large-number decks, applies at the next shoe");
   etr.addEventListener("change", () => {
     draft.easyToRead = etr.checked;
     syncDeckOptions();
@@ -885,7 +885,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   s17.type = "checkbox";
   s17.id = "numero-fx-s17";
   s17.checked = draft.s17;
-  s17.setAttribute("aria-label", "Dealer stands on soft 17 — applies at the next shoe");
+  s17.setAttribute("aria-label", "Dealer stands on soft 17: applies at the next shoe");
   s17.addEventListener("change", () => { draft.s17 = s17.checked; stage(); });
   row("Dealer stands on soft 17", s17, "numero-fx-s17");
 
@@ -893,7 +893,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   payout.type = "checkbox";
   payout.id = "numero-fx-payout";
   payout.checked = draft.bjPayout === 1.2;
-  payout.setAttribute("aria-label", "Naturals pay 6 to 5 — applies at the next shoe");
+  payout.setAttribute("aria-label", "Naturals pay 6 to 5: applies at the next shoe");
   payout.addEventListener("change", () => { draft.bjPayout = payout.checked ? 1.2 : 1.5; stage(); });
   const payoutRow = row("Naturals pay 6:5", payout, "numero-fx-payout");
 
@@ -901,7 +901,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   das.type = "checkbox";
   das.id = "numero-fx-das";
   das.checked = draft.das;
-  das.setAttribute("aria-label", "Double after split — applies at the next shoe");
+  das.setAttribute("aria-label", "Double after split: applies at the next shoe");
   das.addEventListener("change", () => { draft.das = das.checked; stage(); });
   const dasRow = row("Double after split", das, "numero-fx-das");
 
@@ -909,7 +909,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   rsa.type = "checkbox";
   rsa.id = "numero-fx-rsa";
   rsa.checked = draft.rsa;
-  rsa.setAttribute("aria-label", "Resplit aces — applies at the next shoe");
+  rsa.setAttribute("aria-label", "Resplit aces: applies at the next shoe");
   rsa.addEventListener("change", () => { draft.rsa = rsa.checked; stage(); });
   const rsaRow = row("Resplit aces", rsa, "numero-fx-rsa");
 
@@ -917,7 +917,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   ls.type = "checkbox";
   ls.id = "numero-fx-ls";
   ls.checked = draft.surrender;
-  ls.setAttribute("aria-label", "Late surrender — applies at the next shoe");
+  ls.setAttribute("aria-label", "Late surrender: applies at the next shoe");
   ls.addEventListener("change", () => { draft.surrender = ls.checked; stage(); });
   const lsRow = row("Late surrender", ls, "numero-fx-ls");
 
@@ -928,7 +928,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   pen.max = "100";
   pen.step = "5";
   pen.value = String(Math.round(draft.pen * 100));
-  pen.setAttribute("aria-label", "Penetration percent — applies at the next shoe");
+  pen.setAttribute("aria-label", "Penetration percent: applies at the next shoe");
   pen.addEventListener("input", () => { draft.pen = Number(pen.value) / 100; stage(); });
   row("Penetration % (next shoe)", pen, "numero-fx-pen");
 
@@ -937,7 +937,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   rd.type = "checkbox";
   rd.id = "numero-fx-redouble";
   rd.checked = draft.sp21Redoubles;
-  rd.setAttribute("aria-label", "Spanish 21 redoubling, up to three times — applies at the next shoe");
+  rd.setAttribute("aria-label", "Spanish 21 redoubling, up to three times: applies at the next shoe");
   rd.addEventListener("change", () => { draft.sp21Redoubles = rd.checked; stage(); });
   const rdRow = row("Redoubling, up to 3× (next shoe)", rd, "numero-fx-redouble");
 
@@ -945,7 +945,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   spLs.type = "checkbox";
   spLs.id = "numero-fx-sp-ls";
   spLs.checked = draft.sp21Surrender;
-  spLs.setAttribute("aria-label", "Spanish 21 late surrender — applies at the next shoe");
+  spLs.setAttribute("aria-label", "Spanish 21 late surrender: applies at the next shoe");
   spLs.addEventListener("change", () => { draft.sp21Surrender = spLs.checked; stage(); });
   const spLsRow = row("Late surrender (Spanish)", spLs, "numero-fx-sp-ls");
 
@@ -953,7 +953,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   spRescue.type = "checkbox";
   spRescue.id = "numero-fx-sp-rescue";
   spRescue.checked = draft.sp21Rescue;
-  spRescue.setAttribute("aria-label", "Spanish 21 double-down rescue — applies at the next shoe");
+  spRescue.setAttribute("aria-label", "Spanish 21 double-down rescue: applies at the next shoe");
   spRescue.addEventListener("change", () => { draft.sp21Rescue = spRescue.checked; stage(); });
   const spRescueRow = row("Double-down rescue (Spanish)", spRescue, "numero-fx-sp-rescue");
 
@@ -964,7 +964,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   stc.max = "24";
   stc.step = "1";
   stc.value = String(draft.startTc);
-  stc.setAttribute("aria-label", "Starting true count — the next shuffle removes cards to force it");
+  stc.setAttribute("aria-label", "Starting true count: the next shuffle removes cards to force it");
   stc.addEventListener("change", () => {
     const n = Number(stc.value); // zero is a valid draft — only an empty or non-finite field keeps the standing value (the falsy-zero bug, ruled 2026-11-02)
     if (stc.value.trim() !== "" && Number.isFinite(n)) draft.startTc = Math.min(24, Math.max(-24, Math.trunc(n)));
@@ -976,7 +976,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   burn.type = "checkbox";
   burn.id = "numero-fx-burn";
   burn.checked = draft.burn;
-  burn.setAttribute("aria-label", "Burn cards — one at every shoe start and before every hand, unseen and uncounted");
+  burn.setAttribute("aria-label", "Burn cards: one at every shoe start and before every hand, unseen and uncounted");
   burn.addEventListener("change", () => { draft.burn = burn.checked; stage(); });
   row("Burn cards", burn, "numero-fx-burn");
 
@@ -1031,7 +1031,7 @@ function buildTableSection(list: HTMLDivElement, api: TableMenuApi): (() => void
   drops.type = "checkbox";
   drops.id = "numero-fx-promo-drops";
   drops.checked = draft.promoDrops !== false;
-  drops.setAttribute("aria-label", "Promo chip drops — payouts roll for promo chips at the bet's rate");
+  drops.setAttribute("aria-label", "Promo chip drops: payouts roll for promo chips at the bet's rate");
   drops.addEventListener("change", () => { draft.promoDrops = drops.checked; stage(); });
   row("Promo chip drops", drops, "numero-fx-promo-drops");
 

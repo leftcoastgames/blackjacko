@@ -80,7 +80,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
   panel.dataset.open = "false";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
-  panel.setAttribute("aria-label", "Strategy card — basic strategy, Illustrious 18, and Fab 4");
+  panel.setAttribute("aria-label", "Basic Strategy Card");
   const close = document.createElement("button");
   close.type = "button";
   close.className = "close";
@@ -95,7 +95,7 @@ export function mountBook(ruleset: Ruleset): BookHandle {
     buildContent(panel, rs);
     panel.setAttribute(
       "aria-label",
-      rs.spanish ? "Strategy card — Spanish 21 chart" : "Strategy card — basic strategy, Illustrious 18, and Fab 4",
+      rs.spanish ? "Spanish 21 Basic Strategy Card" : "Basic Strategy Card",
     );
   };
   appRoot().appendChild(panel);
@@ -149,8 +149,8 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const title = document.createElement("h2");
   const rd = (ruleset.redoubleMax ?? 0) > 0;
   title.textContent = ruleset.spanish
-    ? `SPANISH 21 — CANONICAL CHART · ${dealer} · DAS · RSA · LS · RESCUE${rd && !ruleset.s17 ? " · REDOUBLING" : ""}`
-    : `BASIC STRATEGY — SHOE CHART · ${dealer} · DAS ${ruleset.das ? "ON" : "OFF"} · LS ${ruleset.surrender ? "ON" : "OFF"}`;
+    ? `Spanish 21 Chart ${dealer} DAS RSA LS RESCUE${rd && !ruleset.s17 ? " REDOUBLING" : ""}`
+    : `Basic Strategy Chart ${dealer} DAS ${ruleset.das ? "ON" : "OFF"} LS ${ruleset.surrender ? "ON" : "OFF"}`;
   panel.appendChild(title);
 
   const cols = document.createElement("div");
@@ -240,7 +240,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
 
   if (ruleset.spanish) {
     // the bonus pays, verbatim from the ruled source — the stamps celebrate what this table promises (Y3)
-    section(right, "BONUS PAYS — VOID AFTER DOUBLING, VOID AFTER SPLIT");
+    section(right, "BONUS PAYS: VOID AFTER DOUBLING, VOID AFTER SPLIT");
     right.appendChild(legendTable(SPANISH_BONUS.ladder.singles.map((r) => [r.tier, "pays " + r.pays])));
     right.appendChild(legendTable([
       [SPANISH_BONUS.ladder.sharedNote, SPANISH_BONUS.ladder.tiers.map((t) => `${t.tier.toLowerCase()} ${t.pays}`).join(" · ")],
@@ -269,7 +269,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   const s17 = ruleset.s17;
   if (ruleset.spanish) {
     // the Spanish I18 and Fab 4 — the same #/PLAY/INDEX form the blackjack tables use, sources at the foot (ruled 2026-10-30)
-    section(right, "SPANISH 21 I18 — STAND/DOUBLE AT OR ABOVE THE MONKEY INDEX, ELSE THE CHART");
+    section(right, "SPANISH 21 I18: STAND/DOUBLE AT OR ABOVE THE MONKEY INDEX, ELSE THE CHART");
     const i18 = document.createElement("table");
     const i18Head = i18.insertRow();
     for (const h of ["#", "PLAY", "INDEX"]) {
@@ -284,7 +284,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
       row.insertCell().textContent = e.idx > 0 ? `≥ +${e.idx}` : `≥ ${e.idx}`;
     });
     right.appendChild(i18);
-    section(right, "SPANISH 21 FAB 4 — SURRENDER AND RESCUE AT OR ABOVE THE MONKEY INDEX");
+    section(right, "SPANISH 21 FAB 4: SURRENDER AND RESCUE AT OR ABOVE THE MONKEY INDEX");
     const f4 = document.createElement("table");
     const f4Head = f4.insertRow();
     for (const h of ["#", "PLAY", "INDEX"]) {
@@ -309,7 +309,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
     const n = idxFor(e, s17);
     return n > 0 ? `+${n}` : `${n}`;
   };
-  section(right, "ILLUSTRIOUS 18 — STAND/DOUBLE/SPLIT AT OR ABOVE THE INDEX, ELSE HIT");
+  section(right, "ILLUSTRIOUS 18: STAND/DOUBLE/SPLIT AT OR ABOVE THE INDEX, ELSE HIT");
   const i18Table = document.createElement("table");
   const i18Head = i18Table.insertRow();
   for (const h of ["#", "PLAY", "INDEX"]) {
@@ -325,7 +325,7 @@ function buildContent(panel: HTMLDivElement, ruleset: Ruleset): void {
   });
   right.appendChild(i18Table);
 
-  section(right, "FAB 4 — SURRENDER AT OR ABOVE THE INDEX");
+  section(right, "FAB 4: SURRENDER AT OR ABOVE THE INDEX");
   const f4Table = document.createElement("table");
   const f4Head = f4Table.insertRow();
   for (const h of ["#", "PLAY", "INDEX"]) {

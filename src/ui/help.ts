@@ -40,13 +40,13 @@ const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["S", "Stand · No (insurance)", "the Stand button"],
   ["P", "Split", "the Split button"],
   ["R", "Surrender · Rescue", "the Surrender button"],
-  ["M", "Mulligan — when its chip is staked", "the floating Mulligan button by the hand"],
+  ["M", "Mulligan rewinds the game to the last decision", "the floating Mulligan button by the hand"],
   ["B", "Open or close the strategy card", "the Book button"],
   ["1–6", "Bet the saved slot · build it when empty", "tap a slot bay, or the bet builder"],
-  ["Ctrl+1–6", "Stake saved slot N on the left side spot", "the bet builder — STAKE TARGET picks the spot, then Stake"],
-  ["Alt+1–6", "Stake saved slot N on the right side spot", "the bet builder — STAKE TARGET picks the spot, then Stake"],
+  ["Ctrl+1–6", "Stake saved slot N on the left side spot", "Click a spot to build a bet, then click stake to place it."],
+  ["Alt+1–6", "Stake saved slot N on the right side spot", "Click a spot to build a bet, then click stake to place it."],
   ["Arrows + Enter", "Place the cut, row by row", "tap the deck row, or the Standard Cut button"],
-  ["X", "Flush pending narration", "—"],
+  ["X", "Flush pending narration", "-"],
   ["Z", "Repeat the last announcements", "the Repeat button"],
   ["?", "This shortcuts card", "the Shortcuts button"],
   ["`", "The options menu", "the Options button"],
@@ -105,7 +105,7 @@ export function mountHelp(): HelpHandle {
   const off = document.createElement("p");
   off.textContent = singleKeysEnabled()
     ? "Single-key shortcuts are on. They stand down while any dialog is open, and can be turned off in Options, Accessibility."
-    : "Single-key shortcuts are off — every command still works through its button.";
+    : "Single key shortcuts off.";
   panel.appendChild(off);
   appRoot().appendChild(panel);
 

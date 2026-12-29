@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { CUT_CARD } from "../src/config.ts";
 
+/** the loud exit — prints and kills the build. */
 function fail(msg: string): never {
   console.error(`build-deck: ${msg}`);
   process.exit(1);
@@ -230,6 +231,7 @@ function kenneyMain(packId: string): void {
       return `<figure><img src="${file}" alt="${file}" /><figcaption>${rank} of ${suit} — ${file}</figcaption></figure>`;
     })
     .join("\n");
+  /** writes the pixel calibration sheet — the operator's per-crop identity sign-off page. */
   writeFileSync(
     join(out, "calibration.html"),
     `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${packId} deck calibration</title>\n<style>body{background:#123322;color:#eee;font-family:monospace}figure{display:inline-block;margin:4px;text-align:center}img{height:120px;display:block;border:1px solid #333;border-radius:8px;image-rendering:pixelated}figcaption{font-size:11px}</style>\n</head><body>\n<h1>${packId} — confirm each crop's identity (art ${cw}x${ch} from ${pack.cell}px cells)</h1>\n<h2>the back quartet — ${backNote}</h2>\n${backFigs}\n<figure><img src="cutcard.png" alt="cutcard.png" /><figcaption>the pixel cut card — cutcard.png</figcaption></figure>\n<h2>the faces</h2>\n${figures}\n</body></html>\n`,
@@ -375,6 +377,7 @@ for (const b of BACKS) EXPECTED.push(b);
 // navy/colored strokes while every face outlines in black — rewrite all back
 // strokes to black so the deck reads uniformly. Idempotent; revisit if a
 // future deck's back art carries multi-color stroke work.
+/** repaints every back SVG's strokes to black so the deck reads uniformly; idempotent. */
 function normalizeBack(file: string): void {
   const p = join(OUT, file);
   const src = readFileSync(p, "utf8");
@@ -608,6 +611,7 @@ function manualMain(packId: string): void {
     })
     .join("\n");
   const confirm = pack.confirm ? `<p style="color:#ffd866;font-weight:bold">CONFIRM WITH THE OPERATOR: ${pack.confirm}</p>` : "";
+  /** writes the english calibration sheet — the rank x 4 + suit mapping sign-off page. */
   writeFileSync(
     join(out, "calibration.html"),
     `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${pack.id} deck calibration</title>\n<style>body{background:#123322;color:#eee;font-family:monospace}figure{display:inline-block;margin:4px;text-align:center}img{height:120px;display:block;border:1px solid #333;border-radius:8px}figcaption{font-size:11px;max-width:130px}</style>\n</head><body>\n<h1>${pack.id} — confirm each card's identity (the files carry the names; the mapping is rank x 4 + suit)</h1>\n${confirm}\n<h2>the backs</h2>\n${backFigs}\n<h2>the faces</h2>\n${figures}\n</body></html>\n`,

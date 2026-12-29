@@ -2,7 +2,8 @@
  * Sp21 cell audit: exact finite-deck EVs for chart states vs the chart's
  * choice, with the current chart as the continuation policy (policy
  * iteration: fix flagged cells, re-run until clean).
- *
+ */
+/*
  * Approximations (documented, direction-safe):
  *  - rank-level recursion; suited/spades bonus tiers collapse to the
  *    mixed-suit tier (overall EV effect < 0.03%)
@@ -41,9 +42,11 @@ class Probe {
     this.eng.counts[upRank] -= 1;
   }
 
+/** removes a hand's cards from the exact engine's count (the audit's composition step). */
   remove(hand: number[]): void {
     for (const c of hand) this.eng.counts[c >> 2] -= 1;
   }
+/** puts the audited hand's cards back, restoring the fresh-shoe-minus-upcard mass. */
   restore(hand: number[]): void {
     for (const c of hand) this.eng.counts[c >> 2] += 1;
   }
@@ -63,6 +66,7 @@ class Probe {
     return 0;
   }
 
+/** asks the current chart what it would do with these exact cards. */
   chartActionFor(cards: number[]): Action {
     const ht = handTotal(cards);
     const view: PlayerView = {
@@ -161,6 +165,7 @@ class Probe {
     return ev;
   }
 
+/** computes stand/hit/double/surrender EVs for one cell and returns the chart's choice vs the exact best. */
   audit(cards: number[]): { chart: Action; best: Action; evChart: number; evBest: number } | null {
     const ht = handTotal(cards);
     if (ht.total >= 21) return null;
@@ -189,6 +194,7 @@ class Probe {
 const suit = (r: number, i: number): number => makeCard(r, i % 4);
 const RANKS_TENVAL = [TEN, J, Q, K];
 
+/** the two-card hands for one hard total, plus the 678/777 bonus-possible variants. */
 function hardHands2(total: number): number[][] {
   const hands: number[][] = [];
   if (total <= 11) {
@@ -214,12 +220,14 @@ function hardHands2(total: number): number[][] {
   return hands;
 }
 
+/** the two-card soft hands for one soft total. */
 function softHands2(total: number): number[][] {
   const other = total - 11;
   if (other < 2 || other > 9) return [];
   return [[suit(A, 0), suit(other - 1, 1)]];
 }
 
+/** enumerates N-pip hands summing to a total, tens optional, suits spread. */
 function pipHands(count: number, total: number, allowTen: boolean): number[][] {
   const hands: number[][] = [];
   const tens = Math.min(allowTen ? Math.floor((total - 2 * count) / 8) : 0, count - 1);
@@ -245,30 +253,39 @@ function pipHands(count: number, total: number, allowTen: boolean): number[][] {
   return hands;
 }
 
+/** the three-card hands for one hard total (tens allowed). */
 function hardHands3(total: number): number[][] {
   return pipHands(3, total, true);
 }
+/** the four-card hands for one hard total (tens allowed). */
 function hardHands4(total: number): number[][] {
   return pipHands(4, total, true);
 }
+/** the five-card hands for one hard total (tens allowed). */
 function hardHands5(total: number): number[][] {
   return pipHands(5, total, true);
 }
+/** the six-card hands for one hard total (tens allowed). */
 function hardHands6(total: number): number[][] {
   return pipHands(6, total, true);
 }
+/** the three-card soft hands for one soft total. */
 function softHands3(total: number): number[][] {
   return softN(3, total);
 }
+/** the four-card soft hands for one soft total. */
 function softHands4(total: number): number[][] {
   return softN(4, total);
 }
+/** the five-card soft hands for one soft total. */
 function softHands5(total: number): number[][] {
   return softN(5, total);
 }
+/** the six-card soft hands for one soft total. */
 function softHands6(total: number): number[][] {
   return softN(6, total);
 }
+/** the ace-plus-N-pips enumeration behind the soft variants. */
 function softN(n: number, total: number): number[][] {
   const rest = total - 11;
   const pips = n - 1;

@@ -1,3 +1,8 @@
+/**
+ * Vite config: base '/', the host-exposed dev server, and the watch-ignore
+ * that keeps the e2e tier's artifact writes (traces, reports, axe reports)
+ * from reloading a connected game mid-journey — a reload resets the transcript.
+ */
 import { defineConfig } from "vite";
 
 export default defineConfig({

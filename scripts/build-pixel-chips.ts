@@ -1,9 +1,7 @@
 /**
  * The pixel chip baker — one 32x36 png per piece in the pixel style: the body
- * circle filled, the side band below, the dotted face ring, and the
- * denomination in the Kenney Pixel font. Generated art — the credits ride the
- * font's asset entry. One run per chip refresh; the runtime preloads these
- * under the house keys while the active deck is pixel.
+ * circle filled, the side band, the dotted face ring, the denomination in the
+ * Kenney Pixel font. Generated art — the credits ride the font's asset entry.
  */
 
 import { spawnSync } from "node:child_process";
@@ -62,6 +60,7 @@ if (!existsSync(FONT)) fail(`the Kenney Pixel font is missing: ${FONT} — vendo
 if (!existsSync("card-images")) fail("run from the repo root — card-images/ is missing");
 mkdirSync(OUT, { recursive: true });
 
+/** the loud exit — prints and kills the bake. */
 function fail(msg: string): never {
   console.error(`build-pixel-chips: ${msg}`);
   process.exit(1);

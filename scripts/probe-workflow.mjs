@@ -1,4 +1,8 @@
-// TEMP probe — the bet workflow's live anatomy, step by step (the helpers' rewrite oracle).
+/**
+ * TEMP probe — the bet workflow's live anatomy, step by step: the panel's
+ * DOM shape, the console's [commit]/placeWager chatter, and every page error
+ * captured for the helpers' rewrite oracle.
+ */
 import { chromium } from "playwright";
 
 const b = await chromium.launch();

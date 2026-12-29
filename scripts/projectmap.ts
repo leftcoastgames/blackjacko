@@ -1,10 +1,7 @@
 /**
  * The project map generator — reads every src/ module and writes docs/PROJECT_MAP.md.
- * Parses the docstring convention (3-line module blocks, 1-line function one-liners) and renders the module map.
- * Strict: exits 1 and writes nothing when any docstring is missing or malformed.
- *
- * The canonical copy lives in standards/tools/ — repos carry identical
- * copies (fresh-clone CI runs them in place); health.sh guards the drift.
+ * Produces: the rendered module map from the parsed docstring convention; strict — exits 1 and writes nothing on any missing or malformed docstring.
+ * Consumes: every src/ module's 3-line module blocks and 1-line function one-liners; the canonical copy lives in standards/tools/ (fresh-clone CI runs it in place; health.sh guards the drift).
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -188,6 +185,7 @@ function renderMap(modules: ModuleEntry[]): string {
   return parts.join("\n")
 }
 
+/** The entry: list, parse, render — any violation aborts the write. */
 function main(): void {
   const results = listModules().map(parseFile)
   const violations = results.filter((r) => r.kind === "undocumented")

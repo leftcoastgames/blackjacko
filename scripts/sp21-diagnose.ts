@@ -1,6 +1,7 @@
 /**
  * Sp21 structural diagnosis: measure outcome frequencies and compare
  * against theoretical expectations to locate the EV gap vs WoO -0.76%.
+ * The same shoe runs under both the Spanish and the plain policy.
  */
 import { spanish21Ruleset, blackjackRuleset } from '../src/core/rules.ts';
 import { Shoe } from '../src/core/shoe.ts';
@@ -8,6 +9,7 @@ import { mulberry32 } from '../src/core/rng.ts';
 import { playRound, newTally } from '../src/core/resolver.ts';
 import { SimPlayer } from '../src/core/player.ts';
 
+/** plays N flat-bet hands under one ruleset, tallying outcomes and net for the gap comparison. */
 async function diagnose(label: string, ruleset: ReturnType<typeof blackjackRuleset>, hands: number): Promise<void> {
   const shoe = new Shoe(ruleset, mulberry32(777));
   const player = new SimPlayer(ruleset.spanish ? { play: 'sp21', bet: 'flat', baseUnits: 1 } : { play: 'basic', bet: 'flat', baseUnits: 1 });

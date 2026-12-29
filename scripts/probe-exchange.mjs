@@ -1,4 +1,8 @@
-// TEMP probe — the auto-exchange's seeded flow with the pre/post-commit bet census.
+/**
+ * TEMP probe — the auto-exchange's seeded flow with the pre/post-commit bet
+ * census: the wager panel's committed state before and after the exchange
+ * trio, seed 46, one boot, console chatter echoed.
+ */
 import { chromium } from "playwright";
 
 const b = await chromium.launch();

@@ -1,8 +1,7 @@
 /**
- * Aggregate results/<tag>.jsonl chunks into the final verdict table
- * (same verdict logic as the console harness, applied after parallel runs).
- *
- *   node scripts/aggregate.ts --tag 20m
+ * Aggregate results/<tag>.jsonl chunks into the final verdict table (the
+ * console harness's verdict logic, applied after parallel runs).
+ * Usage: node scripts/aggregate.ts --tag 20m
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { ALL_SCENARIOS } from '../src/sim/scenarios.ts';

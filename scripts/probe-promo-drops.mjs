@@ -1,4 +1,8 @@
-/** TEMP probe: the drop economy's seed search and boot assert — a promo lands in the buy-in rain (E21's evidence). */
+/**
+ * TEMP probe: the drop economy's seed search and boot assert — a promo lands
+ * in the buy-in rain (E21's evidence), derived offline through the same
+ * mulberry32 + PROMO_SALT stream the runtime drops with.
+ */
 import pwtest from "../node_modules/playwright/index.mjs";
 
 const BASE = "http://localhost:5173";

@@ -1,12 +1,7 @@
 /**
  * sp21-s17rd.ts — the S17+RD composite chart's three-way verification
  * (ruled 2026-10-30): the diff-composed chart must outperform BOTH the plain
- * S17 chart and the mismatched H17+RD chart when playing real S17 + redoubling
- * rules. Arms share rescue/redouble logic (chart 4) and differ only in the
- * pre-double chart; chunk-seeded shoes pair the arms for lower variance.
- *
- * Usage: node scripts/sp21-s17rd.ts [hands=1000000] [seed=42]
- * Verdict: COMPOSITE must beat both rivals on EV per dollar at risk.
+ * S17 chart and the mismatched H17+RD chart under real S17 + redoubling.
  */
 import { spanish21Ruleset } from '../src/core/rules.ts';
 import { Shoe } from '../src/core/shoe.ts';

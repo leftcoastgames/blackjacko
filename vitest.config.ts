@@ -1,3 +1,8 @@
+/**
+ * Vitest config: the node environment by default (the pure-logic battery keeps
+ * file-URL imports and isolation), jsdom files carry their own docblock since
+ * vitest 5 dropped environment globs, and the canvas setup stubs Phaser's probes.
+ */
 /// <reference types="vitest" />
 import { configDefaults, defineConfig } from "vitest/config";
 

@@ -1,8 +1,7 @@
 /**
  * Transcribe `docs/basic strategy BJ.md` (the Wizard of Odds calculator output,
  * pulled by hand) into the verification oracle: `src/core/strategy/basic-woo.json`.
- * Every table is validated as it parses — wrong row counts, unknown codes, or a
- * missing combination fails the transcription loudly. Run: `node scripts/parse-basic.ts`.
+ * Every table validates as it parses — a wrong table fails the transcription loudly.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -19,10 +18,12 @@ interface WooTable {
   pairs: Record<string, Code[]>;
 }
 
+/** the loud parse failure — names the offending line and stops the transcription. */
 function fail(message: string): never {
   throw new Error(`[parse-basic] ${message}`);
 }
 
+/** maps a decks line ("Single Deck" / "N Decks") to the oracle's deck token. */
 function parseDecks(line: string): "1" | "2" | "4-8" {
   if (line.startsWith("Single Deck")) return "1";
   if (line.startsWith("4 to 8 Decks")) return "4-8";
@@ -31,6 +32,7 @@ function parseDecks(line: string): "1" | "2" | "4-8" {
   return fail(`unparseable deck line: ${line}`);
 }
 
+/** maps a yes/no rule line to a boolean by its known prefixes. */
 function parseFlag(line: string, yes: string, no: string): boolean {
   if (line.startsWith(yes)) return true;
   if (line.startsWith(no)) return false;

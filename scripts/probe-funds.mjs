@@ -1,4 +1,8 @@
-/** TEMP probe: the exchange flow with the funds gate printed at the double decision (the disabled-double conviction). */
+/**
+ * TEMP probe: the exchange flow with the funds gate printed at the double
+ * decision — the disabled-double conviction's live evidence, seed 46, with
+ * the page errors captured and the double decision's disabled state dumped.
+ */
 import pwtest from "../node_modules/playwright/index.mjs";
 
 const BASE = "http://localhost:5173";

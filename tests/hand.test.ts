@@ -1,3 +1,8 @@
+/**
+ * The hand law's battery: totals and the soft/hard split, naturals, busts,
+ * split pairs, and the Spanish 21 bonus multipliers and their seams —
+ * the exact arithmetic the felt and the sims share.
+ */
 import { describe, it, expect } from 'vitest';
 import {
   handTotal,

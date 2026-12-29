@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 /**
  * The storage migration's contract: retired keys carry into their numero
  * homes once, the old keys go away, and loadTable reads the carried table —
  * the whole key-family class pinned, not just one constant.
  */
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import { migrateStorage } from "../src/ui/domshell.ts";
 import { COREYS_DEFAULT, loadTable, saveTable } from "../src/ui/table/table.ts";

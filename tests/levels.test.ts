@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 /**
  * The ladder's law (erratum E16): the tables, stakes, buy-ins, win thresholds,
  * rosters, and rooms are exactly the ruled numbers — and the progression's
  * gates, persistence, and advance order hold.
  */
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { LEVELS, LEVEL_ORDER, tableOf } from "../src/levels/levels.ts";
 import { advance, beaten, initial, load, playedShoe, qualified, save, setLevel } from "../src/levels/progress.ts";

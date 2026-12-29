@@ -1,9 +1,7 @@
 /**
  * The credits law's contract: the registry maps ids to the four lines, the
  * manifest's DeckCredit becomes a creditable, and the director holds one
- * slot — a fire into a held slot drops unlogged and stays eligible, the
- * winner logs at fire-time, a seen id never re-fires, and the slot frees
- * only after the out-fade.
+ * slot — a fire into a held slot drops unlogged, the winner logs at fire-time.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { LOWER_THIRD, CREDIT_COOLDOWN_MS } from "../src/config.ts";

@@ -1,6 +1,7 @@
 /**
  * The accuracy tally's law: decisions fold into all three scopes, the shoe
- * reset freezes "last" and cleans "this shoe", and the session never resets.
+ * reset freezes "last" and cleans "this shoe", and the session never resets —
+ * the referee's books stay balanced across every boundary.
  */
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";

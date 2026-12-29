@@ -1,8 +1,7 @@
 /**
  * The FX registry's integrity battery — every effect definition is unique,
- * documented, categorised, and routed by the director. Phaser needs a DOM to
- * finish its import-time probes, so the suite rides jsdom, stubs the 2D
- * context, and pulls the library through a dynamic import after the patch.
+ * documented, categorised, and routed by the director. Rides jsdom with the
+ * stubbed 2D context and a dynamic Phaser import after the patch.
  */
 // @vitest-environment jsdom
 import { describe, it, expect, beforeAll, vi } from "vitest";

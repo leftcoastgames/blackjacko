@@ -1,8 +1,7 @@
 /**
  * The canvas stub — jsdom ships no 2D context, and Phaser's import-time
- * device probes (CanvasFeatures) demand one. The fx battery's beforeAll stub,
- * hoisted to a setup file so every jsdom file shares it: a Proxy that answers
- * any context method and never throws. Inert under the node environment.
+ * device probes demand one: a Proxy that answers any context method and
+ * never throws. Hoisted to a setup file; inert under node.
  */
 if (typeof HTMLCanvasElement !== "undefined") {
   const stub: Record<string, unknown> = {

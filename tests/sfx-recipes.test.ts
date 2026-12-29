@@ -1,8 +1,7 @@
 /**
  * The SFX recipe battery — every sound is unique, categorised, and actually
- * speaks to the engine. A recording fake engine proves each recipe composes
- * at least one primitive; the director routes ids, honors arming, and never
- * throws on the unknown. All headless: no AudioContext is ever opened.
+ * speaks to the engine; the director routes ids, honors arming, and never
+ * throws on the unknown. All headless — no AudioContext is ever opened.
  */
 import { describe, it, expect } from "vitest";
 import { SFX_DEFS } from "../src/ui/sfx/recipes.ts";

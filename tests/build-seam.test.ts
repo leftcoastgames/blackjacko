@@ -1,8 +1,7 @@
 /**
  * The build seam's contract: the per-level key walk, the asset layout mapping,
  * and the website set — the website build ships exactly the website ambience's
- * audio files, the local build ships every level's, and the feature registry
- * discriminates the builds.
+ * audio files; the feature registry discriminates the builds.
  */
 import { describe, it, expect } from "vitest";
 import { ESCALATION_LEVELS, escalationAssetKeys, levelAssetKeys } from "../src/ui/soundscape/levels.ts";

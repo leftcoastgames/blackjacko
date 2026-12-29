@@ -1,3 +1,8 @@
+/**
+ * The studio takes' battery: every take compiles and runs through the
+ * dry-run harness — the scripted dramas produce their expected beats, and
+ * the failures name the take loudly.
+ */
 import { describe, it, expect } from "vitest";
 import { runTake } from "../src/studio/dry-run.ts";
 import {

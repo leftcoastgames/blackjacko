@@ -1,5 +1,7 @@
 /**
- * Shared player factories for smoke tests.
+ * Shared player factories for the smoke tests — the counting player with
+ * I18+Fab4 and the 1-12 ramp, plus the flat-bet basic player they compare
+ * against.
  */
 import { SimPlayer } from '../src/core/player.ts';
 

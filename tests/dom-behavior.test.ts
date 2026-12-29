@@ -1,9 +1,7 @@
 /**
  * The DOM behavior battery (jsdom): the mounted bar's mode law, the roving
- * focus, the modal trap-and-restore, the single-key scoping and turn-off
- * (2.1.4), the spoken insurance question (S2), the refused press (S7), the
- * wager builder's whole flow, the repeat ring, and the storage migration —
- * the four-regime guarantees at the DOM layer.
+ * focus, the modal trap-and-restore, the spoken prompts, and the refused
+ * press — the four-regime guarantees at the DOM layer.
  */
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";

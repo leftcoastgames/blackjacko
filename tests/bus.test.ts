@@ -1,6 +1,7 @@
 /**
  * The command bus law: one emit reaches every handler exactly once, and
  * unsubscribed handlers fall silent — the whole vocabulary, one destination.
+ * The funds gate and the felt-mute fixtures ride the same battery.
  */
 import { describe, it, expect } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";

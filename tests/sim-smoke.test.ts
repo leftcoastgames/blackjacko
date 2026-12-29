@@ -1,6 +1,7 @@
 /**
- * Simulation smoke tests: statistical sanity + knowledge-rule invariants.
- * The full-textbook verification runs via the CLI battery (`npm run verify`).
+ * Simulation smoke tests: statistical sanity and the knowledge-rule
+ * invariants — the full-textbook verification runs via the CLI battery
+ * (`npm run verify`); this is the fast guard.
  */
 import { describe, it, expect } from 'vitest';
 import { runScenario } from '../src/sim/runner.ts';

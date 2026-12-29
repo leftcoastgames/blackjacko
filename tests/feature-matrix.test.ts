@@ -1,14 +1,8 @@
 /**
- * The matrix walker (Layer 3) — the enforcement. Walks FEATURE_MATRIX on every
- * `npm test` and fails the build when the regime promise breaks:
- *
- *   1. every row's every regime cell names real, existing tests (exact title
- *      grep over the spec sources — "e2e:" titles must live in e2e/, the rest
- *      in tests/);
- *   2. an empty cell needs an `na` justification long enough to be honest;
- *   3. ids are unique, claims and criteria are present;
- *   4. no orphan journeys — every e2e test title must back at least one
- *      matrix cell, so the journey suite and the matrix cannot drift apart.
+ * The matrix walker (Layer 3) — the enforcement: it walks FEATURE_MATRIX on
+ * every `npm test`, verifying real test titles per cell, honest `na`
+ * justifications, unique ids, and no orphan journeys.
+ */
  *
  * Adding a feature? Add the row and write the four cells' tests. Renaming a
  * test? The walker names the matrix rows you must update. Deleting a test?
@@ -38,6 +32,7 @@ function literalsFromFile(path: string): Set<string> {
   return out;
 }
 
+/** harvests the test titles from a directory's suite files into a set. */
 function harvest(dir: string, suffix: ".test.ts" | ".spec.ts"): Set<string> {
   const out = new Set<string>();
   for (const name of readdirSync(dir)) if (name.endsWith(suffix)) {

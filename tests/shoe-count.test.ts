@@ -1,3 +1,8 @@
+/**
+ * The shoe and the count engine's joint battery: seeded determinism, the
+ * shuffle lifecycle, the count tags, and the decks-remaining arithmetic —
+ * the exact numbers the felt reads and the sims trust.
+ */
 import { describe, it, expect } from 'vitest';
 import { Shoe } from '../src/core/shoe.ts';
 import { CountEngine, tagTable } from '../src/core/count.ts';

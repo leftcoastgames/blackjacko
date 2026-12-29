@@ -1,8 +1,7 @@
 /**
  * The card-for-card battery (roadmap §4 exit test): a fixed-seed UI-driver
  * session must match a headless replay mutation-for-mutation — deals,
- * shuffles, and the player's cut included — across several seeds and
- * shoe breaks. Evidence lands in results/replay-verdicts.txt.
+ * shuffles, and the player's cut included — across seeds and shoe breaks.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";

@@ -1,10 +1,7 @@
 /**
  * The fx wiring battery — three layers of proof that every wired sound and
- * effect actually fires. Layer one: no effect waits on an event the tap never
- * emits. Layer two: every recipe an effect names exists in the book. Layer
- * three: a real standard-game shoe corpus proves the feed end to end — every
- * live event type arrives, and Tony's ruleset produces the full settle
- * vocabulary it is allowed.
+ * effect fires: no effect waits on an unemitted event, every named recipe
+ * exists, and a real shoe corpus proves the feed end to end.
  */
 // @vitest-environment jsdom
 import { describe, it, expect, beforeAll } from "vitest";

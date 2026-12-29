@@ -1,9 +1,7 @@
 /**
  * The oracle battery: `chartFor` + `surrenderTableFor` serve the Wizard of Odds
  * SHOE table (transcribed by `scripts/parse-basic.ts`) for EVERY deck count —
- * one chart for all decks is the law (ruled 2026-10-29). The per-deck oracle
- * tables remain as data; the law never selects them. Surrender cells compare
- * as the underlying code plus overlay membership; Dh/Ds as D/Ds; Rp splits.
+ * one chart for all decks is the law (ruled 2026-10-29).
  */
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";

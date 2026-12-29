@@ -1,4 +1,8 @@
-/** The engine seams' unit tests: the settlement modifiers, the sight law, Mulligan, and the opt-in property (E6/E6b, S5). */
+/**
+ * The engine seams' unit tests: the settlement modifiers, the sight law,
+ * Mulligan, and the opt-in property (E6/E6b, S5) — the seams the promo
+ * features ride without touching the resolver's core path.
+ */
 import { describe, expect, it } from "vitest";
 import { makeCard, cardRankIdx } from "../src/core/card.ts";
 import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
@@ -18,6 +22,7 @@ class ScriptedShoe extends Shoe {
     this.script = [...script];
   }
 
+  /** deals from the script while it lasts, then the seeded base shoe. */
   override deal(): number {
     if (this.script.length > 0) return this.script.shift() as number;
     return super.deal();

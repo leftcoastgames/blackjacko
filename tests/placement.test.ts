@@ -1,3 +1,8 @@
+/**
+ * The rack's placement solver: free-spot search on the centered grid, the
+ * shelf band's seating, and the rack capacity arithmetic — the tight dial
+ * is ruled, the footprints never overlap, and the band seats what fits.
+ */
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { findFreeSpot, rackCapacity, shelfBandSeats, type Reservation } from "../src/ui/chips/placement.ts";

@@ -1,11 +1,7 @@
 /**
  * The axe battery — automated WCAG scanning over every mounted shell state
- * (axe-core in jsdom): the bar in each mode, the wager builder, the Book.
- * The floor, not the ceiling — the regime journeys are the guarantee
- * (Deque: automated tools find ~57% of issues; GDS: all tools combined miss
- * 29%). Color-contrast is covered exactly by contrast.test.ts against the
- * real palette — jsdom cannot compute canvas ink, so the rule is disabled
- * here rather than lied about.
+ * (axe-core in jsdom): the bar in each mode, the wager builder, the Book. The
+ * floor, not the ceiling — color-contrast is contrast.test.ts's exact law.
  */
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from "vitest";

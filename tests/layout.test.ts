@@ -1,8 +1,7 @@
 /**
  * The quartered grid's contract (spec E14): one layout at every aspect under
  * the margin law — dealer top, player bottom, the chip column beside the
- * player, the full-width control panel, and the one-size law: the cards and
- * the buttons share the control panel's single calculated value.
+ * player, and the one-size law over cards and buttons.
  */
 import { describe, it, expect } from "vitest";
 import { bumpClearOf, dealerPitch, solveTable, type Rect, type TableLayout } from "../src/layout/table.ts";

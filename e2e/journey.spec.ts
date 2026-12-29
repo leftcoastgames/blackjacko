@@ -1,11 +1,7 @@
 /**
  * The regime journeys (Layer 2) — one scripted game, four ways of driving it.
- * Every test title is a feature-matrix cell: tests/feature-matrix.test.ts
- * fails the build if a matrix row names a test that does not exist.
- *
- * The seeds are deterministic (scripts/find-e2e-seeds.ts): every journey cuts
- * at the standard mid-shoe position, so the keyboard and structure journeys
- * assert exact cards, exact settle lines, and exact bankrolls.
+ * Every test title is a feature-matrix cell; a row naming a missing test fails
+ * the build. The seeds are deterministic (scripts/find-e2e-seeds.ts).
  */
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";

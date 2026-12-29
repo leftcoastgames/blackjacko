@@ -1,8 +1,7 @@
 /**
  * The auto-exchange law (the 2026-11-05 round): a doubled stake colors to the
  * bet's composition, the winnings reach the rack at round end, and a re-bet at
- * exactly-funds may still double. One keyboard journey on seed 46 (soft 20 v 7,
- * the double wins) against the big-max table — the operator's own scenario.
+ * exactly-funds may still double — seed 46 against the big-max table.
  */
 import { test, expect } from "@playwright/test";
 import { heard, bankroll, mark, betWithKeyboard, playRound } from "./helpers.ts";

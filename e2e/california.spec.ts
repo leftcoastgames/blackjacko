@@ -1,10 +1,7 @@
 /**
  * The California ante's felt law (Addendum 163): the hang drafts one mandatory,
- * non-interactable dollar onto the bear; the Deal press that starts a hand takes
- * it through the bet-loss machinery (lerp to top center, then the burn); the hand
- * ends and a fresh dollar drafts — never two, never a ghost sprite. The probe
- * reads the board's own census (`__numero.collection`: chips ≡ sprites) and the
- * money layer's bankroll against the announced round net.
+ * non-interactable dollar onto the bear, the Deal press takes it through the
+ * bet-loss machinery, and a fresh dollar drafts — never two, never a ghost.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { playRound, bankroll, heard, transcript } from "./helpers.ts";

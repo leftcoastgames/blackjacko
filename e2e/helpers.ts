@@ -1,8 +1,7 @@
 /**
  * The journeys' shared law: every assertion reads the cumulative spoken
- * transcript (`window.__numeroSpoken`) — the same string the SR announcer
- * and the captions band consume — so no regime's proof depends on catching
- * a transient 600ms line.
+ * transcript (`window.__numeroSpoken`) — the string the SR announcer and the
+ * captions band consume — so no regime's proof depends on a transient line.
  */
 import { expect, type Page } from "@playwright/test";
 
@@ -26,8 +25,7 @@ export async function mark(page: Page): Promise<number> {
   return (await transcript(page)).length;
 }
 
-/** Wait until the transcript contains a fragment — optionally only past a watermark
- *  (journeys that repeat a step must not match the first pass's stale lines). */
+/** Waits until the transcript contains a fragment — optionally only past a watermark, so repeated steps never match a stale line. */
 export async function heard(page: Page, fragment: string | RegExp, opts: { since?: number } = {}): Promise<void> {
   const since = opts.since ?? 0;
   if (typeof fragment === "string") {
@@ -59,8 +57,7 @@ export async function key(page: Page, k: string): Promise<void> {
   await page.keyboard.press(k);
 }
 
-/** Boot to the cut prompt: the opening ceremony plays itself out. The journeys play the SANDBOX —
- *  the campaign's level boot has its own beats (the ladder's journeys opt into numero.progress). */
+/** Boots to the cut prompt — the opening ceremony plays out; the journeys play the SANDBOX, the campaign's boot has its own beats. */
 export async function bootToCut(page: Page, seed: number): Promise<void> {
   await page.addInitScript(() => {
     // the deterministic money journeys pin the drops off — the drop economy's coverage is the promo probes;
@@ -123,13 +120,7 @@ const ANSWER_BUTTON: Record<string, string> = {
   n: "#numero-btn-stand-pass", // insurance No rides the Stand/No button
 };
 
-/** Deal and answer the round's prompts with the queued keys; insurance is always
- *  declined. The watermark rides from BEFORE the bet (the journeys pass it): the
- *  felt queues the deal behind the builder-opening D press, so the round's prompt
- *  may already have spoken before this call — the scan must start early enough to
- *  see it. Each answer waits for its bound button to enable (the bar's mode and
- *  legality land with the paint — a key press that races the gate is refused).
- *  Resolves when the round is over ("Round over"). */
+/** Deals and answers the round's prompts with the queued keys, insurance always declined — the watermark rides from before the bet, every answer waits for its bound button to enable, and it resolves when the round is over. */
 export async function playRound(page: Page, answers: string[], opts: { since?: number } = {}): Promise<void> {
   let mark = opts.since ?? (await transcript(page)).length;
   await key(page, "d");

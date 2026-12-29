@@ -1,3 +1,8 @@
+/**
+ * The promo journey — ride, settle, conserve: the Ghost chip rides the main
+ * bet, its win settles with the round, and the conservation law holds —
+ * the keyboard path only, seed 46, drops off.
+ */
 import { test, expect } from "@playwright/test";
 import { heard, bankroll, bootToCut, cutWithKeyboard, key, mark, playRound, transcript, SEED_PLAIN } from "./helpers.ts";
 

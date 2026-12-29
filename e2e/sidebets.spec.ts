@@ -1,9 +1,7 @@
 /**
  * The side-bet regime journeys (the sidebets row's cells): the keyboard path
- * stakes both ears from saved slots and closes the ledger exactly on the
- * round's net; the touch path stakes through the builder's named buttons with
- * no key at all. Seed 46 (soft 20 v seven): the main hand wins, Twin Match
- * loses, and the Demolition pays 2:1 on the forced dealer completion — net +10.
+ * stakes both ears from saved slots; the touch path stakes through the
+ * builder's named buttons. Seed 46 — the ledger closes exactly on the net.
  */
 import { test, expect } from "@playwright/test";
 import { heard, bankroll, mark, bootToCut, cutWithKeyboard, key, playRound, transcript, SEED_PLAIN } from "./helpers.ts";

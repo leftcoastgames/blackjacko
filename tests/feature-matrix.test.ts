@@ -3,7 +3,7 @@
  * every `npm test`, verifying real test titles per cell, honest `na`
  * justifications, unique ids, and no orphan journeys.
  */
- *
+/*
  * Adding a feature? Add the row and write the four cells' tests. Renaming a
  * test? The walker names the matrix rows you must update. Deleting a test?
  * Same. That is the whole idea.

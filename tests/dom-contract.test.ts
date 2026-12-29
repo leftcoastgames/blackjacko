@@ -1,9 +1,7 @@
 /**
- * The command contract (the drift-killer): every CommandKind must (1) have a
- * button path in some mode — the no-keyboard-loophole law — and (2) carry a
- * spoken phrase. The Record tables over CommandKind make a new command kind a
- * compile error until this file grows its row: adding a command without its
- * regimes is impossible to merge.
+ * The command contract (the drift-killer): every CommandKind must have a
+ * button path in some mode and carry a spoken phrase. The Record tables make
+ * a new command kind a compile error until this file grows its row.
  */
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";

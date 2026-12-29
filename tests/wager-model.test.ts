@@ -1,8 +1,7 @@
 /**
  * The wager model's law (WCAG 2.5.7's engine room): every denomination stages
  * virtually against the spendable budget — the cage breaks larger chips at
- * commit — nothing stages past the budget, and the place guard reads the
- * table's stakes exactly.
+ * commit, nothing stages past the budget, and the place guard reads exactly.
  */
 import { describe, it, expect } from "vitest";
 import {

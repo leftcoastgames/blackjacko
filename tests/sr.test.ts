@@ -1,8 +1,7 @@
 /**
  * The virtual screen reader battery (@guidepup/virtual-screen-reader): what a
- * real reader would say, asserted as spoken-phrase logs. The virtual reader
- * walks the mounted shell — the bar's buttons carry their names, the state
- * panel's headings navigate, and the announcer's live region speaks its line.
+ * real reader would say, asserted as spoken-phrase logs over the mounted
+ * shell — the bar's names, the headings, and the live region.
  */
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from "vitest";

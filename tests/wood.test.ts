@@ -1,6 +1,7 @@
 /**
  * The wood's placement law (spec E14): the knot field is deterministic per
- * seed, spaced by rejection, and covers the window — wall-to-wall grain.
+ * seed, spaced by rejection, and covers the window — wall-to-wall grain,
+ * pinned against the fossil-constant regression of 2026-11-12.
  */
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";

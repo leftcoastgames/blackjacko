@@ -1,4 +1,8 @@
-/** The drop economy's gate tests: the rates, the cap, the toggle, and the determinism (E21, S4). */
+/**
+ * The drop economy's gate tests: the rates, the cap, the toggle, and the
+ * determinism (E21, S4) — the rolls, the buy-in rain, and the seed streams
+ * that make a promo's arrival reproducible.
+ */
 import { describe, expect, it } from "vitest";
 import { DROP_RATES, PROMOS, PROMO_BASES, resolveDrop } from "../src/core/promos.ts";
 import { mulberry32 } from "../src/core/rng.ts";

@@ -1,8 +1,7 @@
 /**
  * The chip table's pure-law battery: the color-up solver's exactness on the
- * half-dollar grid, the half-dollar rule, the splittable-loss halves, the
- * no-minting break guard, and money formatting. All headless — the felt
- * and the solver share this one truth.
+ * half-dollar grid, the half-dollar rule, the splittable-loss halves, and
+ * money formatting. All headless — the felt and the solver share one truth.
  */
 import { describe, it, expect } from "vitest";
 import {

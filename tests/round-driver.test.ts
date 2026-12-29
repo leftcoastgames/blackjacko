@@ -1,8 +1,7 @@
 /**
  * The round driver's law (spec E14): one Deal runs one full round through the
- * core's resolver — events in vocabulary order, the bankroll honest, the bar
- * gated behind the pump, Deal inert while busy — and the seeded shoe replays
- * card-for-card against the sim's own shoe.
+ * core's resolver — events in vocabulary order, the bankroll honest, Deal
+ * inert while busy — and the seeded shoe replays card-for-card.
  */
 import { describe, it, expect, vi } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";
@@ -48,6 +47,7 @@ class FakeShoe implements DriverShoe {
     this.cutIndex = cutFrac === undefined ? cards.length + 1 : Math.floor(cards.length * cutFrac);
   }
 
+  /** the real shoe's clamp law: 10-90%, pure rotation — the pen is the house's (E15). */
   cut(at: number): void {
     // the real shoe's clamp law: 10-90% of the total, and the dead tail rides behind the insertion (E15)
     const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
@@ -55,6 +55,7 @@ class FakeShoe implements DriverShoe {
     for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number); // rotation only — the pen is the house's (E15)
   }
 
+  /** the pin's stand-in: the window's head leaves, class-blind — the order law reads the flights. */
   removeKnown(n: number, klass: "low" | "high", windowSize = 20): number[] {
     // the pin's stand-in: the head of the window leaves, class-blind — the order law reads the flights, not the tags
     const burned: number[] = [];
@@ -62,6 +63,7 @@ class FakeShoe implements DriverShoe {
     return burned;
   }
 
+  /** deals the queue's head — the fake shoe runs dry loudly. */
   deal(): number {
     if (this.queue.length === 0) throw new Error("the fake shoe ran dry — size the scenario so its rounds finish");
     this.dealtN++;
@@ -86,18 +88,22 @@ class FakeShoe implements DriverShoe {
     this.dealtN = 0;
   }
 
+  /** the undrawn queue length. */
   remaining(): number {
     return this.queue.length;
   }
 
+  /** the cards dealt since the last shuffle. */
   dealtCount(): number {
     return this.dealtN;
   }
 
+  /** the test's flag or the scripted cut index reached. */
   needsShuffle(): boolean {
     return this.needsShuffleFlag || this.dealtN >= this.cutIndex;
   }
 
+  /** clears the flag and the dealt counter — the count stays frozen. */
   shuffle(): void {
     this.needsShuffleFlag = false;
     this.dealtN = 0; // the real shoe resets pos to 0 — the chain terminates
@@ -118,11 +124,13 @@ class ScriptStrategy {
     this.script = [...script];
   }
 
+  /** pops the script's next action and reports the play prompt. */
   async play(view: PlayerView): Promise<Action> {
     this.onPrompt?.("play", view);
     return this.script.length > 1 ? (this.script.shift() as Action) : this.script[0];
   }
 
+  /** counts the insurance prompt and answers per the script. */
   async insurance(): Promise<boolean> {
     this.insurancePrompts++;
     this.onPrompt?.("insurance");

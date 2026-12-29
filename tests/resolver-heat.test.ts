@@ -1,8 +1,7 @@
 /**
  * The heat table rules' mechanics (E22), pinned round-by-round on a scripted
  * shoe: Push 22's friendly push (and Push Power's antidote), ENHC's no-hole
- * flow, the shill's pre-hit burn, the collection fee riding the round net,
- * and the redouble through the mulligan interrupt (the operator's repro).
+ * flow, the shill's burn, the collection fee, and the redouble interrupt.
  */
 import { describe, expect, it } from "vitest";
 import { playRound, type RoundEvent } from "../src/core/resolver.ts";

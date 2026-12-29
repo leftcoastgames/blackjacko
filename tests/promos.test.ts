@@ -1,4 +1,8 @@
-/** The promo law's unit tests: S5's worked consequences, the roster's integrity, the drop economy's determinism. */
+/**
+ * The promo law's unit tests: S5's worked consequences, the roster's
+ * integrity, and the drop economy's determinism — the chips ride, settle,
+ * and conserve exactly as the law promises.
+ */
 import { describe, expect, it } from "vitest";
 import { makeCard } from "../src/core/card.ts";
 import {

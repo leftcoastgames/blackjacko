@@ -1,3 +1,8 @@
+/**
+ * The strategy players' decision battery: the basic and I18 players answer
+ * the exact views the charts govern — totals, the running count, and the
+ * legality gates.
+ */
 import { describe, it, expect } from 'vitest';
 import { SimPlayer } from '../src/core/player.ts';
 import { makeView } from './helpers.ts';
@@ -12,6 +17,7 @@ const BASIC = new SimPlayer({ play: 'basic', insurance: 'never', bet: 'flat', ba
 const I18 = new SimPlayer({ play: 'i18', insurance: 'index', bet: 'flat', baseUnits: 1 });
 const LS_RULES = blackjackRuleset({ surrender: true });
 
+/** asks a player's play decision for one view with the overrides applied. */
 function playerPlay(p: SimPlayer, cards: number[], up: number, over: { tc?: number; ruleset?: Ruleset; canSplit?: boolean; canSurrender?: boolean; canDouble?: boolean } = {}) {
   return p.play(
     makeView({

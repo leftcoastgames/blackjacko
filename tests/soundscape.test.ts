@@ -1,6 +1,7 @@
 /**
  * The soundscape's runtime laws, headless through the injected adapter: the
- * path law, the demo clamp, the lazy-load chain, and the level guards.
+ * path law, the demo clamp, the lazy-load chain, and the level guards over
+ * the escalation tables and the asset keys.
  */
 import { describe, expect, it } from "vitest";
 import { BlackjackSoundscape } from "../src/ui/soundscape/manager.ts";

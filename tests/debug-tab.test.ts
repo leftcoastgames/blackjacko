@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 /**
  * The Debug tab's build law: the full game mounts all four tabs (dev excludes
  * nothing), and the tab's absence leaves the player-facing menu whole — the
  * served dist proves the website's face.
  */
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import { mountDebugMenu, type DebugMenuDeps } from "../src/ui/debug/menu.ts";
 

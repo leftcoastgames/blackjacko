@@ -1,8 +1,7 @@
 /**
  * The effects ledger's laws (E22, ruled 2026-11-21): the FIFO over the line
- * budget — house rules first, the placards appending in fire order, the top
- * erasing when the dealer area would take a line, and erased rules staying
- * in effect (the print is memory, not law).
+ * budget — house rules first, the placards appending in fire order — and
+ * erased rules staying in effect (the print is memory, not law).
  */
 import { describe, expect, it } from "vitest";
 import { ledgerLines, wrapRuleLine, wrapRuleLines } from "../src/ui/heat-ledger.ts";

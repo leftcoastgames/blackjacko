@@ -1,3 +1,8 @@
+/**
+ * The color-up's value law: matching shapes pass through, a lesser shape
+ * mints the value's minimal breakdown — never a shortfall — and illegal
+ * shapes are refused loudly.
+ */
 import { describe, expect, it } from "vitest";
 import { safeShape } from "../src/ui/chips/defs.ts";
 

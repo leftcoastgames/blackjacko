@@ -1,3 +1,8 @@
+/**
+ * The resolver battery: scripted shoes drive full rounds — naturals, splits,
+ * doubles, surrenders, the insurance prompts, and the Spanish variants —
+ * asserting the event vocabulary and the settles.
+ */
 import { describe, it, expect } from 'vitest';
 import { blackjackRuleset, spanish21Ruleset } from '../src/core/rules.ts';
 import { playRound } from '../src/core/resolver.ts';
@@ -64,6 +69,7 @@ describe('the burn (E15)', () => {
   });
 });
 
+/** one scripted round through the resolver — the battery's driver. */
 async function run(ruleset: ReturnType<typeof BJ>, deal: number[], strategy: Strategy, betUnits = 1, unitDollars = 25) {
   const shoe = makeShoe(ruleset, 42);
   frontLoad(shoe, deal);

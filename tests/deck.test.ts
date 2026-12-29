@@ -1,6 +1,7 @@
 /**
  * The English deck's manifest law: complete byte mapping, the four backs,
- * recorded aspect, and files that actually exist on disk.
+ * recorded aspect, and files that actually exist on disk. The cut card's
+ * separate ritual lives in scripts/build-deck.ts.
  */
 import { describe, it, expect } from "vitest";
 import { readdirSync } from "node:fs";

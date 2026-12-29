@@ -1,9 +1,7 @@
 /**
  * The driver's heat wiring (E22): the dials drink each settled round — the
  * judge's tally door feeds the gauge, the watch mounts the meter at the fourth
- * win, the placard ladder fires in order with the marketing lines, the leak
- * drains toward the zero-hold return, the chips ride the field, and the
- * session boundary kills the sitting.
+ * win, the placard ladder fires in order, and the session boundary kills it.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";
@@ -36,6 +34,7 @@ class FakeShoe implements DriverShoe {
   readonly total: number;
   cutIndex: number;
   penTotal = 0;
+  /** the live queue — the reconstruction law reads its length. */
   get cards(): readonly number[] {
     return this.queue;
   }
@@ -57,11 +56,13 @@ class FakeShoe implements DriverShoe {
     this.cutIndex = cards.length + 1; // the scenario shoe never auto-ends — the test rules every boundary
   }
 
+  /** the scripted cut: clamped to 10-90%, pure rotation. */
   cut(at: number): void {
     const c = Math.round(Math.min(0.9, Math.max(0.1, at / this.total)) * this.total);
     for (let i = 0; i < c; i++) this.queue.push(this.queue.shift() as number);
   }
 
+  /** deals the queue's head — the fake shoe runs dry loudly. */
   deal(): number {
     if (this.queue.length === 0) throw new Error("the fake shoe ran dry — size the scenario so its rounds finish");
     this.dealtN++;
@@ -87,15 +88,19 @@ class FakeShoe implements DriverShoe {
     this.dealtN = 0;
   }
 
+  /** the undrawn queue length. */
   remaining(): number {
     return this.queue.length;
   }
+  /** the cards dealt since the last shuffle. */
   dealtCount(): number {
     return this.dealtN;
   }
+  /** the test's flag or the scripted cut index reached. */
   needsShuffle(): boolean {
     return this.needsShuffleFlag || this.dealtN >= this.cutIndex;
   }
+  /** clears the flag and the dealt counter — the count stays frozen. */
   shuffle(): void {
     this.needsShuffleFlag = false;
     this.dealtN = 0;
@@ -106,9 +111,11 @@ class FakeShoe implements DriverShoe {
 
 /** A stand-only script strategy — the heat wiring needs no decisions beyond standing. */
 class StandStrategy {
+  /** the stand-only strategy's one answer. */
   async play(_view: PlayerView): Promise<Action> {
     return "S";
   }
+  /** the stand-only strategy never takes insurance. */
   async insurance(): Promise<boolean> {
     return false;
   }

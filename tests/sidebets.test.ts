@@ -181,6 +181,7 @@ class ScriptedShoe extends Shoe {
     this.script = [...script];
   }
 
+  /** deals from the script while it lasts, then the seeded base shoe. */
   override deal(): number {
     if (this.script.length > 0) return this.script.shift() as number;
     return super.deal();

@@ -1,9 +1,7 @@
 /**
  * The build ritual as one command: typecheck, vite build, and the website
  * profile's audio trim — dist/audio cut to the website ambience's files.
- * `local` is the complete-game door (nothing excluded); `website` excludes
- * the ladder feature and ships level 1's ambience only. The web deploy runs
- * the website door.
+ * `local` is the complete-game door; `website` excludes the ladder feature.
  */
 
 import { spawnSync } from "node:child_process";

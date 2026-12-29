@@ -1,10 +1,7 @@
 /**
  * Sp21 chart calibration: flip candidate cells, measure EV against the
  * Wizard of Odds anchors (6D H17: -0.76%, S17: -0.40%), keep improvements.
- *
- * The trusted cells (hard 5-15 from the beatingbonuses/WoO transcription)
- * are not touched. Candidates are the reconstructed cells: hard 16+,
- * softs, and pairs.
+ * Trusted cells (hard 5-15) untouched; candidates are hard 16+, softs, pairs.
  */
 import { runScenario } from '../src/sim/runner.ts';
 import { scenarioById } from '../src/sim/scenarios.ts';
@@ -19,6 +16,7 @@ interface Flip {
   revert(): void;
 }
 
+/** builds one candidate flip — apply/revert of a single chart cell. */
 function cellFlip(
   chart: typeof H17,
   table: 'hard' | 'soft' | 'pairs',
@@ -55,6 +53,7 @@ const candidates: Flip[] = [
   cellFlip(H17, 'pairs', 4, 2, 'H', 'P'), // 4,4 v 4
 ];
 
+/** runs the anchor scenario at the given hands with the flip applied, returning the initial-EV percent. */
 async function ev(flip: Flip | null, hands: number): Promise<number> {
   if (flip) flip.apply();
   const sc = scenarioById('anchor-sp21-6d-h17')!;
@@ -63,6 +62,7 @@ async function ev(flip: Flip | null, hands: number): Promise<number> {
   return res.stats.evPctInitial();
 }
 
+/** measures the baseline, greedily keeps any flip that improves EV beyond noise, and prints the kept set. */
 async function main(): Promise<void> {
   const hands = Number(process.argv[2] ?? 8_000_000);
   console.log(`baseline (no flips): running...`);

@@ -1,11 +1,7 @@
 /**
  * check-promo-ev: the promo battery's checker (E6b). Every promo scenario runs
- * at two independent seeds; the per-hand delta vs the baseline must agree
- * within tolerance (a chip's value cannot depend on the seed), Perfect
- * Prediction's delta must be positive (the chip strictly adds information),
- * and the measured table prints sorted for the rarity stamp's deliberate act.
- *
- * Usage: node --experimental-strip-types scripts/check-promo-ev.ts [--hands N] [--seed S]
+ * at two independent seeds — the per-hand delta vs the baseline must agree
+ * within tolerance, and Perfect Prediction's delta must be positive.
  */
 import { runScenario } from '../src/sim/runner.ts';
 import { scenariosByGroup } from '../src/sim/scenarios.ts';
@@ -19,6 +15,7 @@ interface Row {
   spread: number;
 }
 
+/** parses --hands/--seed, runs the two-seed battery per scenario, and prints the sorted verdict table. */
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const handsArg = args.includes('--hands') ? Number(args[args.indexOf('--hands') + 1]) : NaN;

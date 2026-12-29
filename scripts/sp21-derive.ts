@@ -1,15 +1,7 @@
 /**
  * Derive the Sp21 hard/soft chart from a probe dump (policy iteration).
- *
- * Cell encoding from per-count best actions:
- *   b2 = best at 2 cards (plain), b3..b6 = best at 3..6 cards,
- *   b2b = best at 2 cards when a 678/777 bonus is still possible.
- *   - all D prefix through count k  -> 'D' (k >= 6) or 'D<k>'
- *   - all S prefix through count k  -> 'S' (k >= 6) or 'S<k>'
- *   - R at 2 cards                  -> 'R' (3+ handled by the interpreter)
- *   - b2b = H while plain stands    -> append '*'
- *
- * Usage: node scripts/sp21-derive.ts < dumpfile
+ * Cell encoding: b2..b6 = best at 2..6 cards, D/S prefixes carry the count
+ * they hold through, R at 2 cards, '*' = the 678/777-bonus seam. Usage: stdin.
  */
 import { readFileSync } from 'node:fs';
 
@@ -44,6 +36,7 @@ for (const line of lines) {
 
 const warnings: string[] = [];
 
+/** encodes one cell's per-count best actions into the chart's compact token. */
 function encode(kind: string, total: number, up: number, c: Cell): string {
   const b2 = c.bestByN.get(2) ?? 'H';
   if (b2 === 'R') return 'R';
@@ -112,6 +105,7 @@ for (const line of lines) {
   if (f[3] === '1') rescue.push({ up, t });
 }
 
+/** renders one chart row as the generated array-literal line. */
 function fmtRow(row: string[]): string {
   return `    [${row.map((x) => `'${x}'`).join(', ')}],`;
 }

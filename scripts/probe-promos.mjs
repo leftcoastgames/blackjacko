@@ -1,4 +1,8 @@
-/** TEMP probe: the promo shelf's live round — the shelf, the drag stake, Hot Hand's burn, the settle, and the conservation (Landing 3 evidence). */
+/**
+ * TEMP probe: the promo shelf's live round — the shelf, the drag stake, Hot
+ * Hand's burn, the settle, and the conservation (Landing 3 evidence), driven
+ * through the debug door's chip spawn.
+ */
 import pwtest from "../node_modules/playwright/index.mjs";
 
 const BASE = "http://localhost:5173";

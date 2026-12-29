@@ -1,13 +1,13 @@
 /**
  * Chunked battery driver: run a list of scenarios, append one JSON line per
- * scenario to results/<tag>.jsonl so parallel windows can share one result set.
- *
- *   node scripts/run-chunk.ts --ids sweep-baseline,sweep-h17 --hands 20e6 --seed 42 --tag 20m
+ * scenario to results/<tag>.jsonl so parallel windows share one result set.
+ * Usage: node scripts/run-chunk.ts --ids sweep-baseline,sweep-h17 --tag 20m
  */
 import { runScenario } from '../src/sim/runner.ts';
 import { scenarioById } from '../src/sim/scenarios.ts';
 import { mkdirSync, appendFileSync } from 'node:fs';
 
+/** parses --ids/--hands/--seed/--tag with the battery's defaults. */
 function parseArgs(argv: string[]): { ids: string[]; hands: number; seed: number; tag: string } {
   const out = { ids: [] as string[], hands: 1_000_000, seed: 42, tag: '20m' };
   for (let i = 0; i < argv.length; i++) {

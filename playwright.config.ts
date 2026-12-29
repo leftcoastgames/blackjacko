@@ -1,3 +1,8 @@
+/**
+ * The Playwright four-regime matrix (Layer 2): one journey, three browser
+ * projects — keyboard (the switch/OS-voice proxy), touch (a phone-shaped context),
+ * and structure (roles, names, aria trees, axe) — one worker, one dev server.
+ */
 import { defineConfig, devices } from "@playwright/test";
 
 /**

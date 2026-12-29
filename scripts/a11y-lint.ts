@@ -1,8 +1,7 @@
 /**
  * The a11y lint — the hard gate behind the kit law (spec E8). Fails when any
- * file outside the kit creates Phaser objects or wires interactivity
- * directly: `this.add.` and `setInteractive` may appear only in
- * src/ui/kit.ts. Wired into `npm run check` after the docstring audit.
+ * file outside the kit creates Phaser objects or wires interactivity directly:
+ * `this.add.` and `setInteractive` may appear only in src/ui/kit.ts.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,6 +23,7 @@ function walk(dir: string): string[] {
   return paths.sort();
 }
 
+/** Walks src/ui and src/scenes (minus the kit) and fails on any kit-only Phaser or interactivity use. */
 function main(): void {
   const files = [...walk(join("src", "scenes")), ...walk(join("src", "ui"))].filter((f) => f !== KIT);
   const violations: string[] = [];

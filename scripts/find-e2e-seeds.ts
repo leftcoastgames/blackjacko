@@ -1,11 +1,7 @@
 /**
  * The e2e seed search (one-off, results hardcoded into e2e/journey.spec.ts):
- * walks candidate seeds through the REAL boot-shoe derivation and the REAL
- * resolver to find deterministic, scriptable hands — a plain stand hand, an
- * insurance offer, and a split pair — printing each one's exact announcement
- * sequence and settle net for the journeys to assert.
- *
- * Run: npx vite-node scripts/find-e2e-seeds.ts
+ * walks candidate seeds through the REAL boot-shoe derivation and resolver for
+ * deterministic, scriptable hands. Run: npx vite-node scripts/find-e2e-seeds.ts
  */
 import { Shoe } from "../src/core/shoe.ts";
 import { blackjackRuleset } from "../src/core/rules.ts";
@@ -47,6 +43,7 @@ const firstCards = (events: RoundEvent[]): { p: number[]; up: number } => {
   return { p, up: up.card };
 };
 
+/** walks seeds 1..499 through the scripted stand flow, printing the journeys' qualifying hands. */
 async function main(): Promise<void> {
   for (let seed = 1; seed < 500; seed++) {
     const { events, net } = await scriptRound(seed, ["S"], 5);

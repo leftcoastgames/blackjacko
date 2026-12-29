@@ -1,9 +1,7 @@
 /**
  * The credits auditor: sweeps every creditable the registry serves against the
  * deterministic laws — shape, canonical licenses, URL sources, deny-lists,
- * mojibake, the objectionable wordlist, and file cross-checks. Offline by
- * default; `--online` fetches each source's live page and diffs the fields
- * (phase 2). Writes results/credits-audit.md and exits 1 on any FAIL.
+ * mojibake, the objectionable wordlist, and file cross-checks. Offline by default.
  */
 
 import { writeFileSync, mkdirSync, existsSync, readFileSync, readdirSync } from "node:fs";

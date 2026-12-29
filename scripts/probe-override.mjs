@@ -1,4 +1,8 @@
-// TEMP probe — the override table's workflow shape (the exchange trio's boot).
+/**
+ * TEMP probe — the override table's workflow shape (the exchange trio's boot):
+ * the panel's open state, the main-bet button, and the header text after `d`,
+ * walked into the full commit like the auto-exchange does.
+ */
 import { chromium } from "playwright";
 
 const b = await chromium.launch();

@@ -1,9 +1,7 @@
 /**
  * TEMP visual probe: the side-bet felt, the Mickey-ears rework (2026-11-06).
- * Boots with two side picks (perfect pairs + buster, types only), saves $5 to
- * slot 3, stakes both ears with CTRL+3 / ALT+3, proves the empty-slot refusal,
- * plays one round with the stakes standing, and asserts the ledger never leaks
- * on a stake (the conservation law over side-bet money). Frames: /tmp/sidebet-probe/.
+ * Boots with two side picks, saves $5 to slot 3, stakes both ears, proves the
+ * empty-slot refusal, and asserts the ledger never leaks on a side-bet stake.
  */
 import { chromium } from "@playwright/test";
 
@@ -14,6 +12,7 @@ type Page = import("@playwright/test").Page;
 const bankroll = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __numero?: { bankroll(): number } }).__numero?.bankroll() ?? -1);
 const spoken = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "");
 const spokenLen = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.length ?? 0);
+/** waits until the spoken transcript names the fragment — the side-bet announcements' sync point. */
 async function heard(page: Page, frag: string, timeout = 30_000): Promise<void> {
   await page.waitForFunction(
     (f: string) => ((window as unknown as { __numeroSpoken?: string[] }).__numeroSpoken?.join("\n") ?? "").includes(f),

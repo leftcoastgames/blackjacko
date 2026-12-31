@@ -35,6 +35,7 @@ import type { ControlLegality, ControlMode, ControlsHandle } from "../ui/input/c
 import { HumanStrategy } from "../ui/input/human.ts";
 import { RoundDriver } from "../ui/round/driver.ts";
 import type { DriverShoe, RenderPort } from "../ui/round/driver.ts";
+import { diffTable } from "../ui/round/table-model.ts";
 import { SimPlayer } from "../core/player.ts";
 import { HeatTally, type HeatJudgement } from "../ui/heat-tally.ts";
 import { mountGameRules, type GameRulesHandle } from "../ui/gamerules.ts";
@@ -635,8 +636,10 @@ export class FeltScene extends Phaser.Scene {
           if (this.heatSnapshot) heatTally.restore(this.heatSnapshot); // the judge's book rewinds with the table (the rework)
           await this.render?.rewindDiscard(state.manifest);
           this.render?.unrevealHole();
+          if (state.table) await this.render?.rewindRestore(state.table); // the post-finish press: the settle swept the anchor's cards — they come back from the tray
           this.dropTape.restoreCursor(this.dropCursor);
           chips.rewindTo(this.chipSnapshot!); // the chips' full resync — the window's spawns, burns, and moves all undo (the rework)
+          chips.lockForResumedRound(); // the restored stake stands under the round lock — grabbable money never rides a live round (the rework, 2026-12-29)
         },
         predictionSwap: () => {
           // silent by design (E6b): only Peek teaches the hole — the swap's knowledge is PP's price
@@ -816,6 +819,13 @@ export class FeltScene extends Phaser.Scene {
         betCensus: () =>
           (this.chips as unknown as { betStacks(): { value: number; zone: string; line: number; chips: { denom: number }[] }[] }).betStacks?.() ?? [], // TEMP (probe-side): the bet-zone stacks' anatomy — ditched at the arc's close
         invDump: () => this.chips?.invDump() ?? null, // TEMP (probe-side): the inventory's census by place — ditched at the arc's close
+        tableCensus: () => {
+          const truth = this.driver?.tableTruth() ?? null;
+          const c = this.render?.census() ?? null;
+          if (!truth || !c) return { ok: true, diffs: [] as string[], note: "no round in flight" };
+          const diffs = [...diffTable(truth, c.ledger), ...c.diffs];
+          return { ok: diffs.length === 0, diffs, truth, ledger: c.ledger, sprites: c.sprites };
+        }, // the felt-vs-resolver census — the standing-window rework's witness (2026-12-29)
         funds: () => this.chips?.funds() ?? null, // TEMP (probe-side): the funds gate's live reads — ditched at the arc's close
         fundsDebug: () => this.chips?.fundsDebug() ?? null, // TEMP (probe-side): the bet stacks' raw dump — ditched at the arc's close
         payTables: () => this.render?.payTableRects() ?? [], // TEMP (probe-side): the pay-table boxes' centers — the e2e click-through aims by them; ditched at the arc's close

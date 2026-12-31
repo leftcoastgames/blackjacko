@@ -16,6 +16,7 @@ import { countPhrase, phraseFor, splitSettlePhrase, stakeRecapPhrases } from "..
 import { HEAT_NORMAL_LINE, HEAT_TABLE, HEAT_WATCH_LINE, HeatSystem, applyHeatRules, heatEffect, type HeatEffectDef, type HeatEffectId } from "../../core/heat.ts";
 import type { RngFn } from "../../core/rng.ts";
 import type { ControlMode, ControlLegality } from "../input/controls.ts";
+import { type TableModel, emptyTable, foldEvent, tableOfCheckpoint, diffTable } from "./table-model.ts";
 
 /** The shoe surface the driver needs — the real Shoe satisfies it structurally. */
 export interface DriverShoe {
@@ -66,12 +67,13 @@ export interface RenderPort {
   sight?(what: "hole" | "top", card: number): void;
   /** The mulligan window's life: the button shows and seats by the anchor line (the standing-window rework, optional). */
   mulliganWindow?(open: boolean, line: number): void;
-  /** The rewind's felt work: the window's cards fly home, the hole un-reveals, the chips resync to the anchor's stakes (the standing-window rework, optional). */
+  /** The rewind's felt work: the window's cards fly home, the hole un-reveals, the chips resync to the anchor's stakes (the standing-window rework, optional). The post-finish press also carries the anchor's table — the settle swept those cards, so the felt seats them again. */
   rewound?(state: {
     line: number;
     manifest: readonly RoundEvent[];
     stakes: readonly { stake: number; doubled: boolean; promos: PromoChip[] }[];
     insurance: number;
+    table?: TableModel;
   }): Promise<void> | void;
   /** Perfect Prediction's hole swap — the felt teaches it only through Peek (E6b, optional). */
   predictionSwap?(from: number, to: number): void;
@@ -147,6 +149,11 @@ const IMPORTANT_EVENTS = new Set([
   "player-twenty-one",
   "dealer-blackjack",
   "insurance-offered",
+  // the mulligan's life and its rewind are decision-relevant — the button's user must hear both, mid-beat or not (the standing-window rework, 2026-12-29)
+  "mulligan-window",
+  "rewind",
+  // the split's creation is decision-relevant too — a new hand opened, and its phrase is otherwise coalesced away by the dealt card that follows it (2026-12-29)
+  "line-created",
 ]);
 
 /**
@@ -181,6 +188,10 @@ export class RoundDriver {
   private staked: SideBetWager[] = [];
   /** the mulligan window's committed anchor — the bet-door press re-enters the finished round here; the next deal kills it (the standing-window rework) */
   private anchor: RewindCheckpoint | undefined;
+  /** the table's truth — the resolver's visible state, folded synchronously with every emit and reset from the anchor at every rewind (the census, 2026-12-29) */
+  private table: TableModel = emptyTable();
+  /** the fold's fidelity log: every checkpoint where the folded table disagreed with the engine's own state — empty means the model never lied */
+  readonly fidelityLog: string[] = [];
   /** a queued mulligan press — the resolver's gates drain it mid-round (the standing-window rework) */
   private rewindIntent = false;
   /** the session's side-bet journal — the resume retracts the window's tail from it (the standing-window rework) */
@@ -297,6 +308,11 @@ export class RoundDriver {
     return this.hands;
   }
 
+  /** The table's truth: the resolver's visible state, folded from the event stream and reset from the anchor at every rewind — the census's engine-side witness. */
+  tableTruth(): TableModel {
+    return this.table;
+  }
+
   /** Re-place every live sprite from a fresh solve. */
   relayout(): void {
     this.deps.port.relayout();
@@ -358,6 +374,8 @@ export class RoundDriver {
   private readonly eventHook = (e: RoundEvent): void => {
     // snapshot at enqueue: the resolver runs ahead; the HUD must not — and `at` pins the event's log index for the rewind's manifest
     const at = this.eventLog.length - 1;
+    // the truth folds synchronously with the emit — the checkpoint fidelity reads it mid-resolver, never lagging the pump
+    this.table = e.kind === "rewind" && this.anchor ? tableOfCheckpoint(this.anchor) : foldEvent(this.table, e);
     this.queue.push({
       e,
       at,
@@ -377,16 +395,21 @@ export class RoundDriver {
   private async resumeRewind(): Promise<void> {
     const cp = this.anchor;
     if (!cp || this.state !== "idle") return;
+    this.table = tableOfCheckpoint(cp); // the truth rewinds with the table
+    this.hands = Math.max(1, cp.lines.length); // the band's truth rewinds with it
     this.state = "busy";
     this.deps.controls.setMode("busy");
     await this.deps.port.refundStagedBets?.(); // the new hand's staged bets return — the resumed round settles the original wagers
     // the manifest flies BEFORE the re-entry: the previous call's log is intact here, gone inside the new one
     const manifest = this.eventLog.slice(cp.eventCursor).filter((x) => x.kind === "card" || x.kind === "hole-revealed");
+    // the settle swept the table before this press — the anchor's cards ride along so the felt can seat them again
+    const table = tableOfCheckpoint(cp);
     await this.deps.port.rewound?.({
       line: cp.idx,
       manifest,
       stakes: cp.lines.map((l) => ({ stake: l.stake, doubled: l.doubled, promos: (cp.promosSnap?.lines[cp.idx] ?? []) as PromoChip[] })),
       insurance: cp.insuranceBet,
+      table,
     });
     this.resumePending = true; // the resumed call's own rewind event skips the second flight
     this.announceEvent({
@@ -408,14 +431,14 @@ export class RoundDriver {
       onExhaustion: this.onExhaustionHook,
       ledgerJournal: this.ledgerJournal,
       eventLog: this.eventLog,
-      checkpointSink: (sink) => { this.anchor = sink; },
+      checkpointSink: (sink) => { this.anchor = sink; this.checkpointFidelity(sink); },
       takeRewind: () => {
         const v = this.rewindIntent;
         this.rewindIntent = false;
         return v;
       },
       events: this.eventHook,
-    });
+    }, { checkpoint: cp }); // THE fix (2026-12-29): the resume argument was missing — the "resume" ran a full fresh round, dealing a new hand on top of the restored one
     await this.pumpIdle();
     if (res.deepPenWins) {
       // Deep Pen's consumed ramp (ruled 2026-11-10): the replay's wins ramp the shoe like any other
@@ -487,7 +510,7 @@ export class RoundDriver {
       onExhaustion: this.onExhaustionHook,
       ledgerJournal: this.ledgerJournal,
       eventLog: this.eventLog,
-      checkpointSink: (sink) => { this.anchor = sink; },
+      checkpointSink: (sink) => { this.anchor = sink; this.checkpointFidelity(sink); },
       takeRewind: () => {
         const v = this.rewindIntent;
         this.rewindIntent = false;
@@ -551,6 +574,11 @@ export class RoundDriver {
     }
     this.state = "idle";
     this.deps.controls.setMode("idle");
+    if (this.rewindIntent) {
+      // a press that landed during the settle animations outlived every gate — the bet door answers it now, never the next round
+      this.rewindIntent = false;
+      if (this.anchor) void this.resumeRewind();
+    }
   }
 
   /** The cut ceremony: the arcs, the player's cut, the pen card home — the bar opens on cut and closes on busy. (A dirty table stages in refreshShoe now — ruled 2026-11-07.) */
@@ -597,6 +625,9 @@ export class RoundDriver {
   private async refreshShoe(): Promise<void> {
     this.state = "busy";
     this.deps.controls.setMode("busy");
+    if (this.anchor) this.deps.port.mulliganWindow?.(false, 0); // the shuffle is the window's death too — the shoe the anchor's cards would return to is gone
+    this.anchor = undefined;
+    this.rewindIntent = false;
     if (this.placardRebuild) {
       // a fired placard changed the shoe's construction (the Machine, Eight-Deck): a fresh shoe from the
       // effective ruleset — applied on the spot with a fresh setup, no furniture commit (the table didn't move, E22)
@@ -770,11 +801,13 @@ export class RoundDriver {
         }
         // the manifest: the window's deals between the anchor's cursor and this rewind — the felt flies them home (the rework)
         const manifest = this.eventLog.slice(e.cursor, at).filter((x) => x.kind === "card" || x.kind === "hole-revealed");
+        this.hands = Math.max(1, (this.anchor ? tableOfCheckpoint(this.anchor) : this.table).handCount); // the band rewinds with the rewind — the truth itself never resets here: eventHook already folded it, and a lagging pump reset would clobber the newer fold (fixed 2026-12-29)
         await this.deps.port.rewound?.({
           line: e.line,
           manifest,
           stakes: e.stakes,
           insurance: e.insurance,
+          table: this.anchor ? tableOfCheckpoint(this.anchor) : undefined,
         });
         break;
       }
@@ -806,6 +839,12 @@ export class RoundDriver {
   private resolveStake(): number {
     const viaDoor = this.deps.wager ? this.deps.wager() : this.deps.betUnits;
     return viaDoor ?? 0;
+  }
+
+  /** The fold's fidelity check: the folded table must equal the engine's checkpoint at the commit — a drift here means the model lies (the census logs it, the battery asserts it). */
+  private checkpointFidelity(cp: RewindCheckpoint): void {
+    const diffs = diffTable(this.table, tableOfCheckpoint(cp));
+    if (diffs.length > 0) this.fidelityLog.push(diffs.join("; "));
   }
 
   /** Phrase one event through the a11y map — speech and captions, one string. */

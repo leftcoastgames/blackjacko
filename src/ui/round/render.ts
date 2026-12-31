@@ -16,6 +16,7 @@ import { ceremonyGroup, ceremonyStep, deckStack, hiddenSprites, isShoeStyle, sho
 import { cutCard, circle, curtain, destroy, graphics, image, interactive, rect, text } from "../kit.ts";
 import { SIDE_BETS, paytableFor, type SideBetId } from "../../core/sidebets.ts";
 import { caption, registerObject, feltKeysMuted, anyModalOpen } from "../domshell.ts";
+import { type TableModel, emptyTable, modelBeginRound, modelDeal, modelReveal, modelUnreveal, modelSplit, modelSweep, rewindDiscardModel, restoreModel } from "./table-model.ts";
 import { sparkTexture } from "../fx/textures.ts";
 import type { RenderPort } from "./driver.ts";
 
@@ -50,6 +51,8 @@ export class TableRenderer implements RenderPort {
   private runner: AnimRunner;
   private layout: TableLayout;
   private lines = new Map<number, Phaser.GameObjects.Image[]>();
+  /** the ledger — the renderer's own copy of the table model, mutated at every sprite site; the census holds it against the sprites and the driver's truth */
+  private ledger: TableModel = emptyTable();
   private up?: Phaser.GameObjects.Image;
   private dealerHits: Phaser.GameObjects.Image[] = [];
   private stack?: StackHandle;
@@ -781,6 +784,7 @@ export class TableRenderer implements RenderPort {
 
   /** A round begins: the offer line's backstop fades, the spots stand from their own config. */
   beginRound(): void {
+    this.ledger = modelBeginRound(this.ledger); // the table un-sweeps — the new hand's lanes open (the census, 2026-12-29)
     this.hideInsuranceLine(); // a declined offer never resolves — the round boundary is the backstop (ruled 2026-10-30)
   }
 
@@ -798,6 +802,7 @@ export class TableRenderer implements RenderPort {
     role: "initial" | "hit" | "double" | "up" | "hole",
     card: number | undefined,
   ): Promise<void> {
+    this.ledger = modelDeal(this.ledger, dest, line, role, card ?? -1);
     const from = this.shoePoint();
     const box = { x: from.x, y: from.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
     if (dest === "player") {
@@ -858,6 +863,7 @@ export class TableRenderer implements RenderPort {
     const frame = this.deck.faceFor(card);
     const hole = this.hole;
     if (!hole) return;
+    this.ledger = modelReveal(this.ledger, card);
     if (this.holePeeked) {
       // Peeked knowledge settles: the face already shows, the ring fades, the lift unwinds (E6b)
       this.settlePeekedHole();
@@ -892,11 +898,13 @@ export class TableRenderer implements RenderPort {
   unrevealHole(): void {
     if (!this.hole) return;
     this.revealed = false;
+    this.ledger = modelUnreveal(this.ledger);
     if (this.holeBackKey) this.hole.setTexture(this.holeBackKey);
   }
 
   /** The rewind's discard flights: the window's cards return to the tray, newest first — the manifest reversed (the standing-window rework). */
   async rewindDiscard(events: readonly RoundEvent[]): Promise<void> {
+    this.ledger = rewindDiscardModel(this.ledger, events);
     const cardEvents = events.filter((e): e is Extract<RoundEvent, { kind: "card" }> => e.kind === "card");
     for (const e of [...cardEvents].reverse()) {
       if (e.to === "player") {
@@ -932,6 +940,127 @@ export class TableRenderer implements RenderPort {
     ]);
     this.arriveDiscard(img);
   }
+
+  /** The rewind's restore: the felt's lanes and dealer row reconcile to the anchor's table — surplus sprites fly home, deficits return from the tray face up, the split's moved card walks back to its lane, and a swept table re-seats wholly from the tray (the standing-window rework). */
+  async rewindRestore(table: TableModel): Promise<void> {
+    const from = this.discardHome();
+    const box = { x: from.x, y: from.y, w: this.layout.metrics.cardW, h: this.layout.metrics.cardH };
+    const backKey = this.deck.backFor(this.backIdx).key;
+    this.ledger = restoreModel(this.ledger, table); // the ledger takes the anchor wholesale — the sprites reconcile to it below
+    const flights: Promise<void>[] = [];
+    let fromTray = 0;
+    // a tray-born deficit flies face up; a kept sprite re-seats from wherever it stands — the split's moved card walks lanes, never the tray
+    const flyFaceUp = async (img: Phaser.GameObjects.Image, to: { x: number; y: number }, faceKey: string): Promise<void> => {
+      const w = img.displayWidth;
+      const h = img.displayHeight;
+      img.setTexture(backKey);
+      img.setDisplaySize(w, h);
+      await Promise.all([
+        place(this.runner, img, { x: img.x, y: img.y }, to, ANIM.place),
+        flip(this.runner, img, () => {
+          img.setTexture(faceKey);
+          img.setDisplaySize(w, h);
+        }, ANIM.flip),
+      ]);
+    };
+    const playerPool: Phaser.GameObjects.Image[] = [];
+    for (const lane of [...this.lines.keys()].sort((x, y) => x - y)) playerPool.push(...(this.lines.get(lane) ?? []));
+    this.lines.clear();
+    this.handCount = Math.max(1, table.lines.length);
+    this.resolve?.(this.handCount); // a split's band re-solves before the seats are read
+    for (const [li, cards] of table.lines.entries()) {
+      const pts = this.linePoints(li, cards.length);
+      const list: Phaser.GameObjects.Image[] = [];
+      cards.forEach((card, j) => {
+        const to = pts[j] as { x: number; y: number };
+        const kept = playerPool.shift();
+        if (kept) {
+          list.push(kept);
+          flights.push(place(this.runner, kept, { x: kept.x, y: kept.y }, to, ANIM.place)); // the kept sprite re-seats — a lane walk needs no flip
+          return;
+        }
+        const face = cardSprite(this.scene, this.deck, card, box, { id: `hand ${li} card ${j + 1}`, debug: false });
+        list.push(face);
+        fromTray += 1;
+        flights.push(flyFaceUp(face, to, this.deck.faceFor(card).key));
+      });
+      this.lines.set(li, list);
+    }
+    for (const orphan of playerPool) flights.push(this.rewindFlyHome(orphan)); // a sprite the anchor does not hold belongs to the window — home
+    this.revealed = false; // the replay re-reveals — the hole lies face down at the anchor
+    this.holePeeked = false;
+    if (table.up >= 0) {
+      if (!this.up) {
+        const face = cardSprite(this.scene, this.deck, table.up, box, { id: "dealer up", debug: false });
+        this.up = face;
+        fromTray += 1;
+        flights.push(flyFaceUp(face, this.dealerPoint(0), this.deck.faceFor(table.up).key));
+      } else {
+        flights.push(place(this.runner, this.up, { x: this.up.x, y: this.up.y }, this.dealerPoint(0), ANIM.place));
+      }
+    } else if (this.up) {
+      flights.push(this.rewindFlyHome(this.up));
+      this.up = undefined;
+    }
+    if (table.holeDealt) {
+      if (!this.hole) {
+        const back = backSprite(this.scene, this.deck, this.backIdx, box, { id: "dealer hole", debug: false });
+        this.hole = back;
+        this.holeBackKey = back.texture.key; // a later un-reveal or relayout reads the shoe's own back
+        fromTray += 1;
+        flights.push(place(this.runner, back, { x: back.x, y: back.y }, this.dealerPoint(0), ANIM.place));
+      }
+    } else if (this.hole) {
+      flights.push(this.rewindFlyHome(this.hole));
+      this.hole = undefined;
+    }
+    while (this.dealerHits.length > table.hits.length) flights.push(this.rewindFlyHome(this.dealerHits.pop() as Phaser.GameObjects.Image));
+    for (const [k, card] of table.hits.entries()) {
+      if (k < this.dealerHits.length) {
+        const img = this.dealerHits[k] as Phaser.GameObjects.Image;
+        flights.push(place(this.runner, img, { x: img.x, y: img.y }, this.dealerPoint(2 + k), ANIM.place));
+        continue;
+      }
+      const face = cardSprite(this.scene, this.deck, card, box, { id: `dealer card ${3 + k}`, debug: false });
+      this.dealerHits.push(face);
+      fromTray += 1;
+      flights.push(flyFaceUp(face, this.dealerPoint(2 + k), this.deck.faceFor(card).key));
+    }
+    if (fromTray > 0) this.leaveDiscards(fromTray); // the tray gives the swept cards back — its count stays the physical truth (E15)
+    this.raiseHands("player"); // the player re-decides — their band rides top
+    await Promise.all(flights);
+  }
+
+  /** The felt's census: the ledger's table beside what the sprites actually show — lane counts, the dealer's row, the hole's face, and the band — with the disagreements spelled out. */
+  census(): { ledger: TableModel; sprites: { lanes: number[]; dealerHits: number; holeAlive: boolean; holeExposed: boolean; handCount: number }; diffs: string[] } {
+    const sprites = {
+      lanes: [...this.lines.keys()].sort((x, y) => x - y).map((k) => this.lines.get(k)?.length ?? 0),
+      dealerHits: this.dealerHits.length,
+      holeAlive: this.hole !== undefined,
+      holeExposed: this.revealed,
+      handCount: this.handCount,
+    };
+    const diffs: string[] = [];
+    const laneKeys = new Set([...this.lines.keys(), ...this.ledger.lines.keys()]);
+    for (const k of laneKeys) {
+      const shown = this.lines.get(k)?.length ?? 0;
+      const held = this.ledger.lines[k]?.length ?? 0;
+      if (shown !== held) diffs.push(`lane ${k}: ${shown} sprites for ${held} cards`);
+    }
+    if (sprites.dealerHits !== this.ledger.hits.length) diffs.push(`dealer: ${sprites.dealerHits} hit sprites for ${this.ledger.hits.length} cards`);
+    if (sprites.holeAlive !== this.ledger.holeDealt) diffs.push(`hole: ${sprites.holeAlive ? "alive" : "gone"} against ${this.ledger.holeDealt ? "dealt" : "undealt"}`);
+    if (sprites.holeExposed !== this.ledger.holeExposed) diffs.push(`holeExposed: ${sprites.holeExposed} ≠ ${this.ledger.holeExposed}`);
+    if (sprites.handCount !== this.ledger.handCount) diffs.push(`handCount: ${sprites.handCount} ≠ ${this.ledger.handCount}`);
+    return { ledger: this.ledger, sprites, diffs };
+  }
+
+  /** The tray's inverse: k cards leave the pile — the one-sprite-per-four law recomputes, the count stays physical (E15). */
+  private leaveDiscards(k: number): void {
+    this.discardCount = Math.max(0, this.discardCount - k);
+    while (this.discards.length > Math.ceil(this.discardCount / 4)) destroy(this.scene, this.discards.pop() as Phaser.GameObjects.Image, "discard");
+    this.reseatDiscards();
+  }
+
   /** Psychic's preview card: the shoe's next card, live while staked (E6b) */
   /** the preview's face sprite: parked at the deck's mouth or the conveyor's left slot, destroyed on clear */
   /** Psychic's sighted card — the transform's state; the draw-top wears the face until the sight moves (ruled 2026-11-10). */
@@ -1096,6 +1225,7 @@ export class TableRenderer implements RenderPort {
   /** A split: the band re-solves at the live hand count, the moved card changes lanes, the cards resize and re-place. */
   async createLine(hands: number, line: number, from: number): Promise<void> {
     this.handCount = Math.max(this.handCount, hands);
+    this.ledger = modelSplit(this.ledger, line, from);
     const src = this.lines.get(from);
     const moved = src?.pop();
     if (moved && src) {
@@ -1173,6 +1303,7 @@ export class TableRenderer implements RenderPort {
 
   /** The round's cards sweep to the tray, flipping face-down in flight — the pile stacks, count-true (E15). */
   async endRound(): Promise<void> {
+    this.ledger = modelSweep(this.ledger);
     const dealerAll = [this.hole, this.up, ...this.dealerHits].filter((x): x is Phaser.GameObjects.Image => Boolean(x));
     const all = [...dealerAll, ...[...this.lines.values()].flat()];
     // the FX layer's settle tweens die here — a swept card flies clean: no lingering tween, alpha, angle, or tint (the ghost-card law)

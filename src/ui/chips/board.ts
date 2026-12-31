@@ -87,6 +87,10 @@ export interface BoardState {
   stacks: {
     zone: StackZone;
     line: number | undefined;
+    /** the saved-slot number on a bay stack, the tray slot index otherwise — the board's lookups and relayout key on it */
+    slot: number;
+    /** the tray placeholder's remembered denomination — an emptied rack stack keeps its cell for its own kind (ruled 2026-11-03) */
+    homeDenom: number | undefined;
     baseX: number;
     baseY: number;
     chips: { invId: number; denom: number; promo?: { id: PromoId } }[];
@@ -532,6 +536,8 @@ export class ChipBoard implements ChipMenuApi {
       stacks: this.stacks.map((s) => ({
         zone: s.zone,
         line: s.line,
+        slot: s.slot,
+        homeDenom: s.homeDenom,
         baseX: s.baseX,
         baseY: s.baseY,
         chips: s.chips.map((c) => ({ invId: c.invId, denom: c.denom, promo: this.inv.chipPromo(c.invId) })),
@@ -547,9 +553,12 @@ export class ChipBoard implements ChipMenuApi {
     for (const rec of snap.stacks) {
       const stack = this.newStack(rec.zone, rec.baseX, rec.baseY);
       stack.line = rec.line ?? -1; // the board's own unset-line convention (the felt's probes read it)
+      stack.slot = rec.slot; // the bay's number rides the snapshot — without it every bay relayouts onto slot 1 (fixed 2026-12-29)
+      stack.homeDenom = rec.homeDenom; // a rack placeholder keeps its cell for its own kind (ruled 2026-11-03)
       stack.addChips(rec.chips.map((rc) => this.spriteChip(rc.denom, rc.promo, rc.invId)));
       stack.sync();
     }
+    for (let n = 1; n <= CHIPS.slots.cols * CHIPS.slots.rows; n++) this.refreshBay(n); // the bays' spoken truth follows the restore
   }
 
   /** The promo identity of a chip — the inventory record is the truth. */
@@ -1652,6 +1661,11 @@ export class ChipBoard implements ChipMenuApi {
   }
 
   // --- the round flow (the port's calls land here) ---
+
+  /** The resumed round's money lock — the restored stake stands under the round lock, with none of beginRound's sweep and no tape tick (the standing-window rework, 2026-12-29). */
+  lockForResumedRound(): void {
+    this.roundLocked = true;
+  }
 
   /** A round begins: the money locks as the cards start flying — and the whole felt walks home at this beat: the paid money and the split bets hold through the bet door, never earlier (nit 23, 2026-12-22 — the round-end sweep that flew winnings home the instant a hand settled is gone; all winnings wait for the next hand's start). */
   beginRound(): void {
@@ -3003,7 +3017,7 @@ export class ChipBoard implements ChipMenuApi {
     return true;
   }
 
-  /** Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape. */
+  /** Stage a player-authored composition into saved slot n — the memory rewrites first and the exchange lock holds through the whole rewrite: the old bay goes home, then the cage fills the bay in tranches (fill, compact through the mint, fill again) and mints the authored shape. The lock is the fix (2026-12-29): the old bay's homecoming fired rack changes, the refill chore still read the old memory and pulled the old value straight back while the fill added the new — the slot grew by the sum (the clearSlots fault family). */
   async stageIntoSlot(n: number, target: readonly number[]): Promise<boolean> {
     await this.ceremony; // the stake never races a pending ceremony (the $300 law)
     if (this.roundLocked) return false;
@@ -3011,54 +3025,68 @@ export class ChipBoard implements ChipMenuApi {
     if (value <= 0) return false;
     // the stage's own fill window joins the settle ledger — a rapid slot press chains onto it (ruled 2026-11-13)
     const settle = (async (): Promise<boolean> => {
-      // the old bay's chips rejoin the pool before the fill — a rebuild is a rewrite
-      const old = this.slotStack(n);
-      if (old && !old.empty) {
-        const chips = old.takeAll();
-        this.retire(old);
-        this.absorbChipsIntoTray(chips);
+      const before = this.slotMemory[n - 1] ?? [];
+      this.slotMemory[n - 1] = [...target].sort((a, b) => b - a); // the edit lands first — a chore that ever runs targets the new value
+      this.exchangeDepth += 1;
+      let ok = false;
+      try {
+        ok = await this.fillSlotLocked(n, target, value);
+      } finally {
+        this.exchangeDepth -= 1;
+        if (!ok) this.slotMemory[n - 1] = before; // a refused save leaves the memory as it stood — the chore restages the old bay once the lock lifts
+        this.notifyRack();
       }
-      const a = this.slotAnchor(n);
-      const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
-      home.slot = n;
-      if (home.count === 0) home.setBase(a.x, a.y);
-      // the multi-step color-up: a bay holds maxStack chips, so the cage fills a tranche,
-      // compacts it through the mint, and fills again until the value lands — a $500 saved
-      // bet fills from a $5 rack in cage passes, never a spill (ruled 2026-11-07)
-      let have = home.value;
-      let guard = 0;
-      while (have + 1e-9 < value && guard++ < 40) {
-        const tranche = this.withdraw(value - have) ?? this.pullValueLoose(value - have) ?? [];
-        if (sumChips(tranche.map((c) => c.denom)) <= 1e-9) break; // the rack genuinely can't cover more
-        for (let i = 0; i < tranche.length; ) {
-          const room = CHIPS.maxStack - home.count;
-          if (room <= 0) {
-            await this.colorUpStack(home); // compact: the mint frees the bay for the next tranche
-            continue;
-          }
-          const slice = tranche.slice(i, i + room);
-          i += slice.length;
-          await this.absorbInto(home, slice);
-          have = home.value;
-          if (have + 1e-9 >= value) break;
-          if (home.count >= CHIPS.maxStack) await this.colorUpStack(home);
-        }
-      }
-      if (have + 1e-9 < value) {
-        this.absorbChipsIntoTray(home.takeAll());
-        this.retire(home);
-        this.deps.announce("The cage can't cover that from the rack — color up and try again.");
-        return false;
-      }
-      this.deps.announce(wagerSlotSavedPhrase(n, value));
-      this.deps.sfx.play("chip-stack-ladder");
-      hapticTick(18);
-      await this.colorUpStack(home, target);
-      this.rememberSlot(n);
-      return true;
+      return ok;
     })();
     this.baySettling.set(n, settle.finally(() => this.baySettling.delete(n)));
     return settle;
+  }
+
+  /** The slot rewrite's body, run under the exchange lock: the old bay rejoins the pool, the cage fills the bay to the value in tranches, and the authored shape mints. */
+  private async fillSlotLocked(n: number, target: readonly number[], value: number): Promise<boolean> {
+    // the old bay's chips rejoin the pool before the fill — a rebuild is a rewrite
+    const old = this.slotStack(n);
+    if (old && !old.empty) {
+      const chips = old.takeAll();
+      this.retire(old);
+      this.absorbChipsIntoTray(chips);
+    }
+    const a = this.slotAnchor(n);
+    const home = this.slotStack(n) ?? this.newStack("slot", a.x, a.y);
+    home.slot = n;
+    if (home.count === 0) home.setBase(a.x, a.y);
+    // the multi-step color-up: a bay holds maxStack chips, so the cage fills a tranche, compacts it through the mint, and fills again until the value lands — a $500 saved bet fills from a $5 rack in cage passes, never a spill (ruled 2026-11-07)
+    let have = home.value;
+    let guard = 0;
+    while (have + 1e-9 < value && guard++ < 40) {
+      const tranche = this.withdraw(value - have) ?? this.pullValueLoose(value - have) ?? [];
+      if (sumChips(tranche.map((c) => c.denom)) <= 1e-9) break; // the rack genuinely can't cover more
+      for (let i = 0; i < tranche.length; ) {
+        const room = CHIPS.maxStack - home.count;
+        if (room <= 0) {
+          await this.colorUpStack(home); // compact: the mint frees the bay for the next tranche
+          continue;
+        }
+        const slice = tranche.slice(i, i + room);
+        i += slice.length;
+        await this.absorbInto(home, slice);
+        have = home.value;
+        if (have + 1e-9 >= value) break;
+        if (home.count >= CHIPS.maxStack) await this.colorUpStack(home);
+      }
+    }
+    if (have + 1e-9 < value) {
+      this.absorbChipsIntoTray(home.takeAll());
+      this.retire(home);
+      this.deps.announce("The cage can't cover that from the rack — color up and try again.");
+      return false;
+    }
+    this.deps.announce(wagerSlotSavedPhrase(n, value));
+    this.deps.sfx.play("chip-stack-ladder");
+    hapticTick(18);
+    await this.colorUpStack(home, target);
+    this.rememberSlot(n);
+    return true;
   }
 
   /** The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood. */

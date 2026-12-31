@@ -55,6 +55,46 @@ test("the auto-exchange: the double funds, the winnings reach the rack, the re-b
   expect(blocked).toBe(false);
 });
 
+test("the slot builder rewrites: a second save to the same slot replaces the amount, never adds to it", async ({ page }) => {
+  test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
+  await page.goto("/?seed=46");
+  await heard(page, "Cut the deck.", { timeout: 90_000 }); // the cold-server boot
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await heard(page, "The shoe is fresh");
+
+  // save $2 to slot 1, then $4 over it — the second save is a rewrite, not a top-up
+  await page.keyboard.press("d");
+  await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
+  }
+  await page.getByRole("button", { name: /Slot 1 is empty/ }).click();
+  await page.getByLabel(/Amount to save, in dollars, for slot 1/).fill("2");
+  await page.getByRole("button", { name: "Save to slot 1", exact: true }).click();
+  await heard(page, "Saved $2 to slot 1.");
+  await page.getByRole("button", { name: "Save to slot 1, replacing $2", exact: true }).click(); // the chain moved on to slot 2 — pick slot 1 again
+  await page.getByLabel(/Amount to save, in dollars, for slot 1/).fill("4");
+  await page.getByRole("button", { name: "Save to slot 1", exact: true }).click();
+  await heard(page, "Saved $4 to slot 1.");
+  await page.getByRole("button", { name: "Close the bet slot builder" }).click();
+  await expect(page.locator("#numero-wager")).toBeHidden();
+  expect(await bankroll(page)).toBe(200); // the rewrite is a move — the old bay went home, the new one came out
+
+  // the quick pick reads the replacement: $4, never the $6 the old chore stacked onto the bay
+  await page.keyboard.press("d");
+  await page.waitForFunction(() => document.querySelector("#numero-wager")?.getAttribute("data-open") === "true", undefined, { timeout: 30_000 });
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
+  }
+  await expect(page.getByRole("button", { name: "Bet $4 from saved slot 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bet \$6 from saved slot 1/ })).toHaveCount(0);
+});
+
 test("the saved-slot round-trip: the slot bet is ledger-true (the operator's -$1 repro)", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
   test.setTimeout(120_000);

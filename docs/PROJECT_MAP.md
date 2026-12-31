@@ -842,6 +842,7 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `colorUpStack(stack: ChipStack, saved?: readonly number[])` — Morph one stack to its minimal chips: the old dissolve, the new drop in.
   - `colorUpTable()` — The universal rule: every stack the player owns converts to its highest value.
   - `colorUpBets()` — The deal-time rule: only the chips riding the bet color up — the rack keeps its shape.
+  - `lockForResumedRound()` — The resumed round's money lock — the restored stake stands under the round lock, with none of beginRound's sweep and no tape tick (the standing-window rework, 2026-12-29).
   - `beginRound()` — A round begins: the money locks as the cards start flying — and the whole felt walks home at this beat: the paid money and the split bets hold through the bet door, never earlier (nit 23, 2026-12-22 — the round-end sweep that flew winnings home the instant a hand settled is gone; all winnings wait for the next hand's start).
   - `sweepFelt(includeMain: boolean)` — The felt's sweeps: insurance, winnings, and the bet blocks fly home — the winnings' promos to the shelf, the rest to the tray; beginRound's clear and the tap's reclaim share one law.
   - `reclaimFelt()` — The bankroll tap's reclaim: everything on the felt flies home — never mid-hand, the at-risk stakes stay (ruled 2026-10-30).
@@ -902,7 +903,8 @@ center, losses flying off, the deal-time color-up, and make-change.
   - `clearCollection()` — California Rules (E22): the sitting dies with an un-swept ante — it returns to the rack, the player's money again (Addendum 163).
   - `slotValue(n: number)` — One saved slot's standing value (0 when empty) — the builder's labels read it.
   - `placeWager(target: readonly number[], promoTokens?: readonly number[])` — Place a staged wager: standing bets go home first (set semantics), then the cage fills the circle in tranches — fill, compact, fill — and mints the staged shape. The ride-along tokens are the chips' inventory ids (ruled 2026-11-10).
-  - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n: the old bay goes home, then the cage fills the bay in tranches — fill, compact through the mint, fill again — and mints the authored shape.
+  - `stageIntoSlot(n: number, target: readonly number[])` — Stage a player-authored composition into saved slot n — the memory rewrites first and the exchange lock holds through the whole rewrite: the old bay goes home, then the cage fills the bay in tranches (fill, compact through the mint, fill again) and mints the authored shape. The lock is the fix (2026-12-29): the old bay's homecoming fired rack changes, the refill chore still read the old memory and pulled the old value straight back while the fill added the new — the slot grew by the sum (the clearSlots fault family).
+  - `fillSlotLocked(n: number, target: readonly number[], value: number)` — The slot rewrite's body, run under the exchange lock: the old bay rejoins the pool, the cage fills the bay to the value in tranches, and the authored shape mints.
   - `breakLargestRackChip()` — The rack tools' make-change: break the largest breakable chip in the spendable rack, right where it stood.
   - `isBust()` — True when the whole bank sits under the table minimum — the session-bust gate.
   - `retrySession(bankroll: number, min?: number)` — The retry: everything burns, the buy-in rains again, the saved slots restage from the fresh rack — the memory and settings survive.
@@ -1527,6 +1529,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `recomputeRuleset()` — Recompute the live ruleset: the felt's table plus the fired placards' surgery (E22).
   - `shoeConstructionChanged(before: Ruleset)` — True when a placard changed the shoe's construction — the rebuild ceremonies key on it (E22).
   - `activeHands()` — The active hand count — the renderer re-solves the band from it.
+  - `tableTruth()` — The table's truth: the resolver's visible state, folded from the event stream and reset from the anchor at every rewind — the census's engine-side witness.
   - `relayout()` — Re-place every live sprite from a fresh solve.
   - `resetMachineRamp()` — A sitting boundary (the bust re-buy, the table change): every Deep Pen ramp dies with the sitting — never persisted, never carried (ruled 2026-11-12, session-based for all deck types).
   - `sessionEnd()` — A sitting boundary (E22, ruled 2026-11-12): placards, watch, and gauge die — boot, refresh, level change, table change, bust re-buy.
@@ -1544,6 +1547,7 @@ human's bus strategy. Pure orchestration; the port and controls inject.
   - `pumpIdle()` — Resolves once the pump has applied every queued event.
   - `apply(e: RoundEvent, at: number, dealt: number, rc: number, tc: number, cutAt: number)` — Apply one event: phrase it, animate it, keep the counts honest — and voice the surfacing cut at its own instant.
   - `resolveStake()` — The stake for this round: the wager door's answer, or the fixed unit bet.
+  - `checkpointFidelity(cp: RewindCheckpoint)` — The fold's fidelity check: the folded table must equal the engine's checkpoint at the commit — a drift here means the model lies (the census logs it, the battery asserts it).
   - `announceEvent(e: RoundEvent)` — Phrase one event through the a11y map — speech and captions, one string.
 
 ## src/ui/round/render.ts
@@ -1598,6 +1602,9 @@ engine, and every animation through the skippable runner.
   - `unrevealHole()` — The rewind's un-reveal: the hole flips back down — the count's knowledge stays, the table forgets (the standing-window rework).
   - `rewindDiscard(events: readonly RoundEvent[])` — The rewind's discard flights: the window's cards return to the tray, newest first — the manifest reversed (the standing-window rework).
   - `rewindFlyHome(img: Phaser.GameObjects.Image)` — One rewind flight: the card flips face-down and flies to the discard home, arriving like every sweep (the standing-window rework).
+  - `rewindRestore(table: TableModel)` — The rewind's restore: the felt's lanes and dealer row reconcile to the anchor's table — surplus sprites fly home, deficits return from the tray face up, the split's moved card walks back to its lane, and a swept table re-seats wholly from the tray (the standing-window rework).
+  - `census()` — The felt's census: the ledger's table beside what the sprites actually show — lane counts, the dealer's row, the hole's face, and the band — with the disagreements spelled out.
+  - `leaveDiscards(k: number)` — The tray's inverse: k cards leave the pile — the one-sprite-per-four law recomputes, the count stays physical (E15).
   - `stackSpritesCensus()` — TEMP (probe-side): the deck stack's sprite census — visible flags and texture keys; ditched at the arc's close.
   - `holeAlive()` — TEMP (probe-side): the hole sprite's live transform; ditched at the arc's close.
   - `psychicCensus()` — TEMP (probe-side): the draw-top's live texture — the transform's evidence; ditched at the arc's close.
@@ -1670,6 +1677,27 @@ engine, and every animation through the skippable runner.
   - `teardownCenterDeck(deck: CenterDeck)` — Drop the prompt's deck without ceremony (the skip-all path).
   - `setDealer(img: Phaser.GameObjects.Image, index: number)` — Place one dealer sprite at its choreographed spot for its role index — the deck's own fit, never the raw box (ruled 2026-11-04).
   - `relayout()` — Re-place every live sprite from a fresh solve (resize, split) — a standing shoe repositions, none is conjured.
+
+## src/ui/round/table-model.ts
+
+The table model — the pure bookkeeping of what the felt shows: the player lines, the dealer's
+row, the band, and the sweep state. Three witnesses keep it honest: the driver folds the resolver's
+events into it (truth), the renderer mutates its own copy at every sprite site (ledger), and the census compares both.
+
+- `emptyTable()` — The boot table: swept, one empty lane, no cards anywhere.
+- `tableOfCheckpoint(cp: RewindCheckpoint)` — The table as the engine holds it at a mulligan checkpoint — the rewind's restore point and the fold's own fidelity check.
+- `foldEvent(m: TableModel, e: RoundEvent)` — Fold one round event into the model — the driver's truth walks the resolver's stream through this shape. The rewind event is the driver's to answer: it resets from the anchor, which the event does not carry.
+- `dealInto(m: TableModel, to: "player" | "dealer", line: number, role: "initial" | "hit" | "rehit" | "double" | "up" | "hole", card: number)` — The card event's seat: the player's lane, the dealer's up, the face-down hole, or a post-reveal hit.
+- `modelDeal(m: TableModel, to: "player" | "dealer", line: number, role: "initial" | "hit" | "rehit" | "double" | "up" | "hole", card: number)` — The renderer's deal call, mirrored — same seat law as the event fold, driven by the port's arguments instead of an event.
+- `modelReveal(m: TableModel, card: number)` — The reveal, mirrored — the hole's byte becomes the table's knowledge and its face turns up.
+- `modelUnreveal(m: TableModel)` — The un-reveal, mirrored — the face turns back down; the byte's knowledge already rode the count.
+- `modelSplit(m: TableModel, line: number, from: number)` — The split, mirrored — the moved card walks from the end of the source lane to the head of the new one, and the band grows.
+- `modelSweep(_m: TableModel)` — The sweep, mirrored — the round's cards belong to the tray now.
+- `modelBeginRound(_m: TableModel)` — The deal press, mirrored — the table un-sweeps: one fresh empty lane for the new hand.
+- `rewindDiscardModel(m: TableModel, manifest: readonly RoundEvent[])` — The rewind's manifest applied to the model — the window's dealt cards leave their seats, newest first, exactly as the felt flies them home.
+- `restoreModel(_m: TableModel, table: TableModel)` — The restore, mirrored — the ledger takes the anchor's table wholesale.
+- `sameTable(a: TableModel, b: TableModel)` — True when two models show the same table — the census's whole question.
+- `diffTable(a: TableModel, b: TableModel)` — The human-readable list of ways two models disagree — empty when they match.
 
 ## src/ui/session.ts
 

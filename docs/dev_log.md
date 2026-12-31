@@ -5950,3 +5950,78 @@ without pauses, press M at a prompt, press at the door after a loss,
 chain two with Mulligan II. The feature closes on the feel-check, not
 before: no version bump, no merge until then.
 
+
+### Addendum 164 — the playtest bugs, the census, and the split's cure (2026-12-30)
+
+The operator's playtest found three felt bugs; hunting the third by hand surfaced
+the real disease, and the session built the machine that ends the hand-hunting.
+
+**The slot save that added.** `stageIntoSlot`'s old-bay homecoming fired rack
+changes mid-rewrite; the refill chore still read the OLD slot memory over an
+empty bay and restaged the old value while the explicit fill added the new —
+the bay grew by the sum, and `rememberSlot` then persisted the inflation (the
+clearSlots fault family, ruled 2026-11-23). The fix: the memory rewrites first
+and the whole rewrite holds the exchange lock; a refused save restores the old
+memory and the chore restages the old bay once the lock lifts.
+
+**The bet-door rewind that dealt a new hand.** Two faults stacked. The root:
+`resumeRewind` called `playRound` WITHOUT its `{ checkpoint }` argument — the
+"resume" ran a full fresh round (the operator's first report, "a completely new
+hand", was literally true; the unit tests could not tell a resume from a fresh
+round because the fake port sees the same settles). The fix is the argument,
+plus the reconcile: the settle sweeps the anchor's cards, so the `rewound` payload
+now carries the anchor's table and `rewindRestore` re-seats it — surplus sprites
+fly home, deficits return from the tray face up, and the split's moved card walks
+back to its lane. Also: a press during the settle animations outlived every gate
+and leaked into the NEXT round's second decision — the bet door answers it now;
+a shoe refresh kills the window (the cards cannot return to a shuffled shoe); and
+the resumed round re-locks the money (`lockForResumedRound` — no sweep, no tape
+tick).
+
+**Every bay's pile on slot 1.** The chip snapshot (`BoardState`) dropped `slot`
+and `homeDenom`; `rewindTo` rebuilt bay stacks with the default -1 and `relayout`
+clamped them all to bay 1 while `slotStack(n)` went blind. Both fields ride the
+snapshot now, and the bays' spoken lines refresh after the restore.
+
+**The mulligan phrases the pacer ate.** `mulligan-window` and `rewind` were not
+in `IMPORTANT_EVENTS`; arriving mid-beat as chatter, the important jump dropped
+them from the transcript entirely — the standing-window journey's red, timing-
+dependent. Both are decision-relevant and jump the queue now, with `line-created`
+joined (the split's creation phrase was coalesced away by the dealt card that
+follows it). The pacer drop is also why the split journey needed the phrase fix
+before it could pass.
+
+**The census — the machine that ends the hand-hunting.** `table-model.ts` holds
+the pure `TableModel` (lanes, dealer row, hole exposure, band, sweep state) with
+three witnesses: the driver folds the resolver's event stream synchronously in
+`eventHook` (truth — a lagging pump fold once clobbered it at the rewind's drain
+time; the truth belongs to `eventHook` alone), the renderer mutates its own copy
+at every sprite site (ledger), and `census()` holds the ledger against the live
+sprites. The fidelity log records every checkpoint where the fold disagreed with
+the engine's own state — the battery asserts it empty. Exposed as
+`__numero.tableCensus()` and asserted in the journeys via `expectFeltTrue`.
+The battery (`tests/felt-census.test.ts`) replays every rewind site headlessly —
+the main line, the split at both anchors, the bet-door after a split, the double,
+the insurance take, chained rewinds, and a plain round — eight scenarios, the
+fidelity log empty, the census diffs zero. The split's cure is proven three ways:
+headless, in the browser (`e2e: the split rewind — the moved card walks back to
+its lane`, the hand-loop probe with the Mulligan staked every hand), and live at
+the operator's console.
+
+**The budget wave.** The promos journeys carry exchange's 120s per-test budget
+(they ride a 90s boot inside a 90s box); the two Phaser-import hooks carry 30s
+(the axe trio's precedent) — a loaded machine no longer fails the gate. The
+manual-exchange blitz remains a declared flake (red once, green on retry).
+
+**Gates**: `npm run check` green (60 suites, 813 tests, the map, the build, the
+a11y lint, the credits); the e2e green across exchange (6) and promos (4) with
+the census asserted at every rewind.
+
+**Held for the operator's ruling**: (1) the deal announces "New hand." TWICE —
+the driver's own announce at `startRound` plus `apply()` re-announcing the
+resolver's round-start; pre-existing, harmless, one line to fix. (2) The 1.0.0
+date re-rule (issue #20 §4) — end of 2026 is now. (3) A Peek-staked rewind loses
+the peek ring on the restored hole (the knowledge stays; the ring does not) —
+the known edge, unfixed. (4) The dev_log's addendum numbering doubled at 161
+(E24's and the rework's both carry it) — this entry takes 164; the renumber is
+the operator's call.

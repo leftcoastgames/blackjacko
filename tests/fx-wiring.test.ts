@@ -40,7 +40,7 @@ beforeAll(async () => {
   });
   HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   ALL_EFFECTS = (await import("../src/ui/fx/effects/index.ts")).ALL_EFFECTS;
-});
+}, 30_000); // the Phaser import probes the canvas — a loaded machine outran the 10s default (the axe trio's budget, 2026-12-29)
 
 /** The event types the tap actually emits — scanned from the source, self-maintaining. */
 function tapEventTypes(): Set<string> {

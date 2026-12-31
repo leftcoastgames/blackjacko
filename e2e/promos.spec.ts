@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { heard, bankroll, bootToCut, cutWithKeyboard, key, mark, playRound, transcript, SEED_PLAIN } from "./helpers.ts";
+import { heard, bankroll, bootToCut, cutWithKeyboard, expectFeltTrue, key, mark, playRound, transcript, SEED_PLAIN } from "./helpers.ts";
 
 test("e2e: the promo journey — ride, settle, conserve", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  test.setTimeout(120_000); // the heaviest journeys: the cold-server boot rides the same 90s the boot wait uses — exchange carries this budget (fixed 2026-12-29)
   // the literal is inlined: the init script serializes without its closure — a module const reads as undefined in the page
   // promoDrops off keeps the money deterministic; the Ghost arrives through the debug spawn (the shelf is session state)
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
@@ -48,6 +49,7 @@ test("e2e: the promo journey — ride, settle, conserve", async ({ page }) => {
 
 test("e2e: the standing window — the mulligan never pauses", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  test.setTimeout(120_000); // the heaviest journeys: the cold-server boot rides the same 90s the boot wait uses — exchange carries this budget (fixed 2026-12-29)
   // the rework (2026-12-23): the interrupt pauses are gone — the decision prompt arrives
   // directly, the window's button lives on the felt, and the M press rewinds to the anchor
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
@@ -94,6 +96,7 @@ test("e2e: the standing window — the mulligan never pauses", async ({ page }) 
 
 test("e2e: the bet-door rewind — the finished round re-asks", async ({ page }) => {
   test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  test.setTimeout(120_000); // the heaviest journeys: the cold-server boot rides the same 90s the boot wait uses — exchange carries this budget (fixed 2026-12-29)
   // the window survives the settle to the bet door — the press rewinds the finished round, nothing deals
   await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
   await bootToCut(page, SEED_PLAIN);
@@ -105,6 +108,20 @@ test("e2e: the bet-door rewind — the finished round re-asks", async ({ page })
   await page.getByLabel("Pick the promo chip to spawn").selectOption("mulligan-2");
   await page.getByRole("button", { name: /Spawn a \$1 copy/ }).click();
   await heard(page, "joins the shelf");
+  // a saved slot rides the rewind too — its bay must survive the chips' snapshot restore
+  await page.getByRole("button", { name: "Bet — open the bet builder" }).click();
+  await expect(page.locator("#numero-wager")).toBeVisible();
+  if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+    await page.getByRole("button", { name: "Bet the main bet" }).click();
+    await heard(page, "Select your amount.");
+  }
+  await page.getByRole("button", { name: /Slot 1 is empty/ }).click();
+  await page.getByLabel(/Amount to save, in dollars, for slot 1/).fill("2");
+  await page.getByRole("button", { name: "Save to slot 1", exact: true }).click();
+  await heard(page, "Saved $2 to slot 1.");
+  await page.getByRole("button", { name: "Close the bet slot builder" }).click();
+  await expect(page.locator("#numero-wager")).toBeHidden();
+
   await cutWithKeyboard(page);
 
   // ride it on a $5 main bet
@@ -138,6 +155,81 @@ test("e2e: the bet-door rewind — the finished round re-asks", async ({ page })
   await key(page, "m");
   await heard(page, /turns back the hand/, { since: wm });
   await expect(page.locator("#numero-btn-stand-pass")).toBeEnabled({ timeout: 15_000 }); // the re-asked decision
+  await expectFeltTrue(page); // the census: the felt shows exactly what the resolver shows (the split's cure, witnessed)
+  await expect(page.locator("#sr-state")).toContainText("Saved bet slot 1: $2", { timeout: 15_000 }); // the bay survived the snapshot restore — its piles stay in their bays (the slot-in-snapshot fix)
   await key(page, "s");
   await heard(page, "Round over", { since: wm }); // the replayed round closes normally
+  await expectFeltTrue(page); // the census holds at the settle
+});
+
+test("e2e: the split rewind — the moved card walks back to its lane", async ({ page }) => {
+  test.skip(test.info().project.name !== "keyboard", "keyboard project only");
+  test.setTimeout(420_000); // hands until a pair lands at the prompt — the Mulligan rides every hand, so the rewind is armed whenever it does
+  // the census rides every rewind here: the felt must show exactly what the resolver shows, lane for lane (the split's cure)
+  await page.addInitScript(() => localStorage.setItem("numero.table", JSON.stringify({ max: 500, promoDrops: false })));
+  await bootToCut(page, SEED_PLAIN);
+  await cutWithKeyboard(page);
+
+  let pair = false;
+  for (let hand = 0; hand < 14 && !pair; hand++) {
+    // a fresh Mulligan II every hand — a lost hand eats the chip, the shelf re-stocks
+    await page.getByRole("button", { name: /Options/ }).click();
+    await page.getByRole("button", { name: /Debug/ }).click();
+    await page.getByLabel("Pick the promo chip to spawn").selectOption("mulligan-2");
+    await page.getByRole("button", { name: /Spawn a \$1 copy/ }).click();
+    await heard(page, "joins the shelf");
+
+    await page.getByRole("button", { name: "Bet — open the bet builder" }).click();
+    await expect(page.locator("#numero-wager")).toBeVisible();
+    if (await page.getByRole("button", { name: "Bet the main bet" }).isVisible()) {
+      await page.getByRole("button", { name: "Bet the main bet" }).click();
+      await heard(page, "Select your amount.");
+    }
+    await page.getByLabel(/Custom amount for the main bet/).fill("5");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: /Add Mulligan II/ }).click();
+    await page.getByRole("button", { name: /Done — stake every configured bet/ }).click();
+    await expect(page.locator("#numero-wager")).toBeHidden();
+    await heard(page, /Mulligan II rides the bet/);
+
+    // the deal: a natural self-settles with no decision (the probe skips it); a pair lights the Split
+    const wm = await mark(page);
+    await key(page, "d");
+    await expect
+      .poll(async () => ((await transcript(page)).slice(wm).match(/Your hand:|Round over/)?.[0] ?? "waiting"), { timeout: 30_000 })
+      .toMatch(/Your hand:|Round over/);
+    const tail = (await transcript(page)).slice(wm);
+    if (!/Your hand:/.test(tail)) continue; // the hand self-settled (a natural) — no decision, no pair
+    await expect(page.locator("#numero-btn-stand-pass")).toBeEnabled({ timeout: 15_000 }); // the bar lights before the split reads — the pump's own gate
+    const split = page.getByRole("button", { name: /Split/ });
+    if (!(await split.isEnabled())) {
+      await key(page, "s"); // not a pair — the next hand rides a fresh Mulligan
+      await heard(page, "Round over", { timeout: 30_000 });
+      continue;
+    }
+    pair = true;
+  }
+  expect(pair, "no pair landed within the probe hands").toBe(true);
+
+  // the split: line 1's decision prompts directly (no pause) — M rewinds to the pre-split anchor
+  await key(page, "p");
+  await heard(page, "Split hand 2 created.", { timeout: 15_000 });
+  await expect(page.locator("#numero-btn-stand-pass")).toBeEnabled({ timeout: 15_000 }); // line 1's decision
+  await key(page, "m"); // the rewind: the anchor's table reconciles the lanes — the moved card walks back
+  await heard(page, /turns back the hand/, { timeout: 15_000 });
+  await expectFeltTrue(page); // the census: lane for lane, the felt shows the resolver's pair
+  await expect(page.locator("#numero-btn-stand-pass")).toBeEnabled({ timeout: 15_000 }); // the pair re-asks
+  await key(page, "s");
+  await heard(page, "Round over", { timeout: 30_000 });
+  await expectFeltTrue(page); // the census holds at the settle
+
+  // a use remains — the window lives to the door, and the swept table re-seats wholly from the tray
+  await expect(page.getByRole("button", { name: /Mulligan/ })).toBeVisible({ timeout: 15_000 });
+  await key(page, "m");
+  await heard(page, /turns back the hand/, { timeout: 15_000 });
+  await expectFeltTrue(page);
+  await expect(page.locator("#numero-btn-stand-pass")).toBeEnabled({ timeout: 15_000 });
+  await key(page, "s");
+  await heard(page, "Round over", { timeout: 30_000 });
+  await expectFeltTrue(page);
 });

@@ -62,6 +62,20 @@ export async function key(page: Page, k: string): Promise<void> {
   await page.keyboard.press(k);
 }
 
+/** The felt-vs-resolver census: the table's witnesses must agree — the driver's truth, the renderer's ledger, and the sprites (the standing-window rework's witness, 2026-12-29). */
+export async function expectFeltTrue(page: Page): Promise<void> {
+  const read = async (): Promise<{ ok: boolean; diffs: string[] }> =>
+    page.evaluate(() => {
+      const probe = (window as unknown as { __numero?: { tableCensus?: () => { ok: boolean; diffs: string[] } } }).__numero?.tableCensus?.();
+      return probe ? { ok: probe.ok, diffs: probe.diffs } : { ok: true, diffs: [] };
+    });
+  await expect
+    .poll(async () => ((await read()).ok ? "ok" : "drift"), { timeout: 15_000 })
+    .toBe("ok");
+  const r = await read();
+  expect(r.diffs, "the felt drifted from the resolver").toEqual([]);
+}
+
 /** Boot to the cut prompt: the opening ceremony plays itself out. The journeys play the SANDBOX —
  *  the campaign's level boot has its own beats (the ladder's journeys opt into numero.progress). */
 export async function bootToCut(page: Page, seed: number): Promise<void> {

@@ -39,7 +39,7 @@ beforeAll(async () => {
   ALL_EFFECTS = lib.ALL_EFFECTS;
   directorCtor = (await import("../src/ui/fx/director.ts")).EffectDirector;
   settleBonus = (await import("../src/ui/fx/effects/spanish21.ts")).settleBonus;
-});
+}, 30_000); // the Phaser import probes the canvas — a loaded machine outran the 10s default (the axe trio's budget, 2026-12-29)
 
 /** One director on stubbed scene deps — construction must stay side-effect free. */
 function makeDirector(defs: FxDef[]): InstanceType<typeof directorCtor> {

@@ -7,6 +7,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { CommandBus } from "../src/ui/input/bus.ts";
 import { RoundDriver, type DriverShoe, type RenderPort } from "../src/ui/round/driver.ts";
+import { type TableModel } from "../src/ui/round/table-model.ts";
 import { blackjackRuleset, type Ruleset } from "../src/core/rules.ts";
 import { Shoe } from "../src/core/shoe.ts";
 import { mulberry32 } from "../src/core/rng.ts";
@@ -144,10 +145,11 @@ function fakePort() {
   const bankroll: number[] = [];
   const insurances: { won: boolean; payout: number }[] = [];
   const busts: number[] = [];
-  const rewinds: { line: number; manifest: RoundEvent[] }[] = [];
+  const rewinds: { line: number; manifest: RoundEvent[]; table?: TableModel }[] = [];
   // the harness plays the money layer: a running mirror the provider answers from
   let bal = 200;
   let insStake = 0;
+  let endGate: Promise<void> | undefined; // a held sweep — the settle animations' stand-in, one round only
   const port: RenderPort = {
     beginRound: () => log.push("begin"),
     dealCard: (dest, line, role) => {
@@ -207,7 +209,9 @@ function fakePort() {
     },
     endRound: () => {
       log.push("end");
-      return Promise.resolve();
+      const gate = endGate;
+      endGate = undefined;
+      return gate ?? Promise.resolve();
     },
     burnCard: () => {
       log.push("burn");
@@ -231,12 +235,19 @@ function fakePort() {
       log.push(`mulligan-window ${open ? "open" : "close"} L${line}`);
     },
     rewound: (state) => {
-      log.push(`rewound L${state.line} cards ${state.manifest.length}`);
-      rewinds.push({ line: state.line, manifest: [...state.manifest] });
+      log.push(`rewound L${state.line} cards ${state.manifest.length}${state.table ? " with table" : ""}`);
+      rewinds.push({ line: state.line, manifest: [...state.manifest], table: state.table });
       return Promise.resolve();
     },
   };
-  return { port, log, settled, bankroll, insurances, busts, countCutAts, rewinds, setCut: (n: number) => (cutAt = n), balance: () => bal };
+  const holdEnd = (): (() => void) => {
+    let release = (): void => {};
+    endGate = new Promise<void>((r) => {
+      release = r;
+    });
+    return () => release();
+  };
+  return { port, log, settled, bankroll, insurances, busts, countCutAts, rewinds, setCut: (n: number) => (cutAt = n), holdEnd, balance: () => bal };
 }
 
 /** A recording control bar. */
@@ -716,6 +727,7 @@ describe("the bet-door rewind (the standing-window rework, slice 3)", () => {
     const cards = r.manifest.filter((e) => e.kind === "card");
     expect(cards).toHaveLength(1); // the first hit's card — the window's only deal
     expect(r.manifest.some((e) => e.kind === "mulligan-window")).toBe(false); // the window's own events never fly
+    expect(r.table).toEqual({ lines: [[16, 8]], up: 20, holeDealt: true, hole: -1, holeExposed: false, hits: [], handCount: 1, swept: false }); // the mid-round press carries the anchor's table — the felt reconciles its lanes to it (the split's cure)
     expect(t.port.log.filter((l) => l.startsWith("decision")).length).toBeGreaterThanOrEqual(3); // H, the re-asked H, the stand
   });
 
@@ -730,9 +742,37 @@ describe("the bet-door rewind (the standing-window rework, slice 3)", () => {
     await until(() => t.controls.modes.filter((m) => m === "busy").length >= 2);
     await until(() => t.controls.modes.at(-1) === "idle");
     expect(t.port.log).toContain("refund staged"); // the staged bets returned — nothing deals
+    expect(t.port.rewinds.at(-1)?.table).toEqual({ lines: [[36, 32]], up: 20, holeDealt: true, hole: -1, holeExposed: false, hits: [], handCount: 1, swept: false }); // the anchor's cards rode along — the hole's byte is not the table's knowledge pre-reveal
+    expect(t.port.log.filter((l) => /^card (player|dealer) (initial|up|hole) /.test(l))).toHaveLength(4); // one deal — the resume re-entered the finished round, it never dealt a fresh hand (the missing-checkpoint fix)
     expect(t.port.log.filter((l) => l === "begin").length).toBe(begins); // no begin — the resume re-entered mid-hand
     expect(t.port.log.filter((l) => l.startsWith("settle")).length).toBe(settles1 + 1); // the replay re-settled once
     expect(t.port.log.filter((l) => l.startsWith("decision")).length).toBeGreaterThanOrEqual(2); // the stand re-asked
+  });
+
+  it("a press during the settle animations is answered at the bet door — never carried into the next round", async () => {
+    // deal order p1, up, p2, hole: player 9+8 stands; dealer 5+5 draws to 18 — the sweep holds while the press lands
+    const t = build(["S", "S"], [S(9), S(5), S(8), S(5), S(2), S(6), S(7), S(3), S(2), S(6), S(9), S(5), S(8), S(5)], false, ruleset, undefined, [], [{ id: "mulligan-1" as const, denom: 25 }]);
+    const release = t.port.holdEnd();
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.port.log.includes("end"));
+    t.bus.emit({ kind: "mulligan" }); // busy, no gate left — the intent arms through the sweep
+    release();
+    await until(() => t.controls.modes.filter((m) => m === "busy").length >= 2); // the resume's own busy beat
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log).toContain("refund staged"); // the bet door answered the settle-time press
+    expect(t.port.rewinds.at(-1)?.table?.lines[0]).toEqual([36, 32]); // the anchor's cards rode along
+    expect(t.port.log.filter((l) => /^card (player|dealer) (initial|up|hole) /.test(l))).toHaveLength(4); // one deal — the resume re-entered the finished round, it never dealt a fresh hand (the missing-checkpoint fix)
+    expect(t.port.log.filter((l) => l === "begin").length).toBe(1); // nothing dealt — the resume re-entered mid-hand
+  });
+
+  it("the standing window: the answer commits the anchor — one start, one window-open phrase, spoken once", async () => {
+    // deal order p1, up, p2, hole: player ace+nine = soft 20 stands; dealer seven+five draws into the standing eighteen
+    const t = build(["S"], [S(0), S(5), S(8), S(5), S(2), S(6), S(7), S(3)], false, ruleset, undefined, [], [{ id: "mulligan-2" as const, denom: 25 }]);
+    t.bus.emit({ kind: "deal" });
+    await until(() => t.controls.modes.at(-1) === "idle");
+    expect(t.port.log.filter((l) => l === "begin")).toHaveLength(1); // one round — never a double deal
+    expect(t.port.log.filter((l) => l.startsWith("mulligan-window"))).toEqual(["mulligan-window open L0"]); // the window opened on the answer and still stands at the door
+    expect(t.spoken).toContain("A Mulligan waits beside your hand."); // the window's phrase landed
   });
 
   it("the next deal kills the window — the idle press does nothing", async () => {
